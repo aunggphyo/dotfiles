@@ -190,6 +190,8 @@ User-selected wallpaper assets retain their original authors' rights.
 The media card includes a blue playback progress bar and elapsed/total time.
 This uses a small patch to SwayNC 0.12.7 because the stock widget has no timeline.
 The source patch and build helper are included in `.config/swaync/`.
+The installer package list includes `base-devel`, `meson`, `ninja`, `vala`,
+`blueprint-compiler`, and `sassc` for this build. Pacman resolves their dependencies.
 After restoring the dotfiles on another machine, install the build dependencies
 and run:
 

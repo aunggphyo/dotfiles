@@ -15,6 +15,13 @@ pub const OFFICIAL: &[&str] = &[
     "rofi",
     "quickshell",
     "swaync",
+    // Build the bundled SwayNC playback timeline patch
+    "base-devel",
+    "meson",
+    "ninja",
+    "vala",
+    "blueprint-compiler",
+    "sassc",
     // Active terminal and file manager
     "kitty",
     "ghostty",
@@ -110,6 +117,12 @@ pub const AUR: &[&str] = &[
 // rofi 2.1.2-1
 // quickshell 0.3.2-1
 // swaync 0.12.7-1
+// base-devel 1-2
+// meson 1.12.1-2
+// ninja 1.13.2-3
+// vala 0.56.19-2
+// blueprint-compiler 0.22.2-1
+// sassc 3.6.2-5
 // kitty 0.51.1-1
 // zsh 5.9.2-1
 // thunar 4.20.10-1
