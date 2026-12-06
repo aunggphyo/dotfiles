@@ -277,10 +277,16 @@
 .widget-slider {
     background: @noti-bg-alt;
     padding: 3px 6px;
-    margin: 10px 5px 5px 5px;
-    border-radius: 6px;
+    margin: 0 5px;
+    border-radius: 0;
     font-size: x-large;
     color: @text-color;
+}
+
+/* Adjacent controls share one surface with only the outer corners rounded. */
+.widget-volume {
+    margin-top: 10px;
+    border-radius: 6px 6px 0 0;
 }
 
 .widget-volume>box>button {
@@ -299,10 +305,15 @@
 .widget-backlight {
     background: @noti-bg-alt;
     padding: 3px 6px;
-    margin: 10px 5px 5px 5px;
-    border-radius: 6px;
+    margin: 0 5px;
+    border-radius: 0;
     font-size: x-large;
     color: @text-color;
+}
+
+.widget-backlight {
+    margin-bottom: 5px;
+    border-radius: 0 0 6px 6px;
 }
 
 /* Opaque surfaces, including the media overlay above album artwork. */
