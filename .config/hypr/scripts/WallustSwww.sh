@@ -333,8 +333,7 @@ apply_hypr_border_fallback() {
 
   hyprctl eval '
     local home = os.getenv("HOME") or ""
-    local ok = pcall(dofile, home .. "/.config/hypr/UserConfigs/user_decorations.lua")
-    if not ok then pcall(dofile, home .. "/.config/hypr/lua/decorations.lua") end
+    pcall(dofile, home .. "/.config/hypr/lua/decorations.lua")
     local hok, helper = pcall(dofile, home .. "/.config/hypr/lua/user_decorations_helper.lua")
     if hok and helper and helper.load_wallust_colors then
       local wallust = helper.load_wallust_colors(home .. "/.config/hypr/wallust/wallust-hyprland.conf")
@@ -350,6 +349,8 @@ apply_hypr_border_fallback() {
         })
       end
     end
+    -- User overrides take precedence over the generated wallpaper palette.
+    pcall(dofile, home .. "/.config/hypr/UserConfigs/user_decorations.lua")
   ' >/dev/null 2>&1 || true
 }
 

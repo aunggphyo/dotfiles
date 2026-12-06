@@ -14,18 +14,19 @@ local wallust = (ok and helper and helper.load_wallust_colors)
   and helper.load_wallust_colors(home .. "/.config/hypr/wallust/wallust-hyprland.conf")
   or {}
 
-local active_col = wallust.color12 or "rgba(8db4ffff)"
-local inactive_col = wallust.color10 or "rgba(5f6578ff)"
+-- Match the solid item backgrounds in hypr/waybar/style.css.
+local active_col = "rgba(272935ff)"
+local inactive_col = active_col
 
 hl.config({
   general = {
-    border_size = 0, -- Keep explicitly disabled; commenting this restores the default border.
+    border_size = 1,
     gaps_in = 4,
     gaps_out = 6,
-    -- col = {
-    --   active_border = active_col,
-    --   inactive_border = inactive_col,
-    -- },
+    col = {
+      active_border = active_col,
+      inactive_border = inactive_col,
+    },
   },
 })
 
@@ -64,9 +65,10 @@ hl.config({
 
 hl.config({
   group = {
-    -- col = {
-    --   border_active = wallust.color15 or active_col,
-    -- },
+    col = {
+      border_active = active_col,
+      border_inactive = inactive_col,
+    },
     groupbar = {
       col = {
         active = wallust.color0 or "rgba(0f111aff)",

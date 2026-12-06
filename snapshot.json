@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_decorations.lua",
-      "sha256": "2a6051a4f363c7d169b26981e49eb6d289259df88334926c88b0e73548f8d7b3",
+      "sha256": "f9ac89e02169057b144cbd7bdc38f0dcdf5781769e00e317430311cb1e21380f",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/hypr/scripts/WallustSwww.sh",
-      "sha256": "4e37341c9cf32ec0771df1d4b99b348cc3f45cf1c7a3a730035e2716512875ee",
+      "sha256": "e3719f54f49b5aaf9d419532c626e7e7b9c44ccbc92bf42b42f2d916797cb82b",
       "mode": 493
     },
     {
