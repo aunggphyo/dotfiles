@@ -64,6 +64,7 @@ frames=("⠖⠉⠉⠑" "⡠⠖⠉⠉" "⣠⡠⠖⠉" "⣄⣠⡠⠖" \
         "⠣⢤⣀⡤" "⠑⠣⢤⣀" "⠉⠑⠣⢤" "⠋⠉⠑⠣")
 frame=0
 ticks=0
+printf '%s\n' '⣀⣀⣀⣀'
 cava -p "$config_file" | while IFS= read -r levels; do
   IFS=';' read -r -a bands <<<"$levels"
   has_sound=false
@@ -75,9 +76,7 @@ cava -p "$config_file" | while IFS= read -r levels; do
   done
 
   if [[ "$has_sound" != true ]]; then
-    frame=0
-    ticks=0
-    printf '\n'
+    printf '%s\n' '⣀⣀⣀⣀'
     continue
   fi
 
