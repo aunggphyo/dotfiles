@@ -26,7 +26,7 @@ window {
     anchor: center;
     width: 560px;
     transparency: "real";
-    background-color: #27272ef8;
+    background-color: #27272e;
     border: 1px;
     border-radius: 22px;
     padding: 8px;
@@ -66,7 +66,7 @@ prompt {
 }
 listview {
     columns: 1;
-    lines: 6;
+    lines: 8;
     fixed-height: true;
     dynamic: true;
     scrollbar: false;

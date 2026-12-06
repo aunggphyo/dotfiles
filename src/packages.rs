@@ -50,6 +50,7 @@ pub const OFFICIAL: &[&str] = &[
     "cava",
     "jq",
     "python",
+    "python-gobject", // Categorized Rofi launcher reads desktop entries via Gio
     "curl",
     "wget",
     "bc",

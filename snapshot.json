@@ -198,7 +198,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "fadf18d92b8015930eb47fc8a90fc8175cd7cfe7239efddd87f6cea1c3af4f75",
+      "sha256": "513d6fbb8092ec4798fa1157e96b2644eb34b38390f00c8b8dd9c58088620e43",
       "mode": 420
     },
     {
@@ -480,7 +480,7 @@
     },
     {
       "path": ".config/hypr/rofi/themes/Spotlight.rasi",
-      "sha256": "2d0eb0eba76d983c7fb88eebb9e42d3c0b11d33017c5a544479e81beafbee941",
+      "sha256": "0bb82131b7a1033143833ec0864f72c72db5d3367171bf03d3d717c927a70409",
       "mode": 420
     },
     {
@@ -729,6 +729,11 @@
       "mode": 493
     },
     {
+      "path": ".config/hypr/scripts/RofiApps.py",
+      "sha256": "41a1792fe156afa554b9cc573510c8df7381aba671f2c435a4a9e17f8e2c3d87",
+      "mode": 493
+    },
+    {
       "path": ".config/hypr/scripts/RofiEmoji.sh",
       "sha256": "9a3a20bade7ff9511c8b380b7eb182f28294541a76d53caa0b17bea7e14c9fc6",
       "mode": 493
@@ -740,7 +745,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiLauncher.sh",
-      "sha256": "3276bdc1e7b2fe078f78c8ac13a7df5a2b36dba2b6d7363eb26a25082b2b1f01",
+      "sha256": "3ff4bc4e9e562eb9c4ba1a1ec5dd2322940e24003fd18434fafa4e1f83b6ff8a",
       "mode": 493
     },
     {
