@@ -1,6 +1,5 @@
 mod apps;
 mod audio;
-mod network;
 mod weather;
 mod workspace;
 
@@ -33,7 +32,6 @@ pub fn main(args: &[String]) -> Result<()> {
             Ok(())
         }
         [command] if command == "weather" => weather::main(),
-        [command] if command == "network-speed" => network::main(),
         [command] if command == "audio-visualizer" => audio::main(),
         _ => fail("Invalid desktop helper command or arguments"),
     }

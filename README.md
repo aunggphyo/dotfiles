@@ -103,8 +103,7 @@ Hyprland package.
 
 - The active Lua configuration, keybindings, monitor settings and required helpers.
 - The Waybar layout and stylesheet at `hypr/waybar/config` and
-  `hypr/waybar/style.css`, including the clock seconds,
-  network speed before the tray, and disabled brightness/app drawer.
+  `hypr/waybar/style.css`, including clock seconds and disabled brightness/app drawer.
 - Only module definitions referenced by the active Waybar layout and groups.
 - The Rofi launcher stylesheet at `hypr/rofi/style.rasi`, plus menus used by active
   keybindings.
@@ -273,19 +272,6 @@ not a seek control.
 To return to the distribution binary, remove only
 `~/.config/systemd/user/swaync.service.d/media-progress.conf`, then run
 `systemctl --user daemon-reload && systemctl --user restart swaync.service`.
-
-### Animated network speed
-
-Waybar's `custom/network_speed` runs `dotfiles-desktop --desktop network-speed`.
-It uses [Rattles](https://github.com/vyfor/rattles) animations: `diagswipe` for
-↓ download and `fillsweep` for ↑ upload, with independent traffic-based animation speeds and no numbers on the bar. Download/upload rates remain in the tooltip, sampled for
-the routed interface about once per second. Each connected animation ranges from 800 ms per frame at idle to 60 ms under heavy traffic (about 10 MiB/s), based on its own download or upload rate.
-The tooltip shows current traffic, not the connection's maximum bandwidth.
-
-Internet checks run independently every 10 seconds, using HTTPS 204 probes to
-Google and, if needed, Cloudflare with a three-second timeout each. Failed probes
-show danger-red animations, even while Wi-Fi is associated. While a check is in
-progress, both animations turn amber and run at 60 ms per frame. A missing route also shows danger-red animations. Right-click opens network settings.
 
 ### Audio visualizer
 
