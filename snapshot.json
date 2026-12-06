@@ -228,7 +228,7 @@
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "0f968fe41987ea92264ed40253f9ec40f265df0c2fc8788d72a31562e45c37c0",
+      "sha256": "b2b040e1abfa5c141906b6c7ef84b38994ecfa810e97c90aef70dae1bc0c054b",
       "mode": 420
     },
     {
@@ -1425,12 +1425,12 @@
     },
     {
       "path": "assets/hyprlock/password-frame.png",
-      "sha256": "ef751c7c6386148e225edfbc68a7fdb74ac83a156423ada18667f29c40ad89ce",
+      "sha256": "a283447f70e8514a64a55b1e610ce608016f8d944b0d26454dda7a78508b44bc",
       "mode": 420
     },
     {
       "path": "assets/hyprlock/password-frame.svg",
-      "sha256": "69a99636087221c07e4f80cb472253440a9c3d38613340eb279b7fe8b658e46b",
+      "sha256": "006ccee9aaee2d409a9d07c542ac8b30d68e7646482a39f75bc81f9fa871ffcb",
       "mode": 420
     },
     {

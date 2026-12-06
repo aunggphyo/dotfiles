@@ -122,8 +122,7 @@ targets 1920×1080 and uses Noto Sans Thin/Light, a live 12-hour clock with seco
 1.5px graphite password outline and OpenMono password text. A pre-rendered blurred
 wallpaper sample beneath the translucent charcoal field simulates input-only blur
 for the 1920×1080 composition; it is not live backdrop blur and may not align at
-other resolutions. The wallpaper itself stays sharp. The eye-off icon indicates masked input; Hyprlock
-0.9.7 does not support revealing passwords. Changes appear on the next lock.
+other resolutions. The wallpaper itself stays sharp. Password input remains masked. Changes appear on the next lock.
 The [design preview](assets/previews/eclipse-lock.png) shows the reference time
 11:00:00 PM; it is a rendered layout preview, not a live session screenshot.
 
