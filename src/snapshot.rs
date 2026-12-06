@@ -171,7 +171,12 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/qs-hyprview",
         "quickshell/qml_color.json",
         "quickshell/config.json",
-        "swaync",
+        "swaync/config.json",
+        "swaync/style.css",
+        "swaync/build-media-progress.sh",
+        "swaync/patches",
+        "hypr/rofi/themes",
+        "systemd/user/swaync.service.d",
         "wlogout/layout",
         "wlogout/style.css",
         "wlogout/.current_theme",
@@ -188,6 +193,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "gtk-3.0/gtk.css",
         "gtk-4.0/settings.ini",
         "gtk-4.0/gtk.css",
+        "kdeglobals",
         "qt5ct/qt5ct.conf",
         "qt6ct/qt6ct.conf",
         "Kvantum/kvantum.kvconfig",
@@ -215,12 +221,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
-    add(
-        home,
-        ".local/share/icons/impasto/index.theme",
-        &mut selected,
-    )?;
-
     let config = hypr.join("waybar/config");
     let layout = jsonc(&fs::read_to_string(&config)?)?;
     let mut banks = Vec::new();
@@ -304,6 +304,11 @@ pub fn collect(home: &Path) -> Result<Selection> {
             {
                 candidates.push(p);
             }
+        }
+    }
+    for p in walk(&home.join(".config/swaync/icons"))? {
+        if p.is_file() && !excluded(&p) {
+            candidates.push(p);
         }
     }
     for name in ["rofi-emacs-keybinds", "rofi-ssh-menu.sh"] {

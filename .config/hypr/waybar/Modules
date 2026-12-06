@@ -53,17 +53,6 @@
       "(.*) - $term": "> [$1]"
     }
   },
-  "keyboard-state": {
-    "capslock": true,
-    "format": {
-      "numlock": "N {icon}",
-      "capslock": "\udb82\ude9b {icon}"
-    },
-    "format-icons": {
-      "locked": "\uf023",
-      "unlocked": "\uf09c"
-    }
-  },
   "network#speed": {
     "interval": 1,
     "format": "{ifname}",

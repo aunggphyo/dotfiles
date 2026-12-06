@@ -7,8 +7,8 @@ their original attribution. This repository does not run the upstream installer.
 
 ## Install
 
-Run `cargo run -- --install` in a terminal for a menu: preview, configuration only,
-packages and configuration, or packages only. You can also explicitly use
+Run `cargo run -- --install` in a terminal for a menu: preview, full desktop install
+(packages, icons and configuration), or packages only. You can also explicitly use
 `cargo run -- --install --interactive`. The menu asks about monitor portability and your
 AUR helper, then confirms before applying. Noninteractive runs without
 install options remain preview-only. The flags below work without the menu.
@@ -19,6 +19,8 @@ Cargo requires the `--` separator before application arguments: use
 | Command | Action |
 | --- | --- |
 | `cargo run -- --install` | Open the installer menu in a terminal |
+| `cargo run -- --install --apply` | Install required packages, icons and configuration |
+| `cargo run -- --install --packages-only --apply` | Install required packages only |
 | `cargo run -- --update` | Back up active desktop configuration into this repo |
 | `cargo run -- --seal` | Refresh integrity records after editing snapshot files |
 | `cargo run -- --help` | Show available commands |
@@ -27,7 +29,7 @@ Start with an installed Arch Linux system, a normal user with sudo access, Git,
 Rust/Cargo, base-devel, and working graphics drivers. This installs a desktop configuration, not
 Arch itself, a bootloader, GPU drivers, or a display manager.
 
-The installer, backup selector, and integrity checks are written in Rust. Cargo
+The installer, including package setup and fetching/building the WhiteSur icon resource, backup selector, and integrity checks are orchestrated in Rust. Cargo
 builds and runs the installer directly. Applying the configuration also installs
 `~/.local/bin/dotfiles-desktop` for the shell entry points that use the Rust
 desktop helpers. The first
@@ -45,13 +47,13 @@ sudo pacman -Syu --needed rust base-devel git glib2
 ```sh
 git clone https://github.com/aunggphyo/dotfiles.git
 cd dotfiles
-cargo run -- --install --dry-run --packages
+cargo run -- --install --dry-run
 ```
 
-After reviewing the preview, install packages and configuration:
+After reviewing the preview, install all required packages, icons and configuration:
 
 ```sh
-cargo run -- --install --apply --packages
+cargo run -- --install --apply
 ```
 
 Yay is the default: the installer reuses it when it is in `PATH`. If it is missing,
@@ -59,7 +61,7 @@ it installs `git` and `base-devel`, clones `https://aur.archlinux.org/yay.git` i
 a temporary directory under your home, and runs `makepkg -si` as your normal user,
 following [Yay's source installation instructions](https://github.com/Jguer/yay#installation).
 The temporary checkout is removed afterward; a failed build stops installation.
-`--dry-run --packages` previews these steps without downloading or installing.
+`--dry-run` previews the package list without downloading or installing.
 Use `--aur-helper paru` to use an already installed Paru instead.
 Pacman, makepkg, and the AUR helper retain their normal prompts. Official packages
 are installed with a full system upgrade (`pacman -Syu --needed`).
@@ -116,9 +118,13 @@ shell prompt integration is left to your own `.zshrc`.
 The `OFFICIAL` and `AUR` arrays in `src/packages.rs` list packages used by the core
 desktop and controls. Optional application launchers and fallback branches in
 upstream scripts do not cause every possible application to be installed. Theme
-selectors can only select themes present in this repository. The existing Qt
-icon preference `Tokyonight-Dark` is preserved but is not bundled; choose installed
-Papirus-Dark in qt5ct/qt6ct if that icon theme is not available on the target.
+selectors can only select themes present in this repository. ## WhiteSur Big Sur icons
+
+The GTK and Dolphin settings select `WhiteSur-dark`. Applying the dotfiles
+configuration fetches the upstream [WhiteSur icon
+theme](https://github.com/vinceliuice/WhiteSur-icon-theme) and installs it into
+the target user's icon directory. No separate theme command is needed. Restart
+file manager and GTK apps after installation.
 
 ## Backup / update this repository
 

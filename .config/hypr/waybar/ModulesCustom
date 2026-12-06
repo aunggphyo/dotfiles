@@ -1,10 +1,4 @@
 {
-  "custom/keyboard": {
-    "exec": "$HOME/.config/hypr/scripts/HyprEventWatch.sh keyboard",
-    "restart-interval": 10,
-    "format": " {} ",
-    "on-click": "$HOME/.config/hypr/scripts/KeyboardLayout.sh switch"
-  },
   "custom/hypr_layout": {
     "exec": "$HOME/.config/hypr/scripts/HyprEventWatch.sh layout",
     "return-type": "json",
@@ -14,12 +8,6 @@
     "on-click-right": "$HOME/.config/hypr/scripts/HyprLayoutModule.sh next",
     "tooltip": true,
     "escape": false
-  },
-  "custom/lock": {
-    "format": "\udb80\udf3e",
-    "on-click": "$HOME/.config/hypr/scripts/LockScreen.sh",
-    "tooltip": true,
-    "tooltip-format": "\udb83\udddb Screen Lock"
   },
   "custom/cava_mviz": {
     "exec": "$HOME/.config/hypr/scripts/WaybarCava.sh",

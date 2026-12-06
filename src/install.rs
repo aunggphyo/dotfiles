@@ -250,6 +250,47 @@ impl System for RealSystem {
         Ok(())
     }
 }
+const WHITESUR_ICON_REPO: &str = "https://github.com/vinceliuice/WhiteSur-icon-theme.git";
+
+fn install_whitesur_icons(target: &Path) -> Result<()> {
+    if !which("git") {
+        return fail("WhiteSur icons require git to fetch their source.");
+    }
+    let checkout = tempfile::Builder::new()
+        .prefix("dotfiles-whitesur-icons-")
+        .tempdir()?;
+    let source = checkout.path().join("WhiteSur-icon-theme");
+    let status = Command::new("git")
+        .args([
+            "clone",
+            "--depth",
+            "1",
+            WHITESUR_ICON_REPO,
+            source.to_str().ok_or("Non-UTF8 source path")?,
+        ])
+        .status()?;
+    if !status.success() {
+        return fail(format!("fetching WhiteSur icon source failed ({status})"));
+    }
+    let icon_dir = target.join(".local/share/icons");
+    fs::create_dir_all(&icon_dir)?;
+    let status = Command::new("bash")
+        .arg(source.join("install.sh"))
+        .args([
+            "--dest",
+            icon_dir.to_str().ok_or("Non-UTF8 icon path")?,
+            "--name",
+            "WhiteSur",
+            "--theme",
+            "default",
+        ])
+        .status()?;
+    if !status.success() {
+        return fail(format!("WhiteSur icon installation failed ({status})"));
+    }
+    Ok(())
+}
+
 fn strings(args: &[&str]) -> Vec<String> {
     args.iter().map(|s| (*s).into()).collect()
 }
@@ -353,7 +394,10 @@ pub fn parse(args: &[String]) -> Result<Options> {
             "--apply" => opt.apply = true,
             "--dry-run" => opt.dry_run = true,
             "--packages" => opt.packages = true,
-            "--packages-only" => opt.packages_only = true,
+            "--packages-only" => {
+                opt.packages = true;
+                opt.packages_only = true;
+            }
             "--portable-monitor" => opt.portable = true,
             "--interactive" => opt.interactive = true,
             "--help" | "-h" => opt.help = true,
@@ -390,7 +434,7 @@ pub fn ask(prompt: &str) -> Result<String> {
 }
 pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String>) -> Result<bool> {
     println!(
-        "\nPersonal Arch / Hyprland installer\n  1. Preview configuration and packages (default)\n  2. Install configuration only\n  3. Install required packages and configuration\n  4. Install required packages only\n  q. Quit"
+        "\nPersonal Arch / Hyprland installer\n  1. Preview required packages and configuration (default)\n  2. Install the full desktop (packages, icons and configuration)\n  3. Install required packages only\n  q. Quit"
     );
     let choice = ask("Choose [1]: ")?.to_lowercase();
     let choice = if choice.is_empty() {
@@ -401,11 +445,11 @@ pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String
     if choice == "q" {
         return Ok(false);
     }
-    if !["1", "2", "3", "4"].contains(&choice) {
-        return fail("Choose 1, 2, 3, 4 or q.");
+    if !["1", "2", "3"].contains(&choice) {
+        return fail("Choose 1, 2, 3 or q.");
     }
-    opt.packages = ["1", "3", "4"].contains(&choice);
-    opt.packages_only = choice == "4";
+    opt.packages = ["1", "2", "3"].contains(&choice);
+    opt.packages_only = choice == "3";
     opt.apply = choice != "1";
     if !opt.packages_only {
         opt.portable = ask("Use automatic monitor settings for another machine? [y/N]: ")?
@@ -438,7 +482,7 @@ pub fn main(args: &[String]) -> Result<()> {
     let mut opt = parse(args)?;
     if opt.help {
         println!(
-            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--packages | --packages-only] [--aur-helper yay|paru]\n                             [--target-home PATH] [--portable-monitor]\nDefault: preview; no install options in a terminal opens the menu. Missing Yay is installed automatically."
+            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--packages | --packages-only] [--aur-helper yay|paru]\n                             [--target-home PATH] [--portable-monitor]\nDefault: preview; --apply installs required packages, icons and configuration. Missing Yay is installed automatically."
         );
         return Ok(());
     }
@@ -464,13 +508,24 @@ pub fn main(args: &[String]) -> Result<()> {
     if !opt.packages_only {
         preflight(&repo, &target)?;
     }
-    if opt.packages || opt.packages_only {
+    if opt.packages || opt.packages_only || apply || opt.dry_run {
         if apply && target != home()?.canonicalize()? {
             return fail("Package installation cannot target a different home.");
         }
         packages(apply, &opt.helper, &home()?, &mut RealSystem)?;
     }
     if !opt.packages_only {
+        if opt.dry_run || !apply {
+            println!(
+                "WhiteSur icon source: {} -> {}/.local/share/icons",
+                WHITESUR_ICON_REPO,
+                target.display()
+            );
+        }
+        if apply {
+            println!("Installing WhiteSur Big Sur icons from upstream source.");
+            install_whitesur_icons(&target)?;
+        }
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
     }

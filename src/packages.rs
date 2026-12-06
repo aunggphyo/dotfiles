@@ -27,6 +27,8 @@ pub const OFFICIAL: &[&str] = &[
     "ghostty",
     "zsh",
     "thunar",
+    "dolphin",
+    "yazi",
     "gvfs",
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
     "networkmanager",
@@ -41,6 +43,9 @@ pub const OFFICIAL: &[&str] = &[
     "pavucontrol",
     "playerctl",
     "brightnessctl",
+    "qalculate-gtk",
+    "nwg-displays",
+    "nwg-look",
     // Clipboard, screenshots, menus, watcher scripts
     "wl-clipboard",
     "cliphist",
