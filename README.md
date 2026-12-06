@@ -262,8 +262,8 @@ To return to the distribution binary, remove only
 
 Waybar's `custom/network_speed` runs `dotfiles-desktop --desktop network-speed`.
 It uses [Rattles](https://github.com/vyfor/rattles) animations: `diagswipe` for
-↓ download and `fillsweep` for ↑ upload, with fixed animation speeds and no numbers on the bar. Download/upload rates remain in the tooltip, sampled for
-the routed interface about once per second. Connected animations use their Rattles preset durations, independent of traffic.
+↓ download and `fillsweep` for ↑ upload, with independent traffic-based animation speeds and no numbers on the bar. Download/upload rates remain in the tooltip, sampled for
+the routed interface about once per second. Each connected animation ranges from 800 ms per frame at idle to 60 ms under heavy traffic (about 10 MiB/s), based on its own download or upload rate.
 The tooltip shows current traffic, not the connection's maximum bandwidth.
 
 Internet checks run independently every 10 seconds, using HTTPS 204 probes to

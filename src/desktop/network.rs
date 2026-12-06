@@ -79,6 +79,12 @@ fn rate(previous: u64, current: u64, seconds: f64) -> f64 {
     current.checked_sub(previous).unwrap_or_default() as f64 / seconds.max(0.001)
 }
 
+fn frame_duration(bytes_per_second: f64) -> Duration {
+    // Log scaling spans idle traffic through large transfers without abrupt steps.
+    let activity = (bytes_per_second.max(0.0) / 1024.0 + 1.0).log10() / 4.0;
+    Duration::from_millis((800.0 - 740.0 * activity.clamp(0.0, 1.0)) as u64)
+}
+
 fn speed(bytes: f64) -> String {
     if bytes >= 1_048_576.0 {
         format!("{:5.1} MiB/s", bytes / 1_048_576.0)
@@ -158,8 +164,8 @@ pub fn main() -> Result<()> {
             (
                 "connected",
                 "Internet available",
-                download_animation.interval(),
-                upload_animation.interval(),
+                frame_duration(download),
+                frame_duration(upload),
             )
         };
         let now = Instant::now();
@@ -201,6 +207,13 @@ pub fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn traffic_controls_animation_speed() {
+        assert_eq!(frame_duration(0.0).as_millis(), 800);
+        assert!(frame_duration(1024.0) > frame_duration(1_048_576.0));
+        assert_eq!(frame_duration(100_000_000.0).as_millis(), 60);
+    }
 
     #[test]
     fn handles_counter_reset_and_elapsed_time() {
