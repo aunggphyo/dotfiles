@@ -367,6 +367,39 @@ fn current_snapshot_deploys_to_temporary_home() {
 }
 
 #[test]
+fn normal_installer_includes_calendar() {
+    let temp = tempfile::tempdir().unwrap();
+    crate::dispatch(&[
+        "--install".into(),
+        "--config-only".into(),
+        "--apply".into(),
+        "--target-home".into(),
+        temp.path().to_str().unwrap().into(),
+    ])
+    .unwrap();
+    let popup = ".config/quickshell/waybar-calendar/shell.qml";
+    assert_eq!(
+        fs::read(temp.path().join(popup)).unwrap(),
+        fs::read(repo().join(popup)).unwrap()
+    );
+    assert!(temp.path().join(crate::desktop::INSTALL_PATH).is_file());
+    let modules: serde_json::Value =
+        read_json(&temp.path().join(".config/hypr/waybar/Modules")).unwrap();
+    assert_eq!(
+        modules["clock"]["on-click"],
+        "$HOME/.local/bin/dotfiles-desktop --calendar"
+    );
+    let css = fs::read_to_string(temp.path().join(".config/hypr/waybar/style.css")).unwrap();
+    assert!(css.contains("BEGIN waybar-calendar palette"));
+    let rules = fs::read_to_string(
+        temp.path()
+            .join(".config/hypr/UserConfigs/user_layer_rules.lua"),
+    )
+    .unwrap();
+    assert!(rules.contains("name = \"waybar-calendar\""));
+}
+
+#[test]
 fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path().join("home");

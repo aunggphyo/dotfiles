@@ -102,7 +102,10 @@ Hyprland package.
 ## Included
 
 The clock opens a compact horizontal calendar with date selection, month navigation,
-and outside-click dismissal. See [calendar setup and controls](CALENDAR.md) for
+and outside-click dismissal. The normal `cargo run -- --install` flow includes
+the calendar UI, Rust helper, clock binding, and styling when installing the full
+desktop or configuration. No separate calendar install is needed.
+See [calendar setup and controls](CALENDAR.md) for
 the targeted installer, dependencies, backups, and complete implementation files.
 
 - The active Lua configuration, keybindings, monitor settings and required helpers.

@@ -156,7 +156,7 @@ ShellRoot {
                     Layout.fillHeight: true
                     spacing: 12
                     Rectangle {
-                        Layout.preferredWidth: 127
+                        Layout.preferredWidth: 160
                         Layout.fillHeight: true
                         color: "#252934"
                         radius: 8

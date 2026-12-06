@@ -1,13 +1,18 @@
 # Waybar calendar
 
 A 460×280 logical-pixel, on-demand Quickshell popup. It uses the existing
-JetBrainsMono Nerd Font, a 30/70 horizontal split, a selected-date card, a fixed
+JetBrainsMono Nerd Font Mono, a 160px-wide selected-date card, a fixed
 Monday-first six-week grid, and the requested charcoal/blue palette. Selection
-has a filled blue circle; today has a blue outline when another date is selected.
+has a filled blue rounded square with a 4px radius; today has a blue outline when another date is selected.
 The footer shows the full selected date. There are no calendar events or external
 accounts, and no service runs while the popup is closed.
 
 ## Install on this desktop
+
+The calendar is included in `cargo run -- --install`. Choose the full desktop
+or configuration-only installation in the menu; both install the popup, Rust
+helper, clock binding, palette and layer rule. Full installation also installs
+the desktop dependencies. No separate calendar installation is required.
 
 Dependencies: Hyprland, Waybar, **Quickshell 0.3.2 or later**, GNU coreutils (`timeout`), and
 JetBrainsMono Nerd Font. Qt Quick, Qt Quick Controls and Qt Wayland come with the
@@ -26,7 +31,7 @@ package warned that it was built against Qt 6.12.0 while Qt 6.12.1 is installed.
 The preview worked, but rebuilding Quickshell through your AUR helper resolves
 that warning.
 
-From the repository root:
+To update only the calendar on an existing desktop, run from the repository root:
 
 ```sh
 cargo run --release -- --install-calendar
