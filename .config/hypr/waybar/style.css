@@ -240,3 +240,10 @@ tooltip {
 #custom-network_speed.checking {
     color: #e5c07b;
 }
+
+/* Keep the visualizer baseline aligned to the bottom of the bar. */
+#custom-cava_mviz {
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}

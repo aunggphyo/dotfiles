@@ -270,3 +270,10 @@ Internet checks run independently every 10 seconds, using HTTPS 204 probes to
 Google and, if needed, Cloudflare with a three-second timeout each. Failed probes
 show danger-red animations, even while Wi-Fi is associated. While a check is in
 progress, both animations turn amber and run at 60 ms per frame. A missing route also shows danger-red animations. Right-click opens network settings.
+
+### Audio visualizer
+
+The Waybar audio item shows eight thin Braille dot Cava spectrum bars at 30 FPS, without a spinner
+or playback icon. Playerctl supplies playback state and artist/title tooltips,
+preferring a playing player. Non-MPRIS audio still drives the visualizer. Each
+module owns and cleans up its Cava process and temporary config.

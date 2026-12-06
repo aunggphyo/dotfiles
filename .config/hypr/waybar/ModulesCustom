@@ -20,8 +20,10 @@
   "custom/cava_mviz": {
     "exec": "$HOME/.config/hypr/scripts/WaybarCava.sh",
     "format": "{}",
-    "return-type": "text",
-    "tooltip": false
+    "return-type": "json",
+    "restart-interval": 3,
+    "escape": true,
+    "tooltip": true
   },
   "custom/power": {
     "format": " \u23fb ",
