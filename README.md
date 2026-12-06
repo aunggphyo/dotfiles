@@ -118,29 +118,25 @@ Hyprland package.
 The snapshot excludes old backups, alternate theme/layout collections, the
 upstream installer binary, package caches, browsing data, SSH keys and developer
 tool credentials. The managed `.zshrc` is included; other shell startup files,
-history and `.zshrc.local` are excluded. Keep machine-specific developer tooling
-in `~/.zshrc.local`, which the managed `.zshrc` sources last.
+history and `.zshrc.local` are excluded. The managed `.zshrc` is based on the local
+shell configuration, with selected development-tool paths retained; it does
+not currently source `.zshrc.local`.
 
 Full installation installs Zsh and clones [Oh My Zsh](https://github.com/ohmyzsh/ohmyzsh)
 into `~/.oh-my-zsh`, reusing an existing installation without replacing custom
 plugins or themes. The installer copies `.config/zsh/.zshrc` from this repository
-to `~/.zshrc`. The managed `.zshrc` enables the Git plugin and `robbyrussell`
-theme, then sources the bundled `~/.config/zsh/setup.zsh` after local settings.
-The installer includes `zsh-autosuggestions`, `zsh-syntax-highlighting`, and
-[`pokemon-colorscripts-git`](https://gitlab.com/phoneybadger/pokemon-colorscripts).
-The setup script loads the plugins from their Arch package paths and displays a
-random Pokémon in interactive terminals. Set `DOTFILES_POKEMON=0` in
-`~/.zshrc.local` to disable the artwork. Missing optional shell components are
-skipped, so configuration-only installs still start successfully.
+to `~/.zshrc`. This configuration selects `agnosterzak`, enables the Git,
+Arch Linux, autosuggestions and syntax-highlighting plugins, and initializes
+Starship. It also configures Pokémon/Fastfetch output, lsd aliases, FZF bindings,
+history and local development tools.
+
 An existing `.zshrc` receives the normal configuration backup. `--update`
-captures `~/.zshrc` back into `.config/zsh/.zshrc`. Configuration-only installation deploys `.zshrc` without
-downloading Oh My Zsh; it uses a basic Zsh prompt until the framework is installed.
+captures `~/.zshrc` back into `.config/zsh/.zshrc`. Configuration-only installation
+deploys this file without installing its shell plugins, theme or CLI dependencies.
 Package-only installation installs Zsh without changing shell configuration.
 
 Run `zsh` to try the shell. To make it your login shell, run `chsh -s "$(command -v zsh)"`
 and log out and back in. The installer does not change your login shell.
-The selected Starship/Fastfetch configs are retained; optional Starship initialization
-can be added to `.zshrc.local` if Starship is installed.
 
 ### Development tools
 

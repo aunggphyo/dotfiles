@@ -1,21 +1,55 @@
-# Installed as ~/.zshrc; keep machine-specific settings in ~/.zshrc.local.
-export ZSH="$HOME/.oh-my-zsh"
-ZSH_THEME="robbyrussell"
-plugins=(git)
+# If you come from bash you might have to change your $PATH.
+# export PATH=$HOME/bin:/usr/local/bin:$PATH
 
-HISTFILE="$HOME/.zsh_history"
+export ZSH="$HOME/.oh-my-zsh"
+
+ZSH_THEME="agnosterzak"
+
+plugins=(
+    git
+    archlinux
+    zsh-autosuggestions
+    zsh-syntax-highlighting
+)
+
+source $ZSH/oh-my-zsh.sh
+
+# Check archlinux plugin commands here
+# https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/archlinux
+
+# Display Pokemon-colorscripts
+# Project page: https://gitlab.com/phoneybadger/pokemon-colorscripts#on-other-distros-and-macos
+#pokemon-colorscripts --no-title -s -r #without fastfetch
+pokemon-colorscripts --no-title -s -r | fastfetch -c $HOME/.config/fastfetch/config-pokemon.jsonc --logo-type file-raw --logo-height 10 --logo-width 5 --logo -
+
+# fastfetch. Will be disabled if above colorscript was chosen to install
+#fastfetch -c $HOME/.config/fastfetch/config-compact.jsonc
+
+# Set-up icons for files/directories in terminal using lsd
+alias ls='lsd'
+alias l='ls -l'
+alias la='ls -a'
+alias lla='ls -la'
+alias lt='ls --tree'
+
+# Set-up FZF key bindings (CTRL R for fuzzy history finder)
+source <(fzf --zsh)
+
+HISTFILE=~/.zsh_history
 HISTSIZE=10000
 SAVEHIST=10000
+setopt appendhistory
 
-if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
-    source "$ZSH/oh-my-zsh.sh"
-else
-    autoload -Uz compinit
-    compinit
-    PROMPT='%n@%m %~ %# '
-fi
+# bun completions
+[ -s "/home/aungphyo/.bun/_bun" ] && source "/home/aungphyo/.bun/_bun"
 
-[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+export PATH=$HOME/.local/bin:$PATH
 
-# Load highlighting after local widgets and bindings have been configured.
-[[ -r "$HOME/.config/zsh/setup.zsh" ]] && source "$HOME/.config/zsh/setup.zsh"
+eval "$(starship init zsh)"
+
+export NVM_DIR="$HOME/.config/nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
