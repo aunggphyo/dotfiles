@@ -1,9 +1,0 @@
-Generated using the built-in imagegen tool.
-
-Background prompt:
-Create a cinematic desktop wallpaper asset for a minimalist Hyprlock screen. Landscape 1920x1080, 16:9. Photorealistic dark monochromatic mountain landscape with snow-covered peaks across the lower half and edges, soft wisps of fog flowing between layered mountains. A large planetary eclipse centered behind the mountain range, its dark disc and restrained cool silver rim partially obscured by the peaks. Muted charcoal, midnight blue and cool silver palette, deeply dark atmospheric lighting. Elegant premium quiet composition, generous dark negative space in the center and upper center for white clock and login text to be overlaid by code. Mountains detailed but subdued. No text, no UI, no clock, no logos, no stars clutter, no neon, no artificial glow effects; only natural subdued eclipse rim illumination. This is only the background image, not a mockup.
-
-Avatar prompt:
-Generate a square 512x512 avatar image for a minimalist Linux lock screen. A centered anonymous dark human silhouette, head and shoulders seen from behind, against a softly textured cool silver full moon. Moon circle centered, silhouette black charcoal, surrounding background deep midnight charcoal. Photorealistic atmospheric editorial photography, monochromatic with extremely subtle midnight blue, understated and elegant, high contrast silhouette, no face detail, no text, no logos, no border, no UI. Keep subject and moon inside central circle for circular cropping.
-
-Generated source images are preserved at their returned dimensions; Hyprlock scales the background to the display and the avatar to 88px. The design preview is rendered at exactly 1920x1080 with vector UI, using 23:00 as an illustrative time. The actual clock is live.

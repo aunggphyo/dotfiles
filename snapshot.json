@@ -228,7 +228,7 @@
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "b2b040e1abfa5c141906b6c7ef84b38994ecfa810e97c90aef70dae1bc0c054b",
+      "sha256": "966cff45e36b1803da3170bdee481eec846a96e9610b656f108bca3a8c4420c4",
       "mode": 420
     },
     {
@@ -333,15 +333,15 @@
     },
     {
       "path": ".config/hypr/rofi/.current_wallpaper",
-      "link": "../../../assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png"
+      "link": "../../../assets/wallpapers/graphite-blue-alpine-lake.png"
     },
     {
       "path": ".config/hypr/rofi/.current_wallpaper_eDP-1",
-      "link": "../../../assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png"
+      "link": "../../../assets/wallpapers/graphite-blue-alpine-lake.png"
     },
     {
       "path": ".config/hypr/rofi/.current_wallpaper_focused",
-      "link": "../../../assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png"
+      "link": "../../../assets/wallpapers/graphite-blue-alpine-lake.png"
     },
     {
       "path": ".config/hypr/rofi/0-shared-fonts.rasi",
@@ -840,12 +840,12 @@
     },
     {
       "path": ".config/hypr/wallpaper_effects/.wallpaper_current",
-      "sha256": "989a8bc1cceac82123577c145a1bf460de30bbc70c0fe230f46e2e9e611268df",
+      "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
       "mode": 420
     },
     {
       "path": ".config/hypr/wallpaper_effects/.wallpaper_modified",
-      "sha256": "f482f883a48e7bfd2cfb3fd121fd3e52f71ebe7d23312a1f4a26624e8b5f2533",
+      "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
       "mode": 420
     },
     {
@@ -1419,23 +1419,18 @@
       "mode": 420
     },
     {
-      "path": "assets/hyprlock/moon-avatar.png",
-      "sha256": "d07fad5f1da93f75d1bb7db6c49e3917c07984d91e1893137a69731ebee4b23b",
-      "mode": 420
-    },
-    {
       "path": "assets/hyprlock/password-frame.png",
       "sha256": "a283447f70e8514a64a55b1e610ce608016f8d944b0d26454dda7a78508b44bc",
       "mode": 420
     },
     {
-      "path": "assets/hyprlock/password-frame.svg",
-      "sha256": "006ccee9aaee2d409a9d07c542ac8b30d68e7646482a39f75bc81f9fa871ffcb",
+      "path": "assets/hyprlock/power.svg",
+      "sha256": "56c88c93b5b4513251a402d63f5b465c16c71cea773c1b4a77e89c7ba1dc4615",
       "mode": 420
     },
     {
-      "path": "assets/hyprlock/power.svg",
-      "sha256": "56c88c93b5b4513251a402d63f5b465c16c71cea773c1b4a77e89c7ba1dc4615",
+      "path": "assets/hyprlock/profile-avatar.png",
+      "sha256": "a008b3ff4101c958f945cc843a935d4e34adaa58dfb8aa88ad6d1fcabe03b55b",
       "mode": 420
     },
     {
@@ -1451,6 +1446,11 @@
     {
       "path": "assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png",
       "sha256": "989a8bc1cceac82123577c145a1bf460de30bbc70c0fe230f46e2e9e611268df",
+      "mode": 420
+    },
+    {
+      "path": "assets/wallpapers/graphite-blue-alpine-lake.png",
+      "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
       "mode": 420
     }
   ]

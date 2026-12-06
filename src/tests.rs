@@ -334,8 +334,7 @@ fn current_snapshot_deploys_to_temporary_home() {
     snapshot::snapshot(&target, captured.path()).unwrap();
     for asset in [
         "eclipse-mountains.png",
-        "moon-avatar.png",
-        "password-frame.svg",
+        "profile-avatar.png",
         "password-frame.png",
         "power.svg",
         "restart.svg",
