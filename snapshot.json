@@ -385,7 +385,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-layout.rasi",
-      "sha256": "4aadc027b1c0da7bcfeb487faf46cce65bf61d58350d3782139b01ad50840327",
+      "sha256": "8edeca6afda3c0513ed5f69076c76810ca0b1dcb3f57c69cf0b19d5ba6c4eb96",
       "mode": 420
     },
     {
@@ -540,7 +540,7 @@
     },
     {
       "path": ".config/hypr/scripts/HyprLayoutModule.sh",
-      "sha256": "dd8f94b175f1f7eb8df90e6223d501144317bc2f510e8045b0a8ae324f4189a2",
+      "sha256": "940e34b87276ae8f06ff804f74389538f1e547bf33674d6f28ab22774fd82fae",
       "mode": 493
     },
     {
@@ -700,7 +700,7 @@
     },
     {
       "path": ".config/hypr/scripts/ScreenShot.sh",
-      "sha256": "3c8c8c27f07fb64fe3267fb72189fd653fa3946f8ddfdd51112aa16d79ae289d",
+      "sha256": "c5a4e5cdca1e50f4604b3315e073367a76c4293bd52b4ede8af0e69dcbfb2b73",
       "mode": 493
     },
     {

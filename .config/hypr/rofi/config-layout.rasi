@@ -1,63 +1,53 @@
-/* ---- 💫 https://github.com/LinuxBeginnings 💫 ---- */
-/* Layout Selector (compact) */
+/* Spotlight-style workspace layout picker. */
+@import "~/.config/hypr/rofi/config.rasi"
 
-@import "~/.config/hypr/rofi/menu.rasi"
-
-/* ---- Mainbox ---- */
-mainbox {
-  children: [ "message", "listview" ];
-  spacing: 10px;
-  padding: 12px;
-}
-
-/* ---- Window ---- */
 window {
-  width: 520px;
-  height: 320px;
+  width: 560px;
+  height: 0;
+  location: north;
+  anchor: north;
+  y-offset: 18%;
+  padding: 8px;
+  border-radius: 18px;
 }
-
-/* ---- Entry ---- */
+mainbox {
+  children: [ "inputbar", "listview", "footer" ];
+  spacing: 8px;
+}
+inputbar {
+  children: [ "textbox-search", "entry" ];
+  padding: 14px 16px;
+  spacing: 14px;
+  border: 0px 0px 1px;
+  border-color: #ffffff12;
+}
 entry {
-  enabled: false;
-}
-
-/* ---- Message ---- */
-message {
   enabled: true;
-  margin: 0px 6px 0px 6px;
-  padding: 10px;
-  border-radius: 10px;
-  background-color: inherit;
+  expand: true;
+  placeholder: "Search workspace layouts…";
+  font: "Noto Sans 16";
 }
-
-textbox {
-  text-color: inherit;
-  background-color: inherit;
-}
-
-/* ---- Listview ---- */
 listview {
   columns: 1;
   lines: 4;
-  fixed-height: true;
-  margin: 8px 10px;
-  padding: 6px;
+  fixed-height: false;
+  dynamic: true;
+  margin: 0px;
+  padding: 0px;
   scrollbar: false;
   spacing: 4px;
   cycle: true;
 }
-
 element {
-  padding: 6px;
-}
-
-/* ---- Elements ---- */
-element-icon {
-  size: 0%;
+  children: [ "element-text" ];
+  padding: 12px 16px;
+  border-radius: 10px;
 }
 element-text {
+  font: "JetBrainsMono Nerd Font 11";
   horizontal-align: 0.0;
   vertical-align: 0.5;
   margin: 0px;
   padding: 0px;
 }
+textbox-open { str: "Apply  ↵"; }
