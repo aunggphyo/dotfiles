@@ -376,6 +376,7 @@ pub struct Options {
     pub dry_run: bool,
     pub packages: bool,
     pub packages_only: bool,
+    pub config_only: bool,
     pub portable: bool,
     pub interactive: bool,
     pub help: bool,
@@ -398,6 +399,7 @@ pub fn parse(args: &[String]) -> Result<Options> {
                 opt.packages = true;
                 opt.packages_only = true;
             }
+            "--config-only" => opt.config_only = true,
             "--portable-monitor" => opt.portable = true,
             "--interactive" => opt.interactive = true,
             "--help" | "-h" => opt.help = true,
@@ -418,7 +420,10 @@ pub fn parse(args: &[String]) -> Result<Options> {
     if !["yay", "paru"].contains(&opt.helper.as_str()) {
         return fail("Choose yay or paru.");
     }
-    if opt.interactive && (opt.apply || opt.dry_run || opt.packages || opt.packages_only) {
+    if opt.config_only && opt.packages {
+        return fail("--config-only cannot be combined with package installation flags");
+    }
+    if opt.interactive && (opt.apply || opt.dry_run || opt.packages || opt.config_only) {
         return fail("--interactive cannot be combined with action flags");
     }
     Ok(opt)
@@ -434,7 +439,7 @@ pub fn ask(prompt: &str) -> Result<String> {
 }
 pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String>) -> Result<bool> {
     println!(
-        "\nPersonal Arch / Hyprland installer\n  1. Preview required packages and configuration (default)\n  2. Install the full desktop (packages, icons and configuration)\n  3. Install required packages only\n  q. Quit"
+        "\nPersonal Arch / Hyprland installer\n  1. Preview required packages and configuration (default)\n  2. Install the full desktop (packages, icons and configuration)\n  3. Install required packages only\n  4. Install configuration only\n  q. Quit"
     );
     let choice = ask("Choose [1]: ")?.to_lowercase();
     let choice = if choice.is_empty() {
@@ -445,11 +450,12 @@ pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String
     if choice == "q" {
         return Ok(false);
     }
-    if !["1", "2", "3"].contains(&choice) {
-        return fail("Choose 1, 2, 3 or q.");
+    if !["1", "2", "3", "4"].contains(&choice) {
+        return fail("Choose 1, 2, 3, 4 or q.");
     }
     opt.packages = ["1", "2", "3"].contains(&choice);
     opt.packages_only = choice == "3";
+    opt.config_only = choice == "4";
     opt.apply = choice != "1";
     if !opt.packages_only {
         opt.portable = ask("Use automatic monitor settings for another machine? [y/N]: ")?
@@ -468,10 +474,13 @@ pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String
         }
     }
     if opt.apply {
-        println!(
-            "Target home: {}\nExisting files will be backed up. Package installation affects this system.",
-            opt.target.display()
-        );
+        println!("Target home: {}", opt.target.display());
+        if !opt.packages_only {
+            println!("Existing configuration files will be backed up.");
+        }
+        if opt.packages {
+            println!("Package installation affects this system.");
+        }
         if !ask("Proceed? [y/N]: ")?.eq_ignore_ascii_case("y") {
             return Ok(false);
         }
@@ -482,7 +491,7 @@ pub fn main(args: &[String]) -> Result<()> {
     let mut opt = parse(args)?;
     if opt.help {
         println!(
-            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--packages | --packages-only] [--aur-helper yay|paru]\n                             [--target-home PATH] [--portable-monitor]\nDefault: preview; --apply installs required packages, icons and configuration. Missing Yay is installed automatically."
+            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--config-only | --packages | --packages-only]\n                             [--aur-helper yay|paru] [--target-home PATH] [--portable-monitor]\nDefault: preview; --apply installs required packages, icons and configuration. Use --config-only to install just the configuration and desktop helper."
         );
         return Ok(());
     }
@@ -508,21 +517,21 @@ pub fn main(args: &[String]) -> Result<()> {
     if !opt.packages_only {
         preflight(&repo, &target)?;
     }
-    if opt.packages || opt.packages_only || apply || opt.dry_run {
+    if !opt.config_only && (opt.packages || apply || opt.dry_run) {
         if apply && target != home()?.canonicalize()? {
             return fail("Package installation cannot target a different home.");
         }
         packages(apply, &opt.helper, &home()?, &mut RealSystem)?;
     }
     if !opt.packages_only {
-        if opt.dry_run || !apply {
+        if !opt.config_only && !apply {
             println!(
                 "WhiteSur icon source: {} -> {}/.local/share/icons",
                 WHITESUR_ICON_REPO,
                 target.display()
             );
         }
-        if apply {
+        if !opt.config_only && apply {
             println!("Installing WhiteSur Big Sur icons from upstream source.");
             install_whitesur_icons(&target)?;
         }

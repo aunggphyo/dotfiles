@@ -116,13 +116,18 @@ fn menu_defaults_to_preview_and_can_cancel() {
     assert!(interactive(&mut opt, |_| Ok(String::new())).unwrap());
     assert!(!opt.apply);
     assert!(opt.packages);
-    let mut responses = ["2", "y", "n"].into_iter();
+    let mut responses = ["2", "y", "", "n"].into_iter();
     assert!(!interactive(&mut opt, |_| Ok(responses.next().unwrap().into())).unwrap());
+    let mut responses = ["4", "", "y"].into_iter();
+    assert!(interactive(&mut opt, |_| Ok(responses.next().unwrap().into())).unwrap());
+    assert!(opt.config_only && opt.apply);
+    assert!(!opt.packages);
 }
 #[test]
 fn invalid_options_fail() {
     assert!(parse(&["--target-home".into()]).is_err());
     assert!(parse(&["--interactive".into(), "--apply".into()]).is_err());
+    assert!(parse(&["--config-only".into(), "--packages-only".into()]).is_err());
     let options = parse(&["--apply".into(), "--dry-run".into()]).unwrap();
     assert!(options.dry_run);
 }

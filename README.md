@@ -7,10 +7,10 @@ their original attribution. This repository does not run the upstream installer.
 
 ## Install
 
-Run `cargo run -- --install` in a terminal for a menu: preview, full desktop install
-(packages, icons and configuration), or packages only. You can also explicitly use
-`cargo run -- --install --interactive`. The menu asks about monitor portability and your
-AUR helper, then confirms before applying. Noninteractive runs without
+Run `cargo run -- --install` in a terminal for the installer menu. It offers a
+preview, full desktop install, package installation, and configuration-only
+installation. You can also explicitly use `cargo run -- --install --interactive`.
+The menu confirms before applying. Noninteractive runs without
 install options remain preview-only. The flags below work without the menu.
 
 Cargo requires the `--` separator before application arguments: use
@@ -20,6 +20,7 @@ Cargo requires the `--` separator before application arguments: use
 | --- | --- |
 | `cargo run -- --install` | Open the installer menu in a terminal |
 | `cargo run -- --install --apply` | Install required packages, icons and configuration |
+| `cargo run -- --install --config-only --apply` | Install configuration and the desktop helper |
 | `cargo run -- --install --packages-only --apply` | Install required packages only |
 | `cargo run -- --update` | Back up active desktop configuration into this repo |
 | `cargo run -- --seal` | Refresh integrity records after editing snapshot files |
@@ -66,10 +67,10 @@ Use `--aur-helper paru` to use an already installed Paru instead.
 Pacman, makepkg, and the AUR helper retain their normal prompts. Official packages
 are installed with a full system upgrade (`pacman -Syu --needed`).
 
-If packages are already installed:
+If packages and icons are already installed:
 
 ```sh
-cargo run -- --install --apply
+cargo run -- --install --config-only --apply
 ```
 
 For another monitor/machine, use `--portable-monitor` to install a preferred-mode,
