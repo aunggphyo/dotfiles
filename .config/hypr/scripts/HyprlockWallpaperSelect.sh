@@ -64,10 +64,6 @@ if ! command -v jq >/dev/null 2>&1; then
   notify_err "jq not found"
   exit 1
 fi
-if ! command -v bc >/dev/null 2>&1; then
-  notify_err "bc not found"
-  exit 1
-fi
 read_wallpaper_from_query() {
   local monitor="$1"
   [ -n "$monitor" ] || return 1
@@ -155,12 +151,6 @@ fi
 per_monitor_rofi_link="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/.current_wallpaper_${focused_monitor}"
 per_monitor_wallpaper_current="$lock_cache_dir/.wallpaper_current_${focused_monitor}"
 
-scale_factor=$(hyprctl monitors -j | jq -r --arg mon "$focused_monitor" '.[] | select(.name == $mon) | .scale')
-monitor_height=$(hyprctl monitors -j | jq -r --arg mon "$focused_monitor" '.[] | select(.name == $mon) | .height')
-icon_size=$(echo "scale=1; ($monitor_height * 3) / ($scale_factor * 150)" | bc)
-adjusted_icon_size=$(echo "$icon_size" | awk '{if ($1 < 15) $1 = 20; if ($1 > 25) $1 = 25; print $1}')
-rofi_override="element-icon{size:${adjusted_icon_size}%;}"
-
 mapfile -d '' PICS < <(find -L "${wallDIR}" -type f \( \
   -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.gif" -o \
   -iname "*.bmp" -o -iname "*.tiff" -o -iname "*.webp" -o \
@@ -209,7 +199,7 @@ if [ -n "$current_monitor_path" ]; then
   current_monitor_name="Current monitor: $(basename "$current_monitor_path")"
 fi
 
-rofi_command="rofi -i -show -dmenu -config $rofi_theme -theme-str $rofi_override"
+rofi_command=(rofi -i -dmenu -config "$rofi_theme")
 
 menu() {
   IFS=$'\n' sorted_options=($(sort <<<"${PICS[*]}"))
@@ -315,7 +305,7 @@ set_hyprlock_wallpaper() {
 
 main() {
   "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
-  choice=$(menu | $rofi_command)
+  choice=$(menu | "${rofi_command[@]}")
   choice=$(echo "$choice" | xargs)
 
   if [[ -z "$choice" ]]; then

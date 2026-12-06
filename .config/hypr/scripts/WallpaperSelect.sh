@@ -8,7 +8,6 @@
 # This script for selecting wallpapers (SUPER W)
 
 # WALLPAPERS PATH
-terminal=kitty
 PICTURES_DIR="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"
 wallDIR="$PICTURES_DIR/wallpapers"
 SCRIPTSDIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts"
@@ -20,7 +19,6 @@ wallpaper_base="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/wallpaper_effects/.wallpa
 
 # Directory for swaync
 iDIR="${XDG_CONFIG_HOME:-$HOME/.config}/swaync/images"
-iDIRi="${XDG_CONFIG_HOME:-$HOME/.config}/swaync/icons"
 
 # swww/awww transition config
 FPS=60
@@ -33,12 +31,6 @@ else
   SWWW_PARAMS=()
 fi
 
-
-# Check if package bc exists
-if ! command -v bc &>/dev/null; then
-  notify-send -i "$iDIR/error.png" "bc missing" "Install package bc first"
-  exit 1
-fi
 
 # Variables
 rofi_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config-wallpaper.rasi"
@@ -54,14 +46,6 @@ if [[ -z "$focused_monitor" ]]; then
   exit 1
 fi
 
-# Monitor details
-scale_factor=$(hyprctl monitors -j | jq -r --arg mon "$focused_monitor" '.[] | select(.name == $mon) | .scale')
-monitor_height=$(hyprctl monitors -j | jq -r --arg mon "$focused_monitor" '.[] | select(.name == $mon) | .height')
-
-icon_size=$(echo "scale=1; ($monitor_height * 3) / ($scale_factor * 150)" | bc)
-adjusted_icon_size=$(echo "$icon_size" | awk '{if ($1 < 15) $1 = 20; if ($1 > 25) $1 = 25; print $1}')
-rofi_override="element-icon{size:${adjusted_icon_size}%;}"
-
 # Kill existing wallpaper daemons for video on the focused monitor only
 kill_wallpaper_for_video() {
   pkill -f "mpvpaper.*$focused_monitor" 2>/dev/null
@@ -72,14 +56,20 @@ kill_wallpaper_for_image() {
   pkill -f "mpvpaper.*$focused_monitor" 2>/dev/null
 }
 
-# Retrieve wallpapers (both images & videos)
-mapfile -d '' PICS < <(find -L "${wallDIR}" -type f \( \
+is_video() {
+  [[ "${1,,}" =~ \.(mp4|mkv|mov|webm)$ ]]
+}
+
+# Keep row order deterministic and preserve paths containing whitespace.
+mapfile -d '' -t PICS < <(find -L "$wallDIR" -type f \( \
   -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.gif" -o \
   -iname "*.bmp" -o -iname "*.tiff" -o -iname "*.webp" -o \
-  -iname "*.mp4" -o -iname "*.mkv" -o -iname "*.mov" -o -iname "*.webm" \) -print0)
+  -iname "*.mp4" -o -iname "*.mkv" -o -iname "*.mov" -o -iname "*.webm" \) -print0 | sort -z)
 
-RANDOM_PIC="${PICS[$((RANDOM % ${#PICS[@]}))]}"
-RANDOM_PIC_NAME="$(basename "$RANDOM_PIC")"
+if (( ${#PICS[@]} == 0 )); then
+  notify-send "Wallpaper picker" "No wallpapers found in $wallDIR"
+  exit 0
+fi
 
 read_wallpaper_from_query() {
   local monitor="$1"
@@ -107,7 +97,24 @@ read_wallpaper_from_query() {
   '
 }
 
-CURRENT_MON_PIC_PATH="$(read_wallpaper_from_query "$focused_monitor" 2>/dev/null || true)"
+read_video_wallpaper() {
+  local pid path
+  local -a args
+  while read -r pid; do
+    mapfile -d '' -t args 2>/dev/null < "/proc/$pid/cmdline" || continue
+    [[ "${args[1]:-}" == "$focused_monitor" ]] || continue
+    path="${args[-1]}"
+    if [[ -f "$path" ]] && is_video "$path"; then
+      printf '%s\n' "$path"
+      return
+    fi
+  done < <(pgrep -u "$UID" -x mpvpaper)
+}
+
+CURRENT_MON_PIC_PATH="$(read_video_wallpaper)"
+if [[ -z "$CURRENT_MON_PIC_PATH" ]]; then
+  CURRENT_MON_PIC_PATH="$(read_wallpaper_from_query "$focused_monitor" 2>/dev/null || true)"
+fi
 if [[ -z "$CURRENT_MON_PIC_PATH" || ! -f "$CURRENT_MON_PIC_PATH" ]]; then
   if [[ -L "$per_monitor_wallpaper_link" ]]; then
     CURRENT_MON_PIC_PATH="$(readlink -f "$per_monitor_wallpaper_link" 2>/dev/null || true)"
@@ -125,43 +132,34 @@ if [[ -z "$CURRENT_MON_PIC_PATH" || ! -f "$CURRENT_MON_PIC_PATH" ]]; then
     CURRENT_MON_PIC_PATH=""
   fi
 fi
-CURRENT_MON_PIC_NAME=""
-if [[ -n "$CURRENT_MON_PIC_PATH" ]]; then
-  CURRENT_MON_PIC_NAME=$(basename "$CURRENT_MON_PIC_PATH")
-fi
-
-# Rofi command
-rofi_command="rofi -i -show -dmenu -config $rofi_theme -theme-str $rofi_override"
-
-# Sorting Wallpapers
-menu() {
-  IFS=$'\n' sorted_options=($(sort <<<"${PICS[*]}"))
-
-  printf "%s\x00icon\x1f%s\n" "Random: $RANDOM_PIC_NAME" "$RANDOM_PIC"
-  if [[ -n "$CURRENT_MON_PIC_PATH" && -f "$CURRENT_MON_PIC_PATH" ]]; then
-    printf "%s\x00icon\x1f%s\n" "Current: $CURRENT_MON_PIC_NAME" "$CURRENT_MON_PIC_PATH"
-  fi
-
-  for pic_path in "${sorted_options[@]}"; do
-    pic_name=$(basename "$pic_path")
-    if [[ "$pic_name" =~ \.gif$ ]]; then
-      cache_gif_image="$HOME/.cache/gif_preview/${pic_name}.png"
-      if [[ ! -f "$cache_gif_image" ]]; then
-        mkdir -p "$HOME/.cache/gif_preview"
-        magick "${pic_path}[0]" -resize 1920x1080 "$cache_gif_image"
+wallpaper_icon() {
+  local path="$1"
+  local key icon
+  if [[ "${path,,}" == *.gif ]] || is_video "$path"; then
+    key=$(printf '%s' "$path" | sha256sum)
+    icon="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-picker/${key%% *}.png"
+    if [[ ! -s "$icon" || "$path" -nt "$icon" ]]; then
+      mkdir -p -- "${icon%/*}"
+      if is_video "$path"; then
+        ffmpeg -nostdin -v error -y -i "$path" -vf scale=160:100:force_original_aspect_ratio=decrease \
+          -frames:v 1 "$icon" >/dev/null 2>&1 || icon=video-x-generic
+      else
+        magick "${path}[0]" -resize 160x100 "$icon" >/dev/null 2>&1 || icon=image-x-generic
       fi
-      printf "%s\x00icon\x1f%s\n" "$pic_name" "$cache_gif_image"
-    elif [[ "$pic_name" =~ \.(mp4|mkv|mov|webm|MP4|MKV|MOV|WEBM)$ ]]; then
-      cache_preview_image="$HOME/.cache/video_preview/${pic_name}.png"
-      if [[ ! -f "$cache_preview_image" ]]; then
-        mkdir -p "$HOME/.cache/video_preview"
-        ffmpeg -v error -y -i "$pic_path" -ss 00:00:01.000 -vframes 1 "$cache_preview_image"
-      fi
-      printf "%s\x00icon\x1f%s\n" "$pic_name" "$cache_preview_image"
-    else
-      printf "%s\x00icon\x1f%s\n" "$pic_name" "$pic_path"
     fi
-  done
+  else
+    icon="$path"
+  fi
+  if [[ "$icon" == *[$'\n\r\x1f']* ]]; then
+    icon=image-x-generic
+  fi
+  printf '%s' "$icon"
+}
+
+wallpaper_row() {
+  local label="$1" icon="$2"
+  label="${label//[$'\n\r\x1f']/ }"
+  printf '%s\0icon\x1f%s\n' "$label" "$icon"
 }
 
 # Apply Image Wallpaper
@@ -180,8 +178,7 @@ apply_image_wallpaper() {
   "$WWW_CMD" img -o "$focused_monitor" --resize "$resize_mode" "$image_path" "${SWWW_PARAMS[@]}" || {
     sleep 0.2
     "$WWW_CMD" img -o "$focused_monitor" --resize "$resize_mode" "$image_path" "${SWWW_PARAMS[@]}"
-  }
-  "$WWW_CMD" img -o "$focused_monitor" --resize "$resize_mode" "$image_path" "${SWWW_PARAMS[@]}"
+  } || return 1
 
   # Persist per-monitor wallpaper selection
   mkdir -p "$(dirname "$per_monitor_wallpaper_current")" "$(dirname "$per_monitor_wallpaper_link")"
@@ -216,46 +213,40 @@ apply_video_wallpaper() {
   mpvpaper "$focused_monitor" -o "load-scripts=no no-audio --loop" "$video_path" &
 }
 
-# Main function
 main() {
-  "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
-  choice=$(menu | $rofi_command)
-  choice=$(echo "$choice" | xargs)
-  RANDOM_PIC_NAME=$(echo "$RANDOM_PIC_NAME" | xargs)
-  raw_choice="$choice"
-  choice="${choice#Random: }"
-  choice="${choice#Current: }"
-
-  if [[ -z "$choice" ]]; then
-    echo "No choice selected. Exiting."
-    exit 0
+  local choice path selected_file
+  local -a rows=() rofi_args=(-i -dmenu -no-custom -format i -config "$rofi_theme")
+  local random_pic="${PICS[RANDOM % ${#PICS[@]}]}"
+  if [[ -n "$CURRENT_MON_PIC_PATH" ]]; then
+    rows+=("$CURRENT_MON_PIC_PATH")
+    rofi_args+=(-a 0 -selected-row 0)
   fi
-
-  # Resolve selection directly when using Random/Current entries
-  if [[ "$raw_choice" == Random:\ * ]]; then
-    selected_file="$RANDOM_PIC"
-  elif [[ "$raw_choice" == Current:\ * && -n "$CURRENT_MON_PIC_PATH" && -f "$CURRENT_MON_PIC_PATH" ]]; then
-    selected_file="$CURRENT_MON_PIC_PATH"
-  elif [[ -f "$choice" ]]; then
-    selected_file="$choice"
-  else
-    # Handle random selection by name when needed
-    if [[ "$choice" == "$RANDOM_PIC_NAME" ]]; then
-      choice=$(basename "$RANDOM_PIC")
+  rows+=("$random_pic")
+  for path in "${PICS[@]}"; do
+    if [[ -n "$CURRENT_MON_PIC_PATH" && "$path" -ef "$CURRENT_MON_PIC_PATH" ]]; then
+      continue
     fi
-    choice_basename=$(basename "$choice" | sed 's/\(.*\)\.[^.]*$/\1/')
+    rows+=("$path")
+  done
 
-    # Search for the selected file in the wallpapers directory, including subdirectories
-    selected_file=$(find "$wallDIR" -iname "$choice_basename.*" -print -quit)
-  fi
+  "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
+  choice=$(
+    {
+      local first=1
+      if [[ -n "$CURRENT_MON_PIC_PATH" ]]; then
+        wallpaper_row "${CURRENT_MON_PIC_PATH##*/}" "$(wallpaper_icon "$CURRENT_MON_PIC_PATH")"
+        first=2
+      fi
+      wallpaper_row "Random wallpaper" 'media-playlist-shuffle'
+      for path in "${rows[@]:first}"; do
+        wallpaper_row "${path#"$wallDIR/"}" "$(wallpaper_icon "$path")"
+      done
+    } | rofi "${rofi_args[@]}"
+  ) || return 0
 
-  if [[ -z "$selected_file" ]]; then
-    echo "File not found. Selected choice: $choice"
-    exit 1
-  fi
-
-  # **CHECK FIRST** if it's a video or an image **before calling any function**
-  if [[ "$selected_file" =~ \.(mp4|mkv|mov|webm|MP4|MKV|MOV|WEBM)$ ]]; then
+  [[ "$choice" =~ ^(0|[1-9][0-9]*)$ ]] && ((choice < ${#rows[@]})) || return 1
+  selected_file="${rows[choice]}"
+  if is_video "$selected_file"; then
     apply_video_wallpaper "$selected_file"
   else
     apply_image_wallpaper "$selected_file"

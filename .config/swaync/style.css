@@ -13,29 +13,28 @@
     font-size: 1rem;
 }
 
-.control-center .notification-row:focus,
-.control-center .notification-row:hover {
-    opacity: 1;
-    background: @noti-bg;
-    border-radius: 6px;
-}
-
-.notification-row {
+.notification-row,
+.notification-row:focus,
+.notification-row:hover {
+    background: transparent;
     outline: none;
 }
 
 .notification {
-	/*color: @text-color;*/
     background: @noti-bg;
-    padding: 3px 10px 3px 6px;
+    padding: 4px 7px 5px;
+    border: 1px solid @noti-border-color;
     border-radius: 6px;
-    border: 2px solid @noti-border-color;
 }
 
-.notification-default-action {
+.notification .notification-default-action,
+.notification .notification-default-action:hover {
     margin: 0;
-    padding: 0;
+    padding: 3px 4px;
+    border: none;
     border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
 }
 
 .close-button {
@@ -56,38 +55,43 @@
 }
 
 
-.notification-action {
-    border: 1px solid @noti-border-color;
-    border-top: none;
-    border-radius: 6px;
+.notification .notification-alt-actions {
+    padding: 2px 4px 1px 72px;
 }
 
+.control-center .notification .notification-alt-actions {
+    padding-left: 168px;
+}
 
-.notification-default-action:hover,
-.notification-action:hover {
+.notification .notification-action,
+.notification .notification-action:hover {
+    margin: 0 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
+.notification .notification-action > button,
+.notification .notification-action > button:hover {
+    min-height: 18px;
+    min-width: 0;
+    padding: 1px 8px;
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 12px;
     color: @text-color;
-    background: @noti-bg;
-}
-
-
-.notification-default-action {
-    border-radius: 6px;
-    margin: 5px;
-}
-
-.notification-default-action:not(:only-child) {
-    border-bottom-left-radius: 7px;
-    border-bottom-right-radius: 7px;
-}
-
-.notification-action:first-child {
-    border-bottom-left-radius: 10px;
-    background: @noti-bg;
-}
-
-.notification-action:last-child {
-    border-bottom-right-radius: 10px;
     background: @noti-bg-alt;
+    border: 1px solid @noti-border-color;
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+.notification .notification-action > button:focus-visible {
+    border-color: @accent-color;
+}
+
+.notification-action:only-child > button {
+    margin-left: 104px;
 }
 
 .inline-reply {
@@ -169,6 +173,25 @@
 
 .floating-notifications {
     background: transparent;
+}
+
+.floating-notifications .notification-background {
+    /* 348px window width minus SwayNC's two 12px outer gutters. */
+    min-width: 324px;
+}
+
+.floating-notifications .summary,
+.floating-notifications .body {
+    font-family: "JetBrainsMono Nerd Font";
+}
+
+.floating-notifications .summary {
+    font-size: 14px;
+}
+
+.floating-notifications .body {
+    font-size: 13px;
+    font-weight: normal;
 }
 
 .blank-window {

@@ -119,38 +119,6 @@ read_wallpaper_from_cache() {
     printf '%s\n' "$path"
 }
 
-calculate_rofi_icon_size() {
-    local monitor="$1"
-    local scale_factor=""
-    local monitor_height=""
-    local icon_size=""
-    local adjusted_icon_size=""
-
-    if [[ -z "$monitor" ]]; then
-        monitor="$(get_focused_monitor 2>/dev/null || true)"
-    fi
-
-    if [[ -z "$monitor" ]]; then
-        printf '22\n'
-        return 0
-    fi
-
-    if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v bc >/dev/null 2>&1; then
-        scale_factor="$(hyprctl monitors -j 2>/dev/null | jq -r --arg mon "$monitor" '.[] | select(.name == $mon) | .scale' | head -n1)"
-        monitor_height="$(hyprctl monitors -j 2>/dev/null | jq -r --arg mon "$monitor" '.[] | select(.name == $mon) | .height' | head -n1)"
-        if [[ -n "$scale_factor" && -n "$monitor_height" && "$scale_factor" != "null" && "$monitor_height" =~ ^[0-9]+$ ]]; then
-            icon_size="$(echo "scale=1; ($monitor_height * 3) / ($scale_factor * 150)" | bc 2>/dev/null || true)"
-            adjusted_icon_size="$(echo "$icon_size" | awk '{if ($1 < 15) $1 = 20; if ($1 > 25) $1 = 25; print int($1)}')"
-            if [[ "$adjusted_icon_size" =~ ^[0-9]+$ ]]; then
-                printf '%s\n' "$adjusted_icon_size"
-                return 0
-            fi
-        fi
-    fi
-
-    printf '22\n'
-}
-
 resolve_link_or_file() {
     local path="$1"
     local resolved=""
@@ -469,9 +437,6 @@ menu_message="Select SDDM wallpaper"
 if [[ -n "$target_monitor" ]]; then
     menu_message="Select SDDM wallpaper for $target_monitor"
 fi
-rofi_icon_size="$(calculate_rofi_icon_size "$target_monitor")"
-rofi_override="element-icon{size:${rofi_icon_size}%;}"
-
 menu() {
     local -a sorted_options=()
     local pic_path pic_name cache_preview_image
@@ -505,7 +470,7 @@ menu() {
     done
 }
 
-rofi_cmd=(rofi -i -show -dmenu -mesg "$menu_message" -theme-str "$rofi_override")
+rofi_cmd=(rofi -i -dmenu -mesg "$menu_message")
 if [[ -f "$rofi_theme" ]]; then
     rofi_cmd+=(-config "$rofi_theme")
 fi

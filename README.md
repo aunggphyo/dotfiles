@@ -5,6 +5,27 @@ installer inspired by `Arch-Hyprland`. The installer is new;
 the retained desktop scripts come from KoolDots / LinuxBeginnings and preserve
 their original attribution. This repository does not run the upstream installer.
 
+## Prerequisites
+
+- An installed Arch Linux system with graphics drivers that work with Hyprland.
+  Run the installer from your normal user account. Full desktop installation
+  requires `sudo` access for Pacman.
+- Git, the Arch Rust package (which provides Cargo), `base-devel` for the linker
+  and build tools, and `glib2` for the Rust helper's GIO, GLib, and GObject libraries.
+- Internet access for the initial clone and Cargo dependency download. Full
+  installation also downloads packages from the Arch repositories and AUR, and
+  fetches the WhiteSur icons. The installer can bootstrap Yay. Install Paru
+  beforehand if you choose `--aur-helper paru`.
+- For `--config-only`, have the desktop packages and WhiteSur icons installed
+  already. The package lists are in [`src/packages.rs`](src/packages.rs). This
+  snapshot was tested with **Hyprland 0.57.2 using the Lua configuration API**.
+
+Install the build prerequisites before running Cargo:
+
+```sh
+sudo pacman -Syu --needed git rust base-devel glib2
+```
+
 ## Install
 
 Run `cargo run -- --install` in a terminal for the installer menu. It offers a
@@ -26,24 +47,10 @@ Cargo requires the `--` separator before application arguments: use
 | `cargo run -- --seal` | Refresh integrity records after editing snapshot files |
 | `cargo run -- --help` | Show available commands |
 
-Start with an installed Arch Linux system, a normal user with sudo access, Git,
-Rust/Cargo, base-devel, and working graphics drivers. This installs a desktop configuration, not
-Arch itself, a bootloader, GPU drivers, or a display manager.
-
-The installer, including package setup and fetching/building the WhiteSur icon resource, backup selector, and integrity checks are orchestrated in Rust. Cargo
-builds and runs the installer directly. Applying the configuration also installs
-`~/.local/bin/dotfiles-desktop` for the shell entry points that use the Rust
-desktop helpers. The first
-run downloads dependencies and compiles the code, and later runs reuse the build.
-`Cargo.lock` records dependency versions. Add
-`--locked` before the separator to require those exact versions.
-The bundled helpers use GIO for desktop entries, curl for weather, and ImageMagick
-for wallpaper rendering. They run without a Python interpreter. If needed, install
-the build prerequisites first:
-
-```sh
-sudo pacman -Syu --needed rust base-devel git glib2
-```
+Cargo builds and runs the Rust installer. Applying the configuration also
+installs `~/.local/bin/dotfiles-desktop`. The bundled helpers use GIO for desktop
+entries, curl for weather, and ImageMagick for wallpaper rendering. Add
+`--locked` before the Cargo separator to use the versions in `Cargo.lock`.
 
 ```sh
 git clone https://github.com/aunggphyo/dotfiles.git
@@ -78,11 +85,6 @@ scale-1 fallback instead of this laptop's saved `eDP-1`, scale-1.2 configuration
 Review `.config/hypr/UserConfigs/monitors.lua`, `user_laptops.lua` and
 `.config/hypr/lua/env.lua` before first login: the saved environment includes
 NVIDIA variables from the original setup. Select drivers appropriate to your GPU.
-
-This snapshot was captured with **Hyprland 0.57.2 using the Lua configuration
-API**. Older Hyprland builds using only `hyprland.conf` cannot load it. The
-installed package versions are recorded as comments in `src/packages.rs` for
-reference, not pinned for future upgrades.
 
 Enable the system services you use, then log out and select Hyprland:
 
@@ -124,8 +126,8 @@ upstream scripts do not cause every possible application to be installed.
 
 ## WhiteSur Big Sur icons
 
-The GTK and Dolphin settings select `WhiteSur-dark`. Applying the dotfiles
-configuration fetches the upstream [WhiteSur icon
+The GTK and Dolphin settings select `WhiteSur-dark`. Full installation fetches the
+upstream [WhiteSur icon
 theme](https://github.com/vinceliuice/WhiteSur-icon-theme) and installs it into
 the target user's icon directory. No separate theme command is needed. Restart
 file manager and GTK apps after installation.
@@ -182,7 +184,7 @@ Test configuration deployment without touching your live desktop:
 ```sh
 cargo test --locked
 cargo run -- --install --dry-run
-cargo run -- --install --apply --target-home /tmp/dotfiles-preview --portable-monitor
+cargo run -- --install --config-only --apply --target-home /tmp/dotfiles-preview --portable-monitor
 ```
 
 Desktop appearance and input-method behavior still require a real Hyprland

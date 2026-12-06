@@ -420,7 +420,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "45df011e6b134204bafcedcd3e4f682927c7e9f1b9e59782911f6821c445e79e",
+      "sha256": "abb98de5103889b6d891f8dcfcd20d7b42bc7656b0dab5dbecb7224d02a36a94",
       "mode": 420
     },
     {
@@ -550,7 +550,7 @@
     },
     {
       "path": ".config/hypr/scripts/HyprlockWallpaperSelect.sh",
-      "sha256": "a1922cec44f276a854d6a885ac551931d880c83b10a4adf124ca5f700a54b28e",
+      "sha256": "776035995318b2fc4db74140f222c7ea905dd91ce8bdfae5050b5b92dca5086f",
       "mode": 493
     },
     {
@@ -765,7 +765,7 @@
     },
     {
       "path": ".config/hypr/scripts/WallpaperSelect.sh",
-      "sha256": "4863a8b67ee763957b36d4db9aec0d34efb14420a259a1612bac6ec73fc647e9",
+      "sha256": "5e4d4bf975fcaa0e5de6e256e94c9bbe87a8faa114c7797aa64ec96c4cdf77aa",
       "mode": 493
     },
     {
@@ -820,7 +820,7 @@
     },
     {
       "path": ".config/hypr/scripts/sddm_wallpaper.sh",
-      "sha256": "4366a30ce8485ce95bca59caacf7a7b4be6f6b2094d6ac1dd7dc857beda33a8b",
+      "sha256": "e675c0c696c1478e14ae736b006b0654bb1dfe36366b3915f2f705ffd0c01703",
       "mode": 493
     },
     {
@@ -1260,7 +1260,7 @@
     },
     {
       "path": ".config/swaync/config.json",
-      "sha256": "370004b9765d5c22d3b4ec0e85ae2882ab2a165a6bfb0910a6b2088760a6f5dd",
+      "sha256": "edf1b1b1a8f57efd487098d041e5d53b5f1208a7794e61ec13b885c41424afd8",
       "mode": 493
     },
     {
@@ -1350,7 +1350,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "17d0c4e247f3757bdd7064ffd87230d2836aa976de00c460f21c7769c92a3688",
+      "sha256": "bd0c59a96bbb0cfc1c5ae56f2f7aa093546cbc12caf83553059b22c7de1c4c83",
       "mode": 493
     },
     {
