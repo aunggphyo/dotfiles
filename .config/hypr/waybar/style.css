@@ -1,5 +1,5 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
-/* Solid blue-gray items matched to the app screenshot. */
+/* Graphite Blue foreground accents on the existing solid surfaces. */
 * {
     font-family: "JetBrainsMono Nerd Font";
     font-weight: bold;
@@ -40,7 +40,7 @@
 /* Window Styling */
 window#waybar {
     background-color: transparent;
-    color: #e6e6eb;
+    color: #D7DCE5;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
     transition: background-color 0.5s;
@@ -74,7 +74,7 @@ tooltip {
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
 menu label,
 tooltip label {
-    color: #e6e6eb;
+    color: #D7DCE5;
     /* Waybar scaling: adjust tooltip label font-size to scale the bar */
     font-size: 14px;
 }
@@ -97,7 +97,7 @@ window#waybar.empty {
 #custom-power,
 #custom-swaync {
     background-color: #272935;
-    color: #e6e6eb;
+    color: #D7DCE5;
 }
 
 
@@ -107,7 +107,7 @@ window#waybar.empty {
 
 #battery.charging,
 #battery.plugged {
-    color: #e6e6eb;
+    color: #D7DCE5;
     background: #303340;
 }
 
@@ -123,7 +123,7 @@ window#waybar.empty {
 #battery.warning:not(.charging),
 #battery.critical:not(.charging) {
     background-color: #a44850;
-    color: #e6e6eb;
+    color: #D7DCE5;
 }
 
 #battery.warning:not(.charging) {
@@ -188,13 +188,13 @@ label:focus {
   margin-right: 1px;
   padding-left: 2px;
   padding-right: 2px;
-  color: #e6e6eb;
+  color: #D7DCE5;
   -gtk-icon-effect: none;
 }
 
 #tray image {
   background: transparent;
-  color: #e6e6eb;
+  color: #D7DCE5;
   /* -gtk-icon-style: symbolic; */
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
@@ -229,7 +229,7 @@ tooltip {
  * fit-height in hyprland/window handles fitting; GTK CSS has no overflow:hidden.
  */
 #window {
-    color: #e6e6eb;
+    color: #D7DCE5;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -237,7 +237,27 @@ tooltip {
 
 /* Keep the visualizer baseline aligned to the bottom of the bar. */
 #custom-cava_mviz {
+    color: #8493A7;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
+}
+
+/* Restrained accents for the layout indicator and interactive foregrounds. */
+#custom-hypr_layout {
+    color: #1687D9;
+}
+
+#custom-hypr_layout:hover {
+    color: #D7DCE5;
+}
+
+#battery:hover,
+#clock:hover,
+#custom-power:hover,
+#custom-swaync:hover,
+#custom-fcitx_language:hover,
+#tray > *:hover,
+#tray > *:hover image {
+    color: #1687D9;
 }
