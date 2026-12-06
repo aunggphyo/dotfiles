@@ -332,6 +332,26 @@ fn current_snapshot_deploys_to_temporary_home() {
     );
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(&target, captured.path()).unwrap();
+    for asset in [
+        "eclipse-mountains.png",
+        "moon-avatar.png",
+        "password-frame.svg",
+        "password-frame.png",
+        "power.svg",
+        "restart.svg",
+        "suspend.svg",
+    ] {
+        let path = Path::new(".config/hypr/lock-assets").join(asset);
+        let repo_path = Path::new("assets/hyprlock").join(asset);
+        let original = fs::read(repo().join(&repo_path)).unwrap();
+        assert_eq!(fs::read(target.join(&path)).unwrap(), original);
+        assert_eq!(
+            fs::read(captured.path().join(&repo_path)).unwrap(),
+            original
+        );
+        assert!(!target.join(&repo_path).exists());
+        assert!(!captured.path().join(&path).exists());
+    }
     assert!(
         entries(captured.path())
             .unwrap()

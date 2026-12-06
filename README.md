@@ -114,6 +114,19 @@ Hyprland package.
 - Only wallpapers currently selected by the saved wallpaper symlinks.
 - Zed settings, keybindings and custom themes, with normal installation backups.
 
+Hyprlock uses the Eclipse design in `.config/hypr/hyprlock.conf`, with its
+background, avatar and outline controls stored in `assets/hyprlock/` and installed
+to `~/.config/hypr/lock-assets/`.
+These assets are installed and backed up with the configuration. The composition
+targets 1920×1080 and uses Noto Sans Thin/Light, a live 12-hour clock with seconds and AM/PM, and a static
+1.5px graphite password outline and OpenMono password text. A pre-rendered blurred
+wallpaper sample beneath the translucent charcoal field simulates input-only blur
+for the 1920×1080 composition; it is not live backdrop blur and may not align at
+other resolutions. The wallpaper itself stays sharp. The eye-off icon indicates masked input; Hyprlock
+0.9.7 does not support revealing passwords. Changes appear on the next lock.
+The [design preview](assets/previews/eclipse-lock.png) shows the reference time
+11:00:00 PM; it is a rendered layout preview, not a live session screenshot.
+
 The snapshot excludes old backups, alternate theme/layout collections, the
 upstream installer binary, package caches, browsing data, SSH keys and developer
 tool credentials. The managed `.zshrc` is included; other shell startup files,
@@ -221,6 +234,10 @@ and rewrites the selected wallpaper symlinks to point there. Repository assets
 stay in place; existing destination files receive the same backup and rollback
 handling as configuration files. `--update` captures selected wallpapers back
 into `assets/wallpapers/`, without copying the whole wallpaper collection.
+
+Hyprlock assets use the same mapping approach: `assets/hyprlock/` is installed
+to `~/.config/hypr/lock-assets/`, and `--update` captures them back into
+`assets/hyprlock/`. Existing runtime assets receive normal backups and rollback.
 
 After directly editing a snapshot file in this repo, update its integrity record:
 

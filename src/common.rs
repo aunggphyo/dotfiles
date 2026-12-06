@@ -139,6 +139,8 @@ pub fn relative(base: &Path, target: &Path) -> PathBuf {
 pub fn repository_path(home_relative: &Path) -> PathBuf {
     if home_relative == Path::new(".zshrc") {
         PathBuf::from(".config/zsh/.zshrc")
+    } else if let Ok(rest) = home_relative.strip_prefix(".config/hypr/lock-assets") {
+        Path::new("assets/hyprlock").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix("Pictures/wallpapers") {
         Path::new("assets/wallpapers").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix("Pictures") {
@@ -151,6 +153,8 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
 pub fn installation_path(repo_relative: &Path) -> PathBuf {
     if repo_relative == Path::new(".config/zsh/.zshrc") {
         PathBuf::from(".zshrc")
+    } else if let Ok(rest) = repo_relative.strip_prefix("assets/hyprlock") {
+        Path::new(".config/hypr/lock-assets").join(rest)
     } else if let Ok(rest) = repo_relative.strip_prefix("assets/wallpapers") {
         Path::new("Pictures/wallpapers").join(rest)
     } else {

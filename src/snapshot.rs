@@ -168,6 +168,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         )?;
     }
     add(home, ".zshrc", &mut selected)?;
+    add(home, ".config/hypr/lock-assets", &mut selected)?;
     for root in [
         "quickshell/overview",
         "quickshell/qs-hyprview",
