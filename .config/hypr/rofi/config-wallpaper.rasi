@@ -5,6 +5,10 @@ window {
     width: 880px;
 }
 
+inputbar {
+    padding: 18px 20px 12px;
+}
+
 entry {
     placeholder: "Search wallpapers…";
 }

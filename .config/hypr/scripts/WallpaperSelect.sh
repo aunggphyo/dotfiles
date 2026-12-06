@@ -7,6 +7,22 @@
 # ==================================================
 # This script for selecting wallpapers (SUPER W)
 
+# Close an open wallpaper picker before doing any thumbnail or monitor work.
+rofi_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config-wallpaper.rasi"
+picker_closed=false
+while read -r picker_pid; do
+  mapfile -d '' -t picker_args < "/proc/$picker_pid/cmdline" 2>/dev/null || continue
+  for picker_arg in "${picker_args[@]}"; do
+    if [[ "$picker_arg" == "$rofi_theme" ]]; then
+      kill "$picker_pid" 2>/dev/null && picker_closed=true
+      break
+    fi
+  done
+done < <(pgrep -u "$UID" -x rofi)
+if [[ "$picker_closed" == true ]]; then
+  exit 0
+fi
+
 # WALLPAPERS PATH
 PICTURES_DIR="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"
 wallDIR="$PICTURES_DIR/wallpapers"
@@ -33,7 +49,6 @@ fi
 
 
 # Variables
-rofi_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config-wallpaper.rasi"
 focused_monitor=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')
 
 per_monitor_wallpaper_current="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/wallpaper_effects/.wallpaper_current_${focused_monitor}"

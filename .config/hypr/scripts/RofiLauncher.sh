@@ -17,4 +17,5 @@ if [ -x "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" ]; then
   "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
 fi
 
-exec rofi -show apps -no-sort -modi "apps:$SCRIPTSDIR/RofiApps.sh,filebrowser,run,window" -config "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config.rasi"
+# Rank name/word prefixes above matches buried inside a name.
+exec rofi -show apps -sort -sorting-method fzf -matching normal -modi "apps:$SCRIPTSDIR/RofiApps.sh,filebrowser,run,window" -config "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config.rasi"

@@ -1,4 +1,4 @@
-/* Application launcher */
+/* Application launcher — matches the Waybar palette. */
 configuration {
     modi: "drun,run,filebrowser,window";
     show-icons: true;
@@ -16,7 +16,7 @@ configuration {
 
 * {
     background-color: transparent;
-    text-color: #e6e6eb;
+    text-color: #E4E7EF;
     border-color: #454957;
     spacing: 0;
 }
@@ -26,10 +26,10 @@ window {
     anchor: center;
     width: 560px;
     transparency: "real";
-    background-color: #272935;
+    background-color: #292D39;
     border: 1px;
-    border-radius: 22px;
-    padding: 8px;
+    border-radius: 6px;
+    padding: 0;
 }
 
 mainbox {
@@ -42,27 +42,29 @@ inputbar {
     expand: false;
     children: [ textbox-search, entry ];
     spacing: 12px;
-    padding: 10px 12px 12px;
+    padding: 15px 18px 10px;
+    border: 0 0 1px;
+    border-color: #454957;
 }
 textbox-search {
     width: 22px;
     str: "";
     font: "JetBrainsMono Nerd Font 16";
-    text-color: #a6a6b0;
+    text-color: #8493A7;
     expand: false;
     vertical-align: 0.5;
 }
 entry {
     font: "Noto Sans 14";
     placeholder: "Search applications…";
-    placeholder-color: #a0a4b2;
+    placeholder-color: #8493A7;
     vertical-align: 0.5;
 }
 prompt {
     expand: false;
     padding: 2px 12px 3px 48px;
     font: "Noto Sans 9";
-    text-color: #a0a4b2;
+    text-color: #8493A7;
 }
 listview {
     columns: 1;
@@ -71,6 +73,7 @@ listview {
     dynamic: true;
     scrollbar: false;
     spacing: 3px;
+    margin: 0 8px;
     padding: 0;
     border: 0;
 }
@@ -86,11 +89,11 @@ element normal.normal, element alternate.normal,
 element normal.active, element alternate.active,
 element normal.urgent, element alternate.urgent {
     background-color: transparent;
-    text-color: #e6e6eb;
+    text-color: #E4E7EF;
 }
 element selected.normal, element selected.active, element selected.urgent {
-    background-color: #61afef33;
-    text-color: #ffffff;
+    background-color: #303340;
+    text-color: #B4C4E4;
 }
 element-icon {
     size: 24px;
@@ -106,32 +109,32 @@ footer {
     orientation: horizontal;
     expand: false;
     children: [ textbox-navigation, textbox-open ];
-    padding: 9px 12px 3px;
+    padding: 9px 20px 11px;
     margin: 5px 0 0;
     border: 1px 0 0;
-    border-color: #ffffff12;
+    border-color: #454957;
     spacing: 10px;
 }
 textbox-navigation {
     str: "↑ ↓  Navigate    ·    Esc  Close";
     font: "Noto Sans 9";
-    text-color: #a0a4b2;
+    text-color: #8493A7;
     expand: true;
     vertical-align: 0.5;
 }
 textbox-open {
     str: "Open  ↵";
     font: "Noto Sans 9";
-    text-color: #e6e6eb;
-    background-color: #ffffff0c;
+    text-color: #E4E7EF;
+    background-color: #303340;
     border: 1px;
-    border-color: #ffffff18;
+    border-color: #454957;
     border-radius: 8px;
     padding: 5px 10px;
     expand: false;
 }
-message { padding: 0 12px; }
-textbox { text-color: #a0a4b2; }
+message { padding: 0 20px; }
+textbox { text-color: #8493A7; }
 error-message { padding: 12px; }
 
 /* Only application rows carry the active marker; other modes stay unlabeled. */
@@ -147,5 +150,5 @@ textbox-application-type {
 textbox-application-type normal.active,
 textbox-application-type alternate.active,
 textbox-application-type selected.active {
-    text-color: #a0a4b2;
+    text-color: #8493A7;
 }
