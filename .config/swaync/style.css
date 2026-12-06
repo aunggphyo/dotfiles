@@ -388,3 +388,29 @@
     padding: 2px;
     margin: 0;
 }
+
+/* Match notification card edges to the header's 5px side margins. */
+.control-center .control-center-list {
+    margin: 0;
+    padding: 0;
+}
+.control-center .control-center-list > row,
+.control-center .notification-group,
+.control-center .notification-row {
+    margin: 0;
+    padding: 0;
+}
+.control-center .notification-row .notification-background {
+    padding: 6px 5px;
+}
+.control-center .notification-row .notification-background .notification {
+    margin: 0;
+    box-shadow: none;
+}
+.control-center .widget-notifications,
+.control-center .widget-notifications scrolledwindow,
+.control-center .widget-notifications viewport {
+    margin: 0;
+    padding: 0;
+    border: none;
+}
