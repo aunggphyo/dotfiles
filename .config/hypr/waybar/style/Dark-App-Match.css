@@ -65,8 +65,7 @@ window#waybar.hidden {
 menu,
 tooltip {
     background: #272935;
-    /* border-radius: 10px; */
-    border-radius: 0;
+    border-radius: 6px;
     border: 2px transparent;
     border-image: none;
     padding: 5px;
