@@ -1,4 +1,12 @@
 {
+  "custom/fcitx_language": {
+    "exec": "bash $HOME/.config/hypr/scripts/FcitxLanguage.sh",
+    "return-type": "json",
+    "interval": 1,
+    "format": "{}",
+    "on-click": "fcitx5-remote -t",
+    "on-click-right": "fcitx5-configtool"
+  },
   "custom/hypr_layout": {
     "exec": "$HOME/.config/hypr/scripts/HyprEventWatch.sh layout",
     "return-type": "json",

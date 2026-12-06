@@ -35,7 +35,7 @@
 
 "modules-right": [
 	"network#speed",
-	"tray",
+	"group/connectivity",
 	"group/laptop",
 	"group/status",
 	],

@@ -161,11 +161,26 @@ label:focus {
 }
 
 
+/* One shared surface for the tray buttons and language button. */
+#connectivity {
+    background: #272935;
+    border-radius: 6px;
+    margin: 1px;
+    padding: 2px 4px;
+}
+
+#connectivity #tray {
+    background: transparent;
+    margin: 0;
+    padding: 0;
+}
+
 /* --- tray readability override (global) --- */
 #tray > *,
 #tray > .passive,
 #tray > .active,
-#tray > .needs-attention {
+#tray > .needs-attention,
+#custom-fcitx_language {
   background: #303340;
   border-radius: 4px;
   border: 1px solid #454957;
@@ -184,6 +199,18 @@ label:focus {
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
   opacity: 1;
+}
+
+/* Real text avoids Fcitx's outlined tray bitmap and keeps both labels regular. */
+#custom-fcitx_language {
+    font-family: "Noto Sans";
+    font-weight: normal;
+    font-size: 14px;
+    /* Same content width and vertical alignment as the tray's 20px icons. */
+    min-width: 20px;
+    margin: 0 1px 0 5px;
+    padding: 0 2px;
+    text-shadow: none;
 }
 
 /* Quiet solid item surfaces; original Prismatic Glow is preserved separately. */

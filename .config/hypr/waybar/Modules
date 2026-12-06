@@ -76,6 +76,7 @@
     "on-click-right": "$HOME/.config/hypr/scripts/WaybarScripts.sh --nmtui"
   },
   "tray": {
+    "icons": { "Fcitx": false },
     "icon-size": 20,
     "spacing": 4
   }
