@@ -470,12 +470,17 @@
     },
     {
       "path": ".config/hypr/rofi/config.rasi",
-      "sha256": "19dcb0271773f3df72848870e771726b1060110a74b06f002cb97a73007ca2ce",
+      "sha256": "742899dedb286c16bf497af725dd2082b89415dcc954930cfad167f81c273bec",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/themes/KooL_style-4.rasi",
       "sha256": "26ac561554ce9c9c67a6d390998f0e53b67d1ab027eccca0b73c0654dd1d33af",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/themes/Spotlight.rasi",
+      "sha256": "2d0eb0eba76d983c7fb88eebb9e42d3c0b11d33017c5a544479e81beafbee941",
       "mode": 420
     },
     {

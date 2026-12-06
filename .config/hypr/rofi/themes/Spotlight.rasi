@@ -1,0 +1,135 @@
+/* Compact application launcher, inspired by the supplied Spotlight reference. */
+configuration {
+    modi: "drun,run,filebrowser,window";
+    show-icons: true;
+    font: "Noto Sans 11";
+    display-drun: "Applications";
+    display-run: "Commands";
+    display-filebrowser: "Files";
+    display-window: "Windows";
+    drun-display-format: "{name}";
+    window-format: "{t}";
+    hover-select: true;
+    me-select-entry: "MouseSecondary";
+    me-accept-entry: "MousePrimary";
+}
+
+* {
+    background-color: transparent;
+    text-color: #e6e6eb;
+    border-color: #555560;
+    spacing: 0;
+}
+
+window {
+    location: center;
+    anchor: center;
+    width: 560px;
+    transparency: "real";
+    background-color: #27272ef8;
+    border: 1px;
+    border-radius: 22px;
+    padding: 8px;
+}
+
+mainbox {
+    children: [ inputbar, prompt, message, listview, footer ];
+    spacing: 5px;
+}
+
+inputbar {
+    orientation: horizontal;
+    expand: false;
+    children: [ textbox-search, entry ];
+    spacing: 12px;
+    padding: 10px 12px 12px;
+}
+textbox-search {
+    width: 22px;
+    str: "";
+    font: "JetBrainsMono Nerd Font 16";
+    text-color: #a6a6b0;
+    expand: false;
+    vertical-align: 0.5;
+}
+entry {
+    font: "Noto Sans 14";
+    placeholder: "Search applications…";
+    placeholder-color: #9999a5;
+    vertical-align: 0.5;
+}
+prompt {
+    expand: false;
+    padding: 2px 12px 3px;
+    font: "Noto Sans 9";
+    text-color: #aaaab4;
+}
+listview {
+    columns: 1;
+    lines: 6;
+    fixed-height: true;
+    dynamic: true;
+    scrollbar: false;
+    spacing: 3px;
+    padding: 0;
+    border: 0;
+}
+element {
+    children: [ element-icon, element-text ];
+    padding: 8px 12px;
+    spacing: 12px;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+element normal.normal, element alternate.normal,
+element normal.active, element alternate.active,
+element normal.urgent, element alternate.urgent {
+    background-color: transparent;
+    text-color: #e6e6eb;
+}
+element selected.normal, element selected.active, element selected.urgent {
+    background-color: #ffffff16;
+    text-color: #ffffff;
+}
+element-icon {
+    size: 24px;
+    vertical-align: 0.5;
+}
+element-text {
+    font: "Noto Sans 11";
+    text-color: inherit;
+    vertical-align: 0.5;
+    highlight: bold;
+}
+footer {
+    orientation: horizontal;
+    expand: false;
+    children: [ textbox-navigation, textbox-open ];
+    padding: 9px 12px 3px;
+    margin: 5px 0 0;
+    border: 1px 0 0;
+    border-color: #ffffff12;
+    spacing: 10px;
+}
+textbox-navigation {
+    str: "↑ ↓  Navigate    ·    Esc  Close";
+    font: "Noto Sans 9";
+    text-color: #9999a5;
+    expand: true;
+    vertical-align: 0.5;
+}
+textbox-open {
+    str: "Open  ↵";
+    font: "Noto Sans 9";
+    text-color: #dedee6;
+    background-color: #ffffff0c;
+    border: 1px;
+    border-color: #ffffff18;
+    border-radius: 8px;
+    padding: 5px 10px;
+    expand: false;
+}
+message { padding: 0 12px; }
+textbox { text-color: #aaaab4; }
+error-message { padding: 12px; }
