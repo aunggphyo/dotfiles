@@ -425,3 +425,25 @@
     padding: 0;
     border: none;
 }
+
+/* Hover reveals the close button without highlighting the notification. */
+.control-center .notification-group,
+.control-center .notification-group:hover,
+.control-center .notification-group:focus,
+.control-center .notification-group:selected,
+.control-center .notification-row,
+.control-center .notification-row:hover,
+.control-center .notification-row:focus,
+.control-center .notification-row .notification-background {
+    background: transparent;
+    box-shadow: none;
+}
+.control-center .notification-group .notification-row .notification,
+.control-center .notification-group:hover .notification-row .notification {
+    background: @noti-bg;
+}
+.control-center .notification-row .notification-background .notification .notification-default-action,
+.control-center .notification-row .notification-background .notification .notification-default-action:hover {
+    background: transparent;
+    box-shadow: none;
+}
