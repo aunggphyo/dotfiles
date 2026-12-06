@@ -41,7 +41,7 @@ SAVEHIST=10000
 setopt appendhistory
 
 # bun completions
-[ -s "/home/aungphyo/.bun/_bun" ] && source "/home/aungphyo/.bun/_bun"
+[ -s "@@DOTFILES_HOME@@/.bun/_bun" ] && source "@@DOTFILES_HOME@@/.bun/_bun"
 
 # bun
 export BUN_INSTALL="$HOME/.bun"

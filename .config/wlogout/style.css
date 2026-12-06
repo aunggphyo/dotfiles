@@ -34,9 +34,9 @@ button:focus {
 button:active {
     background-color: #353947;
 }
-#lock { background-image: url("icons/solid-lock.svg"); }
-#shutdown { background-image: url("icons/solid-shutdown.svg"); }
-#suspend { background-image: url("icons/solid-suspend.svg"); }
-#reboot { background-image: url("icons/solid-reboot.svg"); }
-#logout { background-image: url("icons/solid-logout.svg"); }
-#hibernate { background-image: url("icons/solid-hibernate.svg"); }
+#lock { background-image: url("icons/solid-lock.png"); }
+#shutdown { background-image: url("icons/solid-shutdown.png"); }
+#suspend { background-image: url("icons/solid-suspend.png"); }
+#reboot { background-image: url("icons/solid-reboot.png"); }
+#logout { background-image: url("icons/solid-logout.png"); }
+#hibernate { background-image: url("icons/solid-hibernate.png"); }

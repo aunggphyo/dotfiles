@@ -181,6 +181,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "systemd/user/swaync.service.d",
         "wlogout/layout",
         "wlogout/style.css",
+        "wlogout/icons",
         "cava/config",
         "swappy/config",
         "kitty/kitty.conf",

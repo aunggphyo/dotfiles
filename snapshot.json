@@ -789,11 +789,6 @@
       "mode": 493
     },
     {
-      "path": ".config/hypr/scripts/WaybarScripts.sh",
-      "sha256": "91b0cdbc5ae79430266fe24b3d9ad8a1fbf1d3d0a01a60552fbe58b3c66bc702",
-      "mode": 493
-    },
-    {
       "path": ".config/hypr/scripts/WaybarStartup.sh",
       "sha256": "3cce109371ba6e7f7e8764449200a3850efb4f01bbeba2091ce11e8d639a3f45",
       "mode": 493
@@ -920,17 +915,17 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "8595adf703d96e03b35c95b1ee32f42b4646a90bc93d0fa39cc383aa09c6d80e",
+      "sha256": "1696a7f1bb4b3360e3d6373b005e4b2f170b721afdacad71e4442595c4a10b09",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/ModulesCustom",
-      "sha256": "9f0076326c7b167e9df6bbee9152dc11a04dbdb1b25fd93cf631d92722f6e234",
+      "sha256": "2c421dc9777c700a301f5d2eecc948305d1520443804aac8cae52461f12d036b",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "6be7693901fb2b7d35f416ef1e1823d9f964b53ca7f73aac3449de05460feaff",
+      "sha256": "e7c3ad4a3d585f4c9e41895bd7dc727cdeec400d9769f0b2b06152b89eed67f9",
       "mode": 420
     },
     {
@@ -1359,33 +1354,33 @@
       "mode": 420
     },
     {
-      "path": ".config/wlogout/icons/solid-hibernate.svg",
-      "sha256": "8bd3f67d6b29dae888d57a372e7f0aefc4757530bc5577e7780d646e942b968f",
+      "path": ".config/wlogout/icons/solid-hibernate.png",
+      "sha256": "0126380640bef94d4a727da5914f83d0e83edb27c2bf8ea1dabaf3f67dd1884e",
       "mode": 420
     },
     {
-      "path": ".config/wlogout/icons/solid-lock.svg",
-      "sha256": "99dcfca05346b670804079c860f46bd6e7c41258cdeecf8c8785ba27d24faa15",
+      "path": ".config/wlogout/icons/solid-lock.png",
+      "sha256": "9b39f6e0d00bb4b64c180c7d9a7ed8e4782616f3a041c128bad828d5620cb3bf",
       "mode": 420
     },
     {
-      "path": ".config/wlogout/icons/solid-logout.svg",
-      "sha256": "cc9ead565047cf7b22ac5300cc5f91268058bd745b54ce60df3ffbc2921898f1",
+      "path": ".config/wlogout/icons/solid-logout.png",
+      "sha256": "162c7c8a9548bf961bed7069a52f1a27c9b81ff72c2166e41d5622c80d1c16eb",
       "mode": 420
     },
     {
-      "path": ".config/wlogout/icons/solid-reboot.svg",
-      "sha256": "46dfcc1b25cc981db28ae597187f855ed4f971332f842e4c099f15734aca9cb3",
+      "path": ".config/wlogout/icons/solid-reboot.png",
+      "sha256": "2aaeb62df66229338d5adeed7109588a929677c82e186cfc9fe34425881a5546",
       "mode": 420
     },
     {
-      "path": ".config/wlogout/icons/solid-shutdown.svg",
-      "sha256": "1a74beeac82aaf33d7d962bcf56050effbd7abd02d1b95f42f0c1a1dcb6b5579",
+      "path": ".config/wlogout/icons/solid-shutdown.png",
+      "sha256": "dcfabaa7e75dc580f428935c6ad002d4875c4f99d3c8b60393c5f9e93b1c0550",
       "mode": 420
     },
     {
-      "path": ".config/wlogout/icons/solid-suspend.svg",
-      "sha256": "cac727c6a29bfed52037c3150a5b8b6d834d17367da182a988347dccdf12ae5e",
+      "path": ".config/wlogout/icons/solid-suspend.png",
+      "sha256": "a38ba9b8e131a4b8c3074f49e9a92d5ded2972bc32e79137ebee2b803becf2dd",
       "mode": 420
     },
     {
@@ -1395,7 +1390,12 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "ebb159cba2285e1e09690bd93d76aad7b2bb5e1a6acef2d802e109334d31019d",
+      "sha256": "6337874f1a0d00149bdc4bb18f29507527c3e65c2b32c94ea70a5c6d0a155abb",
+      "mode": 420
+    },
+    {
+      "path": ".config/zed/keymap.json",
+      "sha256": "48eb051b5800482605e267ea9dbc1d53e4fe874f3c9feaecbf71373cb64a4e5e",
       "mode": 420
     },
     {
@@ -1405,7 +1405,7 @@
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "ca0a5ba74a88db23387f003f7fcabc6cca62b896b2ceb132974be3d52c0c6645",
+      "sha256": "f86f36fb13e9735201998ea9c655e8170fae1602de298e548998719521b3a9e6",
       "mode": 420
     },
     {
@@ -1419,8 +1419,18 @@
       "mode": 420
     },
     {
+      "path": "assets/hyprlock/moon-avatar.png",
+      "sha256": "a008b3ff4101c958f945cc843a935d4e34adaa58dfb8aa88ad6d1fcabe03b55b",
+      "mode": 420
+    },
+    {
       "path": "assets/hyprlock/password-frame.png",
       "sha256": "a283447f70e8514a64a55b1e610ce608016f8d944b0d26454dda7a78508b44bc",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/password-frame.svg",
+      "sha256": "006ccee9aaee2d409a9d07c542ac8b30d68e7646482a39f75bc81f9fa871ffcb",
       "mode": 420
     },
     {
@@ -1441,11 +1451,6 @@
     {
       "path": "assets/hyprlock/suspend.svg",
       "sha256": "b0fd684d581c5647852a58dbf867e5087b5401168d660b3cb24e48007113068e",
-      "mode": 420
-    },
-    {
-      "path": "assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png",
-      "sha256": "989a8bc1cceac82123577c145a1bf460de30bbc70c0fe230f46e2e9e611268df",
       "mode": 420
     },
     {

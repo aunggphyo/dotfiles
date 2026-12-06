@@ -55,7 +55,9 @@
     }
   },
   "tray": {
-    "icons": { "Fcitx": false },
+    "icons": {
+      "Fcitx": false
+    },
     "icon-size": 20,
     "spacing": 4
   }
