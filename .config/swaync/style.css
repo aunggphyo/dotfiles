@@ -240,7 +240,7 @@
 .widget-mpris {
     color: @text-color;
     background: @noti-bg;
-    padding: 3px 6px;
+    padding: 3px 0;
     margin: 5px;
     border-radius: 6px;
 }

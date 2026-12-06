@@ -233,7 +233,7 @@
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "f3da4616537a50351fee14984d1d70d4482addf586c9b3aa37b8ffbe462866f0",
+      "sha256": "2eaef05b6ef7a93fde1b30b88914fca4004d728d9a5cb5119a0661debe9efad1",
       "mode": 420
     },
     {
@@ -1443,7 +1443,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "0c2bae928e5512f1f969db82b2da9e19b3676c383c1191f97c4b0603029fdd82",
+      "sha256": "f3aa9056a6fcc101565b8215f9beb4f4d797bcc73f6a42f9754ab73320ec4e93",
       "mode": 493
     },
     {
