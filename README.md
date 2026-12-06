@@ -112,8 +112,7 @@ Hyprland package.
 - Kitty's **actual** config under `hypr/UserConfigs`, its generated `kitty-colors.conf`,
   the standalone Kitty config, Ghostty, Fcitx5, and GTK/Qt appearance settings.
 - Only wallpapers currently selected by the saved wallpaper symlinks.
-- The existing Zed files already in this repository are preserved, but are not
-  managed or deployed by the desktop installer.
+- Zed settings, keybindings and custom themes, with normal installation backups.
 
 The snapshot excludes old backups, alternate theme/layout collections, the
 upstream installer binary, package caches, browsing data, SSH keys and developer

@@ -514,6 +514,11 @@
       "mode": 493
     },
     {
+      "path": ".config/hypr/scripts/FcitxLanguage.sh",
+      "sha256": "967e264af2747ebcf1b851c84a8b62bdbb729eb3a0980f697f95680b30e58be8",
+      "mode": 420
+    },
+    {
       "path": ".config/hypr/scripts/Float-all-Windows.sh",
       "sha256": "7ca3f19b8c73668d1ae9550ea75af67240eae47d3898ab25522b79e79815cd41",
       "mode": 493
@@ -1391,6 +1396,11 @@
     {
       "path": ".config/wlogout/style.css",
       "sha256": "ebb159cba2285e1e09690bd93d76aad7b2bb5e1a6acef2d802e109334d31019d",
+      "mode": 420
+    },
+    {
+      "path": ".config/zed/settings.json",
+      "sha256": "3aa9773232c612c5a82e88aec794ffc70fb0466cbe680a8b9c5cca0fcff21811",
       "mode": 420
     },
     {

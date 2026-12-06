@@ -321,6 +321,23 @@ fn current_snapshot_deploys_to_temporary_home() {
     let temp = tempfile::tempdir().unwrap();
     let target = temp.path().join("home");
     install(&repo(), &target, true, true).unwrap();
+    assert_eq!(
+        fs::read(target.join(".config/zed/settings.json")).unwrap(),
+        fs::read(repo().join(".config/zed/settings.json")).unwrap()
+    );
+    let language_helper = ".config/hypr/scripts/FcitxLanguage.sh";
+    assert_eq!(
+        fs::read(target.join(language_helper)).unwrap(),
+        fs::read(repo().join(language_helper)).unwrap()
+    );
+    let captured = tempfile::tempdir().unwrap();
+    snapshot::snapshot(&target, captured.path()).unwrap();
+    assert!(
+        entries(captured.path())
+            .unwrap()
+            .iter()
+            .any(|e| e.path == language_helper)
+    );
     for entry in entries(&repo()).unwrap() {
         assert!(
             target
@@ -336,6 +353,15 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     let home = temp.path().join("home");
     let output = temp.path().join("repo");
     let hypr = home.join(".config/hypr");
+    mkdir(&home.join(".config/zed/themes")).unwrap();
+    for name in [
+        "settings.json",
+        "keymap.json",
+        "themes/custom.json",
+        "private.json",
+    ] {
+        fs::write(home.join(".config/zed").join(name), "{}\n").unwrap();
+    }
     mkdir(&home.join(".config/wlogout/icons")).unwrap();
     fs::write(
         home.join(".config/wlogout/style.css"),
@@ -391,6 +417,30 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     .unwrap();
     snapshot::snapshot(&home, &output).unwrap();
     let files = entries(&output).unwrap();
+    for name in ["settings.json", "keymap.json", "themes/custom.json"] {
+        assert!(
+            files
+                .iter()
+                .any(|e| e.path == format!(".config/zed/{name}"))
+        );
+    }
+    assert!(!output.join(".config/zed/private.json").exists());
+    let deployed = temp.path().join("deployed");
+    mkdir(&deployed.join(".config/zed")).unwrap();
+    fs::write(
+        deployed.join(".config/zed/settings.json"),
+        "original settings",
+    )
+    .unwrap();
+    let backup = install(&output, &deployed, true, false).unwrap().unwrap();
+    assert_eq!(
+        fs::read_to_string(deployed.join(".config/zed/settings.json")).unwrap(),
+        "{}\n"
+    );
+    assert_eq!(
+        fs::read_to_string(backup.join(".config/zed/settings.json")).unwrap(),
+        "original settings"
+    );
     assert!(output.join(".config/wlogout/icons/solid-lock.svg").exists());
     assert!(!output.join(".config/wlogout/icons/unused.png").exists());
     assert!(output.join(".config/hypr/rofi/themes/active.rasi").exists());
