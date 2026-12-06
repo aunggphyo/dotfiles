@@ -19,14 +19,6 @@ fi
 # Proactively reap any stale Waybar-spawned cava (unique temp conf names)
 pkill -f 'waybar-cava\..*\.conf' 2>/dev/null || true
 
-# 0..7 → ▁▂▃▄▅▆▇█
-bar="▁▂▃▄▅▆▇█"
-dict="s/;//g"
-bar_length=${#bar}
-for ((i = 0; i < bar_length; i++)); do
-  dict+=";s/$i/${bar:$i:1}/g"
-done
-
 # Single-instance guard (only kill our previous instance if it’s still alive)
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
 pidfile="$RUNTIME_DIR/waybar-cava.pid"
@@ -64,6 +56,35 @@ data_format = ascii
 ascii_max_range = 7
 EOF
 
-# Stream cava output and translate digits 0..7 to bar glyphs
-# (no exec: keep this shell as the parent so the trap can reap children)
-cava -p "$config_file" | sed -u "$dict"
+# Keep the CAVA stream as the timing source and display the requested
+# two-column Braille swipe animation instead of vertical bar characters.
+frames=("⠖⠉⠉⠑" "⡠⠖⠉⠉" "⣠⡠⠖⠉" "⣄⣠⡠⠖" \
+        "⠢⣄⣠⡠" "⠙⠢⣄⣠" "⠉⠙⠢⣄" "⠊⠉⠙⠢" \
+        "⠜⠊⠉⠙" "⡤⠜⠊⠉" "⣀⡤⠜⠊" "⢤⣀⡤⠜" \
+        "⠣⢤⣀⡤" "⠑⠣⢤⣀" "⠉⠑⠣⢤" "⠋⠉⠑⠣")
+frame=0
+ticks=0
+cava -p "$config_file" | while IFS= read -r levels; do
+  IFS=';' read -r -a bands <<<"$levels"
+  has_sound=false
+  for band in "${bands[@]}"; do
+    if [[ "$band" =~ ^[1-7]$ ]]; then
+      has_sound=true
+      break
+    fi
+  done
+
+  if [[ "$has_sound" != true ]]; then
+    frame=0
+    ticks=0
+    printf '\n'
+    continue
+  fi
+
+  # CAVA emits at 30 FPS; advance every 3 samples for a smooth 100 ms cycle.
+  if (( ticks % 3 == 0 )); then
+    printf '%s\n' "${frames[frame]}"
+    frame=$(((frame + 1) % ${#frames[@]}))
+  fi
+  ticks=$((ticks + 1))
+done

@@ -17,7 +17,7 @@ configuration {
 * {
     background-color: transparent;
     text-color: #e6e6eb;
-    border-color: #555560;
+    border-color: #454957;
     spacing: 0;
 }
 
@@ -26,14 +26,14 @@ window {
     anchor: center;
     width: 560px;
     transparency: "real";
-    background-color: #27272e;
+    background-color: #272935;
     border: 1px;
     border-radius: 22px;
     padding: 8px;
 }
 
 mainbox {
-    children: [ inputbar, prompt, message, listview, footer ];
+    children: [ inputbar, message, listview, footer ];
     spacing: 5px;
 }
 
@@ -55,14 +55,14 @@ textbox-search {
 entry {
     font: "Noto Sans 14";
     placeholder: "Search applications…";
-    placeholder-color: #9999a5;
+    placeholder-color: #a0a4b2;
     vertical-align: 0.5;
 }
 prompt {
     expand: false;
     padding: 2px 12px 3px 48px;
     font: "Noto Sans 9";
-    text-color: #aaaab4;
+    text-color: #a0a4b2;
 }
 listview {
     columns: 1;
@@ -75,7 +75,7 @@ listview {
     border: 0;
 }
 element {
-    children: [ element-icon, element-text ];
+    children: [ element-icon, element-text, textbox-application-type ];
     padding: 8px 12px;
     spacing: 12px;
     border: 0;
@@ -89,7 +89,7 @@ element normal.urgent, element alternate.urgent {
     text-color: #e6e6eb;
 }
 element selected.normal, element selected.active, element selected.urgent {
-    background-color: #ffffff16;
+    background-color: #61afef33;
     text-color: #ffffff;
 }
 element-icon {
@@ -115,14 +115,14 @@ footer {
 textbox-navigation {
     str: "↑ ↓  Navigate    ·    Esc  Close";
     font: "Noto Sans 9";
-    text-color: #9999a5;
+    text-color: #a0a4b2;
     expand: true;
     vertical-align: 0.5;
 }
 textbox-open {
     str: "Open  ↵";
     font: "Noto Sans 9";
-    text-color: #dedee6;
+    text-color: #e6e6eb;
     background-color: #ffffff0c;
     border: 1px;
     border-color: #ffffff18;
@@ -131,16 +131,21 @@ textbox-open {
     expand: false;
 }
 message { padding: 0 12px; }
-textbox { text-color: #aaaab4; }
+textbox { text-color: #a0a4b2; }
 error-message { padding: 12px; }
 
-/* Category headers use the urgent state solely as a styling marker. */
-element normal.urgent, element alternate.urgent, element selected.urgent {
-    background-color: transparent;
-    text-color: #aaaab4;
-    cursor: default;
+/* Only application rows carry the active marker; other modes stay unlabeled. */
+element-text { expand: true; }
+textbox-application-type {
+    content: "Application";
+    str: "Application";
+    expand: false;
+    font: "Noto Sans 9";
+    vertical-align: 0.5;
+    text-color: transparent;
 }
-element-text normal.urgent, element-text alternate.urgent, element-text selected.urgent {
-    background-color: transparent;
-    text-color: #aaaab4;
+textbox-application-type normal.active,
+textbox-application-type alternate.active,
+textbox-application-type selected.active {
+    text-color: #a0a4b2;
 }
