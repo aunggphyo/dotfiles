@@ -70,6 +70,31 @@ https://github.com/user-attachments/assets/79ceb141-6b9e-4956-8e09-aaf72b66550c
 qs -c overview &
 ```
 
+## Dotfiles behavior
+
+In these dotfiles, **Super+A** opens one overview with five columns and at least two rows.
+Workspaces with mapped, visible windows appear first, ordered by Hyprland ID,
+with workspace numbers hidden. Empty gaps disappear:
+if only Hyprland workspaces 1 and 3 contain apps, they appear as tiles 1 and 2.
+The underlying Hyprland IDs stay unchanged.
+
+Exactly one usable empty workspace follows the occupied tiles. With three
+occupied workspaces, tile 4 is the empty workspace; tiles 5–10 are unnumbered
+placeholders. Placeholders cannot be clicked, accept drops, or be reached with
+arrow keys. Clicking the usable empty tile opens its workspace, and dropping a
+window there moves it to that workspace. No dummy application windows are created.
+The active empty workspace is reused for the usable empty tile.
+
+Clicking, dragging, the focus border, and arrow keys use the actual workspace IDs
+behind the compact tile positions. Moving or closing windows updates the compact order
+automatically. Additional occupied workspaces add rows, keeping one usable empty
+tile available. Previews shrink as needed to fit the screen. The frame and
+previews use the Waybar blue-gray palette, with slate borders and a blue
+focus/hover accent.
+
+The local `~/.config/quickshell/overview` directory can be symlinked to this
+directory so `qs -c overview` loads the dotfiles directly.
+
 ## 🎮 Usage
 
 | Action | Description |
@@ -78,6 +103,7 @@ qs -c overview &
 | **Left/Right Arrow Keys** | Navigate between workspaces horizontally |
 | **Up/Down Arrow Keys** | Navigate between workspace rows |
 | **Escape / Enter** | Close the overview |
+| **Click outside the switcher** | Close the overview |
 | **Click workspace** | Switch to that workspace |
 | **Click window** | Focus that window |
 | **Middle-click window** | Close that window |

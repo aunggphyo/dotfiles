@@ -14,14 +14,31 @@ Item {
     required property var panelWindow
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
     readonly property var toplevels: ToplevelManager.toplevels
-    readonly property int workspacesShown: Config.options.overview.rows * Config.options.overview.columns
-    readonly property int workspaceGroup: Math.floor((monitor.activeWorkspace?.id - 1) / workspacesShown)
+    readonly property var occupiedWorkspaceIds: [...new Set(windows
+        .filter(win => win.workspace?.id > 0 && win.mapped !== false && !win.hidden)
+        .map(win => win.workspace.id))].sort((a, b) => a - b)
+    readonly property int workspaceRows: Math.max(Config.options.overview.rows,
+        Math.ceil((occupiedWorkspaceIds.length + 1) / Config.options.overview.columns))
+    // Compact occupied workspaces, followed by exactly one usable empty workspace.
+    // The remaining grid cells are disabled placeholders, outside this ID list.
+    readonly property var visibleWorkspaceIds: {
+        const ids = occupiedWorkspaceIds.slice()
+        const activeId = monitor.activeWorkspace?.id ?? -1
+        const nextId = occupiedWorkspaceIds.length > 0
+            ? occupiedWorkspaceIds[occupiedWorkspaceIds.length - 1] + 1 : 1
+        ids.push(activeId > 0 && ids.indexOf(activeId) === -1 ? activeId : nextId)
+        return ids
+    }
     property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
     property var windows: HyprlandData.windowList
     property var windowByAddress: HyprlandData.windowByAddress
     property var windowAddresses: HyprlandData.addresses
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
-    property real scale: Config.options.overview.scale
+    // Keep additional rows inside the screen while preserving five columns.
+    property real scale: Math.min(Config.options.overview.scale,
+        Math.max(1, panelWindow.screen.height - 180 - (workspaceRows - 1) * workspaceSpacing)
+            / (workspaceRows * ((monitorData?.transform % 2 === 1
+                ? monitor.width : monitor.height) / monitor.scale)))
     property color activeBorderColor: Appearance.colors.colSecondary
 
     property real workspaceImplicitWidth: (monitorData?.transform % 2 === 1) ? 
@@ -31,8 +48,6 @@ Item {
         ((monitor.width / monitor.scale - (monitorData?.reserved?.[1] ?? 0) - (monitorData?.reserved?.[3] ?? 0)) * root.scale) :
         ((monitor.height / monitor.scale - (monitorData?.reserved?.[1] ?? 0) - (monitorData?.reserved?.[3] ?? 0)) * root.scale)
 
-    property real workspaceNumberMargin: 80
-    property real workspaceNumberSize: 250 * monitor.scale
     property int workspaceZ: 0
     property int windowZ: 1
     property int windowDraggingZ: 99999
@@ -70,7 +85,7 @@ Item {
             anchors.centerIn: parent
             spacing: workspaceSpacing
             Repeater {
-                model: Config.options.overview.rows
+                model: root.workspaceRows
                 delegate: RowLayout {
                     id: row
                     property int rowIndex: index
@@ -81,47 +96,38 @@ Item {
                         Rectangle { // Workspace
                             id: workspace
                             property int colIndex: index
-                            property int workspaceValue: root.workspaceGroup * workspacesShown + rowIndex * Config.options.overview.columns + colIndex + 1
-                            property color defaultWorkspaceColor: Appearance.colors.colLayer1
-                            property color hoveredWorkspaceColor: ColorUtils.mix(defaultWorkspaceColor, Appearance.colors.colLayer1Hover, 0.1)
-                            property color hoveredBorderColor: Appearance.colors.colLayer2Hover
+                            property int workspaceValue: root.visibleWorkspaceIds[rowIndex * Config.options.overview.columns + colIndex] ?? -1
+                            property color defaultWorkspaceColor: root.occupiedWorkspaceIds.indexOf(workspaceValue) !== -1 ? Appearance.colors.colLayer1 : Appearance.colors.colEmptyWorkspace
+                            property color hoveredWorkspaceColor: Appearance.colors.colLayer1Hover
+                            property color hoveredBorderColor: Appearance.colors.colPrimary
                             property bool hoveredWhileDragging: false
 
                             implicitWidth: root.workspaceImplicitWidth
                             implicitHeight: root.workspaceImplicitHeight
-                            color: hoveredWhileDragging ? hoveredWorkspaceColor : defaultWorkspaceColor
+                            color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredWorkspaceColor : defaultWorkspaceColor
                             radius: Appearance.rounding.screenRounding * root.scale
                             border.width: 2
-                            border.color: hoveredWhileDragging ? hoveredBorderColor : "transparent"
-
-                            StyledText {
-                                anchors.centerIn: parent
-                                text: workspaceValue
-                                font {
-                                    pixelSize: root.workspaceNumberSize * root.scale
-                                    weight: Font.DemiBold
-                                    family: Appearance.font.family.expressive
-                                }
-                                color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.8)
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
+                            border.color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredBorderColor : Appearance.colors.colLayer0Border
 
                             MouseArea {
                                 id: workspaceArea
+                                enabled: workspace.workspaceValue > 0
+                                hoverEnabled: true
                                 anchors.fill: parent
                                 acceptedButtons: Qt.LeftButton
                                 onClicked: {
                                     if (root.draggingTargetWorkspace === -1) {
+                                        const targetId = workspaceValue
                                         GlobalStates.overviewOpen = false
                                         Hyprland.dispatch(Hyprland.usingLua
-                                            ? `hl.dsp.focus({ workspace = ${workspaceValue} })`
-                                            : `workspace ${workspaceValue}`)
+                                            ? `hl.dsp.focus({ workspace = ${targetId} })`
+                                            : `workspace ${targetId}`)
                                     }
                                 }
                             }
 
                             DropArea {
+                                enabled: workspace.workspaceValue > 0
                                 anchors.fill: parent
                                 onEntered: {
                                     root.draggingTargetWorkspace = workspaceValue
@@ -152,8 +158,8 @@ Item {
                         return ToplevelManager.toplevels.values.filter((toplevel) => {
                             const address = `0x${toplevel.HyprlandToplevel.address}`
                             var win = windowByAddress[address]
-                            const inWorkspaceGroup = (root.workspaceGroup * root.workspacesShown < win?.workspace?.id && win?.workspace?.id <= (root.workspaceGroup + 1) * root.workspacesShown)
-                            return inWorkspaceGroup;
+                            return win?.mapped !== false && !win?.hidden
+                                && root.visibleWorkspaceIds.indexOf(win?.workspace?.id) !== -1;
                         }).sort((a, b) => {
                             // Proper stacking order based on Hyprland's window properties
                             const addrA = `0x${a.HyprlandToplevel.address}`
@@ -208,8 +214,9 @@ Item {
 
                     property bool atInitPosition: (initX == x && initY == y)
 
-                    property int workspaceColIndex: (windowData?.workspace.id - 1) % Config.options.overview.columns
-                    property int workspaceRowIndex: Math.floor((windowData?.workspace.id - 1) % root.workspacesShown / Config.options.overview.columns)
+                    property int workspaceIndex: root.visibleWorkspaceIds.indexOf(windowData?.workspace?.id)
+                    property int workspaceColIndex: workspaceIndex % Config.options.overview.columns
+                    property int workspaceRowIndex: Math.floor(workspaceIndex / Config.options.overview.columns)
                     xOffset: (root.workspaceImplicitWidth + workspaceSpacing) * workspaceColIndex
                     yOffset: (root.workspaceImplicitHeight + workspaceSpacing) * workspaceRowIndex
 
@@ -236,6 +243,7 @@ Item {
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         drag.target: parent
                         onPressed: (mouse) => {
+                            root.draggingTargetWorkspace = -1
                             root.draggingFromWorkspace = windowData?.workspace.id
                             window.pressed = true
                             window.Drag.active = true
@@ -248,6 +256,7 @@ Item {
                             window.pressed = false
                             window.Drag.active = false
                             root.draggingFromWorkspace = -1
+                            root.draggingTargetWorkspace = -1
                             if (targetWorkspace !== -1 && targetWorkspace !== windowData?.workspace.id) {
                                 const address = windowData?.address ?? window.windowData?.address
                                 if (address) {
@@ -290,12 +299,13 @@ Item {
 
             Rectangle { // Focused workspace indicator
                 id: focusedWorkspaceIndicator
-                property int activeWorkspaceInGroup: monitor.activeWorkspace?.id - (root.workspaceGroup * root.workspacesShown)
-                property int activeWorkspaceRowIndex: Math.floor((activeWorkspaceInGroup - 1) / Config.options.overview.columns)
-                property int activeWorkspaceColIndex: (activeWorkspaceInGroup - 1) % Config.options.overview.columns
+                property int activeWorkspaceIndex: root.visibleWorkspaceIds.indexOf(monitor.activeWorkspace?.id)
+                visible: activeWorkspaceIndex !== -1
+                property int activeWorkspaceRowIndex: Math.floor(activeWorkspaceIndex / Config.options.overview.columns)
+                property int activeWorkspaceColIndex: activeWorkspaceIndex % Config.options.overview.columns
                 x: (root.workspaceImplicitWidth + workspaceSpacing) * activeWorkspaceColIndex
                 y: (root.workspaceImplicitHeight + workspaceSpacing) * activeWorkspaceRowIndex
-                z: root.windowZ
+                z: root.windowDraggingZ + 1
                 width: root.workspaceImplicitWidth
                 height: root.workspaceImplicitHeight
                 color: "transparent"

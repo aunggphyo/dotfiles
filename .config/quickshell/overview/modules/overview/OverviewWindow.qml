@@ -78,7 +78,7 @@ Item { // Window
                 color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
                     hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
                     ColorUtils.transparentize(Appearance.colors.colLayer2)
-                border.color : ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.7)
+                border.color: hovered || pressed ? Appearance.colors.colPrimary : Appearance.colors.colLayer0Border
                 border.width : 1
             }
 

@@ -930,7 +930,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesWorkspaces",
-      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "sha256": "b237a80c40856b54245824f3d4d81d76e8b41d17e1349ef9b59d754d080b974c",
       "mode": 420
     },
     {
@@ -940,12 +940,12 @@
     },
     {
       "path": ".config/hypr/waybar/config",
-      "sha256": "1c48ec88d2453a88db85b53cf981d3db2d6210ac0ef5a3a600e94b293be723f1",
+      "sha256": "ecd340d6ca7840be52f10fa19475eee0f9d0fbe7ffac990bb0f445ddb7540b1e",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "b225912b5e9401e4a821bf9f8a02ebc4ea4bc5ed10e7cbbc719e7e2c25b82935",
+      "sha256": "c92226ca0d83e9a0e3599fabc02a19226198a2d5d527296fb1ee45f333a7e6ba",
       "mode": 420
     },
     {

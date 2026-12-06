@@ -34,8 +34,8 @@ Scope {
             anchors {
                 top: true
                 bottom: true
-                left: !(Config?.options.overview.enable ?? true) 
-                right: !(Config?.options.overview.enable ?? true) 
+                left: true
+                right: true
             }
 
             HyprlandFocusGrab {
@@ -83,31 +83,36 @@ Scope {
                         GlobalStates.overviewOpen = false;
                         event.accepted = true;
                     } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                        const workspacesPerGroup = Config.options.overview.rows * Config.options.overview.columns;
-                        const currentId = Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1;
-                        const currentGroup = Math.floor((currentId - 1) / workspacesPerGroup);
-                        const minWorkspaceId = currentGroup * workspacesPerGroup + 1;
-                        const maxWorkspaceId = minWorkspaceId + workspacesPerGroup - 1;
-                        
-                        let targetId;
-                        if (event.key === Qt.Key_Left) {
-                            targetId = currentId - 1;
-                            if (targetId < minWorkspaceId) targetId = maxWorkspaceId;
-                        } else if (event.key === Qt.Key_Right) {
-                            targetId = currentId + 1;
-                            if (targetId > maxWorkspaceId) targetId = minWorkspaceId;
-                        } else if (event.key === Qt.Key_Up) {
-                            targetId = currentId - Config.options.overview.columns;
-                            if (targetId < minWorkspaceId) targetId += workspacesPerGroup;
-                        } else {
-                            targetId = currentId + Config.options.overview.columns;
-                            if (targetId > maxWorkspaceId) targetId -= workspacesPerGroup;
-                        }
-                        
+                        const workspaceIds = overviewLoader.item?.visibleWorkspaceIds ?? [];
+                        event.accepted = true;
+                        if (workspaceIds.length === 0) return;
+                        const currentId = Hyprland.focusedMonitor?.activeWorkspace?.id;
+                        const currentIndex = workspaceIds.indexOf(currentId);
+                        const step = event.key === Qt.Key_Left ? -1
+                            : event.key === Qt.Key_Right ? 1
+                            : event.key === Qt.Key_Up ? -Config.options.overview.columns
+                            : Config.options.overview.columns;
+                        const targetIndex = currentIndex < 0 ? 0
+                            : ((currentIndex + step) % workspaceIds.length + workspaceIds.length) % workspaceIds.length;
+                        const targetId = workspaceIds[targetIndex];
+
                         Hyprland.dispatch(Hyprland.usingLua
                             ? `hl.dsp.focus({ workspace = ${targetId} })`
                             : `workspace ${targetId}`);
                         event.accepted = true;
+                    }
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: GlobalStates.overviewOpen
+                acceptedButtons: Qt.AllButtons
+                onPressed: mouse => {
+                    const point = mapToItem(columnLayout, mouse.x, mouse.y);
+                    if (point.x < 0 || point.y < 0
+                        || point.x >= columnLayout.width || point.y >= columnLayout.height) {
+                        GlobalStates.overviewOpen = false;
                     }
                 }
             }

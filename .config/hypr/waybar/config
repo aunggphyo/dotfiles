@@ -3,13 +3,11 @@
 {
 "include": [
   "$HOME/.config/hypr/waybar/Modules",
-  "$HOME/.config/hypr/waybar/ModulesWorkspaces",
   "$HOME/.config/hypr/waybar/ModulesCustom",
   "$HOME/.config/hypr/waybar/ModulesGroups",
   "$HOME/.config/hypr/waybar/UserModules",
   ],
 "layer": "top",
-//"mode": "dock",
 "exclusive": true,
 "passthrough": false,
 "position": "top",
@@ -17,39 +15,28 @@
 "fixed-center": true,
 "ipc": true,
 "margin-top": 3,
-// "margin-left": 8,
-// "margin-right": 8,
 "margin-left": 6,
 "margin-right": 6,
-"height": 40,
+"height": 38,
 "modules-left": [
-	// "custom/separator#blank", // No leading spacer: align with window edge.
 	"custom/hypr_layout",
 	"custom/separator#blank",
 	"custom/cava_mviz",
 	"custom/separator#blank",
-	//"custom/playerctl",
 	"custom/separator#blank",
 	"hyprland/window",
 	],
 
 "modules-center": [
 	"custom/separator#blank",
-  // "group/app_drawer",
 	"group/notify",
-	//"hyprland/workspaces#rw",
 	"clock"
-	//"custom/weather2",
-	//"idle_inhibitor",
-	//"custom/hint",
 	],
 
 "modules-right": [
 	"network#speed",
 	"tray",
 	"group/laptop",
-	//"group/mobo_drawer",
-	//"custom/nightlight",
 	"group/status",
 	],
 }
