@@ -480,7 +480,7 @@
     },
     {
       "path": ".config/hypr/rofi/themes/Spotlight.rasi",
-      "sha256": "0bb82131b7a1033143833ec0864f72c72db5d3367171bf03d3d717c927a70409",
+      "sha256": "8a7557941fe1d11ea342709520417b78416d24cc96c78d80445f547ddf6f4228",
       "mode": 420
     },
     {
@@ -730,7 +730,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiApps.py",
-      "sha256": "41a1792fe156afa554b9cc573510c8df7381aba671f2c435a4a9e17f8e2c3d87",
+      "sha256": "b963e2da4d01ffa693f6108e630bd01c0a601b95ead7a7746e3567b0212b3508",
       "mode": 493
     },
     {

@@ -57,7 +57,7 @@ def main():
     print('\0no-custom\x1ftrue')
     for group in sorted(groups, key=sort_key):
         print(f'<span size="small" foreground="#aaaab4">{group}</span>'
-              '\0nonselectable\x1ftrue')
+              '\0nonselectable\x1ftrue\x1furgent\x1ftrue')
         for app in sorted(groups[group], key=lambda a: (sort_key(a.get_display_name()), a.get_id())):
             name = html.escape(clean(app.get_display_name()))
             icon = app.get_icon()
