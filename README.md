@@ -10,7 +10,7 @@ their original attribution. This repository does not run the upstream installer.
 - An installed Arch Linux system with graphics drivers that work with Hyprland.
   Run the installer from your normal user account. Full desktop installation
   requires `sudo` access for Pacman.
-- Git, the Arch Rust package (which provides Cargo), `base-devel` for the linker
+- Git, Rust installed through rustup (which provides Cargo), `base-devel` for the linker
   and build tools, and `glib2` for the Rust helper's GIO, GLib, and GObject libraries.
 - Internet access for the initial clone and Cargo dependency download. Full
   installation also downloads packages from the Arch repositories and AUR, and
@@ -23,7 +23,9 @@ their original attribution. This repository does not run the upstream installer.
 Install the build prerequisites before running Cargo:
 
 ```sh
-sudo pacman -Syu --needed git rust base-devel glib2
+sudo pacman -Syu --needed git curl base-devel glib2
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
 ```
 
 ## Install
@@ -116,13 +118,45 @@ Hyprland package.
 
 The snapshot excludes old backups, alternate theme/layout collections, the
 upstream installer binary, package caches, browsing data, SSH keys and developer
-tool credentials. Shell startup files are not copied: they contain machine-local
-developer tooling. The selected Starship/Fastfetch configs are retained, but
-shell prompt integration is left to your own `.zshrc`.
+tool credentials. The managed `.zshrc` is included; other shell startup files,
+history and `.zshrc.local` are excluded. Keep machine-specific developer tooling
+in `~/.zshrc.local`, which the managed `.zshrc` sources last.
+
+Full installation installs Zsh and clones [Oh My Zsh](https://github.com/ohmyzsh/ohmyzsh)
+into `~/.oh-my-zsh`, reusing an existing installation without replacing custom
+plugins or themes. The installer copies `.config/zsh/.zshrc` from this repository
+to `~/.zshrc`. The managed `.zshrc` enables the Git plugin and `robbyrussell`
+theme; an existing `.zshrc` receives the normal configuration backup. `--update`
+captures `~/.zshrc` back into `.config/zsh/.zshrc`. Configuration-only installation deploys `.zshrc` without
+downloading Oh My Zsh; it uses a basic Zsh prompt until the framework is installed.
+Package-only installation installs Zsh without changing shell configuration.
+
+Run `zsh` to try the shell. To make it your login shell, run `chsh -s "$(command -v zsh)"`
+and log out and back in. The installer does not change your login shell.
+The selected Starship/Fastfetch configs are retained; optional Starship initialization
+can be added to `.zshrc.local` if Starship is installed.
 
 The `OFFICIAL` and `AUR` arrays in `src/packages.rs` list packages used by the core
 desktop and controls. Optional application launchers and fallback branches in
 upstream scripts do not cause every possible application to be installed.
+
+The package list was compared with Arch-Hyprland commit
+[`47ee57b`](https://github.com/LinuxBeginnings/Arch-Hyprland/tree/47ee57b6af85af27eeaba262381d62ff1dea62d9/install-scripts)
+and the saved startup commands, keybindings and QML imports. It includes Qt 5
+compatibility effects for Quickshell, Qt5 Kvantum styling, Lua syntax-checking
+tools, Zsh completions, MPV with MPRIS and online playback support, OpenSSH,
+the dock, Thunar volume/archive/thumbnail support, MTP, PipeWire ALSA support
+and SOF firmware. GLib development tools are included for the SwayNC build.
+Qt6 declarative/SVG/Wayland modules and FFmpeg are pulled in by package dependencies.
+
+Upstream's `waybar-git` is intentionally replaced by the official `waybar`
+package used by this snapshot. AGS (the legacy `SUPER CTRL A` binding),
+ASUS-specific buttons (`asusctl`/`rog-control-center`), NVIDIA drivers, SDDM,
+UWSM login, a web browser, and optional tools such as Starship, Fastfetch,
+Btop and Nvtop still require separate installation when wanted. The configured
+overview uses Quickshell. NetworkManager/Bluetooth service activation and login
+manager setup remain the host system's responsibility; package installation
+alone does not configure those services.
 
 ## WhiteSur Big Sur icons
 

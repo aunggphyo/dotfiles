@@ -4,6 +4,8 @@ pub const OFFICIAL: &[&str] = &[
     // Session, authentication, wallpaper, panels and overview
     "hyprland",
     "hyprland-qt-support",
+    "hyprland-guiutils",
+    "lua", // luac syntax checks in LuaConfigWatch.sh and quick settings
     "hypridle",
     "hyprlock",
     "hyprpolkitagent",
@@ -14,6 +16,7 @@ pub const OFFICIAL: &[&str] = &[
     "waybar",
     "rofi",
     "quickshell",
+    "qt6-5compat", // Qt5Compat.GraphicalEffects imported by the overview QML
     "swaync",
     // Build the bundled SwayNC playback timeline patch
     "base-devel",
@@ -22,14 +25,22 @@ pub const OFFICIAL: &[&str] = &[
     "vala",
     "blueprint-compiler",
     "sassc",
+    "glib2-devel", // GLib code/resource generation tools used by Meson
     // Active terminal and file manager
     "kitty",
     "ghostty",
     "zsh",
+    "zsh-completions",
     "thunar",
+    "thunar-volman",
+    "tumbler",
+    "ffmpegthumbnailer",
+    "thunar-archive-plugin",
+    "xarchiver",
     "dolphin",
     "yazi",
     "gvfs",
+    "gvfs-mtp",
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
     "networkmanager",
     "network-manager-applet",
@@ -37,15 +48,23 @@ pub const OFFICIAL: &[&str] = &[
     "bluez-utils",
     "blueman",
     "pipewire",
+    "pipewire-audio",
+    "pipewire-alsa",
     "pipewire-pulse",
+    "libpulse", // pactl/paplay used by audio controls and system sounds
+    "sof-firmware",
     "wireplumber",
     "pamixer",
     "pavucontrol",
     "playerctl",
+    "mpv",       // SUPER SHIFT M: RofiBeats.sh
+    "mpv-mpris", // expose MPV playback to playerctl and SwayNC
+    "yt-dlp",    // MPV playback of online music URLs
     "brightnessctl",
     "qalculate-gtk",
     "nwg-displays",
     "nwg-look",
+    "nwg-dock-hyprland", // CTRL ALT D: Dock.sh
     // Clipboard, screenshots, menus, watcher scripts
     "wl-clipboard",
     "cliphist",
@@ -68,6 +87,7 @@ pub const OFFICIAL: &[&str] = &[
     "qt5ct",
     "qt6ct",
     "kvantum",
+    "kvantum-qt5", // qt5ct selects the Kvantum style too
     // Fonts and icons actually referenced by this desktop
     "adwaita-fonts",
     "ttf-nerd-fonts-symbols-mono",
@@ -98,6 +118,8 @@ pub const OFFICIAL: &[&str] = &[
     "unzip",
     "rsync",
     "git",
+    "openssh", // SUPER C: rofi-ssh-menu.sh
+    "which",   // Waybar's swaync exec-if check
     "nano",
 ];
 

@@ -1394,6 +1394,11 @@
       "mode": 420
     },
     {
+      "path": ".config/zsh/.zshrc",
+      "sha256": "0d4c8ddb78ebc37f5dc0ebcdae10326c0228ba37c81d19f8654e020f0b66e297",
+      "mode": 420
+    },
+    {
       "path": "assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png",
       "sha256": "989a8bc1cceac82123577c145a1bf460de30bbc70c0fe230f46e2e9e611268df",
       "mode": 420

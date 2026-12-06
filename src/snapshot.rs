@@ -167,6 +167,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             &mut selected,
         )?;
     }
+    add(home, ".zshrc", &mut selected)?;
     for root in [
         "quickshell/overview",
         "quickshell/qs-hyprview",

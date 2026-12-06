@@ -251,6 +251,53 @@ impl System for RealSystem {
     }
 }
 const WHITESUR_ICON_REPO: &str = "https://github.com/vinceliuice/WhiteSur-icon-theme.git";
+const OH_MY_ZSH_REPO: &str = "https://github.com/ohmyzsh/ohmyzsh.git";
+
+pub fn oh_my_zsh(target: &Path, apply: bool, sys: &mut impl System) -> Result<()> {
+    let destination = target.join(".oh-my-zsh");
+    check_parents(target, &destination)?;
+    if exists(&destination) {
+        if !destination.join("oh-my-zsh.sh").is_file() {
+            return fail(format!(
+                "{} exists but is not an Oh My Zsh installation; move it aside before retrying",
+                destination.display()
+            ));
+        }
+        println!("Using existing Oh My Zsh: {}", destination.display());
+        return Ok(());
+    }
+    println!(
+        "Oh My Zsh source: {OH_MY_ZSH_REPO} -> {}",
+        destination.display()
+    );
+    if !apply {
+        return Ok(());
+    }
+    if !sys.which("git") {
+        return fail("Oh My Zsh requires git; install packages first.");
+    }
+    mkdir(target)?;
+    let staging = tempfile::Builder::new()
+        .prefix(".dotfiles-oh-my-zsh-")
+        .tempdir_in(target)?;
+    let checkout = staging.path().join("checkout");
+    sys.run(
+        "git",
+        &strings(&[
+            "clone",
+            "--depth",
+            "1",
+            OH_MY_ZSH_REPO,
+            checkout.to_str().ok_or("Non-UTF8 Oh My Zsh path")?,
+        ]),
+        None,
+    )?;
+    if !checkout.join("oh-my-zsh.sh").is_file() {
+        return fail("Oh My Zsh checkout is missing oh-my-zsh.sh");
+    }
+    fs::rename(checkout, destination)?;
+    Ok(())
+}
 
 fn install_whitesur_icons(target: &Path) -> Result<()> {
     if !which("git") {
@@ -516,6 +563,9 @@ pub fn main(args: &[String]) -> Result<()> {
     entries(&repo)?;
     if !opt.packages_only {
         preflight(&repo, &target)?;
+        if !opt.config_only {
+            oh_my_zsh(&target, false, &mut RealSystem)?;
+        }
     }
     if !opt.config_only && (opt.packages || apply || opt.dry_run) {
         if apply && target != home()?.canonicalize()? {
@@ -534,6 +584,7 @@ pub fn main(args: &[String]) -> Result<()> {
         if !opt.config_only && apply {
             println!("Installing WhiteSur Big Sur icons from upstream source.");
             install_whitesur_icons(&target)?;
+            oh_my_zsh(&target, true, &mut RealSystem)?;
         }
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;

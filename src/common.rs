@@ -137,7 +137,9 @@ pub fn relative(base: &Path, target: &Path) -> PathBuf {
 }
 
 pub fn repository_path(home_relative: &Path) -> PathBuf {
-    if let Ok(rest) = home_relative.strip_prefix("Pictures/wallpapers") {
+    if home_relative == Path::new(".zshrc") {
+        PathBuf::from(".config/zsh/.zshrc")
+    } else if let Ok(rest) = home_relative.strip_prefix("Pictures/wallpapers") {
         Path::new("assets/wallpapers").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix("Pictures") {
         Path::new("assets/wallpapers").join(rest)
@@ -147,7 +149,9 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
 }
 
 pub fn installation_path(repo_relative: &Path) -> PathBuf {
-    if let Ok(rest) = repo_relative.strip_prefix("assets/wallpapers") {
+    if repo_relative == Path::new(".config/zsh/.zshrc") {
+        PathBuf::from(".zshrc")
+    } else if let Ok(rest) = repo_relative.strip_prefix("assets/wallpapers") {
         Path::new("Pictures/wallpapers").join(rest)
     } else {
         repo_relative.to_owned()
