@@ -51,7 +51,7 @@
       "text": "Notification"
     },
     "mpris": {
-      "image-size": 64,
+      "image-size": 48,
       "image-radius": 8
     },
     "volume": {
