@@ -568,7 +568,7 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     let apply = opt.apply && !opt.dry_run;
     if opt.development {
-        return crate::development::main(apply);
+        return crate::packages::development(apply);
     }
     entries(&repo)?;
     if !opt.packages_only {

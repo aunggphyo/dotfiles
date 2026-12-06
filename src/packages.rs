@@ -1,4 +1,8 @@
-//! Desktop package lists. Edit these arrays to change what the installer installs.
+//! Desktop package lists and optional development-tool installation.
+//! Edit these arrays to change what the desktop installer installs.
+
+use crate::common::Result;
+use std::process::Command;
 
 pub const OFFICIAL: &[&str] = &[
     // Session, authentication, wallpaper, panels and overview
@@ -132,6 +136,64 @@ pub const AUR: &[&str] = &[
     "wlogout",
     "bibata-cursor-theme",
 ];
+
+fn run(program: &str, args: &[&str]) -> Result<()> {
+    let status = Command::new(program).args(args).status()?;
+    if !status.success() {
+        return Err(format!("{program} failed ({status})").into());
+    }
+    Ok(())
+}
+
+pub fn development(apply: bool) -> Result<()> {
+    println!("Development tools: docker docker-compose docker-buildx, NVM 0.41.0, Bun, Zed");
+    println!("Docker: enable and start docker.service; add your user to the docker group.");
+    if !apply {
+        println!("Preview only. Add --apply to install.");
+        return Ok(());
+    }
+    let uid = Command::new("id").arg("-u").output()?;
+    if !uid.status.success() {
+        return Err("Could not determine the current user ID.".into());
+    }
+    if String::from_utf8(uid.stdout)?.trim() == "0" {
+        return Err("Run as your normal user; sudo is used for pacman.".into());
+    }
+    let user = Command::new("id").arg("-un").output()?;
+    if !user.status.success() {
+        return Err("Could not determine the current username.".into());
+    }
+    let user = String::from_utf8(user.stdout)?;
+    let user = user.trim();
+    if user.is_empty() {
+        return Err("Current username is empty.".into());
+    }
+    run(
+        "sudo",
+        &[
+            "pacman",
+            "-Syu",
+            "--needed",
+            "docker",
+            "docker-compose",
+            "docker-buildx",
+        ],
+    )?;
+    run("sudo", &["systemctl", "enable", "--now", "docker.service"])?;
+    run("sudo", &["usermod", "-aG", "docker", "--", user])?;
+    println!("Docker is running. Log out and back in to use Docker without sudo.");
+    run(
+        "bash",
+        &[
+            "-c",
+            "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash",
+        ],
+    )?;
+    run("bash", &["-c", "curl -fsSL https://bun.sh/install | bash"])?;
+    run("sh", &["-c", "curl -f https://zed.dev/install.sh | sh"])?;
+    println!("Setup complete. Restart your shell to load NVM and Bun.");
+    Ok(())
+}
 
 // # Versions at capture time; informational, not an installation lockfile.
 // hyprland 0.57.2-2

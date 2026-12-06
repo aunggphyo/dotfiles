@@ -144,12 +144,25 @@ can be added to `.zshrc.local` if Starship is installed.
 
 ### Development tools
 
-Run `cargo run -- --install --development` to preview optional development tools on Arch Linux.
+The normal `cargo run -- --install` command does not install development tools.
+To preview optional development tools on Arch Linux, run:
+
+```sh
+cargo run -- --install --development --dry-run
+```
+
+To install them, run:
+
+```sh
+cargo run -- --install --development --apply
+```
+
 The script installs NVM 0.41.0, Bun, Docker with Compose and Buildx, and Zed.
 NVM, Bun, and Zed use their upstream install scripts; Docker packages are
-installed with `pacman`. Restart the shell after setup so NVM and Bun are
-available. Docker service startup and non-root access are left to the user;
-Zed is an optional IDE and is not part of the desktop package list.
+installed with `pacman`. After Docker installs successfully, the installer enables
+and starts `docker.service` and adds your user to the `docker` group. Log out and
+back in to use Docker without sudo. Restart the shell after setup so NVM and Bun are
+available. Zed is an optional IDE and is not part of the desktop package list.
 
 The `OFFICIAL` and `AUR` arrays in `src/packages.rs` list packages used by the core
 desktop and controls. Optional application launchers and fallback branches in
