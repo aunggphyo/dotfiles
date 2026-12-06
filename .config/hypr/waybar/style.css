@@ -91,6 +91,7 @@ window#waybar.empty {
 #battery,
 #clock,
 #network,
+#custom-network_speed,
 #tray,
 #custom-cava_mviz,
 #custom-hypr_layout,
@@ -101,7 +102,8 @@ window#waybar.empty {
 }
 
 
-#network.disconnected {
+#network.disconnected,
+#custom-network_speed.disconnected {
     color: #e06c75;
 }
 
@@ -227,4 +229,8 @@ tooltip {
 
 #window {
     color: #e6e6eb;
+}
+
+#custom-network_speed.checking {
+    color: #e5c07b;
 }

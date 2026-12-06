@@ -54,5 +54,14 @@
     "format": "",
     "interval": "once",
     "tooltip": false
+  },
+  "custom/network_speed": {
+    "exec": "$HOME/.local/bin/dotfiles-desktop --desktop network-speed",
+    "return-type": "json",
+    "restart-interval": 3,
+    "format": "{}",
+    "tooltip": true,
+    "escape": true,
+    "on-click-right": "$HOME/.config/hypr/scripts/WaybarScripts.sh --nmtui"
   }
 }

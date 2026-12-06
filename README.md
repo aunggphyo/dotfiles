@@ -257,3 +257,16 @@ not a seek control.
 To return to the distribution binary, remove only
 `~/.config/systemd/user/swaync.service.d/media-progress.conf`, then run
 `systemctl --user daemon-reload && systemctl --user restart swaync.service`.
+
+### Animated network speed
+
+Waybar's `custom/network_speed` runs `dotfiles-desktop --desktop network-speed`.
+It uses [Rattles](https://github.com/vyfor/rattles) animations: `diagswipe` for
+↓ download and `fillsweep` for ↑ upload, with fixed animation speeds and no numbers on the bar. Download/upload rates remain in the tooltip, sampled for
+the routed interface about once per second. Connected animations use their Rattles preset durations, independent of traffic.
+The tooltip shows current traffic, not the connection's maximum bandwidth.
+
+Internet checks run independently every 10 seconds, using HTTPS 204 probes to
+Google and, if needed, Cloudflare with a three-second timeout each. Failed probes
+show danger-red animations, even while Wi-Fi is associated. While a check is in
+progress, both animations turn amber and run at 60 ms per frame. A missing route also shows danger-red animations. Right-click opens network settings.
