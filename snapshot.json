@@ -795,7 +795,7 @@
     },
     {
       "path": ".config/hypr/scripts/Wlogout.sh",
-      "sha256": "0867a9b1f23274804bf6b25ac1a38f48aecf2c020691cd3c5ad77a7795955a2f",
+      "sha256": "6c71838e1edfaa346fcfdf32a0573087e3c055de6248ef9106af0ab967320d91",
       "mode": 493
     },
     {
@@ -915,7 +915,7 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "1696a7f1bb4b3360e3d6373b005e4b2f170b721afdacad71e4442595c4a10b09",
+      "sha256": "d1c18b0897b6fd87119d55d2e123612f759f9153091060c6e944c264ef266611",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "667eef613fc017e108939ec9b91bebe2c082280483c1f73149345d99856eb2fb",
+      "sha256": "482ee47bb8965019863fd1440fcc78585e2d45c67f404880ddba9dc6eba7b603",
       "mode": 420
     },
     {

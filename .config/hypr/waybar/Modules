@@ -12,9 +12,7 @@
     "format": "{icon} {capacity}%",
     "format-charging": "\uf0e7 {capacity}%",
     "format-plugged": "\udb85\ude16 {capacity}%",
-    "format-alt-click": "click",
-    "format-full": "{icon} Full",
-    "format-alt": "{icon} {time}",
+    "format-full": "{icon} {capacity}%",
     "format-icons": [
       "\udb80\udc8e",
       "\udb80\udc7a",
@@ -28,16 +26,13 @@
       "\udb80\udc82",
       "\udb80\udc79"
     ],
-    "format-time": "{H}h {M}min",
     "tooltip": true,
-    "tooltip-format": "{timeTo} {power}w",
-    "on-click-middle": "$HOME/.config/hypr/scripts/ChangeBlur.sh",
-    "on-click-right": "$HOME/.config/hypr/scripts/Wlogout.sh"
+    "tooltip-format": "{timeTo} {power}w"
   },
   "clock": {
-    "interval": 1,
-    "format": "\uf017 {:%I:%M:%S %p}",
-    "format-alt": "\uf017 {:L%H:%M:%S  \uf073 %Y, %d %B, %A}",
+    "interval": 60,
+    "format": "\uf017 {:%I:%M %p}",
+    "format-alt": "\uf017 {:L%H:%M  \uf073 %Y, %d %B, %A}",
     "tooltip": false
   },
   "hyprland/window": {

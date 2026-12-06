@@ -9,8 +9,16 @@
 set -euo pipefail
 if pgrep -x wlogout >/dev/null; then
     pkill -x wlogout
+    hyprctl keyword gestures:workspace_swipe true >/dev/null 2>&1 || true
     exit 0
 fi
+
+# Keep the menu modal with respect to workspace navigation gestures.
+hyprctl keyword gestures:workspace_swipe false >/dev/null 2>&1 || true
+restore_workspace_swipe() {
+    hyprctl keyword gestures:workspace_swipe true >/dev/null 2>&1 || true
+}
+trap restore_workspace_swipe EXIT INT TERM
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/wlogout"
 cd "$config_dir"
 
@@ -29,7 +37,7 @@ horizontal=$(( (width - 640) / 2 ))
 vertical=$(( (height - 360) / 2 ))
 (( horizontal >= 16 )) || horizontal=16
 (( vertical >= 16 )) || vertical=16
-exec wlogout --protocol layer-shell --no-span --primary-monitor "$monitor" \
+wlogout --protocol layer-shell --no-span --primary-monitor "$monitor" \
     -b 3 -c 10 -r 10 -L "$horizontal" -R "$horizontal" \
     -T "$vertical" -B "$vertical" \
     -l "$config_dir/layout" -C "$config_dir/style.css"
