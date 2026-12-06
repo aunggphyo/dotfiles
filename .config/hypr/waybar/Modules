@@ -41,6 +41,7 @@
     "tooltip": false
   },
   "hyprland/window": {
+    "fit-height": true,
     "format": "{}",
     "max-length": 25,
     "separate-outputs": true,
