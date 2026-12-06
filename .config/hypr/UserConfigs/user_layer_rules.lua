@@ -41,6 +41,15 @@ end
 
 local apply_layer_rule = user_layer_rules_helper.apply_layer_rule
 
+-- The calendar animates its own contents for exactly 150ms.
+apply_layer_rule({
+  name = "waybar-calendar",
+  match = { namespace = "waybar-calendar" },
+  no_anim = true,
+  blur = false,
+  dim_around = false,
+})
+
 -- Example:
 -- apply_layer_rule({
 --   name = "user-rofi-blur",

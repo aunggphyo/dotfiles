@@ -171,6 +171,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     add(home, ".config/hypr/lock-assets", &mut selected)?;
     for root in [
         "quickshell/overview",
+        "quickshell/waybar-calendar",
         "quickshell/qs-hyprview",
         "quickshell/qml_color.json",
         "quickshell/config.json",

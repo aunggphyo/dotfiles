@@ -128,7 +128,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_layer_rules.lua",
-      "sha256": "e78279fd6b17735d2e4f24461edba27a55dab43185a69d3921ed240e6baa9b61",
+      "sha256": "fcde1076ac974303c64a12a5fbd1957c94b6baf384d8519430be0131561f7bf5",
       "mode": 420
     },
     {
@@ -915,7 +915,7 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "d1c18b0897b6fd87119d55d2e123612f759f9153091060c6e944c264ef266611",
+      "sha256": "4efd91cbf02b592f3144a1197909cee3c25db5b3e074c261890c57576039204e",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "482ee47bb8965019863fd1440fcc78585e2d45c67f404880ddba9dc6eba7b603",
+      "sha256": "ed032ee56e1b82145333bc4ec4110e1263836d878e6b03b25a5869647b84e145",
       "mode": 420
     },
     {
@@ -1236,6 +1236,11 @@
     {
       "path": ".config/quickshell/qs-hyprview/shell.qml",
       "sha256": "93f09f99ec6882cf675c1c583e347a0c77a29b4b6d1fa38dfb0793d654f34316",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/waybar-calendar/shell.qml",
+      "sha256": "2cc92284a467043add04f96609d7d1540dbf26e8f3b3f4a2ce3831f0e1ea3652",
       "mode": 420
     },
     {

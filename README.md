@@ -101,6 +101,10 @@ Hyprland package.
 
 ## Included
 
+The clock opens a compact horizontal calendar with date selection, month navigation,
+and outside-click dismissal. See [calendar setup and controls](CALENDAR.md) for
+the targeted installer, dependencies, backups, and complete implementation files.
+
 - The active Lua configuration, keybindings, monitor settings and required helpers.
 - The Waybar layout and stylesheet at `hypr/waybar/config` and
   `hypr/waybar/style.css`, including clock seconds and disabled brightness/app drawer.

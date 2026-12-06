@@ -1,0 +1,282 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+
+ShellRoot {
+    id: root
+    property date today: new Date()
+    property date selected: today
+    property date month: today
+    property var cells: []
+    property int requestedYear: today.getFullYear()
+    property int requestedMonth: today.getMonth()
+    function requestMonth(year, month) {
+        if (grid.running) return;
+        requestedYear = year;
+        requestedMonth = month;
+        if (!grid.running) grid.running = true;
+    }
+    Component.onCompleted: requestMonth(requestedYear, requestedMonth)
+    Process {
+        id: grid
+        command: [Quickshell.env("CALENDAR_EXECUTABLE"), "--calendar", "grid", String(root.requestedYear), String(root.requestedMonth)]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const result = JSON.parse(text);
+                root.month = new Date(result.year, result.month, 1, 12);
+                root.cells = result.cells.map(d => new Date(d[0], d[1], d[2], 12));
+            }
+        }
+        onExited: {
+            if (root.month.getFullYear() !== root.requestedYear || root.month.getMonth() !== root.requestedMonth) {
+                root.requestedYear = root.month.getFullYear();
+                root.requestedMonth = root.month.getMonth();
+            }
+        }
+    }
+    property bool closing: false
+    readonly property string fontFamily: "JetBrainsMono Nerd Font Mono"
+    readonly property color primary: "#E4E7EF"
+    readonly property color secondary: "#A1A7B5"
+    readonly property color muted: "#555B6A"
+    readonly property color accent: "#B4C4E4"
+
+    function close() {
+        if (closing) return;
+        closing = true;
+        panel.visible = false;
+        // Keep IPC alive through the outside-click release so the clock cannot reopen it.
+        quitTimer.start();
+    }
+    function changeMonth(delta) {
+        requestMonth(month.getFullYear(), month.getMonth() + delta);
+    }
+    function goToday() {
+        today = new Date();
+        selected = today;
+        requestMonth(today.getFullYear(), today.getMonth());
+    }
+    Timer { id: quitTimer; interval: 250; onTriggered: Qt.quit() }
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.today = new Date() }
+    IpcHandler { target: "calendar"; function close(): void { root.close(); } }
+
+    component Label: Text {
+        color: root.primary
+        font.family: root.fontFamily
+        font.pixelSize: 12
+        renderType: Text.QtRendering
+    }
+    component Action: Button {
+        id: control
+        property string description: text
+        enabled: !grid.running
+        implicitWidth: 28
+        implicitHeight: 28
+        hoverEnabled: true
+        Accessible.name: description
+        contentItem: Label {
+            text: control.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 6
+            color: control.hovered || control.down ? "#353946" : "#2C303D"
+        }
+    }
+    component CalendarIcon: Item {
+        implicitWidth: 16
+        implicitHeight: 16
+        Rectangle {
+            x: 1; y: 3; width: 14; height: 12; radius: 2
+            color: "transparent"; border.width: 1; border.color: root.secondary
+        }
+        Rectangle { x: 2; y: 6; width: 12; height: 1; color: root.secondary }
+        Rectangle { x: 4; y: 1; width: 1; height: 4; color: root.secondary }
+        Rectangle { x: 11; y: 1; width: 1; height: 4; color: root.secondary }
+    }
+
+    PanelWindow {
+        id: panel
+        screen: Quickshell.screens.find(s => s.name === Quickshell.env("CALENDAR_SCREEN")) ?? Quickshell.screens[0]
+        anchors.top: true
+        margins.top: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
+        implicitWidth: 460
+        implicitHeight: 280
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.namespace: "waybar-calendar"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        mask: Region { item: card }
+
+        HyprlandFocusGrab {
+            id: grab
+            windows: [panel]
+            onCleared: root.close()
+        }
+        onVisibleChanged: if (!visible && !root.closing) root.close()
+        Component.onCompleted: {
+            entrance.start();
+            grabDelay.start();
+            card.forceActiveFocus();
+        }
+        Timer {
+            id: grabDelay
+            interval: 30
+            onTriggered: if (!root.closing) grab.active = true
+        }
+        Rectangle {
+            id: card
+            width: 460; height: 280
+            color: "#1D202A"
+            radius: 12
+            border.width: 1
+            border.color: "#3B404C"
+            focus: true
+            Keys.onEscapePressed: root.close()
+            opacity: 0
+            transform: Translate { id: slide; y: -6 }
+            ParallelAnimation {
+                id: entrance
+                NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 150; easing.type: Easing.OutCubic }
+                NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 150; easing.type: Easing.OutCubic }
+            }
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 12
+                    Rectangle {
+                        Layout.preferredWidth: 127
+                        Layout.fillHeight: true
+                        color: "#252934"
+                        radius: 8
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            width: parent.width - 20
+                            spacing: 4
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: Qt.formatDate(root.selected, "dddd").toUpperCase()
+                                color: root.secondary; font.pixelSize: 9; font.letterSpacing: 0.7
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: root.selected.getDate()
+                                font.pixelSize: 48; font.bold: true
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: Qt.formatDate(root.selected, "MMMM")
+                                font.pixelSize: 12
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.topMargin: 5; Layout.bottomMargin: 5
+                                implicitHeight: 1; color: "#353946"
+                            }
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: root.selected.getFullYear(); color: root.secondary; font.pixelSize: 11
+                            }
+                            Action {
+                                Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 5
+                                text: "Today"; implicitWidth: 64; implicitHeight: 26
+                                onClicked: root.goToday()
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 4
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Label {
+                                Layout.fillWidth: true
+                                text: Qt.formatDate(root.month, "MMMM yyyy")
+                                font.weight: Font.DemiBold; font.pixelSize: 12
+                            }
+                            Action { text: "‹"; implicitWidth: 24; implicitHeight: 24; description: "Previous month"; onClicked: root.changeMonth(-1) }
+                            Action { text: "›"; implicitWidth: 24; implicitHeight: 24; description: "Next month"; onClicked: root.changeMonth(1) }
+                        }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            columns: 7
+                            columnSpacing: 0
+                            rowSpacing: 1
+                            Repeater {
+                                model: ["M", "T", "W", "T", "F", "S", "S"]
+                                Label {
+                                    required property string modelData
+                                    required property int index
+                                    Layout.fillWidth: true; Layout.preferredWidth: 40; Layout.preferredHeight: 18
+                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                    text: modelData; color: index >= 5 ? root.muted : root.secondary; font.pixelSize: 10
+                                }
+                            }
+                            Repeater {
+                                model: root.cells
+                                Button {
+                                    id: dateButton
+                                    required property date modelData
+                                    required property int index
+                                    readonly property bool isToday: modelData.toDateString() === root.today.toDateString()
+                                    readonly property bool isSelected: modelData.toDateString() === root.selected.toDateString()
+                                    readonly property bool inMonth: modelData.getMonth() === root.month.getMonth()
+                                    Layout.fillWidth: true; Layout.fillHeight: true
+                                    Layout.preferredWidth: 40; Layout.preferredHeight: 26
+                                    enabled: !grid.running
+                                    hoverEnabled: true
+                                    Accessible.name: Qt.formatDate(modelData, "dddd, MMMM d, yyyy")
+                                    Accessible.role: Accessible.Button
+                                    onClicked: {
+                                        root.selected = modelData;
+                                        root.requestMonth(modelData.getFullYear(), modelData.getMonth());
+                                    }
+                                    contentItem: Label {
+                                        text: dateButton.modelData.getDate()
+                                        font.pixelSize: 11
+                                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                        color: dateButton.isSelected ? "#161923" : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
+                                    }
+                                    background: Item {
+                                        Rectangle {
+                                            anchors.centerIn: parent; width: 24; height: 24; radius: 4
+                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? "#2C303D" : "transparent"
+                                            border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
+                                            border.color: root.accent
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#353946" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 20
+                    spacing: 8
+                    CalendarIcon {}
+                    Label {
+                        Layout.fillWidth: true
+                        text: Qt.formatDate(root.selected, "dddd, d MMMM yyyy")
+                        color: root.secondary; font.pixelSize: 10
+                    }
+                    Label { text: "Calendar"; color: root.muted; font.pixelSize: 10 }
+                }
+            }
+        }
+    }
+}

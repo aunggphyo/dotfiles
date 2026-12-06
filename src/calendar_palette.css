@@ -1,0 +1,14 @@
+/* BEGIN waybar-calendar palette */
+window#waybar,
+window#waybar.empty {
+    background-color: #0D0F18;
+    color: #E4E7EF;
+}
+#battery, #clock, #network, #tray, #custom-cava_mviz,
+#custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
+    background-color: #292D39;
+}
+#connectivity #tray { background: transparent; }
+#clock { color: #E4E7EF; }
+#clock:hover { color: #B4C4E4; }
+/* END waybar-calendar palette */

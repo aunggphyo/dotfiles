@@ -33,7 +33,9 @@
     "interval": 60,
     "format": "\uf017 {:%I:%M %p}",
     "format-alt": "\uf017 {:L%H:%M  \uf073 %Y, %d %B, %A}",
-    "tooltip": false
+    "tooltip": false,
+    "on-click": "$HOME/.local/bin/dotfiles-desktop --calendar",
+    "format-alt-click": "click-right"
   },
   "hyprland/window": {
     "fit-height": true,
