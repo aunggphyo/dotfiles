@@ -26,7 +26,7 @@ local function has_active_lua_content(path)
   return false
 end
 
--- If user_animations.lua contains active animation configuration (e.g. preset chosen from Animations.sh),
+-- If user_animations.lua contains active animation configuration,
 -- skip default animations so preset definitions (like windows or workspaces) are not overridden by default child leaves.
 if has_active_lua_content(user_anim) then
   return

@@ -30,7 +30,7 @@ GDK_BACKEND=$BACKEND yad \
   --timeout-indicator=bottom \
   "ESC" "close this app" "" " = " "SUPER KEY (Windows Key Button)" "(SUPER KEY)" \
   " SHIFT K" "Searchable Keybinds" "(Search all Keybinds via rofi)" \
-  " SHIFT E" "KooL Hyprland Settings Menu" "WindowRules,themes,defaults, etc" \
+  " SHIFT E" "KooL Hyprland Settings Menu" "Window rules and defaults" \
   " enter" "Terminal" "(Default:kitty)" \
   " SHIFT enter" "DropDown Terminal" " Q to close" \
   " B" "Launch Browser" "(Default browser)" \
@@ -38,7 +38,6 @@ GDK_BACKEND=$BACKEND yad \
   " D" "Application Launcher" "(rofi-wayland)" \
   " E" "Open File Manager" "(Thunar)" \
   " S" "Google Search using rofi" "(rofi)" \
-  " T" "Global theme switcher" "(rofi)" \
   " Q" "close active window" "(not kill)" \
   " Shift Q " "kills an active window" "(kill)" \
   " ALT mouse scroll up/down   " "Desktop Zoom" "Desktop Magnifier" \
@@ -47,8 +46,6 @@ GDK_BACKEND=$BACKEND yad \
   " Shift W" "Choose wallpaper effects" "(imagemagick + awww)" \
   "CTRL ALT W" "Random wallpaper" "(via awww)" \
   " CTRL ALT B" "Hide/UnHide Waybar" "waybar" \
-  " CTRL B" "Choose waybar styles" "(waybar styles)" \
-  " ALT B" "Choose waybar layout" "(waybar layout)" \
   " ALT R" "Reload Waybar swaync Rofi" "CHECK NOTIFICATION FIRST!!!" \
   " SHIFT N" "Launch Notification Panel" "swaync Notification Center" \
   " Print" "screenshot" "(grim)" \
@@ -58,8 +55,6 @@ GDK_BACKEND=$BACKEND yad \
   " CTRL SHIFT Print" "screenshot timer 10 secs " "(grim)" \
   "ALT Print" "Screenshot active window" "active window only" \
   "CTRL ALT P" "power-menu" "(wlogout)" \
-  " CTRL W" "wlogout theme selector" "(wlogout themes)" \
-  " CTRL SHIFT W" "wlogout wallpaper selector" "(wlogout background)" \
   "CTRL ALT D" "Toggle dock" "(nwg-dock-hyprland)" \
   "CTRL ALT L" "screen lock" "(hyprlock)" \
   "CTRL ALT Del" "Hyprland Exit" "(NOTE: Hyprland Will exit immediately)" \
@@ -71,9 +66,6 @@ GDK_BACKEND=$BACKEND yad \
   " ALT SPACEBAR" "Toggle all windows to float" "all windows" \
   " ALT O" "Toggle Blur" "normal or less blur" \
   " CTRL O" "Toggle Opaque ON or OFF" "on active window only" \
-  " Shift A" "Animations Menu" "Choose Animations via rofi" \
-  " CTRL R" "Rofi Themes Menu" "Choose Rofi Themes via rofi" \
-  " CTRL Shift R" "Rofi Themes Menu v2" "Choose Rofi Themes via Theme Selector (modified)" \
   " SHIFT G" "Gamemode! All animations OFF or ON" "toggle" \
   " ALT E" "Rofi Emoticons" "Emoticon" \
   " H" "Launch this Quick Cheat Sheet" "" \

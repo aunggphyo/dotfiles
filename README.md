@@ -97,13 +97,15 @@ Hyprland package.
 ## Included
 
 - The active Lua configuration, keybindings, monitor settings and required helpers.
-- The selected Waybar layout and dark square theme, including the clock seconds,
+- The Waybar layout and stylesheet at `hypr/waybar/config` and
+  `hypr/waybar/style.css`, including the clock seconds,
   network speed before the tray, and disabled brightness/app drawer.
 - Only module definitions referenced by the active Waybar layout and groups.
-- The selected Rofi launcher theme, plus menus used by active keybindings.
+- The Rofi launcher stylesheet at `hypr/rofi/style.rasi`, plus menus used by active
+  keybindings.
 - Quickshell overview and hyprview, SwayNC, Hypridle, Hyprlock, Wlogout and Cava.
 - Only the power-menu icons referenced by the active Wlogout stylesheet.
-- Kitty's **actual** config under `hypr/UserConfigs`, its selected Wallust theme,
+- Kitty's **actual** config under `hypr/UserConfigs`, its generated `kitty-colors.conf`,
   the standalone Kitty config, Ghostty, Fcitx5, and GTK/Qt appearance settings.
 - Only wallpapers currently selected by the saved wallpaper symlinks.
 - The existing Zed files already in this repository are preserved, but are not
@@ -117,8 +119,9 @@ shell prompt integration is left to your own `.zshrc`.
 
 The `OFFICIAL` and `AUR` arrays in `src/packages.rs` list packages used by the core
 desktop and controls. Optional application launchers and fallback branches in
-upstream scripts do not cause every possible application to be installed. Theme
-selectors can only select themes present in this repository. ## WhiteSur Big Sur icons
+upstream scripts do not cause every possible application to be installed.
+
+## WhiteSur Big Sur icons
 
 The GTK and Dolphin settings select `WhiteSur-dark`. Applying the dotfiles
 configuration fetches the upstream [WhiteSur icon

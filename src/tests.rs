@@ -259,7 +259,7 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
         "scripts",
         "waybar/layouts",
         "waybar/styles",
-        "rofi",
+        "rofi/themes",
         "wallust/templates",
     ] {
         mkdir(&hypr.join(dir)).unwrap();
@@ -272,8 +272,19 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     .unwrap();
     fs::write(hypr.join("waybar/layouts/selected.jsonc"), "{\"include\":[\"$HOME/.config/hypr/waybar/modules\"],\"modules-left\":[\"group/active\"],}").unwrap();
     fs::write(hypr.join("waybar/modules"), "{\"group/active\":{\"modules\":[\"custom/used\"]},\"custom/used\":{\"exec\":\"used.sh\"},\"custom/unused\":{\"exec\":\"unused.sh\"}}").unwrap();
-    fs::write(hypr.join("scripts/used.sh"), "#!/bin/sh\necho active\n").unwrap();
+    fs::write(
+        hypr.join("scripts/used.sh"),
+        "#!/bin/sh\nrofi -config \"$HOME/.config/hypr/rofi/config.rasi\"\n",
+    )
+    .unwrap();
     fs::write(hypr.join("scripts/unused.sh"), "#!/bin/sh\necho unused\n").unwrap();
+    fs::write(
+        hypr.join("rofi/config.rasi"),
+        "@theme \"themes/active.rasi\"\n",
+    )
+    .unwrap();
+    fs::write(hypr.join("rofi/themes/active.rasi"), "* { spacing: 0; }").unwrap();
+    fs::write(hypr.join("rofi/themes/unused.rasi"), "* { spacing: 1; }").unwrap();
     fs::write(hypr.join("waybar/styles/dark.css"), "* { color: white; }\n").unwrap();
     symlink("layouts/selected.jsonc", hypr.join("waybar/config")).unwrap();
     symlink("styles/dark.css", hypr.join("waybar/style.css")).unwrap();
@@ -288,6 +299,8 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     let files = entries(&output).unwrap();
     assert!(output.join(".config/wlogout/icons/solid-lock.svg").exists());
     assert!(!output.join(".config/wlogout/icons/unused.png").exists());
+    assert!(output.join(".config/hypr/rofi/themes/active.rasi").exists());
+    assert!(!output.join(".config/hypr/rofi/themes/unused.rasi").exists());
     assert!(files.iter().any(|e| e.path.ends_with("scripts/used.sh")));
     assert!(!files.iter().any(|e| e.path.ends_with("unused.sh")));
     let bank: serde_json::Value = read_json(&output.join(".config/hypr/waybar/modules")).unwrap();

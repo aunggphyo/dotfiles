@@ -62,28 +62,6 @@ reload_hypr_preserve_layout() {
   sleep 0.1
   restore_layout_after_reload "$active_layout"
 }
-ensure_wallust_waybar_style() {
-  local waybar_style="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/waybar/style.css"
-  local colors_file="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/waybar/wallust/colors-waybar.css"
-  local styles_dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/waybar/style"
-  [ -f "$colors_file" ] || return 0
-  if [ -f "$waybar_style" ]; then
-    return 0
-  fi
-  local candidates=(
-    "Wallust-Chroma-Fusion.css"
-    "Wallust-ML4W-modern.css"
-    "Wallust-Colored.css"
-    "Wallust-Box-type.css"
-    "Wallust-Simple.css"
-  )
-  for candidate in "${candidates[@]}"; do
-    if [ -f "$styles_dir/$candidate" ]; then
-      ln -sf "$styles_dir/$candidate" "$waybar_style"
-      break
-    fi
-  done
-}
 reload_running_cava_colors() {
   # CAVA supports SIGUSR2 to reload colors without full audio reinitialization.
   if pgrep -x cava >/dev/null 2>&1; then
@@ -98,7 +76,7 @@ reload_running_cava_colors() {
 # Waybar, e.g. WallpaperAutoChange.sh -> RefreshNoWaybar.sh,
 # WallpaperEffects.sh and WallpaperDaemon.sh. Only a running bar is signalled:
 # a missing bar is left to WaybarStartup.sh, which serializes on its own lock.
-# Mirrors the reload idiom already used by Refresh.sh and ThemeChanger.sh.
+# Mirrors the reload used by Refresh.sh.
 reload_running_waybar_colors() {
   if ! pgrep -x waybar >/dev/null 2>&1 && ! pgrep -x '.waybar-wrapped' >/dev/null 2>&1; then
     return 0
@@ -310,7 +288,6 @@ if ! wait_for_templates "$start_ts" "${wallust_targets[@]}"; then
     "Wallust templates not updated" "See: $wallust_log"
   exit 1
 fi
-ensure_wallust_waybar_style
 reload_running_cava_colors
 reload_running_waybar_colors
 
@@ -404,7 +381,7 @@ fi
 
   # Reload kitty colors when wallpaper-based theme is active.
   # Use SIGUSR1 directly to avoid extra latency from kitty remote-control calls.
-  kitty_wallust_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty-themes/01-Wallust.conf"
+  kitty_wallust_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty-colors.conf"
   if [ -s "$kitty_wallust_theme" ]; then
     if pidof kitty >/dev/null 2>&1; then
       for pid in $(pidof kitty); do
@@ -428,12 +405,3 @@ fi
   fi
   # Hyprland reload/keyword updates are applied above to avoid delayed color/gap updates.
 ) >/dev/null 2>&1 &
-
-# If wlogout is currently set to a wallust-aware theme (silvia, kurenai, or fuji), sync its colors and background
-if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/wlogout/.current_theme" && -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiWlogoutWallust.sh" ]]; then
-  cur_theme=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/wlogout/.current_theme" 2>/dev/null || echo "")
-  if [[ "$cur_theme" == "silvia" || "$cur_theme" == "kurenai" || "$cur_theme" == "fuji" ]]; then
-    bash "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiWlogoutWallust.sh" --auto "$wallpaper_path" >/dev/null 2>&1 &
-  fi
-fi
-

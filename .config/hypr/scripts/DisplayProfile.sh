@@ -623,7 +623,7 @@ dp_waybar_outputs() {
 
 # dp_waybar_generate <layout.json> -> the config path Waybar should run with.
 #   For "all" that is the user's own config and nothing is generated, which
-#   keeps WaybarLayout.sh's choice of layout untouched. Otherwise the active
+#   keeps the configured layout untouched. Otherwise the active
 #   layout file is copied with an "output" array injected into every bar.
 dp_waybar_generate() {
   local layout=$1 ports json src dst
@@ -686,7 +686,7 @@ dp_waybar_apply() {
   # Already right? Leave it alone. Every needless restart blanks the bars for
   # about a second, re-registers every tray item and re-fetches the weather.
   # Both the path and the content matter: the path catches a mode switch, the
-  # content catches a layout changed by WaybarLayout.sh under the same path.
+  # content catches a layout edited under the same path.
   running="$("$DP_PGREP" -af waybar 2>/dev/null \
     | sed -n 's/.*-c \([^ ]*\).*/\1/p' | head -n1 || true)"
   if [[ -n $running && $running == "$cfg" ]] && cmp -s -- "$running" "$cfg"; then

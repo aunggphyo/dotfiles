@@ -462,12 +462,6 @@ bind(
   { description = "file manager" }
 )
 bind("SUPER", "C", exec_cmd("$HOME/.config/hypr/scripts/rofi-ssh-menu.sh"), { description = "SSH session manager" })
-bind(
-  "SUPER",
-  "T",
-  exec_cmd("$HOME/.config/hypr/scripts/ThemeChanger.sh"),
-  { description = "Global theme switcher using Wallust" }
-)
 bind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/KeyHints.sh"), { description = "help / cheat sheet" })
 bind("SUPER ALT", "R", exec_cmd("$HOME/.config/hypr/scripts/Refresh.sh"), { description = "refresh waybar and menus" })
 bind("SUPER ALT", "E", exec_cmd("$HOME/.config/hypr/scripts/RofiEmoji.sh"), { description = "emoji menu" })
@@ -489,42 +483,6 @@ bind(
   { description = "toggle layouts" }
 )
 bind("SUPER ALT", "V", exec_cmd("$HOME/.config/hypr/scripts/ClipManager.sh"), { description = "clipboard manager" })
-bind(
-  "SUPER CTRL",
-  "R",
-  exec_cmd("$HOME/.config/hypr/scripts/RofiThemeSelector.sh"),
-  { description = "rofi theme selector" }
-)
-bind(
-  "SUPER CTRL SHIFT",
-  "R",
-  exec_cmd("pkill rofi || true && $HOME/.config/hypr/scripts/RofiThemeSelector-modified.sh"),
-  { description = "rofi theme selector (modified)" }
-)
-bind(
-  "SUPER CTRL",
-  "K",
-  exec_cmd("$HOME/.config/hypr/scripts/Kitty_themes.sh"),
-  { description = "Kitty theme selector" }
-)
-bind(
-  "SUPER CTRL",
-  "G",
-  exec_cmd("$HOME/.config/hypr/scripts/Ghostty_themes.sh"),
-  { description = "Ghostty theme selector" }
-)
-bind(
-  "SUPER CTRL",
-  "W",
-  exec_cmd("$HOME/.config/hypr/scripts/RofiWlogoutTheme.sh"),
-  { description = "wlogout theme selector" }
-)
-bind(
-  "SUPER CTRL SHIFT",
-  "W",
-  exec_cmd("$HOME/.config/hypr/scripts/RofiWlogoutWallust.sh"),
-  { description = "wlogout dynamic wallpaper selector" }
-)
 bind(
   "SUPER SHIFT",
   "B",
@@ -592,8 +550,6 @@ bind("SUPER ALT", "mouse_up", function()
   end
 end, { description = "zoom out" })
 bind("SUPER CTRL ALT", "B", exec_cmd("pkill -SIGUSR1 waybar"), { description = "toggle waybar on/off" })
-bind("SUPER CTRL", "B", exec_cmd("$HOME/.config/hypr/scripts/WaybarStyles.sh"), { description = "waybar styles menu" })
-bind("SUPER ALT", "B", exec_cmd("$HOME/.config/hypr/scripts/WaybarLayout.sh"), { description = "waybar layout menu" })
 bind(
   "SUPER",
   "N",
@@ -621,7 +577,6 @@ bind(
   { description = "toggle active window opacity" }
 )
 bind("SUPER SHIFT", "K", exec_cmd("$HOME/.config/hypr/scripts/KeyBinds.sh"), { description = "search keybinds" })
-bind("SUPER SHIFT", "A", exec_cmd("$HOME/.config/hypr/scripts/Animations.sh"), { description = "animations menu" })
 bind(
   "SUPER SHIFT",
   "O",

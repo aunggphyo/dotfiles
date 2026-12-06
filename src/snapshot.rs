@@ -156,6 +156,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     }
     for name in [
         "kitty.conf",
+        "kitty-colors.conf",
         "ghostty.conf",
         "hyprview-layout.conf",
         "display-layouts.json",
@@ -175,12 +176,9 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "swaync/style.css",
         "swaync/build-media-progress.sh",
         "swaync/patches",
-        "hypr/rofi/themes",
         "systemd/user/swaync.service.d",
         "wlogout/layout",
         "wlogout/style.css",
-        "wlogout/.current_theme",
-        "wlogout/.theme_flags",
         "cava/config",
         "swappy/config",
         "kitty/kitty.conf",
