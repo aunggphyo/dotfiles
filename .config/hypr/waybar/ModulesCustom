@@ -1,0 +1,63 @@
+{
+  "custom/keyboard": {
+    "exec": "$HOME/.config/hypr/scripts/HyprEventWatch.sh keyboard",
+    "restart-interval": 10,
+    "format": " {} ",
+    "on-click": "$HOME/.config/hypr/scripts/KeyboardLayout.sh switch"
+  },
+  "custom/hypr_layout": {
+    "exec": "$HOME/.config/hypr/scripts/HyprEventWatch.sh layout",
+    "return-type": "json",
+    "restart-interval": 10,
+    "format": "{}",
+    "on-click": "$HOME/.config/hypr/scripts/HyprLayoutModule.sh menu",
+    "on-click-right": "$HOME/.config/hypr/scripts/HyprLayoutModule.sh next",
+    "tooltip": true,
+    "escape": false
+  },
+  "custom/lock": {
+    "format": "\udb80\udf3e",
+    "on-click": "$HOME/.config/hypr/scripts/LockScreen.sh",
+    "tooltip": true,
+    "tooltip-format": "\udb83\udddb Screen Lock"
+  },
+  "custom/cava_mviz": {
+    "exec": "$HOME/.config/hypr/scripts/WaybarCava.sh",
+    "format": "{}",
+    "return-type": "text",
+    "tooltip": false
+  },
+  "custom/power": {
+    "format": " \u23fb ",
+    "on-click": "$HOME/.config/hypr/scripts/Wlogout.sh",
+    "on-click-right": "$HOME/.config/hypr/scripts/ChangeBlur.sh",
+    "tooltip": true,
+    "tooltip-format": "Left Click: Logout Menu\nRight Click: Change Blur"
+  },
+  "custom/swaync": {
+    "tooltip": true,
+    "tooltip-format": "Left Click: Launch Notification Center\nRight Click: Do not Disturb",
+    "format": "{} {icon} ",
+    "format-icons": {
+      "notification": "\uf0a2<span foreground='red'><sup>\uf444</sup></span>",
+      "none": "\uf0a2",
+      "dnd-notification": "\uf1f7<span foreground='red'><sup>\uf444</sup></span>",
+      "dnd-none": "\uf1f7",
+      "inhibited-notification": "\uf0a2<span foreground='red'><sup>\uf444</sup></span>",
+      "inhibited-none": "\uf0a2",
+      "dnd-inhibited-notification": "\uf1f7<span foreground='red'><sup>\uf444</sup></span>",
+      "dnd-inhibited-none": "\uf1f7"
+    },
+    "return-type": "json",
+    "exec-if": "which swaync-client",
+    "exec": "swaync-client -swb",
+    "on-click": "sleep 0.1 && swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw",
+    "escape": true
+  },
+  "custom/separator#blank": {
+    "format": "",
+    "interval": "once",
+    "tooltip": false
+  }
+}

@@ -1,0 +1,209 @@
+# Personal Arch / Hyprland dotfiles
+
+The active desktop configuration from this machine, packaged with a small Arch
+installer inspired by `Arch-Hyprland`. The installer is new;
+the retained desktop scripts come from KoolDots / LinuxBeginnings and preserve
+their original attribution. This repository does not run the upstream installer.
+
+## Install
+
+Run `cargo run -- --install` in a terminal for a menu: preview, configuration only,
+packages and configuration, or packages only. You can also explicitly use
+`cargo run -- --install --interactive`. The menu asks about monitor portability and your
+AUR helper, then confirms before applying. Noninteractive runs without
+install options remain preview-only. The flags below work without the menu.
+
+Cargo requires the `--` separator before application arguments: use
+`cargo run -- --install`, not `cargo run --install`.
+
+| Command | Action |
+| --- | --- |
+| `cargo run -- --install` | Open the installer menu in a terminal |
+| `cargo run -- --update` | Back up active desktop configuration into this repo |
+| `cargo run -- --seal` | Refresh integrity records after editing snapshot files |
+| `cargo run -- --help` | Show available commands |
+
+Start with an installed Arch Linux system, a normal user with sudo access, Git,
+Rust/Cargo, base-devel, and working graphics drivers. This installs a desktop configuration, not
+Arch itself, a bootloader, GPU drivers, or a display manager.
+
+The installer, backup selector, integrity checks, and tests are written in Rust.
+Cargo builds and runs the tool directly; there are no shell launchers or installer
+`scripts/` directory. The first run downloads dependencies and compiles it, and
+later runs reuse the build. `Cargo.lock` records dependency versions; add
+`--locked` before the separator to require those exact versions.
+There are no Node.js or Python dependencies for these tools. Some retained
+upstream desktop helpers still use Python, so `python` remains in the desktop
+package list. If needed, install the build prerequisites first:
+
+```sh
+sudo pacman -Syu --needed rust base-devel git
+```
+
+```sh
+git clone https://github.com/aunggphyo/dotfiles.git
+cd dotfiles
+cargo run -- --install --dry-run --packages
+```
+
+After reviewing the preview, install packages and configuration:
+
+```sh
+cargo run -- --install --apply --packages
+```
+
+Yay is the default: the installer reuses it when it is in `PATH`. If it is missing,
+it installs `git` and `base-devel`, clones `https://aur.archlinux.org/yay.git` into
+a temporary directory under your home, and runs `makepkg -si` as your normal user,
+following [Yay's source installation instructions](https://github.com/Jguer/yay#installation).
+The temporary checkout is removed afterward; a failed build stops installation.
+`--dry-run --packages` previews these steps without downloading or installing.
+Use `--aur-helper paru` to use an already installed Paru instead.
+Pacman, makepkg, and the AUR helper retain their normal prompts. Official packages
+are installed with a full system upgrade (`pacman -Syu --needed`).
+
+If packages are already installed:
+
+```sh
+cargo run -- --install --apply
+```
+
+For another monitor/machine, use `--portable-monitor` to install a preferred-mode,
+scale-1 fallback instead of this laptop's saved `eDP-1`, scale-1.2 configuration.
+Review `.config/hypr/UserConfigs/monitors.lua`, `user_laptops.lua` and
+`.config/hypr/lua/env.lua` before first login: the saved environment includes
+NVIDIA variables from the original setup. Select drivers appropriate to your GPU.
+
+This snapshot was captured with **Hyprland 0.57.2 using the Lua configuration
+API**. Older Hyprland builds using only `hyprland.conf` cannot load it. The
+installed package versions are recorded as comments in `src/packages.rs` for
+reference, not pinned for future upgrades.
+
+Enable the system services you use, then log out and select Hyprland:
+
+```sh
+sudo systemctl enable --now NetworkManager bluetooth
+```
+
+The installer does not replace a display manager, change your login shell,
+restart your desktop, or run package removal commands. If you don't use a login
+manager, start Hyprland with the session launcher provided by your installed
+Hyprland package.
+
+## Included
+
+- The active Lua configuration, keybindings, monitor settings and required helpers.
+- The selected Waybar layout and dark square theme, including the clock seconds,
+  network speed before the tray, and disabled brightness/app drawer.
+- Only module definitions referenced by the active Waybar layout and groups.
+- The selected Rofi launcher theme, plus menus used by active keybindings.
+- Quickshell overview and hyprview, SwayNC, Hypridle, Hyprlock, Wlogout and Cava.
+- Only the power-menu icons referenced by the active Wlogout stylesheet.
+- Kitty's **actual** config under `hypr/UserConfigs`, its selected Wallust theme,
+  the standalone Kitty config, Ghostty, Fcitx5, and GTK/Qt appearance settings.
+- Only wallpapers currently selected by the saved wallpaper symlinks.
+- The existing Zed files already in this repository are preserved, but are not
+  managed or deployed by the desktop installer.
+
+The snapshot excludes old backups, alternate theme/layout collections, the
+upstream installer binary, package caches, browsing data, SSH keys and developer
+tool credentials. Shell startup files are not copied: they contain machine-local
+developer tooling. The selected Starship/Fastfetch configs are retained, but
+shell prompt integration is left to your own `.zshrc`.
+
+The `OFFICIAL` and `AUR` arrays in `src/packages.rs` list packages used by the core
+desktop and controls. Optional application launchers and fallback branches in
+upstream scripts do not cause every possible application to be installed. Theme
+selectors can only select themes present in this repository. The existing Qt
+icon preference `Tokyonight-Dark` is preserved but is not bundled; choose installed
+Papirus-Dark in qt5ct/qt6ct if that icon theme is not available on the target.
+
+## Backup / update this repository
+
+From your working desktop:
+
+```sh
+cargo run -- --update
+git diff --stat
+git diff
+git add .
+git commit -m "Update active desktop configuration"
+git push
+```
+
+`--update` snapshots the selected files again, follows runtime helper references,
+prunes unused Waybar module definitions, and removes only files managed by the
+previous snapshot that are no longer selected. It never copies the whole home or
+deletes existing unrelated repository files. It does not upgrade system packages,
+commit, or push for you.
+Review the diff before publishing, especially if you add custom commands or URLs.
+
+Absolute paths under the source home become `@@DOTFILES_HOME@@` in tracked text;
+installation replaces this token with the target home. Selected symlinks become
+relative links into the snapshot. The stock first-boot theme-reset command is
+commented out in the snapshot so it cannot undo the saved appearance; Fcitx is
+started alongside the desktop. Those are deliberate portability adjustments.
+
+Wallpapers are stored in `assets/wallpapers/` in this repository. The Rust
+installer copies them to `~/Pictures/wallpapers/` (preserving subdirectories),
+and rewrites the selected wallpaper symlinks to point there. Repository assets
+stay in place; existing destination files receive the same backup and rollback
+handling as configuration files. `--update` captures selected wallpapers back
+into `assets/wallpapers/`, without copying the whole wallpaper collection.
+
+After directly editing a snapshot file in this repo, update its integrity record:
+
+```sh
+cargo run -- --seal
+```
+
+## Backups and validation
+
+Every apply run saves replaced files/symlinks under
+`~/.local/state/dotfiles/backups/<timestamp>/`, with a `restore.json` journal.
+An installation failure restores files already changed by that run. Unrelated
+configuration files are left alone. Package transactions are not rolled back.
+Existing symlinks in parent directories are rejected before file installation.
+
+Test configuration deployment without touching your live desktop:
+
+```sh
+cargo test --locked
+cargo run -- --install --dry-run
+cargo run -- --install --apply --target-home /tmp/dotfiles-preview --portable-monitor
+```
+
+Desktop appearance and input-method behavior still require a real Hyprland
+session to verify. The Burmese tray-label color issue was not confirmed fixed
+when this snapshot was made.
+
+## Attribution
+
+Desktop configuration and helpers derive from
+[LinuxBeginnings / Hyprland-Dots](https://github.com/LinuxBeginnings/Hyprland-Dots)
+and [Arch-Hyprland](https://github.com/LinuxBeginnings/Arch-Hyprland).
+Retained files keep their copyright/license headers. See `LICENSE`.
+User-selected wallpaper assets retain their original authors' rights.
+
+## SwayNC playback timeline
+
+The media card includes a blue playback progress bar and elapsed/total time.
+This uses a small patch to SwayNC 0.12.7 because the stock widget has no timeline.
+The source patch and build helper are included in `.config/swaync/`.
+After restoring the dotfiles on another machine, install the build dependencies
+and run:
+
+```sh
+sudo pacman -S --needed base-devel git meson ninja vala blueprint-compiler sassc
+~/.config/swaync/build-media-progress.sh
+```
+
+The helper builds pinned upstream source, installs `~/.local/bin/swaync-media`,
+and creates a user service override. The distribution package remains installed.
+Rebuild after incompatible library upgrades. The bar updates once a second while
+the panel is visible; unknown durations display `--:--`. It is a progress indicator,
+not a seek control.
+
+To return to the distribution binary, remove only
+`~/.config/systemd/user/swaync.service.d/media-progress.conf`, then run
+`systemctl --user daemon-reload && systemctl --user restart swaync.service`.

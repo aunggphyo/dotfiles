@@ -1,0 +1,453 @@
+use crate::common::*;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashSet,
+    fs,
+    io::{self, IsTerminal, Write},
+    os::unix::fs::{PermissionsExt, symlink},
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
+    let data: Manifest = read_json(&repo.join("snapshot.json"))?;
+    if data.format != 1 {
+        return fail("Unsupported snapshot format");
+    }
+    let mut seen = HashSet::new();
+    let mut destinations = HashSet::new();
+    for item in &data.files {
+        valid_path(&item.path)?;
+        if !seen.insert(&item.path) {
+            return fail(format!("Duplicate path: {}", item.path));
+        }
+        if !destinations.insert(installation_path(Path::new(&item.path))) {
+            return fail(format!("Duplicate installation destination: {}", item.path));
+        }
+        let src = repo.join(&item.path);
+        check_parents(repo, &src)?;
+        if let Some(link) = &item.link {
+            if !is_link(&src) || fs::read_link(&src)? != Path::new(link) {
+                return fail(format!("Symlink changed: {}", item.path));
+            }
+            if !src.canonicalize()?.starts_with(repo.canonicalize()?) {
+                return fail(format!("Invalid symlink target: {}", item.path));
+            }
+        } else if is_link(&src)
+            || !src.is_file()
+            || item.sha256.as_deref() != Some(&hash(&src)?)
+            || item.mode.is_none_or(|m| m > 0o777)
+        {
+            return fail(format!(
+                "File changed or invalid: {}; run cargo run -- --seal after intentional edits",
+                item.path
+            ));
+        }
+    }
+    Ok(data.files)
+}
+pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
+    let files = entries(repo)?;
+    for name in files
+        .iter()
+        .map(|e| installation_path(Path::new(&e.path)))
+        .chain([PathBuf::from(".local/state/dotfiles/backups/.probe")])
+    {
+        let dest = target.join(name);
+        check_parents(target, &dest)?;
+        if dest.is_dir() && !is_link(&dest) {
+            return fail(format!(
+                "Expected file, found directory: {}",
+                dest.display()
+            ));
+        }
+    }
+    Ok(files)
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct JournalEntry {
+    pub path: String,
+    pub existed: bool,
+}
+pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Result<()> {
+    for item in journal.iter().rev() {
+        valid_path(&item.path)?;
+        let dest = target.join(&item.path);
+        if exists(&dest) {
+            fs::remove_file(&dest)?;
+        }
+        if item.existed {
+            let saved = backup.join(&item.path);
+            if is_link(&saved) {
+                symlink(fs::read_link(&saved)?, &dest)?;
+            } else {
+                copy(&saved, &dest)?;
+            }
+        }
+    }
+    Ok(())
+}
+pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Result<Option<PathBuf>> {
+    let files = preflight(repo, target)?;
+    println!(
+        "{}: {} files -> {}",
+        if apply { "Install" } else { "Preview" },
+        files.len(),
+        target.display()
+    );
+    println!(
+        "Monitor mode: {}",
+        if portable {
+            "automatic, preferred resolution, scale 1"
+        } else {
+            "saved eDP-1 settings (scale 1.2)"
+        }
+    );
+    if !apply {
+        println!(
+            "No files changed. Add --apply to install; --portable-monitor for another machine."
+        );
+        return Ok(None);
+    }
+    let backup_root = target.join(".local/state/dotfiles/backups");
+    mkdir(&backup_root)?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_millis();
+    let backup = tempfile::Builder::new()
+        .prefix(&format!("{stamp}-"))
+        .tempdir_in(backup_root)?
+        .keep();
+    let mut journal = vec![];
+    let outcome = (|| -> Result<()> {
+        for item in files {
+            let source = repo.join(&item.path);
+            let destination_path = installation_path(Path::new(&item.path));
+            let dest = target.join(&destination_path);
+            let existed = exists(&dest);
+            if existed {
+                let saved = backup.join(&destination_path);
+                mkdir(saved.parent().unwrap())?;
+                if is_link(&dest) {
+                    symlink(fs::read_link(&dest)?, &saved)?;
+                } else {
+                    copy(&dest, &saved)?;
+                }
+            }
+            journal.push(JournalEntry {
+                path: destination_path
+                    .to_str()
+                    .ok_or("Non-UTF8 destination")?
+                    .to_owned(),
+                existed,
+            });
+            mkdir(dest.parent().unwrap())?;
+            if is_link(&dest) {
+                fs::remove_file(&dest)?;
+            }
+            if item.link.is_some() {
+                let resolved = source.canonicalize()?;
+                let link_destination =
+                    installation_path(resolved.strip_prefix(repo.canonicalize()?)?);
+                let link = relative(destination_path.parent().unwrap(), &link_destination);
+                if exists(&dest) {
+                    fs::remove_file(&dest)?;
+                }
+                symlink(link, &dest)?;
+            } else {
+                let data = fs::read(source)?;
+                let content = if portable && item.path == ".config/hypr/UserConfigs/monitors.lua" {
+                    b"-- Portable monitor fallback; saved configuration remains in the repository.\nhl.monitor({ output = \"\", mode = \"preferred\", position = \"auto\", scale = \"1\" })\n".to_vec()
+                } else if Path::new(&item.path).starts_with("assets/wallpapers") {
+                    data
+                } else if let Ok(text) = std::str::from_utf8(&data) {
+                    text.replace(
+                        "@@DOTFILES_HOME@@",
+                        target.to_str().ok_or("Non-UTF8 target home")?,
+                    )
+                    .into_bytes()
+                } else {
+                    data
+                };
+                fs::write(&dest, content)?;
+                fs::set_permissions(dest, fs::Permissions::from_mode(item.mode.unwrap()))?;
+            }
+        }
+        write_json(&backup.join("restore.json"), &journal)
+    })();
+    if let Err(error) = outcome {
+        rollback(target, &backup, &journal)?;
+        return Err(error);
+    }
+    println!(
+        "Backup: {}\nLog out and select Hyprland to start the restored desktop.",
+        backup.display()
+    );
+    Ok(Some(backup))
+}
+
+pub fn which(name: &str) -> bool {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|dir| {
+        fs::metadata(dir.join(name))
+            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    })
+}
+pub trait System {
+    fn which(&self, name: &str) -> bool;
+    fn is_arch(&self) -> bool;
+    fn is_root(&self) -> Result<bool>;
+    fn run(&mut self, command: &str, args: &[String], cwd: Option<&Path>) -> Result<()>;
+}
+pub struct RealSystem;
+impl System for RealSystem {
+    fn which(&self, name: &str) -> bool {
+        which(name)
+    }
+    fn is_arch(&self) -> bool {
+        Path::new("/etc/arch-release").exists()
+    }
+    fn is_root(&self) -> Result<bool> {
+        let out = Command::new("id").arg("-u").output()?;
+        if !out.status.success() {
+            return fail("Cannot determine current user");
+        }
+        Ok(String::from_utf8(out.stdout)?.trim() == "0")
+    }
+    fn run(&mut self, command: &str, args: &[String], cwd: Option<&Path>) -> Result<()> {
+        let mut cmd = Command::new(command);
+        cmd.args(args);
+        if let Some(dir) = cwd {
+            cmd.current_dir(dir);
+        }
+        let status = cmd.status()?;
+        if !status.success() {
+            return fail(format!("{command} failed ({status})"));
+        }
+        Ok(())
+    }
+}
+fn strings(args: &[&str]) -> Vec<String> {
+    args.iter().map(|s| (*s).into()).collect()
+}
+pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl System) -> Result<()> {
+    if !["yay", "paru"].contains(&helper) {
+        return fail("Choose yay or paru");
+    }
+    let mut official = strings(crate::packages::OFFICIAL);
+    let aur = strings(crate::packages::AUR);
+    let bootstrap = !aur.is_empty() && helper == "yay" && !sys.which("yay");
+    println!(
+        "Official packages: {}\nAUR packages: {}",
+        official.join(" "),
+        aur.join(" ")
+    );
+    if !aur.is_empty() {
+        println!(
+            "AUR helper: {helper} ({})",
+            if bootstrap {
+                "will install from AUR"
+            } else {
+                "use existing installation"
+            }
+        );
+    }
+    if bootstrap {
+        for p in ["git", "base-devel"] {
+            if !official.iter().any(|s| s == p) {
+                official.push(p.into());
+            }
+        }
+        println!(
+            "Yay bootstrap: install git/base-devel, clone https://aur.archlinux.org/yay.git, run makepkg -si as your user."
+        );
+    }
+    if !apply {
+        return Ok(());
+    }
+    if !sys.is_arch() {
+        return fail("Package installation requires Arch Linux.");
+    }
+    if sys.is_root()? {
+        return fail("Run as your normal user; sudo is used only for pacman.");
+    }
+    if !aur.is_empty() && helper == "paru" && !sys.which("paru") {
+        return fail("Install paru first, or use yay for automatic installation.");
+    }
+    let mut args = strings(&["pacman", "-Syu", "--needed"]);
+    args.extend(official);
+    sys.run("sudo", &args, None)?;
+    if bootstrap {
+        {
+            let folder = tempfile::Builder::new()
+                .prefix(".dotfiles-yay-")
+                .tempdir_in(build_home)?;
+            let checkout = folder.path().join("yay");
+            sys.run(
+                "git",
+                &strings(&[
+                    "clone",
+                    "https://aur.archlinux.org/yay.git",
+                    checkout.to_str().ok_or("Non-UTF8 build path")?,
+                ]),
+                None,
+            )?;
+            sys.run("makepkg", &strings(&["-si"]), Some(&checkout))?;
+        }
+        if !sys.which("yay") {
+            return fail("Yay is still missing from PATH after installation.");
+        }
+    }
+    if !aur.is_empty() {
+        let mut args = strings(&["-S", "--needed"]);
+        args.extend(aur);
+        sys.run(helper, &args, None)?;
+    }
+    Ok(())
+}
+
+#[derive(Default, Debug)]
+pub struct Options {
+    pub apply: bool,
+    pub dry_run: bool,
+    pub packages: bool,
+    pub packages_only: bool,
+    pub portable: bool,
+    pub interactive: bool,
+    pub help: bool,
+    pub helper: String,
+    pub target: PathBuf,
+}
+pub fn parse(args: &[String]) -> Result<Options> {
+    let mut opt = Options {
+        helper: "yay".into(),
+        target: home()?,
+        ..Default::default()
+    };
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        match flag.as_str() {
+            "--apply" => opt.apply = true,
+            "--dry-run" => opt.dry_run = true,
+            "--packages" => opt.packages = true,
+            "--packages-only" => opt.packages_only = true,
+            "--portable-monitor" => opt.portable = true,
+            "--interactive" => opt.interactive = true,
+            "--help" | "-h" => opt.help = true,
+            "--target-home" | "--aur-helper" => {
+                let value = it
+                    .next()
+                    .filter(|s| !s.starts_with("--"))
+                    .ok_or(format!("Missing value for {flag}"))?;
+                if flag == "--target-home" {
+                    opt.target = absolute(value)?;
+                } else {
+                    opt.helper = value.clone();
+                }
+            }
+            _ => return fail(format!("Unknown option: {flag}")),
+        }
+    }
+    if !["yay", "paru"].contains(&opt.helper.as_str()) {
+        return fail("Choose yay or paru.");
+    }
+    if opt.interactive && (opt.apply || opt.dry_run || opt.packages || opt.packages_only) {
+        return fail("--interactive cannot be combined with action flags");
+    }
+    Ok(opt)
+}
+pub fn ask(prompt: &str) -> Result<String> {
+    print!("{prompt}");
+    io::stdout().flush()?;
+    let mut text = String::new();
+    if io::stdin().read_line(&mut text)? == 0 {
+        return fail("Cancelled: input closed. No changes made.");
+    }
+    Ok(text.trim().to_owned())
+}
+pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String>) -> Result<bool> {
+    println!(
+        "\nPersonal Arch / Hyprland installer\n  1. Preview configuration and packages (default)\n  2. Install configuration only\n  3. Install required packages and configuration\n  4. Install required packages only\n  q. Quit"
+    );
+    let choice = ask("Choose [1]: ")?.to_lowercase();
+    let choice = if choice.is_empty() {
+        "1"
+    } else {
+        choice.as_str()
+    };
+    if choice == "q" {
+        return Ok(false);
+    }
+    if !["1", "2", "3", "4"].contains(&choice) {
+        return fail("Choose 1, 2, 3, 4 or q.");
+    }
+    opt.packages = ["1", "3", "4"].contains(&choice);
+    opt.packages_only = choice == "4";
+    opt.apply = choice != "1";
+    if !opt.packages_only {
+        opt.portable = ask("Use automatic monitor settings for another machine? [y/N]: ")?
+            .eq_ignore_ascii_case("y");
+    }
+    if opt.packages && opt.apply {
+        let value = ask(&format!(
+            "AUR helper (yay/paru; yay installs automatically if missing) [{}]: ",
+            opt.helper
+        ))?;
+        if !value.is_empty() {
+            opt.helper = value;
+        }
+        if !["yay", "paru"].contains(&opt.helper.as_str()) {
+            return fail("Choose yay or paru.");
+        }
+    }
+    if opt.apply {
+        println!(
+            "Target home: {}\nExisting files will be backed up. Package installation affects this system.",
+            opt.target.display()
+        );
+        if !ask("Proceed? [y/N]: ")?.eq_ignore_ascii_case("y") {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+pub fn main(args: &[String]) -> Result<()> {
+    let mut opt = parse(args)?;
+    if opt.help {
+        println!(
+            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--packages | --packages-only] [--aur-helper yay|paru]\n                             [--target-home PATH] [--portable-monitor]\nDefault: preview; no install options in a terminal opens the menu. Missing Yay is installed automatically."
+        );
+        return Ok(());
+    }
+    if opt.interactive || (args.is_empty() && io::stdin().is_terminal()) {
+        if !io::stdin().is_terminal() {
+            return fail("Interactive mode needs a terminal; use --dry-run or --apply instead.");
+        }
+        if !interactive(&mut opt, ask)? {
+            println!("Cancelled. No changes made.");
+            return Ok(());
+        }
+    }
+    let repo = repo().canonicalize()?;
+    let target = absolute(opt.target.to_str().ok_or("Non-UTF8 home")?)?;
+    if target == Path::new("/")
+        || repo.starts_with(target.join(".config"))
+        || target.starts_with(&repo)
+    {
+        return fail("Unsafe target home");
+    }
+    let apply = opt.apply && !opt.dry_run;
+    entries(&repo)?;
+    if !opt.packages_only {
+        preflight(&repo, &target)?;
+    }
+    if opt.packages || opt.packages_only {
+        if apply && target != home()?.canonicalize()? {
+            return fail("Package installation cannot target a different home.");
+        }
+        packages(apply, &opt.helper, &home()?, &mut RealSystem)?;
+    }
+    if !opt.packages_only {
+        install(&repo, &target, apply, opt.portable)?;
+    }
+    Ok(())
+}

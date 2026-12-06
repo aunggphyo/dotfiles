@@ -1,0 +1,1550 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": ".config/Kvantum/catppuccin-mocha-blue/catppuccin-mocha-blue.kvconfig",
+      "sha256": "96fba7f2366f645f3cee66b5cf714b2406dd400aa12b733546b71066b12a3b49",
+      "mode": 420
+    },
+    {
+      "path": ".config/Kvantum/catppuccin-mocha-blue/catppuccin-mocha-blue.svg",
+      "sha256": "001e8541197db9af0bf5c9ad00bce1eb353648439062aac93f7379363a3e52e9",
+      "mode": 420
+    },
+    {
+      "path": ".config/Kvantum/kvantum.kvconfig",
+      "sha256": "c32dd8c3e2f9066fc158c7c5fa928109aa8aad3247384a1210932277ed4fa1a9",
+      "mode": 420
+    },
+    {
+      "path": ".config/cava/config",
+      "sha256": "98a3db97c3b4f17d153e425b5d7e0fb0e3246256f61056e663d7555a828a5c7e",
+      "mode": 420
+    },
+    {
+      "path": ".config/fastfetch/config-pokemon.jsonc",
+      "sha256": "5faef7ca25f73b206246a6a31d666f1335e0e0e8818ff1c63a59167d7dacf928",
+      "mode": 420
+    },
+    {
+      "path": ".config/fcitx5/conf/classicui.conf",
+      "sha256": "2ec759cdfa0fe58b1098e746db941e0231365d3f77efdcc27e399df75640cb7d",
+      "mode": 420
+    },
+    {
+      "path": ".config/fcitx5/config",
+      "sha256": "228c7a772c1e250f5b2051659029b10e71d2ae8e72954c131ca39a5ba4ec4bce",
+      "mode": 384
+    },
+    {
+      "path": ".config/fcitx5/profile",
+      "sha256": "2ec9dbb059b00a6d4ab2f917bc275900749e79437af4627e9f4633ada4dfdc9f",
+      "mode": 384
+    },
+    {
+      "path": ".config/ghostty/config",
+      "sha256": "6e606549d8a06890c4839450e7a0ef4fc3fdc5b222c48852a430c31a42ba659c",
+      "mode": 420
+    },
+    {
+      "path": ".config/ghostty/themes/Catppuccin Mocha",
+      "sha256": "9ae757c5f1b6106c317c304b26947de669609195c576e4c2a20d5b37a4a2a00f",
+      "mode": 420
+    },
+    {
+      "path": ".config/ghostty/wallust.conf",
+      "sha256": "8875e64421e8ff2ad9424cbfba9c663576e9ad7d6af9aab73a79a26870c0317c",
+      "mode": 420
+    },
+    {
+      "path": ".config/gtk-3.0/settings.ini",
+      "sha256": "e8025961cc3d6593e2326cb436a2feaae35134fec8a3807ede92babfae8b3161",
+      "mode": 420
+    },
+    {
+      "path": ".config/gtk-4.0/settings.ini",
+      "sha256": "5fd789f22e3417986873cdec3ee02a50e3ea00fe36616a2623551379539ebffc",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/display-layouts.json",
+      "sha256": "5f715096f1679b26e6538253284038f665c8350efc22d9910746d473ef263f27",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/ghostty.conf",
+      "sha256": "51113dea52a419e22f9fbcf885da026768095e7f2b7ea797054732a58bd2e408",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/hyprview-layout.conf",
+      "sha256": "ef37d854f390dcd01c7a08755947410da5d554ee0b47ca6632da507825d885af",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/kitty-themes/00-Default.conf",
+      "sha256": "a8e9fa452fa342adbe9a2f4181c73539428a60276c86e56f6b3f679eb25f5b9d",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/kitty-themes/01-Wallust.conf",
+      "sha256": "19b0e47afee7bbf1a38a610e0a335554a307903c1960d35d735baa1fd341236e",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/kitty.conf",
+      "sha256": "b5300d2ddb24d838be961101b862a89f9bd8fe2b38328df360d8a7278408eddd",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/monitors.lua",
+      "sha256": "fce58df9b145f879b27957006a09ce81ddddcf257c696e3a4430849f49127535",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_animations.lua",
+      "sha256": "e928d9473ca04db23947b18e544e9e38fa1c69e62e5a988957fb6931a595c87a",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_decorations.lua",
+      "sha256": "2a6051a4f363c7d169b26981e49eb6d289259df88334926c88b0e73548f8d7b3",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_defaults.lua",
+      "sha256": "3ca0927eab192bfc17e4ab219f1384cfa3140e75f802fcbf8d97523d2036d5fa",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_env.lua",
+      "sha256": "7a7c0055458bb13ff2a9ad065efb7f783f51c81dd864f3a60a37f643e55fef59",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_keybinds.lua",
+      "sha256": "3f57432802773428ddf92b7d3a5c1e1de35b8229da797948e6dd95132d31d7f9",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_laptops.lua",
+      "sha256": "3a2b28a7b41d7431905dbd5eda65aab3a05106a73432562818095cd7cf050339",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_layer_rules.lua",
+      "sha256": "e78279fd6b17735d2e4f24461edba27a55dab43185a69d3921ed240e6baa9b61",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_settings.lua",
+      "sha256": "8665fd4e4ce3e8bf42ec222deb215c445b52483fa47074e57048717a6d0570a3",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_startup.lua",
+      "sha256": "daf8e0e3ef868d7efb18ef68db4259421b079a45b2a78b5c39d5b077fc59907c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/user_window_rules.lua",
+      "sha256": "28d807bc4b6f009b97918dffa2b0d5d08deec8b55edb1d568da5c07a86b440f0",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserConfigs/workspaces.lua",
+      "sha256": "5b20c33a71e3b939c3123858eea806fd663647896f6692fab4c3ec35fb528f78",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/UserScripts/RainbowBorders-low-cpu.sh",
+      "sha256": "087f4b7ece49d8a14494811ec67aa26efe80dd8e20b65fbdd508c7d811afbe2d",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/UserScripts/RainbowBorders.bak.sh",
+      "sha256": "649148100cb96224094f625de94d8b6411402f5be1098b9661941a8573ccdd03",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/UserScripts/RofiBeats.sh",
+      "sha256": "18955fb2eff757ac6121d2aebd8dddde40c94a20202bb47a46bcc9b9a518fa99",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/UserScripts/RofiCalc.sh",
+      "sha256": "41656b34a67b498de85970f96dc6138daf4ade304e06e71b098d9c7b44d13273",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/UserScripts/Weather.py",
+      "sha256": "0423a559d9a87e6d89114f7b79a35164df7d5e66ae2a5f61d41868a39fe5a672",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/UserScripts/Weather.sh",
+      "sha256": "102cfc43335a46afc52837fc5603aacd36ff8e259be762ff4c064d0c5e4ceb34",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/UserScripts/WeatherWrap.sh",
+      "sha256": "a1b99b7f875969376e7d5ec2cc5ecb78246115759384d95d7424655e6add4a66",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/configs/system_env.lua",
+      "sha256": "f4828615e05a557434a08f1429a3ea61911b0c3b5b4bf75a116b988c1c4d01cc",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/configs/system_keybinds.lua",
+      "sha256": "fadf18d92b8015930eb47fc8a90fc8175cd7cfe7239efddd87f6cea1c3af4f75",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/configs/system_laptops.lua",
+      "sha256": "1e90cef4569f718ed410496363e4e955ecc555c7c65cba2f687c4be19d66f77a",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/configs/system_layer_rules.lua",
+      "sha256": "9dfa5e99fa73204f217663f8c06dfee60c119ed7488ab27cebd7279672c7bf44",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/configs/system_settings.lua",
+      "sha256": "5e74a40e4e1a174427d9d710b8125790b39c44881facf2ac023c53f3608aabf6",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/configs/system_startup.lua",
+      "sha256": "cc3336cb0689e1bed05348f905e6e8a6b961c29e4620688a5d5bd3c3d6de1e9c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/configs/system_window_rules.lua",
+      "sha256": "0b0dd67b729313f2edc7cd8f67306eaab004fdd5b4602f5e7591fdf4b8cd85a0",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/hypridle.conf",
+      "sha256": "38a48d37699d414bcfa9842f014bd02c0e1a319b0a34f94121db8fca4ed151ff",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/hyprland.lua",
+      "sha256": "6812210e625924f00e31014e7602ad3bfa93e8e07edc1f657ac96702d49b69fc",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/hyprlock.conf",
+      "sha256": "3b86ef72db76a072ef72f4a6a4d68172db2ee3c7c97fb34ffe510c08cc61d72e",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/animations.lua",
+      "sha256": "d30cd8e11077d208c4743b26938399253638dc2fa54da4aee3bbabbc29fbbeca",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/decorations.lua",
+      "sha256": "6e411f2b946f22390278d26718344f633854929d02d04ef30a1818b29e3163b2",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/env.lua",
+      "sha256": "9b0ef89fc726b5b7c8ec051d99b09bc8fe5204b45e4aa804d6a8697d94fa71a9",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/keybind_index.lua",
+      "sha256": "9582536bf3fcebd8f83646ccc46a6ee2a47a35eb1fc20b29d73e9c000609eef3",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/laptops.lua",
+      "sha256": "dcf00f5875f9030b4a749c55c077d110b10aa5c5010229eddba13271b43f6dd5",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/layer_rules.lua",
+      "sha256": "00683a766071dc9013636284cbf5d4f89d2acc6792137efff4f531537eb67e59",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/monitors.lua",
+      "sha256": "a4bc01d77216cd27c3a8c5f77a3cbd38a2d3ec579534cf8c2196d41ad1e14caf",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/settings.lua",
+      "sha256": "d3fb7d3b735c6734ca40003f92c4a57aa3479d1179f04498ef9910b5ed139be9",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/startup.lua",
+      "sha256": "53f9732f17ffe3f79bc0191f152d034e1dd2a3b2a2bcc21c0ea7fa55eb740956",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/submap_helper.lua",
+      "sha256": "224a15e97c761de85c567e5daf44db9947fe03296108e81981fcde8ce453b2ec",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_decorations_helper.lua",
+      "sha256": "29689d908ac0f838ea2784c222801cdc5e36504867464e6764db5b8f82ed7aa0",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_defaults.lua",
+      "sha256": "b4d6ed4ac63cab36f1b82b32f00fefcc10180870242335d642d7526a29e9f114",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_keybinds_helper.lua",
+      "sha256": "ea19f843417f5fe1be0e8acc13ed5e7261e4a46d8d2d8f19a1196c577baa2c90",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_layer_rules_helper.lua",
+      "sha256": "47d0f7846557f72bd87ade3f9af473a3d497afa0c63fe19f2bbf6f2fe0bbc7c1",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_overrides.lua",
+      "sha256": "afccdebf810a6eee45f87f47cbd965fa5a4c267a146f86b12060ad21f6cb513e",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_startup_helper.lua",
+      "sha256": "b4d937d9704de353119b4734b64bf206564b113b22af4794012dcbdfa837320c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/user_window_rules_helper.lua",
+      "sha256": "4ee4ac0d523fc0b858904cd32600da3c924cda7c8625eaf21b377b713cca4946",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/window_actions.lua",
+      "sha256": "07dba546de1851c01a2d11051fddc4552a5aa4f421b89d177e5c5540edb06fa7",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/window_rules.lua",
+      "sha256": "7f1a7870ce978da66087a8ca4ad9eb8ce75a5dda577b4c47c0f9a3f7b9a63d68",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/workspaces.lua",
+      "sha256": "04714ad23cb912b725b8c05238199ffb83cdcc78155c61e04cc6e507d4937dd6",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/.current_wallpaper",
+      "link": "../../../assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png"
+    },
+    {
+      "path": ".config/hypr/rofi/.current_wallpaper_eDP-1",
+      "link": "../../../assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png"
+    },
+    {
+      "path": ".config/hypr/rofi/.current_wallpaper_focused",
+      "link": "../../../assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png"
+    },
+    {
+      "path": ".config/hypr/rofi/0-shared-fonts.rasi",
+      "sha256": "b4e6dada737235125a92545ec229560069718f74798816865da5ba203235c016",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/00-terminal.rasi",
+      "sha256": "65355d029b776304e1486e78799efbe6877af1907e3fd7e19328f4cb5cce4204",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-Animations.rasi",
+      "sha256": "59c03d68646d51615ef34c8dc8a276950cf89e4e9b66d0b9d8165216eb325daa",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-Monitors.rasi",
+      "sha256": "fe04890c70e928c8960f5119372e1ce3a258cf67a24a24eac494fe61cec2e62c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-calc.rasi",
+      "sha256": "889036966cfb7280045f937f43d52413c56b3f62b5eaaf31055e542d037bab00",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-clipboard.rasi",
+      "sha256": "5cc574a2d207ae03bedcce545e906b564a3c1e9744fdc47ba36393a9318b6b7e",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-edit.rasi",
+      "sha256": "c612d60bab365ffcd02fd8b1c6d9af3324f728815674be075f8b499a708f4294",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-emoji.rasi",
+      "sha256": "eaf128787c51a6bf95748b47dc19361be80cbb3f8f448da96490979d8257b808",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-ghostty-theme.rasi",
+      "sha256": "c8a3e6cc5746d0fa654065b3bec1064986b18ee9a4157be3dfced8cc010c4304",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-keybinds.rasi",
+      "sha256": "eac91d90d3a2c72cab13db0e22c0c38dbe2f3d13fc5294924fe8316f8e88f49d",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-kitty-theme.rasi",
+      "sha256": "fc10133756689e0affd0635d08bc0a9c9c4cf6bd90ae11095b505a68ebbc5ac9",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-layout.rasi",
+      "sha256": "4fc7b193cb57fcd0e89cef985648cb164c9987b20de443fde87709fe633f18b7",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-rofi-Beats-menu.rasi",
+      "sha256": "dabf24253f52efa8fe4bbb0c876a7c768769844f7a64afe981190877c731ba23",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-rofi-Beats.rasi",
+      "sha256": "6f174b53fb45fc01e2cd17c4d4a23f42c4096a394464cbbba8cb9fad2f5026be",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-rofi-theme.rasi",
+      "sha256": "ef1e56c8bdee5fb1243bdff672f42ab4cc1a04b9096b45e830b67a5ab325e92a",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-search.rasi",
+      "sha256": "c94dc1cfc7ec6219fa6a3aeb61b3f34f58f2a1c167a8eb849b238afb05985f5a",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-starship.rasi",
+      "sha256": "7335c0e019ab644edfd3e74ea7c5d687c30c24448b917cb882f74bf1c778455f",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-user-defaults.rasi",
+      "sha256": "2433de795082502a1104cc42fc7bfeede180fd716cd09e64059251b3339009f8",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-wallpaper-effect.rasi",
+      "sha256": "423444430803bf7d9a4cdf67367cdd3afd4983f442470cc23d3efdb8df1ff8e5",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-wallpaper.rasi",
+      "sha256": "45df011e6b134204bafcedcd3e4f682927c7e9f1b9e59782911f6821c445e79e",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-waybar-layout.rasi",
+      "sha256": "123f00c9e350ef18286e4c1dc4710b33ddbb741b420a9339ae420621b3168c94",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-waybar-style.rasi",
+      "sha256": "7bb279af83ccb1af81b3f7e6cc2d50baa5c94bbc5d73f786aa3b564225acd2bb",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config-zsh-theme.rasi",
+      "sha256": "5928eefc8f4b2597324697ab1c6a7a2105ce0847a7522fe9c8bbe818c1dbcef1",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/config.rasi",
+      "sha256": "19dcb0271773f3df72848870e771726b1060110a74b06f002cb97a73007ca2ce",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/themes/KooL_style-4.rasi",
+      "sha256": "26ac561554ce9c9c67a6d390998f0e53b67d1ab027eccca0b73c0654dd1d33af",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/wallust/colors-rofi.rasi",
+      "sha256": "47abb79ca3e8719491fb854cb3b79b75c5b57e06a6c9c6c051a6b5e9af8cec5c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/scripts/AirplaneMode.sh",
+      "sha256": "82837d228e6e92a2355f8106c4f68e87db56fa9a1b69a5f8cde66fafb8f94966",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Animations.sh",
+      "sha256": "5a8f17665a0bb85a96f3276b4faf1874f80c0a10a7ab0617e1a98c6b85c77aae",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Battery.sh",
+      "sha256": "94cbfc1ae4331eec1cac6e1240221566345ef10d6d69648327b9f85fa3e98fb4",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Brightness.sh",
+      "sha256": "27c4229fd92b0db880d908219e30fd79d4b89b0c032b8dd31b941546f6cd0152",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/BrightnessKbd.sh",
+      "sha256": "d0418fec72b31c025cf006a2bce04bc6c298321f6c99380bce063f411eee7030",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ChangeBlur.sh",
+      "sha256": "e3fc44f75979a84a3d3cfdd8d86a1522d4b6d36a8f2ee3192036a179ba4b2ad0",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ChangeLayout.sh",
+      "sha256": "5d5abd2fbdfd8e5fdfdab7d9988b1b57534e0845d51d26efdc8e55bc2b109253",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ChangeStarshipPrompt.sh",
+      "sha256": "ce0887304bf2f316f7f4b61478e42b44725937672f3fb93a4724b0cbb8e00119",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ClipManager.sh",
+      "sha256": "b9caceb2f6bee8b83d776bc49d6228c158c3d99d828d48296c6f07556bb0133a",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ClipboardWatcher.sh",
+      "sha256": "746df4b8872ee00f751ff849cd1bf8a2cedcced4baa160baee32fc4576a6aa36",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/DisplayProfile.sh",
+      "sha256": "2d88d4f24f15bdd6e677568ae30359a8f9760206c59c9fc4646467b89147e144",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/DisplayProfileMenu.sh",
+      "sha256": "1fd418470e01d9a479a4e51ad36087730335471ae9b7f0d259b13a19e35e3675",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/DisplayProfileSetup.sh",
+      "sha256": "14e5723fdd98d92e9b60a8f134794c9c7ed164399d314312e14006558091342d",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Dock.sh",
+      "sha256": "a040616458c861a6d54d5a8891fe697752795ff33c2f1c155e12fcba196ef3cd",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Dropterminal.sh",
+      "sha256": "dd34652af57c68936def7cae0a26977f1f56cc050c8c78df9f447a163567b75c",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Float-all-Windows.sh",
+      "sha256": "7ca3f19b8c73668d1ae9550ea75af67240eae47d3898ab25522b79e79815cd41",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/GameMode.sh",
+      "sha256": "f8b91bf794477ff8e1a6ea655db87b7fc284da011903300ac75de47e962fdb51",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/GhosttyThemeGuard.sh",
+      "sha256": "9b38f658e351b14ee0f5b727c1a636e5ce604d7b301a440c9d5e10a542cd4a62",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Ghostty_themes.sh",
+      "sha256": "d5b305a5cca3762772768733b03d0a1e0ad0716d0d46eeeb1d4e26e5087755fd",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/HyprEventWatch.sh",
+      "sha256": "cf4f9d69256f8d9d46028d9da2d84dae88a6f39fb7cce203564456b3113c3fb9",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/HyprIPC.sh",
+      "sha256": "ef806e3b72fdb5d8c2d0921c7a906d0f3f12e8d0ad95ba38cebd06b721c1fa36",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/HyprLayoutModule.sh",
+      "sha256": "dd8f94b175f1f7eb8df90e6223d501144317bc2f510e8045b0a8ae324f4189a2",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/HypridleStartup.sh",
+      "sha256": "ad229f8805d34f5689928d673629d5cce8ef691b068baf7f57ac1cffea300c87",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/HyprlockWallpaperSelect.sh",
+      "sha256": "a1922cec44f276a854d6a885ac551931d880c83b10a4adf124ca5f700a54b28e",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Hyprsunset.sh",
+      "sha256": "9850624cb3072db95dda901860dd9b77e78487009717dc6776a459119573b51d",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/KeyBinds.sh",
+      "sha256": "fa25affb64ab6edab1989c00319aa2c41028d5b3f22c4b84c41cc1a3cee9dea2",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/KeyHints.sh",
+      "sha256": "5a568f0ffa95546ab354dd10c063eee5ae2d2a5af2a1ea250be59f6b352ae7cf",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/KeyboardLayout.sh",
+      "sha256": "8139693a07a9d67dd211cc53106643e2ed6eb349432e6fe920f15d3a50b86cb8",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/KillActiveProcess.sh",
+      "sha256": "56f290004e83498a2a2d5092a984deddba4df77340422ce8d3a45c4efa18ebb0",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Kitty_themes.sh",
+      "sha256": "58e338ece4b2f2b5dcca83e1bef4769c5d905fd472d0a5c10967c74e68984e82",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Kool_Quick_Settings.sh",
+      "sha256": "94cc06ef96d8ff38eae60ed2c5d781e17ca91bea4e0d3a4ea6ea818e1c8d6bcd",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/LaunchFileManager.sh",
+      "sha256": "6d12d2bd703e16e478b7aeb84b98681729c00ef7a699bdc9583eac0099b56039",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/LaunchTerminal.sh",
+      "sha256": "5cba6166864fd03fc6cc4d77c12a74a7b82d8fe566acccc4383fdebfbe1241f8",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/LidSwitch.sh",
+      "sha256": "19e38550cf0ff9213dd9f205beedd0eb1c1bed5d985f892cdbf8144b5895058a",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/LockScreen.sh",
+      "sha256": "0e60db45071b6ccbfc763a882fc760cce1d099afd2aded818bd1b7e16fef7088",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Logout.sh",
+      "sha256": "ece9f97c8044272fa0357f943d7011eab7c106ea82866e0071141548af567e28",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/LuaConfigWatch.sh",
+      "sha256": "3c57667e3b8a1627550d7cbcf794f386f46d4ba910e951ecf9e85cf41e10b8a1",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/MediaCtrl.sh",
+      "sha256": "85cc9e04245dab06554c0077241a32a5dd75da128f5b22ea7860dc22a3ba83b4",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/MonitorProfiles.sh",
+      "sha256": "8490b6446f90088b4c45854d6f33f4a376794e4cffb22ab2f0fc1dd6f814b1ad",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/MonitorWatcher.sh",
+      "sha256": "1c3e87c417ac981b20412d42ff10b478204ba2587502c5f1359fac1146e811bf",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/OverviewToggle.sh",
+      "sha256": "e26d12630c9b57d139f5cbb8f3066224a6cbfdb02e9b905daa16cbc53efd938c",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/PersistWorkspaceLayout.sh",
+      "sha256": "5cf0117cdfba0b005bb98acb2029bbfbbfc68ae9c3ad0e8f7d9e2bc463694aca",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Polkit-NixOS.sh",
+      "sha256": "6af901fb3eefbde3e55ce6b254149eb3d4e85ac02a11f05afdf64073c119ad1c",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Polkit.sh",
+      "sha256": "02a02dd2e6a154617a543f275617337784a69646691a059013776ebcf1a958a0",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/PortalHyprland.sh",
+      "sha256": "b48630240c4c3d3b75ec7067b510a6a58ee1c4460f1dfc1ffac7b2586ded3859",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RainbowBordersStartup.sh",
+      "sha256": "6c5ac62e4721ab9354a6de496c16dd86acc63b0fb43e7199bb5f9b110aee745b",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Refresh.sh",
+      "sha256": "c05af1a44bea0c1780505b461389fa11758164150c23d18234a690191a7f4408",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RefreshNoWaybar.sh",
+      "sha256": "5762cd441ca1c6d8d8132a9911bd94f7983a4330d08b6f0691f3587272ce2bc6",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiEmoji.sh",
+      "sha256": "9a3a20bade7ff9511c8b380b7eb182f28294541a76d53caa0b17bea7e14c9fc6",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiFocusedWallpaperLink.sh",
+      "sha256": "691d702120ae274cae2b6ecbe5660cb50d2eabdc23b934d04fa061ffd19dac36",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiLauncher.sh",
+      "sha256": "3276bdc1e7b2fe078f78c8ac13a7df5a2b36dba2b6d7363eb26a25082b2b1f01",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiSearch.sh",
+      "sha256": "d4ea11b8b91cf23c1a39cece129e1ac26510da7a4eb6ab52297792a2ef65385f",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiThemeSelector-modified.sh",
+      "sha256": "2359dd92f7353e0607c82529e0e8f4ed16f7d9f9d422c608f0af46038b514769",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiThemeSelector.sh",
+      "sha256": "321064388c4f4e7c6eb7fa1b4514921c0f5f6e65ec0438de034e4e96a27374fc",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiUserDefaults.sh",
+      "sha256": "2244fe3111256f91e4465892e584ea96284fe5d8d41b25d6809d88a2dbde1f5e",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiWlogoutTheme.sh",
+      "sha256": "6682542e389dbd8536a74e14fdf8e91b8431bc7a69db65d950e97fc345d509d7",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/RofiWlogoutWallust.sh",
+      "sha256": "df3b4344940b6eb2d89347d37fbcd94c2a15dba6eaf31b27c12a39d6714cfcbe",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ScreenShot.sh",
+      "sha256": "98abaad954bc1503609e37796b31ef96d6ce26badac26cf298c48a804fbdf339",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Sounds.sh",
+      "sha256": "88cc7971c1c0d82bedce45cb6567ff68ca438c6048fc7189041e46cfe8efcbde",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Tak0-Per-Window-Switch.sh",
+      "sha256": "51c17a61c336963b83645ed95df4b42abf8cc1aa2bf406e745e5f75f6ce50d18",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ThemeChanger.sh",
+      "sha256": "35f18d1ce06d7a518cea18d7d105689cb8ceeb5c43863ec242bc7363ccf985fe",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Toggle-Active-Window-Audio.sh",
+      "sha256": "cbd5d59255b0db62f9fec7c28138d73efe412b72e37a56b190ca7d5b1bda0627",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Toggle-weather-waybar-units.sh",
+      "sha256": "afa07ee749e99eea9854696d5b37a473ba0f347ecc2350049e98d50009bf198b",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ToggleOpacity.sh",
+      "sha256": "79e523c606d39682dde528996aa1ce35e68c66dc525c4590fd7dfe0741f1d0e3",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ToggleWaybarTime.sh",
+      "sha256": "b7107f79e239899550791d3cf2bdbaf28aa382e2d8170fc77251279e9411a2e9",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/TouchPad.sh",
+      "sha256": "e703c2d22ead9d3409ac5c0e41bbfcd0ad1f8802e3e3a2a799372a5332f76fff",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/UptimeNixOS.sh",
+      "sha256": "727e09451e3159f757dca59102f769bd9a7695445a08ac368a905906e74245ad",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Volume.sh",
+      "sha256": "3a35bef8111ee0bf82d4c3ea677df87c475b45de8a6dd5ed4d3f2a3803bc288f",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallpaperCmd.sh",
+      "sha256": "c3ccbf2202d33ebdf8f6861de384ba98b0a111d9ec7e479afd8aedc07187815b",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallpaperDaemon.sh",
+      "sha256": "2b142f624f7e7f75041e3f4f1334d1caa5aa1b60e5fa3dca9bc7032d7bca8e10",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallpaperEffects.sh",
+      "sha256": "a5a3dd2449b52333fcef464df8e6a90ea3f09ec81f43e9ee7145402cd166ce02",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallpaperRandom.sh",
+      "sha256": "65963f0ed13b4e8cf0eb795f9ea2abc5778546948d2a0ad4db918ccd39822119",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallpaperSelect.sh",
+      "sha256": "4863a8b67ee763957b36d4db9aec0d34efb14420a259a1612bac6ec73fc647e9",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallustConfig.sh",
+      "sha256": "27d4e774d6188a764ebb699a8918c0663a8797f4306fd101bbfdef4b99b6f611",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WallustSwww.sh",
+      "sha256": "d5e896135f0c6def1438427a6785e16079b5fb6c591df07c67958afdd69b361e",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WaybarCava.sh",
+      "sha256": "7bfc88fd5dadef5820dea50e77951d010d86f55b936223255dc6ba655bf8836e",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WaybarLayout.sh",
+      "sha256": "8d7990a15da7c97c472a0e5defc776020addfc6173feeb67c83b7d7fe61cabac",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WaybarScripts.sh",
+      "sha256": "91b0cdbc5ae79430266fe24b3d9ad8a1fbf1d3d0a01a60552fbe58b3c66bc702",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WaybarStartup.sh",
+      "sha256": "3cce109371ba6e7f7e8764449200a3850efb4f01bbeba2091ce11e8d639a3f45",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/WaybarStyles.sh",
+      "sha256": "df2a06bdbb336cb296a762fe415b088c5251619a8bad92a4d24ba41e87df0c2b",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/Wlogout.sh",
+      "sha256": "0867a9b1f23274804bf6b25ac1a38f48aecf2c020691cd3c5ad77a7795955a2f",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/ZshChangeTheme.sh",
+      "sha256": "a88b010ae6ab9f5c77a8bf8e3ccb018c796840ffb7eea2a984fc7912d22a88b7",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/hyprshot.sh",
+      "sha256": "d1bce275ccc8fe7e23f6868e0b0e44cc4ece570d4ef20a046037f98a76f1ed7a",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/lib_display_store.sh",
+      "sha256": "8f2c658a1b3e3e28e66c165ec01c8d2b5669bc62dc5e12f8aa5c8f8a0dc8810f",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/rofi-ssh-menu.sh",
+      "sha256": "d4a1272a2b59ef11863e3c449f1b15527aa415f93514201bb7707ff20d1fee79",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/sddm_wallpaper.sh",
+      "sha256": "4366a30ce8485ce95bca59caacf7a7b4be6f6b2094d6ac1dd7dc857beda33a8b",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/select-hyprview-layout.sh",
+      "sha256": "af5e83d4d0df0f619adef75930be1d242188ca04b002e16b4db10127d79183e4",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/scripts/toggle-qs-hyprview.sh",
+      "sha256": "1349a4f6d4ca4c599a33f9a4913038e2ab0d5c34f8a4b3d046219737451b6bbd",
+      "mode": 493
+    },
+    {
+      "path": ".config/hypr/wallpaper_effects/.wallpaper_current",
+      "sha256": "989a8bc1cceac82123577c145a1bf460de30bbc70c0fe230f46e2e9e611268df",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallpaper_effects/.wallpaper_modified",
+      "sha256": "f482f883a48e7bfd2cfb3fd121fd3e52f71ebe7d23312a1f4a26624e8b5f2533",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-cava",
+      "sha256": "9ea53be998d6a35b8dff5a6e8ca0ed13c03f0b6768bd5282cd50fd3412a2fae7",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-ghostty.conf",
+      "sha256": "010a9f6b4ced09cfc6ffab831d81dbd676186e31c202122ccb6cbe8ff4e800af",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-hyprland.conf",
+      "sha256": "9cbe89046c9b8c6d6ae45ab0a98b3609ccd30ff5ab7f018cf4063e9c16581a5f",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-kitty.conf",
+      "sha256": "56e351c100f27c9f18dc0b8071d2248e1ae52c5fae798e3c6ac66ad16d7cdd28",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-nwg-dock.css",
+      "sha256": "82110db6cf672096e00ed002207b3fa324f1ae88ca7a2207222a40f3838d6396",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-rofi.rasi",
+      "sha256": "d59ab75833c7c438bbe56564aca8ae8d7be6dc533f5b4ad2a10d05f2dc14cf3b",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-swaync.css",
+      "sha256": "970d96aed0cbb234f3ba0a29db2ea09e48d66bdf926f5c2729e231c1ca85b7f0",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/colors-waybar.css",
+      "sha256": "45e3ae4a35576b5a36d9ec366909edb7be001d0213361304cf9ea5e3ac249c0b",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/templates/qml_color.json",
+      "sha256": "26eac08f75185010f4c47a187413e3ad02fccde1ed9a24fb3586ec75b1f2edb7",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/wallust-hyprland.conf",
+      "sha256": "f3e8f04fc2cb92d7b085c7ec886f27652ffa27b064ba5f9ab183973a9867ebaf",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/wallust-kitty-v4.toml",
+      "sha256": "3e2704cdbbdb57f2aa4f0f5c58ac4f8977ea03daf098b95af3ac1b3e8938f6ae",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/wallust-kitty.toml",
+      "sha256": "c76c60944f293c2eeb735e54db44e96582897b9c7ffd14de2e6797264401ab4a",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/wallust-v4.toml",
+      "sha256": "3b5ef1e3b76b4beacd3023040e2fccdceccf730645d70cbfc43e2a65a44c72bd",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/wallust/wallust.toml",
+      "sha256": "fe9b0be01be18461c5470ad409f94ab56f3aeade63ddf8b4b9a90a202c083b70",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/Modules",
+      "sha256": "f3d7f6b178c6229e04edca4ec7ecdd446b8f869872faabd4f443bebc9de60d3c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/ModulesCustom",
+      "sha256": "189b4d0a0a69a1feb9adfb16ac461c56d357b141038c7cdff092d615687e58bf",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/ModulesGroups",
+      "sha256": "73efc07702f2010c6940e4312ec0c139e22b4ba11786d395520c1e2006b9f7aa",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/ModulesWorkspaces",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/UserModules",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/config",
+      "link": "configs/TOP-Default-Laptop"
+    },
+    {
+      "path": ".config/hypr/waybar/configs/TOP-Default-Laptop",
+      "sha256": "383d1f986ffda6e8ccf25f2c40906341814f669a685457c03380ec27d3acd7d6",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/style.css",
+      "link": "style/Dark-App-Match.css"
+    },
+    {
+      "path": ".config/hypr/waybar/style/Dark-App-Match.css",
+      "sha256": "b2295ed9d8f1658730270271667677968824883a227836a6e0d2facad646aa70",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/wallust/colors-waybar.css",
+      "sha256": "24199c3e59a1731508c3503aeb6e2c7a5a1a02832b5dd31988ecdee2bd5c8751",
+      "mode": 420
+    },
+    {
+      "path": ".config/kitty/kitty.conf",
+      "sha256": "c244b233c108e19045552efb61b845c280003bee0cf925a4bc1299ed7c47fb96",
+      "mode": 420
+    },
+    {
+      "path": ".config/qt5ct/colors/Catppuccin-Mocha.conf",
+      "sha256": "34aaf3054f5fbdc8553f6505b853cd9c26255bf6033dd8b09e26a8d0a40e301b",
+      "mode": 420
+    },
+    {
+      "path": ".config/qt5ct/qt5ct.conf",
+      "sha256": "d53b128a6eb303fd1328d4ebe2dd057fe725e4d0de939746ba2866b1bddb7703",
+      "mode": 420
+    },
+    {
+      "path": ".config/qt6ct/colors/Catppuccin-Mocha.conf",
+      "sha256": "34aaf3054f5fbdc8553f6505b853cd9c26255bf6033dd8b09e26a8d0a40e301b",
+      "mode": 420
+    },
+    {
+      "path": ".config/qt6ct/qt6ct.conf",
+      "sha256": "879444e07e580a62c8f37e00f8c8056e007a3f83eaf0902e701d852afb7004d6",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/config.json",
+      "sha256": "8ac740bbe1503b308b5c6ab71afcb1742b1fd7fd3bc4979be9e95f55f31e67a0",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/README.md",
+      "sha256": "d66a7377ae4ddaadf8c90ee6acc7d03d8068af931cb934ed6251b9fdfd89de93",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/assets/image.png",
+      "sha256": "ba754b2e210a7249a8b155d4ee5383ea4064163dbdd051d61b7d397000d5ec86",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/Appearance.qml",
+      "sha256": "7bf4fa415017444d16fe968d0157087b931271d4dd236fc3f9c70d89addb8ff2",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/Config.qml",
+      "sha256": "d23a86b4867bb3f873c3772beac2e3be0179aef369819e4bc726f54361e1471d",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/functions/ColorUtils.qml",
+      "sha256": "cbe7fe9bb09acd27f4c3354c7106d5e4fb4b7be7a2647c767f6948e0eae90f05",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/functions/qmldir",
+      "sha256": "0f4e874dd531d67c73d9dd6f90d86fa843b4c4b374377ce5befd7b518580da1c",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/qmldir",
+      "sha256": "ba392e6e3edc412aebd2b546a1565d9424cc0ccc1c1f505ba56f4110b4f22a11",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/widgets/RectangularShadow.qml",
+      "sha256": "a6fc46489d373578fb658b74546e1a45d1a436da5b78f879461a6ac18d185d49",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/widgets/StyledRectangularShadow.qml",
+      "sha256": "b3b139a26125c88781b2b95e45363802281e965162dc8e650682971d9eabe0d1",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/widgets/StyledText.qml",
+      "sha256": "e0e1c624f5398be9d12c28dd3d5f8618bbc875bfdb27b23c2fd3c26536fb65be",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/widgets/StyledToolTip.qml",
+      "sha256": "2bac3e6d069e2aa115b01842f20eac44eec39e5181c8b417931fdd8ed777d556",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/widgets/StyledToolTipContent.qml",
+      "sha256": "9dfac6df34ce52a8821e82c185730e070aef7f2c4eace25f82c1367584ea78fd",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/common/widgets/qmldir",
+      "sha256": "9f10ecf01a02c93570abd6f510d0a0d7cc41129e367bea0871080a6a8196ad2e",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/modules/overview/Overview.qml",
+      "sha256": "160cca9561c5e29ddfb5e801522d19c64b4c86189ca70584ac140eba62fffaaf",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/modules/overview/OverviewWidget.qml",
+      "sha256": "d21e8373cf6a3102bb2be7f64ff167b5e40437a03c66e5b67f4445c79a89b78d",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/modules/overview/OverviewWindow.qml",
+      "sha256": "dea6fcb904f6e3a04fb56c8d6f4bf74b6410a5770b30d969115744a8501add5a",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/modules/overview/qmldir",
+      "sha256": "0e745c4e6972db4cd381794b6e35cea4a46dde44a882cf9615cce9fa7e632b37",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/services/GlobalStates.qml",
+      "sha256": "51de84a59a500e22102e73956b5bf0aca66de0ca3c02f647cfc9b23588d231c9",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/services/HyprlandData.qml",
+      "sha256": "cdc103edd59707444bd3262ba778cedefbc32018af0faf9c2264f6f51205b3aa",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/services/qmldir",
+      "sha256": "1a87025afcd87730b5973b5f7e45b50346107686f223c37bc125d56dbb54fe2b",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/overview/shell.qml",
+      "sha256": "7f6d8b195d74e4be639c017632d2c02b1cdf6225131808151d5a738e48ced405",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qml_color.json",
+      "sha256": "f1e2251087847bb574d48f1b57dd88792c4d56721b02b8ebafa27de976d571c0",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/README.md",
+      "sha256": "52bc062b26e412795b669acf49f6376741c34457b469ab72237070f88caf36d1",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/common/Appearance.qml",
+      "sha256": "f97a90b91639a0c7ecc5f4ac663ca05fa8ffe824fe942868727bbc68324543af",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/BandsLayout.qml",
+      "sha256": "eacfb493c790b9fd6a543323792da8a728d3ca7f483ef5fa549dc835e71e94e8",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/ColumnarLayout.qml",
+      "sha256": "a0b21e790d605ab25db4c24878e83589f3734c0d0da0782fa303d55156dffb11",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/HeroLayout.qml",
+      "sha256": "c47be8c9e93393867cb054613d997daabf2e4787fceb8163d222f6a2fc75ad61",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/JustifiedLayout.qml",
+      "sha256": "7842771c8c44aa90bb03d8da545768a51fe499e8773c64124821bf28367b848c",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/LayoutsManager.qml",
+      "sha256": "f8ca0f489e490c2e370c558ea194f02fec4b0c733dc99cc03f1d55b232e32d31",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/MasonryLayout.qml",
+      "sha256": "5781dc687ff9401abf60455329abd90e31c77134d374a4c02ea11c2ea5af2170",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/SatelliteLayout.qml",
+      "sha256": "9334c3fd9b0d58d3f9e1689606ef13335c964a1fb29a384ab654ec708b3bcb1c",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/SmartGridLayout.qml",
+      "sha256": "79680b32f0ad478fb9ba9c8ead432e6716c22eb3c04636d49b1f92e77e4dd2a1",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/SpiralLayout.qml",
+      "sha256": "709a248ca8aeaf29774cfc1a2294d4bb57c307649d28b6bd4fe3e4a40f13d7e6",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/StarggeredLayout.qml",
+      "sha256": "d489ecb73513d93a13dfaed0a9a32c272df7f3847625f0c6ddbe617bc1dbd71a",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/VortexLayout.qml",
+      "sha256": "0854e9962471a026a5e406eb2f04d106fa90c919fe454f8e393430d3a9105fce",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/layouts/qmldir",
+      "sha256": "86e021de5df93e3937b87093ec6fa1bcffe0c92f6507827296ef1ca6e4efbb2c",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/modules/Hyprview.qml",
+      "sha256": "00c8aded514a3a050b30244da99c0c2b6a39a861ab07b81ab611ba8fcf348e77",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/modules/SearchBox.qml",
+      "sha256": "dd5fd78fa40fcf406f1decbf335fee97ecf0882d17260cf8f1f3896ece72d78a",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/modules/WindowThumbnail.qml",
+      "sha256": "71b9da0b15d1da445c930791bc2ff2e00555b3cc05392865fe636d412dc0ff3c",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/modules/qmldir",
+      "sha256": "446d92f7431131e9c057643d8e93df170d4deef33a8526fd8d52071896fdc888",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/qs-hyprview-template.qml",
+      "sha256": "4c7f1ea7674fcbc90f961f8a75a5d94d8707e8599aca1d111215c491992d35bf",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/bands.jpeg",
+      "sha256": "f6e4af9be28535c12dbb42b426ff1022d4de59f136fa1249b4c7f789e9c60d8e",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/hero.jpeg",
+      "sha256": "329e9efcee38ea03fa17412d4f99018ef2ee0264a52bd681172453e9c4371ed9",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/masonry.jpeg",
+      "sha256": "b5d5f1d3efa3c0332dfa065feaa53a18bd78ad819e5e172f8508995fd5d922e5",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/satellite.jpeg",
+      "sha256": "e069aaaf1c2db72a88fd6b0f2fa10ab0753e5385269ad7c78f41bc268e83f633",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/smartgrid.jpeg",
+      "sha256": "bd16f3865612219ae2a53ac94f5918af8f5475fcb3398d3442f150f87d167770",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/spiral.jpeg",
+      "sha256": "cbd0f5c265f03df91ecaf2cd96737990fd0908328c948320ee40e2ebe257735e",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/staggered.jpeg",
+      "sha256": "54f357336e423d82a38756c9514c5fb59afa87d0d785a53fa4281a91b15a7e48",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/screenshots/vortex.jpeg",
+      "sha256": "34e500d5d3c5988f0d2a3aee1e0d752b554be0fc93ce0d03d69578d3918bffba",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/qs-hyprview/shell.qml",
+      "sha256": "93f09f99ec6882cf675c1c583e347a0c77a29b4b6d1fa38dfb0793d654f34316",
+      "mode": 420
+    },
+    {
+      "path": ".config/starship.toml",
+      "sha256": "658added293e57ef8b0a3a31c98feb5cd91460d3abc1d36dbf4e9c6974c0c510",
+      "mode": 420
+    },
+    {
+      "path": ".config/swappy/config",
+      "sha256": "a7cce403dc5a8e526f5725f9148644534ae2bcd6b589e96065dc8bb1ded52181",
+      "mode": 420
+    },
+    {
+      "path": ".config/swaync/build-media-progress.sh",
+      "sha256": "ed4753a2f2f8040d5ba740be666427e3f378d871a5322e066b98d60582d90918",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/config.json",
+      "sha256": "628e12d0f379e20347d39494db41c59cf0ab3a6f6cd60381e0d4bdd5d70258a7",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/backup.png",
+      "sha256": "c160fc7b995805dca5f5b612b7652d9f28c3178564b8d82dd21d9d0b118b14b4",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/battery-quarter-solid.svg",
+      "sha256": "6f9d019e8d6bcd43731df2f0f06d28c81f4b2de36c45290b1a92ae3dcab58f26",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/battery-status.png",
+      "sha256": "f56dd3ec87b2678069d5624f1ce62b13445d875c3c1645243163b79561187a78",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/brightness-100.png",
+      "sha256": "6925f6255f0ea8397074aab4c23ba7ac82ca7a29dfabc0da3a5fab69000f812a",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/brightness-20.png",
+      "sha256": "bd0da558b0e4f8354107ce32a7e65ee744cb271c155bd7cb6a9a05f86a5cf6c3",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/brightness-40.png",
+      "sha256": "ef93376a898d2778f88214ccf739429c86be262dbd110ffc12c48e20261881d1",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/brightness-60.png",
+      "sha256": "a4c520e94d6ccbd8ad592b2b0d485c00150f0b4278fcbbdbf892c947665ff647",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/brightness-80.png",
+      "sha256": "04135476f02389d47243c23e023e79b3bd33c2644700f65181b94e9cd37aad64",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/dropper.png",
+      "sha256": "03611bbead8b62de1ef179cd37250507e6f04c3145f492855d60ee97d3082044",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/microphone-mute.png",
+      "sha256": "85c9bc8dfe25a678117c0abbd6f86978660023a3a1cfbfb4fe2ce4aec4b2129d",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/microphone.png",
+      "sha256": "b8adc3aab1ea73c88422933eb70097474025848d9c1a209a9f326d8796825ebb",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/music.png",
+      "sha256": "96a04f67914bbc295abb5970c13154227852f00af2ce3aea0df9f8004a438e3b",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/palette.png",
+      "sha256": "ab60016a48f6e960d9e097c7e9c64b9954d98abf5faee2abc70af2f4721930ce",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/picture.png",
+      "sha256": "ab16422c30f6d1944316519a14387fa0af64ebccdbfe36c86f6167e1aa39bf44",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/timer.png",
+      "sha256": "dabc8f66855cf94aa1d256db9fa708145fc9fe02c4ce4ebcb5c9acfba2e333b5",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/uptime.png",
+      "sha256": "c08e80e78ae3878741b1f092c67410d783c362ae111eeda865cb558f8e9f4f4b",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/volume-high.png",
+      "sha256": "b9f98a40dae05dc224351bbbc1299da067633b344b9d1e2a5f015a93e9d1717f",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/volume-low.png",
+      "sha256": "c39ed05c349f435bd7fbb9cd2f6606486f064d68f1fe84899f5a087cfb61a1b1",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/volume-mid.png",
+      "sha256": "bf78ff9a7cf75e9c80ec36d61ec4ef00bc5a7044b125699cc3576804eeadd56e",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/volume-mute.png",
+      "sha256": "f0726cf88c06092cb52026a87d90571c9a8bb869a975ab6969f2b3a0ece9248b",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/icons/vpn.png",
+      "sha256": "8e22991f9f6d73bcd013e489f0faac562408e0a4df478aceff9a5ea3bb9236cf",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/images/bell.png",
+      "sha256": "e6749f1828a24cc9769482374bb0190b63b044ecc5fd14e594fedc1b3be0ce18",
+      "mode": 493
+    },
+    {
+      "path": ".config/swaync/images/error.png",
+      "sha256": "ba75965770d7cad7297e7cfe588c099deebd6a5920d75956f53342fc69800196",
+      "mode": 420
+    },
+    {
+      "path": ".config/swaync/images/ja.png",
+      "sha256": "fd791241fa1f102ea13628e79685f589b2bfbbe7d0fcaf0354cced33bdbb9d0f",
+      "mode": 420
+    },
+    {
+      "path": ".config/swaync/images/note.png",
+      "sha256": "fc74be3b976b43684a06ed269d75f93cec1e992e7516746d97e10c11e106f282",
+      "mode": 420
+    },
+    {
+      "path": ".config/swaync/patches/media-progress.patch",
+      "sha256": "79befbbe1b1117a815192df668af1510a93322c646ef565f4d549ca70411c633",
+      "mode": 420
+    },
+    {
+      "path": ".config/swaync/style.css",
+      "sha256": "141d1fd6f9523b29ac6bdd1095197e00c7761e578c9feb1af2d41c021d5be516",
+      "mode": 493
+    },
+    {
+      "path": ".config/wlogout/.current_theme",
+      "sha256": "01666ec060466c14b9fa06c613fbac449163f2a2017558fe16526209ab78c6b0",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/icons/solid-hibernate.svg",
+      "sha256": "8bd3f67d6b29dae888d57a372e7f0aefc4757530bc5577e7780d646e942b968f",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/icons/solid-lock.svg",
+      "sha256": "99dcfca05346b670804079c860f46bd6e7c41258cdeecf8c8785ba27d24faa15",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/icons/solid-logout.svg",
+      "sha256": "cc9ead565047cf7b22ac5300cc5f91268058bd745b54ce60df3ffbc2921898f1",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/icons/solid-reboot.svg",
+      "sha256": "46dfcc1b25cc981db28ae597187f855ed4f971332f842e4c099f15734aca9cb3",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/icons/solid-shutdown.svg",
+      "sha256": "1a74beeac82aaf33d7d962bcf56050effbd7abd02d1b95f42f0c1a1dcb6b5579",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/icons/solid-suspend.svg",
+      "sha256": "cac727c6a29bfed52037c3150a5b8b6d834d17367da182a988347dccdf12ae5e",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/layout",
+      "sha256": "15b882e5f6bf06e49537d22752d5453cd9c80dd53cadc8aae6064d3f1b07f873",
+      "mode": 420
+    },
+    {
+      "path": ".config/wlogout/style.css",
+      "sha256": "ebb159cba2285e1e09690bd93d76aad7b2bb5e1a6acef2d802e109334d31019d",
+      "mode": 420
+    },
+    {
+      "path": ".local/share/icons/impasto/index.theme",
+      "sha256": "1c46316125924e3c7a0b8dedebe84d88e4c0cc20137bb00c8e329baa7cf36ba3",
+      "mode": 420
+    },
+    {
+      "path": "assets/wallpapers/Wallpaper Alchemy - Arch Linux Retro TV Wasteland Wallpaper.png",
+      "sha256": "989a8bc1cceac82123577c145a1bf460de30bbc70c0fe230f46e2e9e611268df",
+      "mode": 420
+    }
+  ]
+}

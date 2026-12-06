@@ -1,0 +1,42 @@
+/* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
+/* Solid power menu matched to Waybar and SwayNC. */
+* {
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 15px;
+    font-weight: bold;
+    box-shadow: none;
+    text-shadow: none;
+}
+window {
+    background-color: #272935;
+    color: #e6e6eb;
+}
+button {
+    color: #e6e6eb;
+    background-color: #303340;
+    background-repeat: no-repeat;
+    background-position: center 38%;
+    background-size: 42px;
+    border: 1px solid #454957;
+    border-radius: 6px;
+    padding: 16px;
+    margin: 0;
+    outline-style: none;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+button:hover,
+button:focus {
+    color: #61afef;
+    background-color: #3b3f4e;
+    border-color: #61afef;
+    background-size: 42px;
+}
+button:active {
+    background-color: #353947;
+}
+#lock { background-image: url("icons/solid-lock.svg"); }
+#shutdown { background-image: url("icons/solid-shutdown.svg"); }
+#suspend { background-image: url("icons/solid-suspend.svg"); }
+#reboot { background-image: url("icons/solid-reboot.svg"); }
+#logout { background-image: url("icons/solid-logout.svg"); }
+#hibernate { background-image: url("icons/solid-hibernate.svg"); }

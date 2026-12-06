@@ -7,9 +7,16 @@
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
+  "languages": {
+    "Go": {
+      "show_edit_predictions": true,
+    },
+  },
+  "edit_predictions": {
+    "mode": "subtle",
+    "provider": "copilot",
+  },
   "diff_view_style": "split",
-  "ui_font_family": "JetBrains Mono",
-  "buffer_font_family": "JetBrains Mono",
   "cursor_animation": { "enabled": true },
   "lsp": {
     "vtsls": {
@@ -30,10 +37,6 @@
   },
   "restore_on_startup": "last_session",
   "cli_default_open_behavior": "new_window",
-  "terminal": {
-    "font_family": "JetBrains Mono",
-    "show_count_badge": false,
-  },
   "server_url": "https://zed.dev",
   "proxy": "",
   "toolbar": {
@@ -45,13 +48,14 @@
     },
     "opencode": {
       "default_config_options": {
-        "model": "opencode/big-pickle",
+        "model": "opencode/glm-5.3-flash-free",
       },
       "type": "registry",
     },
     "codex-acp": {
       "default_config_options": {
-        "model": "gpt-6.1-sol",
+        "fast-mode": false,
+        "model": "gpt-6.2-sol",
         "reasoning_effort": "medium",
         "mode": "agent-full-access",
       },
@@ -65,6 +69,7 @@
     "dock": "left",
   },
   "git_panel": {
+    "sort_by": "name",
     "dock": "left",
   },
   "agent": {
@@ -98,11 +103,15 @@
     },
   },
   "icon_theme": "Colored Zed Icons Theme Dark",
-  "ui_font_size": 17,
-  "buffer_font_size": 17.0,
-  "agent_ui_font_size": 17,
-  "agent_buffer_font_size": 17,
+  "ui_font_size": 17.5,
+  "buffer_font_size": 17.5,
+  "agent_ui_font_size": 17.5,
+  "agent_buffer_font_size": 17.5,
   "theme": "Snazzy Theme",
   "hidden_files": [".turbo", ".idea"],
   "format_on_save": "modifications_if_available",
+  "buffer_font_family": "OpenMono",
+  "buffer_font_features": { "calt": true, "cv01": true, "cv04": true },
+  "terminal": { "font_family": "OpenMono Nerd", "show_count_badge": false },
+  "ui_font_family": "OpenMono Nerd",
 }

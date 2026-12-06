@@ -1,0 +1,391 @@
+use crate::{common::*, install::*, snapshot};
+use std::{
+    cell::Cell,
+    fs,
+    os::unix::fs::symlink,
+    path::{Path, PathBuf},
+};
+
+fn fixture() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    mkdir(&dir.path().join(".config/hypr/UserConfigs")).unwrap();
+    let p = dir.path().join(".config/hypr/UserConfigs/monitors.lua");
+    fs::write(&p, "home=@@DOTFILES_HOME@@\n").unwrap();
+    let link = dir.path().join(".config/selected");
+    symlink("hypr/UserConfigs/monitors.lua", &link).unwrap();
+    write_json(
+        &dir.path().join("snapshot.json"),
+        &Manifest {
+            format: 1,
+            files: vec![
+                Entry::from_file(dir.path(), &p).unwrap(),
+                Entry::from_file(dir.path(), &link).unwrap(),
+            ],
+        },
+    )
+    .unwrap();
+    dir
+}
+#[test]
+fn dry_run_does_not_write() {
+    let repo = fixture();
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("absent");
+    install(repo.path(), &target, false, false).unwrap();
+    assert!(!target.exists());
+}
+#[test]
+fn install_backup_repeat_and_rollback() {
+    let repo = fixture();
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("home with spaces");
+    let config = target.join(".config/hypr/UserConfigs/monitors.lua");
+    mkdir(config.parent().unwrap()).unwrap();
+    fs::write(&config, "original").unwrap();
+    fs::write(target.join(".config/unrelated"), "keep").unwrap();
+    let backup = install(repo.path(), &target, true, false).unwrap().unwrap();
+    assert_eq!(
+        fs::read_to_string(&config).unwrap(),
+        format!("home={}\n", target.display())
+    );
+    assert_eq!(
+        fs::read_to_string(backup.join(".config/hypr/UserConfigs/monitors.lua")).unwrap(),
+        "original"
+    );
+    assert!(
+        target
+            .join(".config/selected")
+            .canonicalize()
+            .unwrap()
+            .starts_with(&target)
+    );
+    install(repo.path(), &target, true, true).unwrap();
+    assert!(
+        fs::read_to_string(&config)
+            .unwrap()
+            .contains("output = \"\"")
+    );
+    let journal: Vec<JournalEntry> = read_json(&backup.join("restore.json")).unwrap();
+    rollback(&target, &backup, &journal).unwrap();
+    assert_eq!(fs::read_to_string(config).unwrap(), "original");
+    assert_eq!(
+        fs::read_to_string(target.join(".config/unrelated")).unwrap(),
+        "keep"
+    );
+    assert!(!exists(&target.join(".config/selected")));
+}
+#[test]
+fn rejects_parent_and_backup_symlinks() {
+    for relative in [".config", ".local/state"] {
+        let repo = fixture();
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("home");
+        let other = temp.path().join("other");
+        mkdir(&other).unwrap();
+        let link = target.join(relative);
+        mkdir(link.parent().unwrap()).unwrap();
+        symlink(&other, &link).unwrap();
+        assert!(install(repo.path(), &target, true, false).is_err());
+        assert_eq!(fs::read_dir(other).unwrap().count(), 0);
+    }
+}
+#[test]
+fn detects_tampering_and_seals_intentional_edit() {
+    let repo = fixture();
+    fs::write(
+        repo.path().join(".config/hypr/UserConfigs/monitors.lua"),
+        "changed",
+    )
+    .unwrap();
+    assert!(entries(repo.path()).is_err());
+    snapshot::seal(repo.path()).unwrap();
+    assert!(entries(repo.path()).is_ok());
+}
+#[test]
+fn rejects_path_traversal() {
+    let repo = fixture();
+    let p = repo.path().join("snapshot.json");
+    let mut manifest: Manifest = read_json(&p).unwrap();
+    manifest.files[0].path = "../outside".into();
+    write_json(&p, &manifest).unwrap();
+    assert!(entries(repo.path()).is_err());
+}
+#[test]
+fn menu_defaults_to_preview_and_can_cancel() {
+    let mut opt = parse(&[]).unwrap();
+    assert!(interactive(&mut opt, |_| Ok(String::new())).unwrap());
+    assert!(!opt.apply);
+    assert!(opt.packages);
+    let mut responses = ["2", "y", "n"].into_iter();
+    assert!(!interactive(&mut opt, |_| Ok(responses.next().unwrap().into())).unwrap());
+}
+#[test]
+fn invalid_options_fail() {
+    assert!(parse(&["--target-home".into()]).is_err());
+    assert!(parse(&["--interactive".into(), "--apply".into()]).is_err());
+    let options = parse(&["--apply".into(), "--dry-run".into()]).unwrap();
+    assert!(options.dry_run);
+}
+#[derive(Default)]
+struct Fake {
+    installed: Cell<bool>,
+    commands: Vec<(String, Vec<String>, Option<PathBuf>)>,
+    fail_build: bool,
+    root: bool,
+}
+impl System for Fake {
+    fn which(&self, _: &str) -> bool {
+        self.installed.get()
+    }
+    fn is_arch(&self) -> bool {
+        true
+    }
+    fn is_root(&self) -> Result<bool> {
+        Ok(self.root)
+    }
+    fn run(&mut self, cmd: &str, args: &[String], cwd: Option<&Path>) -> Result<()> {
+        self.commands
+            .push((cmd.into(), args.to_vec(), cwd.map(Path::to_owned)));
+        if cmd == "makepkg" {
+            if self.fail_build {
+                return fail("build failed");
+            }
+            self.installed.set(true);
+        }
+        Ok(())
+    }
+}
+#[test]
+fn existing_yay_skips_bootstrap() {
+    let home = tempfile::tempdir().unwrap();
+    let mut sys = Fake {
+        installed: Cell::new(true),
+        ..Default::default()
+    };
+    packages(true, "yay", home.path(), &mut sys).unwrap();
+    assert_eq!(
+        sys.commands
+            .iter()
+            .map(|c| c.0.as_str())
+            .collect::<Vec<_>>(),
+        ["sudo", "yay"]
+    );
+}
+#[test]
+fn missing_yay_bootstraps_before_aur_packages() {
+    let home = tempfile::tempdir().unwrap();
+    let mut sys = Fake::default();
+    packages(true, "yay", home.path(), &mut sys).unwrap();
+    assert_eq!(
+        sys.commands
+            .iter()
+            .map(|c| c.0.as_str())
+            .collect::<Vec<_>>(),
+        ["sudo", "git", "makepkg", "yay"]
+    );
+    assert!(sys.commands[0].1.contains(&"base-devel".into()));
+    assert_eq!(sys.commands[2].1, ["-si"]);
+    assert_eq!(
+        sys.commands[2].2.as_ref().unwrap().to_str().unwrap(),
+        sys.commands[1].1[2]
+    );
+    assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
+}
+#[test]
+fn failed_build_stops_and_cleans_up() {
+    let home = tempfile::tempdir().unwrap();
+    let mut sys = Fake {
+        fail_build: true,
+        ..Default::default()
+    };
+    assert!(packages(true, "yay", home.path(), &mut sys).is_err());
+    assert!(!sys.commands.iter().any(|c| c.0 == "yay"));
+    assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
+}
+#[test]
+fn packages_dry_run_and_root_guard_run_no_commands() {
+    let home = tempfile::tempdir().unwrap();
+    let mut sys = Fake::default();
+    packages(false, "yay", home.path(), &mut sys).unwrap();
+    assert!(sys.commands.is_empty());
+    sys.root = true;
+    assert!(packages(true, "yay", home.path(), &mut sys).is_err());
+    assert!(sys.commands.is_empty());
+}
+#[test]
+fn jsonc_preserves_strings_and_removes_comments() {
+    let value = snapshot::jsonc(
+        "{/* comment */\"url\":\"https://example.test/a,}\",// comment\n\"items\":[\"hi\",],}",
+    )
+    .unwrap();
+    assert_eq!(value["url"], "https://example.test/a,}");
+    assert_eq!(value["items"][0], "hi");
+    assert!(snapshot::jsonc("{/* unclosed").is_err());
+}
+#[test]
+fn current_snapshot_deploys_to_temporary_home() {
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("home");
+    install(&repo(), &target, true, true).unwrap();
+    for entry in entries(&repo()).unwrap() {
+        assert!(
+            target
+                .join(installation_path(Path::new(&entry.path)))
+                .exists()
+        );
+    }
+}
+
+#[test]
+fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let output = temp.path().join("repo");
+    let hypr = home.join(".config/hypr");
+    mkdir(&home.join(".config/wlogout/icons")).unwrap();
+    fs::write(
+        home.join(".config/wlogout/style.css"),
+        "#lock { background-image: url(\"icons/solid-lock.svg\"); }",
+    )
+    .unwrap();
+    fs::write(home.join(".config/wlogout/icons/solid-lock.svg"), "<svg/>").unwrap();
+    fs::write(
+        home.join(".config/wlogout/icons/unused.png"),
+        "old gallery asset",
+    )
+    .unwrap();
+    for dir in [
+        "lua",
+        "scripts",
+        "waybar/layouts",
+        "waybar/styles",
+        "rofi",
+        "wallust/templates",
+    ] {
+        mkdir(&hypr.join(dir)).unwrap();
+    }
+    fs::write(hypr.join("hyprland.lua"), "load_module(\"startup\")\n").unwrap();
+    fs::write(
+        hypr.join("lua/startup.lua"),
+        "  \"$HOME/.config/hypr/initial-boot.sh\",\n",
+    )
+    .unwrap();
+    fs::write(hypr.join("waybar/layouts/selected.jsonc"), "{\"include\":[\"$HOME/.config/hypr/waybar/modules\"],\"modules-left\":[\"group/active\"],}").unwrap();
+    fs::write(hypr.join("waybar/modules"), "{\"group/active\":{\"modules\":[\"custom/used\"]},\"custom/used\":{\"exec\":\"used.sh\"},\"custom/unused\":{\"exec\":\"unused.sh\"}}").unwrap();
+    fs::write(hypr.join("scripts/used.sh"), "#!/bin/sh\necho active\n").unwrap();
+    fs::write(hypr.join("scripts/unused.sh"), "#!/bin/sh\necho unused\n").unwrap();
+    fs::write(hypr.join("waybar/styles/dark.css"), "* { color: white; }\n").unwrap();
+    symlink("layouts/selected.jsonc", hypr.join("waybar/config")).unwrap();
+    symlink("styles/dark.css", hypr.join("waybar/style.css")).unwrap();
+    mkdir(&home.join("Pictures")).unwrap();
+    fs::write(home.join("Pictures/selected.png"), [0xff, 0x00, 0x80]).unwrap();
+    symlink(
+        home.join("Pictures/selected.png"),
+        hypr.join("rofi/.current_wallpaper"),
+    )
+    .unwrap();
+    snapshot::snapshot(&home, &output).unwrap();
+    let files = entries(&output).unwrap();
+    assert!(output.join(".config/wlogout/icons/solid-lock.svg").exists());
+    assert!(!output.join(".config/wlogout/icons/unused.png").exists());
+    assert!(files.iter().any(|e| e.path.ends_with("scripts/used.sh")));
+    assert!(!files.iter().any(|e| e.path.ends_with("unused.sh")));
+    let bank: serde_json::Value = read_json(&output.join(".config/hypr/waybar/modules")).unwrap();
+    assert!(bank.get("custom/unused").is_none());
+    assert_eq!(
+        fs::read(output.join("assets/wallpapers/selected.png")).unwrap(),
+        [0xff, 0x00, 0x80]
+    );
+    assert!(
+        fs::read_to_string(output.join(".config/hypr/lua/startup.lua"))
+            .unwrap()
+            .contains("fcitx5 -d")
+    );
+    fs::write(output.join("unrelated.txt"), "keep me").unwrap();
+    fs::write(
+        hypr.join("waybar/layouts/new.jsonc"),
+        "{\"include\":[\"$HOME/.config/hypr/waybar/modules\"],\"modules-left\":[]}",
+    )
+    .unwrap();
+    fs::remove_file(hypr.join("waybar/config")).unwrap();
+    symlink("layouts/new.jsonc", hypr.join("waybar/config")).unwrap();
+    snapshot::snapshot(&home, &output).unwrap();
+    assert!(
+        !output
+            .join(".config/hypr/waybar/layouts/selected.jsonc")
+            .exists()
+    );
+    assert!(!output.join(".config/hypr/scripts/used.sh").exists());
+    assert_eq!(
+        fs::read_to_string(output.join("unrelated.txt")).unwrap(),
+        "keep me"
+    );
+    assert!(entries(&output).is_ok());
+    let deployed = temp.path().join("deployed");
+    install(&output, &deployed, true, false).unwrap();
+    assert_eq!(
+        deployed
+            .join(".config/hypr/rofi/.current_wallpaper")
+            .canonicalize()
+            .unwrap(),
+        deployed.join("Pictures/wallpapers/selected.png")
+    );
+    assert!(!deployed.join("assets").exists());
+    let roundtrip = temp.path().join("roundtrip");
+    snapshot::snapshot(&deployed, &roundtrip).unwrap();
+    assert_eq!(
+        fs::read(roundtrip.join("assets/wallpapers/selected.png")).unwrap(),
+        [0xff, 0x00, 0x80]
+    );
+}
+
+#[test]
+fn wallpaper_destination_backup_rollback_and_parent_checks() {
+    let repo = fixture();
+    let asset = repo.path().join("assets/wallpapers/nested/test.svg");
+    mkdir(asset.parent().unwrap()).unwrap();
+    // Assets must be copied byte-for-byte, even if their text resembles a token.
+    fs::write(&asset, "@@DOTFILES_HOME@@").unwrap();
+    let manifest_path = repo.path().join("snapshot.json");
+    let mut manifest: Manifest = read_json(&manifest_path).unwrap();
+    manifest
+        .files
+        .push(Entry::from_file(repo.path(), &asset).unwrap());
+    write_json(&manifest_path, &manifest).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("home");
+    let dest = target.join("Pictures/wallpapers/nested/test.svg");
+    mkdir(dest.parent().unwrap()).unwrap();
+    fs::write(&dest, "original wallpaper").unwrap();
+    let backup = install(repo.path(), &target, true, false).unwrap().unwrap();
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "@@DOTFILES_HOME@@");
+    assert!(asset.exists());
+    assert!(!target.join("assets").exists());
+    let journal: Vec<JournalEntry> = read_json(&backup.join("restore.json")).unwrap();
+    rollback(&target, &backup, &journal).unwrap();
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "original wallpaper");
+    let unsafe_home = temp.path().join("unsafe-home");
+    mkdir(&unsafe_home).unwrap();
+    symlink(target.join("Pictures"), unsafe_home.join("Pictures")).unwrap();
+    assert!(install(repo.path(), &unsafe_home, true, false).is_err());
+}
+
+#[test]
+fn cargo_flag_commands_route_and_reject_conflicting_actions() {
+    for args in [
+        vec!["--help"],
+        vec!["--install", "--help"],
+        vec!["--update", "--help"],
+        vec!["--install", "--dry-run", "--packages"],
+    ] {
+        crate::dispatch(&args.into_iter().map(str::to_owned).collect::<Vec<_>>()).unwrap();
+    }
+    for args in [
+        vec!["--install", "--update"],
+        vec!["--update", "--install"],
+        vec!["--seal", "--apply"],
+        vec!["--unknown"],
+    ] {
+        assert!(crate::dispatch(&args.into_iter().map(str::to_owned).collect::<Vec<_>>()).is_err());
+    }
+}

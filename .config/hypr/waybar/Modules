@@ -1,0 +1,106 @@
+{
+  "battery": {
+    "align": 0,
+    "rotate": 0,
+    "full-at": 100,
+    "design-capacity": false,
+    "states": {
+      "good": 95,
+      "warning": 30,
+      "critical": 15
+    },
+    "format": "{icon} {capacity}%",
+    "format-charging": "\uf0e7 {capacity}%",
+    "format-plugged": "\udb85\ude16 {capacity}%",
+    "format-alt-click": "click",
+    "format-full": "{icon} Full",
+    "format-alt": "{icon} {time}",
+    "format-icons": [
+      "\udb80\udc8e",
+      "\udb80\udc7a",
+      "\udb80\udc7b",
+      "\udb80\udc7c",
+      "\udb80\udc7d",
+      "\udb80\udc7e",
+      "\udb80\udc7f",
+      "\udb80\udc80",
+      "\udb80\udc81",
+      "\udb80\udc82",
+      "\udb80\udc79"
+    ],
+    "format-time": "{H}h {M}min",
+    "tooltip": true,
+    "tooltip-format": "{timeTo} {power}w",
+    "on-click-middle": "$HOME/.config/hypr/scripts/ChangeBlur.sh",
+    "on-click-right": "$HOME/.config/hypr/scripts/Wlogout.sh"
+  },
+  "clock": {
+    "interval": 1,
+    "format": "\uf017 {:%I:%M:%S %p}",
+    "format-alt": "\uf017 {:L%H:%M:%S  \uf073 %Y, %d %B, %A}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "calendar": {
+      "mode": "year",
+      "mode-mon-col": 3,
+      "weeks-pos": "right",
+      "on-scroll": 1,
+      "format": {
+        "months": "<span color='#ffead3'><b>{}</b></span>",
+        "days": "<span color='#ecc6d9'><b>{}</b></span>",
+        "weeks": "<span color='#99ffdd'><b>W{:%V}</b></span>",
+        "weekdays": "<span color='#ffcc66'><b>{}</b></span>",
+        "today": "<span color='#ff6699'><b><u>{}</u></b></span>"
+      }
+    }
+  },
+  "hyprland/window": {
+    "format": "{}",
+    "max-length": 25,
+    "separate-outputs": true,
+    "offscreen-css": true,
+    "offscreen-css-text": "(inactive)",
+    "rewrite": {
+      "(.*) \u2014 Mozilla Firefox": "\uf269 $1",
+      "(.*) - fish": "> [$1]",
+      "(.*) - zsh": "> [$1]",
+      "(.*) - $term": "> [$1]"
+    }
+  },
+  "keyboard-state": {
+    "capslock": true,
+    "format": {
+      "numlock": "N {icon}",
+      "capslock": "\udb82\ude9b {icon}"
+    },
+    "format-icons": {
+      "locked": "\uf023",
+      "unlocked": "\uf09c"
+    }
+  },
+  "network#speed": {
+    "interval": 1,
+    "format": "{ifname}",
+    "format-wifi": "{icon} \uf139 {bandwidthUpBytes} \uf13a {bandwidthDownBytes}",
+    "format-ethernet": "\udb80\udf18 \uf139 {bandwidthUpBytes} \uf13a {bandwidthDownBytes}",
+    "format-disconnected": "\udb80\udf19",
+    "tooltip-format": "{ipaddr}",
+    "format-linked": "\udb80\ude01 {ifname} (No IP)",
+    "tooltip-format-wifi": "{essid} {icon} {signalStrength}%",
+    "tooltip-format-ethernet": "{ifname} \udb80\udf18",
+    "tooltip-format-disconnected": "\udb80\udf19 Disconnected",
+    "min-length": 24,
+    "max-length": 24,
+    "format-icons": [
+      "\udb82\udd2f",
+      "\udb82\udd1f",
+      "\udb82\udd22",
+      "\udb82\udd25",
+      "\udb82\udd28"
+    ],
+    "on-click-right": "$HOME/.config/hypr/scripts/WaybarScripts.sh --nmtui"
+  },
+  "tray": {
+    "icon-size": 20,
+    "spacing": 4
+  }
+}

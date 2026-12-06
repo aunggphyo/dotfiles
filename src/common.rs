@@ -1,0 +1,199 @@
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    error::Error,
+    fs, io,
+    os::unix::fs::PermissionsExt,
+    path::{Component, Path, PathBuf},
+};
+pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
+pub fn fail<T>(message: impl Into<String>) -> Result<T> {
+    Err(message.into().into())
+}
+pub fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+pub fn home() -> Result<PathBuf> {
+    Ok(PathBuf::from(std::env::var("HOME")?))
+}
+pub fn exists(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok()
+}
+pub fn is_link(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink())
+}
+pub fn mkdir(p: &Path) -> Result<()> {
+    fs::create_dir_all(p)?;
+    Ok(())
+}
+pub fn hash(p: &Path) -> Result<String> {
+    Ok(Sha256::digest(fs::read(p)?)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+pub fn copy(source: &Path, dest: &Path) -> Result<()> {
+    fs::copy(source, dest)?;
+    fs::set_permissions(dest, fs::metadata(source)?.permissions())?;
+    Ok(())
+}
+pub fn write_json<T: Serialize>(p: &Path, value: &T) -> Result<()> {
+    fs::write(p, serde_json::to_string_pretty(value)? + "\n")?;
+    Ok(())
+}
+pub fn read_json<T: serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
+    Ok(serde_json::from_slice(&fs::read(p)?)?)
+}
+pub fn mode(p: &Path) -> Result<u32> {
+    Ok(fs::metadata(p)?.permissions().mode() & 0o777)
+}
+pub fn valid_path(p: &str) -> Result<()> {
+    if p.is_empty()
+        || p.split('/').any(|s| s.is_empty() || s == "." || s == "..")
+        || Path::new(p).is_absolute()
+    {
+        return fail(format!("Unsafe manifest path: {p}"));
+    }
+    Ok(())
+}
+pub fn check_parents(base: &Path, dest: &Path) -> Result<()> {
+    if !dest.starts_with(base) || dest == base {
+        return fail(format!("Unsafe destination: {}", dest.display()));
+    }
+    for parent in dest.parent().unwrap().ancestors() {
+        match fs::symlink_metadata(parent) {
+            Ok(m) if m.file_type().is_symlink() || !m.is_dir() => {
+                return fail(format!(
+                    "Cannot write through non-directory or symlink: {}",
+                    parent.display()
+                ));
+            }
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
+            _ => (),
+        }
+        if parent == base {
+            break;
+        }
+    }
+    Ok(())
+}
+pub fn absolute(p: &str) -> Result<PathBuf> {
+    let p = if p == "~" {
+        home()?
+    } else if let Some(s) = p.strip_prefix("~/") {
+        home()?.join(s)
+    } else {
+        PathBuf::from(p)
+    };
+    let p = if p.is_absolute() {
+        p
+    } else {
+        std::env::current_dir()?.join(p)
+    };
+    let mut clean = PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::ParentDir => {
+                clean.pop();
+            }
+            Component::CurDir => (),
+            _ => clean.push(c),
+        }
+    }
+    if clean.exists() {
+        Ok(clean.canonicalize()?)
+    } else {
+        Ok(clean)
+    }
+}
+pub fn walk(root: &Path) -> Result<Vec<PathBuf>> {
+    let mut files = vec![];
+    if !root.exists() {
+        return Ok(files);
+    }
+    for e in fs::read_dir(root)? {
+        let e = e?;
+        if e.file_type()?.is_dir() {
+            files.extend(walk(&e.path())?);
+        } else {
+            files.push(e.path());
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+pub fn relative(base: &Path, target: &Path) -> PathBuf {
+    let a: Vec<_> = base.components().collect();
+    let b: Vec<_> = target.components().collect();
+    let common = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let mut result = PathBuf::new();
+    for _ in common..a.len() {
+        result.push("..");
+    }
+    for c in &b[common..] {
+        result.push(c);
+    }
+    result
+}
+
+pub fn repository_path(home_relative: &Path) -> PathBuf {
+    if let Ok(rest) = home_relative.strip_prefix("Pictures/wallpapers") {
+        Path::new("assets/wallpapers").join(rest)
+    } else if let Ok(rest) = home_relative.strip_prefix("Pictures") {
+        Path::new("assets/wallpapers").join(rest)
+    } else {
+        home_relative.to_owned()
+    }
+}
+
+pub fn installation_path(repo_relative: &Path) -> PathBuf {
+    if let Ok(rest) = repo_relative.strip_prefix("assets/wallpapers") {
+        Path::new("Pictures/wallpapers").join(rest)
+    } else {
+        repo_relative.to_owned()
+    }
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Entry {
+    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<u32>,
+}
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Manifest {
+    pub format: u32,
+    pub files: Vec<Entry>,
+}
+impl Entry {
+    pub fn from_file(root: &Path, p: &Path) -> Result<Self> {
+        let name = p
+            .strip_prefix(root)?
+            .to_str()
+            .ok_or("Non-UTF8 filename")?
+            .to_owned();
+        Ok(if is_link(p) {
+            Self {
+                path: name,
+                link: Some(
+                    fs::read_link(p)?
+                        .to_str()
+                        .ok_or("Non-UTF8 symlink")?
+                        .to_owned(),
+                ),
+                sha256: None,
+                mode: None,
+            }
+        } else {
+            Self {
+                path: name,
+                link: None,
+                sha256: Some(hash(p)?),
+                mode: Some(mode(p)?),
+            }
+        })
+    }
+}

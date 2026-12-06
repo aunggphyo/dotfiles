@@ -1,0 +1,561 @@
+use crate::common::*;
+use regex_lite::Regex;
+use serde_json::Value;
+use std::{
+    collections::{BTreeSet, HashMap, HashSet},
+    fs,
+    os::unix::fs::{PermissionsExt, symlink},
+    path::{Path, PathBuf},
+};
+
+// Strip JSONC comments/trailing commas without altering quoted URLs or strings.
+pub fn jsonc(text: &str) -> Result<Value> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut clean = String::new();
+    let mut i = 0;
+    let mut quoted = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if quoted {
+            clean.push(c);
+            if c == '\\' && i + 1 < chars.len() {
+                i += 1;
+                clean.push(chars[i]);
+            } else if c == '"' {
+                quoted = false;
+            }
+        } else if c == '"' {
+            quoted = true;
+            clean.push(c);
+        } else if c == '/' && chars.get(i + 1) == Some(&'/') {
+            i += 2;
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+            clean.push('\n');
+        } else if c == '/' && chars.get(i + 1) == Some(&'*') {
+            i += 2;
+            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
+                i += 1;
+            }
+            if i + 1 >= chars.len() {
+                return fail("Unclosed JSONC comment");
+            }
+            i += 1;
+            clean.push(' ');
+        } else {
+            clean.push(c);
+        }
+        i += 1;
+    }
+    let chars: Vec<char> = clean.chars().collect();
+    let mut output = String::new();
+    let mut i = 0;
+    let mut quoted = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if quoted {
+            output.push(c);
+            if c == '\\' && i + 1 < chars.len() {
+                i += 1;
+                output.push(chars[i]);
+            } else if c == '"' {
+                quoted = false;
+            }
+        } else if c == '"' {
+            quoted = true;
+            output.push(c);
+        } else if c == ',' {
+            let next = chars[i + 1..].iter().find(|c| !c.is_whitespace());
+            if !matches!(next, Some('}' | ']')) {
+                output.push(c);
+            }
+        } else {
+            output.push(c);
+        }
+        i += 1;
+    }
+    Ok(serde_json::from_str(&output)?)
+}
+fn active_text(p: &Path) -> String {
+    let Ok(text) = fs::read_to_string(p) else {
+        return String::new();
+    };
+    let text = Regex::new(r"/\*[\s\S]*?\*/")
+        .unwrap()
+        .replace_all(&text, "");
+    text.lines()
+        .filter(|line| {
+            !["#", "--", "//"]
+                .iter()
+                .any(|prefix| line.trim_start().starts_with(prefix))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+fn excluded(p: &Path) -> bool {
+    p.components().any(|c| {
+        [".git", "__pycache__", "tests"]
+            .iter()
+            .any(|s| c.as_os_str() == *s)
+    })
+}
+fn add(home: &Path, relative: &str, selected: &mut BTreeSet<PathBuf>) -> Result<()> {
+    let p = home.join(relative);
+    if p.is_file() || is_link(&p) {
+        selected.insert(p);
+    } else if p.is_dir() {
+        for file in walk(&p)? {
+            let name = file.to_string_lossy();
+            if file.is_file()
+                && !excluded(&file)
+                && !["~", ".pyc", ".bak"].iter().any(|s| name.ends_with(s))
+            {
+                selected.insert(file);
+            }
+        }
+    }
+    Ok(())
+}
+// Preserve the former snapshot's escaped Unicode formatting for generated JSON.
+fn formatted(value: &Value) -> Result<String> {
+    let text = serde_json::to_string_pretty(value)?;
+    let mut result = String::new();
+    for c in text.chars() {
+        if c as u32 >= 127 {
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                result.push_str(&format!("\\u{unit:04x}"));
+            }
+        } else {
+            result.push(c);
+        }
+    }
+    result.push('\n');
+    Ok(result)
+}
+pub struct Selection {
+    pub files: BTreeSet<PathBuf>,
+    pub generated: HashMap<PathBuf, String>,
+}
+pub fn collect(home: &Path) -> Result<Selection> {
+    let mut selected = BTreeSet::new();
+    let mut generated = HashMap::new();
+    let hypr = home.join(".config/hypr");
+    for name in ["hyprland.lua", "hypridle.conf", "hyprlock.conf"] {
+        add(home, &format!(".config/hypr/{name}"), &mut selected)?;
+    }
+    for folder in ["configs", "UserConfigs"] {
+        if hypr.join(folder).is_dir() {
+            for entry in fs::read_dir(hypr.join(folder))? {
+                let p = entry?.path();
+                if p.extension().is_some_and(|s| s == "lua") {
+                    selected.insert(p);
+                }
+            }
+        }
+    }
+    for name in [
+        "kitty.conf",
+        "ghostty.conf",
+        "hyprview-layout.conf",
+        "display-layouts.json",
+    ] {
+        add(
+            home,
+            &format!(".config/hypr/UserConfigs/{name}"),
+            &mut selected,
+        )?;
+    }
+    for root in [
+        "quickshell/overview",
+        "quickshell/qs-hyprview",
+        "quickshell/qml_color.json",
+        "quickshell/config.json",
+        "swaync",
+        "wlogout/layout",
+        "wlogout/style.css",
+        "wlogout/.current_theme",
+        "wlogout/.theme_flags",
+        "cava/config",
+        "swappy/config",
+        "kitty/kitty.conf",
+        "ghostty/config",
+        "ghostty/wallust.conf",
+        "fcitx5/config",
+        "fcitx5/profile",
+        "fcitx5/conf/classicui.conf",
+        "gtk-3.0/settings.ini",
+        "gtk-3.0/gtk.css",
+        "gtk-4.0/settings.ini",
+        "gtk-4.0/gtk.css",
+        "qt5ct/qt5ct.conf",
+        "qt6ct/qt6ct.conf",
+        "Kvantum/kvantum.kvconfig",
+        "Kvantum/catppuccin-mocha-blue",
+        "starship.toml",
+        "fastfetch/config-pokemon.jsonc",
+    ] {
+        add(home, &format!(".config/{root}"), &mut selected)?;
+    }
+    // Retain only icons named by the selected power-menu stylesheet, not the
+    // unused icon gallery from the upstream installer.
+    let power_style = home.join(".config/wlogout/style.css");
+    if power_style.exists() {
+        let css = fs::read_to_string(&power_style)?;
+        // CSS selectors start with '#'; they are not shell-style comments.
+        let text = Regex::new(r"/\*[\s\S]*?\*/")?.replace_all(&css, "");
+        for icon in walk(&home.join(".config/wlogout/icons"))? {
+            if icon.is_file()
+                && icon
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|name| text.contains(name))
+            {
+                selected.insert(icon);
+            }
+        }
+    }
+    add(
+        home,
+        ".local/share/icons/impasto/index.theme",
+        &mut selected,
+    )?;
+
+    let config = hypr.join("waybar/config");
+    let layout = jsonc(&fs::read_to_string(&config)?)?;
+    let mut banks = Vec::new();
+    let mut owners = HashMap::new();
+    if let Some(includes) = layout["include"].as_array() {
+        for include in includes {
+            let source = PathBuf::from(
+                include
+                    .as_str()
+                    .ok_or("Invalid Waybar include")?
+                    .replace("$HOME", home.to_str().ok_or("Non-UTF8 home")?),
+            );
+            let bank = jsonc(&fs::read_to_string(&source)?)?;
+            for key in bank.as_object().ok_or("Invalid Waybar module bank")?.keys() {
+                owners.entry(key.clone()).or_insert(banks.len());
+            }
+            banks.push((source, bank));
+        }
+    }
+    let mut pending = vec![];
+    for side in ["left", "center", "right"] {
+        if let Some(modules) = layout[format!("modules-{side}")].as_array() {
+            pending.extend(modules.iter().filter_map(Value::as_str).map(str::to_owned));
+        }
+    }
+    let mut needed = HashSet::new();
+    while let Some(name) = pending.pop() {
+        let key = if owners.contains_key(&name) {
+            name
+        } else {
+            name.split('#').next().unwrap().to_owned()
+        };
+        if needed.contains(&key) {
+            continue;
+        }
+        let Some(&index) = owners.get(&key) else {
+            continue;
+        };
+        needed.insert(key.clone());
+        if let Some(modules) = banks[index].1[&key]["modules"].as_array() {
+            pending.extend(modules.iter().filter_map(Value::as_str).map(str::to_owned));
+        }
+    }
+    for (source, mut bank) in banks {
+        bank.as_object_mut()
+            .unwrap()
+            .retain(|k, _| needed.contains(k));
+        selected.insert(source.clone());
+        generated.insert(source, formatted(&bank)?);
+    }
+    for p in [config, hypr.join("waybar/style.css")] {
+        selected.insert(p.canonicalize()?);
+        selected.insert(p);
+    }
+    add(
+        home,
+        ".config/hypr/waybar/wallust/colors-waybar.css",
+        &mut selected,
+    )?;
+    let mut candidates = vec![];
+    for folder in [
+        "lua",
+        "scripts",
+        "UserScripts",
+        "rofi",
+        "wallust",
+        "UserConfigs/kitty-themes",
+        "Monitor_Profiles",
+    ] {
+        for p in walk(&hypr.join(folder))? {
+            if p.is_file()
+                && !is_link(&p)
+                && !excluded(&p)
+                && p.extension().is_some_and(|s| {
+                    [
+                        "lua", "sh", "py", "rasi", "conf", "toml", "json", "css", "png", "svg",
+                    ]
+                    .iter()
+                    .any(|ext| s == *ext)
+                })
+            {
+                candidates.push(p);
+            }
+        }
+    }
+    for name in ["rofi-emacs-keybinds", "rofi-ssh-menu.sh"] {
+        let p = hypr.join("scripts").join(name);
+        if p.is_file() {
+            candidates.push(p);
+        }
+    }
+    for name in [
+        "wallust.toml",
+        "wallust-kitty.toml",
+        "wallust-hyprland.conf",
+    ] {
+        add(home, &format!(".config/hypr/wallust/{name}"), &mut selected)?;
+    }
+    add(home, ".config/hypr/wallust/templates", &mut selected)?;
+    let module_re = Regex::new(r#"load_module\("([\w-]+)"\)"#)?;
+    loop {
+        let text = selected
+            .iter()
+            .map(|p| generated.get(p).cloned().unwrap_or_else(|| active_text(p)))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut additions: BTreeSet<_> = candidates
+            .iter()
+            .filter(|p| {
+                !selected.contains(*p)
+                    && text.contains(p.file_name().unwrap().to_str().unwrap_or("\0"))
+            })
+            .cloned()
+            .collect();
+        for capture in module_re.captures_iter(&text) {
+            let p = hypr.join("lua").join(format!("{}.lua", &capture[1]));
+            if !selected.contains(&p) {
+                additions.insert(p);
+            }
+        }
+        if additions.is_empty() {
+            break;
+        }
+        for p in additions {
+            if !p.exists() {
+                return fail(format!("Missing runtime dependency: {}", p.display()));
+            }
+            selected.insert(p);
+        }
+    }
+    for entry in fs::read_dir(hypr.join("rofi"))? {
+        let p = entry?.path();
+        if p.file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with(".current_wallpaper")
+            && is_link(&p)
+            && p.exists()
+        {
+            let target = p.canonicalize()?;
+            if !target.starts_with(home.join("Pictures")) {
+                return fail(format!(
+                    "Wallpaper outside Pictures requires manual review: {}",
+                    target.display()
+                ));
+            }
+            selected.insert(p);
+            selected.insert(target);
+        }
+    }
+    for name in [".wallpaper_current", ".wallpaper_modified"] {
+        add(
+            home,
+            &format!(".config/hypr/wallpaper_effects/{name}"),
+            &mut selected,
+        )?;
+    }
+    for root in ["ghostty", "qt5ct", "qt6ct", "gtk-3.0", "gtk-4.0"] {
+        let base = home.join(".config").join(root);
+        let text = selected
+            .iter()
+            .filter(|p| p.starts_with(&base))
+            .map(|p| active_text(p))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for p in walk(&base)? {
+            if p.is_file()
+                && (text.contains(p.file_name().unwrap().to_str().unwrap_or("\0"))
+                    || text.contains(p.strip_prefix(&base)?.to_str().unwrap_or("\0")))
+            {
+                selected.insert(p);
+            }
+        }
+    }
+    for name in ["kitty-palette.conf", "kitty-font.conf", "kitty-ground.conf"] {
+        add(
+            home,
+            &format!(".local/state/quickshell/{name}"),
+            &mut selected,
+        )?;
+    }
+    let startup = hypr.join("lua/startup.lua");
+    generated.insert(startup.clone(), fs::read_to_string(startup)?.replace(
+        "  \"$HOME/.config/hypr/initial-boot.sh\",",
+        "  -- \"$HOME/.config/hypr/initial-boot.sh\", -- Stock theme reset excluded from this snapshot.\n  \"fcitx5 -d\", -- Start the saved English/Burmese input configuration."));
+    for name in ["decorations.lua", "laptops.lua", "settings.lua"] {
+        let p = hypr.join("lua").join(name);
+        if selected.contains(&p) {
+            let refs = selected
+                .iter()
+                .filter(|other| *other != &p)
+                .map(|p| active_text(p))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let re = Regex::new(&format!("[\"/]{}[\"']", regex_lite::escape(name)))?;
+            if !re.is_match(&refs) {
+                selected.remove(&p);
+            }
+        }
+    }
+    Ok(Selection {
+        files: selected,
+        generated,
+    })
+}
+pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
+    if home.starts_with(output) {
+        return fail("Snapshot output must not contain the source home.");
+    }
+    let selection = collect(home)?;
+    let manifest_path = output.join("snapshot.json");
+    let old: Manifest = if manifest_path.exists() {
+        read_json(&manifest_path)?
+    } else {
+        Manifest {
+            format: 1,
+            files: vec![],
+        }
+    };
+    let mut mapped_paths = HashSet::new();
+    for source in &selection.files {
+        let relative = source
+            .strip_prefix(home)?
+            .to_str()
+            .ok_or("Non-UTF8 source path")?;
+        valid_path(relative)?;
+        let mapped = repository_path(Path::new(relative));
+        if !mapped_paths.insert(mapped.clone()) {
+            return fail(format!(
+                "Multiple selected files map to {}",
+                mapped.display()
+            ));
+        }
+        check_parents(output, &output.join(mapped))?;
+        if is_link(source) && !selection.files.contains(&source.canonicalize()?) {
+            return fail(format!("Uncaptured symlink target: {}", source.display()));
+        }
+    }
+    for entry in &old.files {
+        valid_path(&entry.path)?;
+        check_parents(output, &output.join(&entry.path))?;
+    }
+    let mut files = vec![];
+    for source in &selection.files {
+        let target = output.join(repository_path(source.strip_prefix(home)?));
+        mkdir(target.parent().unwrap())?;
+        if is_link(&target) {
+            fs::remove_file(&target)?;
+        }
+        if is_link(source) {
+            let resolved = source.canonicalize()?;
+            let link = relative(
+                target.parent().unwrap(),
+                &output.join(repository_path(resolved.strip_prefix(home)?)),
+            );
+            if exists(&target) {
+                fs::remove_file(&target)?;
+            }
+            symlink(link, &target)?;
+        } else {
+            let bytes = fs::read(source)?;
+            let text = selection
+                .generated
+                .get(source)
+                .map(String::as_str)
+                .or_else(|| std::str::from_utf8(&bytes).ok());
+            if source.starts_with(home.join("Pictures")) {
+                fs::write(&target, &bytes)?;
+            } else if let Some(text) = text {
+                fs::write(
+                    &target,
+                    text.replace(home.to_str().ok_or("Non-UTF8 home")?, "@@DOTFILES_HOME@@"),
+                )?;
+            } else {
+                fs::write(&target, bytes)?;
+            }
+            fs::set_permissions(&target, fs::Permissions::from_mode(mode(source)?))?;
+        }
+        files.push(Entry::from_file(output, &target)?);
+    }
+    let paths: HashSet<_> = files.iter().map(|e| e.path.as_str()).collect();
+    for entry in old.files {
+        let stale = output.join(&entry.path);
+        if !paths.contains(entry.path.as_str()) && (stale.is_file() || is_link(&stale)) {
+            fs::remove_file(stale)?;
+        }
+    }
+    println!(
+        "Captured {} files and links into {}",
+        files.len(),
+        output.display()
+    );
+    write_json(&manifest_path, &Manifest { format: 1, files })
+}
+pub fn main(args: &[String]) -> Result<()> {
+    let mut source = home()?;
+    let mut output = repo();
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        if ["--help", "-h"].contains(&flag.as_str()) {
+            println!(
+                "Usage: cargo run -- --update [--source-home PATH] [--output PATH]\nBack up active configuration into this repository; does not upgrade packages or push Git changes."
+            );
+            return Ok(());
+        }
+        if !["--source-home", "--output"].contains(&flag.as_str()) {
+            return fail(format!("Unknown option: {flag}"));
+        }
+        let value = it
+            .next()
+            .filter(|s| !s.starts_with("--"))
+            .ok_or(format!("Missing value for {flag}"))?;
+        if flag == "--source-home" {
+            source = absolute(value)?;
+        } else {
+            output = absolute(value)?;
+        }
+    }
+    snapshot(&source.canonicalize()?, &output)
+}
+pub fn seal(repo: &Path) -> Result<()> {
+    let manifest = repo.join("snapshot.json");
+    let mut data: Manifest = read_json(&manifest)?;
+    for entry in &mut data.files {
+        valid_path(&entry.path)?;
+        let p = repo.join(&entry.path);
+        check_parents(repo, &p)?;
+        if entry.link.is_some() {
+            if !is_link(&p) || !p.canonicalize()?.starts_with(repo.canonicalize()?) {
+                return fail(format!("Invalid symlink: {}", p.display()));
+            }
+        } else if is_link(&p) || !p.is_file() {
+            return fail(format!("Expected regular file: {}", p.display()));
+        }
+        *entry = Entry::from_file(repo, &p)?;
+    }
+    write_json(&manifest, &data)
+}

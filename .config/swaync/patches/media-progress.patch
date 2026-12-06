@@ -1,0 +1,139 @@
+diff --git a/data/ui/mpris_player.blp b/data/ui/mpris_player.blp
+index 19bf20f..645a31d 100644
+--- a/data/ui/mpris_player.blp
++++ b/data/ui/mpris_player.blp
+@@ -67,6 +67,30 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+       }
+     }
+ 
++    Box {
++      orientation: vertical;
++      spacing: 4;
++      margin-top: 8;
++      margin-bottom: 4;
++      styles ["widget-mpris-timeline"]
++
++      ProgressBar playback_progress {
++        hexpand: true;
++      }
++
++      Box {
++        Label elapsed_time {
++          label: "0:00";
++          xalign: 0;
++          hexpand: true;
++        }
++        Label total_time {
++          label: "--:--";
++          xalign: 1;
++        }
++      }
++    }
++
+     Box {
+       spacing: 6;
+       halign: center;
+diff --git a/src/controlCenter/widgets/mpris/mpris_player.vala b/src/controlCenter/widgets/mpris/mpris_player.vala
+index 0aa47dc..7c0adcb 100644
+--- a/src/controlCenter/widgets/mpris/mpris_player.vala
++++ b/src/controlCenter/widgets/mpris/mpris_player.vala
+@@ -23,6 +23,17 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+         [GtkChild]
+         unowned Gtk.Button button_repeat;
+ 
++        [GtkChild]
++        unowned Gtk.ProgressBar playback_progress;
++        [GtkChild]
++        unowned Gtk.Label elapsed_time;
++        [GtkChild]
++        unowned Gtk.Label total_time;
++
++        private uint progress_timer = 0;
++        private bool progress_pending = false;
++        private Cancellable progress_cancellable = new Cancellable ();
++
+         public MprisSource source { construct; get; }
+ 
+         private const double UNSELECTED_OPACITY = 0.5;
+@@ -47,6 +58,13 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+ 
+             source.properties_changed.connect (properties_changed);
+ 
++            // Poll Position asynchronously: MPRIS does not emit regular position updates.
++            map.connect (() => update_progress.begin ());
++            progress_timer = Timeout.add_seconds (1, () => {
++                if (get_mapped ()) update_progress.begin ();
++                return Source.CONTINUE;
++            });
++
+             // Init content
+             update_content ();
+ 
+@@ -100,6 +118,56 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+ 
+         public void before_destroy () {
+             source.properties_changed.disconnect (properties_changed);
++            progress_cancellable.cancel ();
++            if (progress_timer != 0) {
++                Source.remove (progress_timer);
++                progress_timer = 0;
++            }
++        }
++
++        private static string format_time (int64 microseconds) {
++            int64 seconds = int64.max (0, microseconds / 1000000);
++            if (seconds >= 3600) {
++                return "%lld:%02lld:%02lld".printf (seconds / 3600,
++                    (seconds / 60) % 60, seconds % 60);
++            }
++            return "%lld:%02lld".printf (seconds / 60, seconds % 60);
++        }
++
++        private async void update_progress () {
++            if (progress_pending || progress_cancellable.is_cancelled ()) return;
++            progress_pending = true;
++            var metadata = source.media_player.metadata;
++            Variant? length_value = metadata.lookup ("mpris:length");
++            Variant? track = metadata.lookup ("mpris:trackid");
++            int64 length = length_value != null && length_value.is_of_type (VariantType.INT64)
++                ? int64.max (0, length_value.get_int64 ()) : 0;
++            total_time.label = length > 0 ? format_time (length) : "--:--";
++            try {
++                var proxy = (DBusProxy) source.media_player;
++                Variant reply = yield proxy.get_connection ().call (
++                    proxy.get_name (), MprisSource.INTERFACE_PATH,
++                    "org.freedesktop.DBus.Properties", "Get",
++                    new Variant ("(ss)", "org.mpris.MediaPlayer2.Player", "Position"),
++                    new VariantType ("(v)"), DBusCallFlags.NONE, 1500,
++                    progress_cancellable);
++                Variant? current_track = source.media_player.metadata.lookup ("mpris:trackid");
++                if ((track == null) != (current_track == null)
++                    || (track != null && !track.equal (current_track))) return;
++                Variant position_value = reply.get_child_value (0).get_variant ();
++                if (!position_value.is_of_type (VariantType.INT64)) return;
++                int64 position = int64.max (0, position_value.get_int64 ());
++                if (length > 0) position = int64.min (position, length);
++                elapsed_time.label = format_time (position);
++                playback_progress.fraction = length > 0 ? (double) position / length : 0;
++            } catch (Error e) {
++                if (!progress_cancellable.is_cancelled ()) {
++                    elapsed_time.label = "--:--";
++                    playback_progress.fraction = 0;
++                }
++            } finally {
++                progress_pending = false;
++            }
+         }
+ 
+         private void properties_changed (string iface,
+@@ -157,6 +225,10 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+             // Update the buttons
+             update_buttons (metadata);
+ 
++            playback_progress.fraction = 0;
++            elapsed_time.label = "0:00";
++            update_progress.begin ();
++
+             // Emit signal
+             content_updated ();
+         }
