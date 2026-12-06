@@ -51,7 +51,10 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
     for name in files
         .iter()
         .map(|e| installation_path(Path::new(&e.path)))
-        .chain([PathBuf::from(".local/state/dotfiles/backups/.probe")])
+        .chain([
+            PathBuf::from(".local/state/dotfiles/backups/.probe"),
+            PathBuf::from(crate::desktop::INSTALL_PATH),
+        ])
     {
         let dest = target.join(name);
         check_parents(target, &dest)?;
@@ -87,12 +90,23 @@ pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Resul
     }
     Ok(())
 }
+#[cfg(test)]
 pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Result<Option<PathBuf>> {
+    install_snapshot(repo, target, apply, portable, None)
+}
+
+fn install_snapshot(
+    repo: &Path,
+    target: &Path,
+    apply: bool,
+    portable: bool,
+    desktop_binary: Option<&Path>,
+) -> Result<Option<PathBuf>> {
     let files = preflight(repo, target)?;
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
-        files.len(),
+        files.len() + usize::from(desktop_binary.is_some()),
         target.display()
     );
     println!(
@@ -120,9 +134,11 @@ pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Resul
         .keep();
     let mut journal = vec![];
     let outcome = (|| -> Result<()> {
-        for item in files {
-            let source = repo.join(&item.path);
-            let destination_path = installation_path(Path::new(&item.path));
+        let destinations = files
+            .iter()
+            .map(|item| (installation_path(Path::new(&item.path)), Some(item)))
+            .chain(desktop_binary.map(|_| (PathBuf::from(crate::desktop::INSTALL_PATH), None)));
+        for (destination_path, item) in destinations {
             let dest = target.join(&destination_path);
             let existed = exists(&dest);
             if existed {
@@ -142,6 +158,14 @@ pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Resul
                 existed,
             });
             mkdir(dest.parent().unwrap())?;
+            let Some(item) = item else {
+                let binary = desktop_binary.expect("desktop binary is an installation source");
+                let staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
+                copy(binary, staged.path())?;
+                staged.persist(dest)?;
+                continue;
+            };
+            let source = repo.join(&item.path);
             if is_link(&dest) {
                 fs::remove_file(&dest)?;
             }
@@ -447,7 +471,8 @@ pub fn main(args: &[String]) -> Result<()> {
         packages(apply, &opt.helper, &home()?, &mut RealSystem)?;
     }
     if !opt.packages_only {
-        install(&repo, &target, apply, opt.portable)?;
+        let executable = std::env::current_exe()?;
+        install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
     }
     Ok(())
 }

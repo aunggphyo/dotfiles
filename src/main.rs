@@ -1,4 +1,5 @@
 mod common;
+mod desktop;
 mod install;
 mod packages;
 mod snapshot;
@@ -6,6 +7,7 @@ mod snapshot;
 mod tests;
 fn dispatch(args: &[String]) -> common::Result<()> {
     match args.first().map(String::as_str) {
+        Some("--desktop") => desktop::main(&args[1..]),
         Some("--install" | "install") => install::main(&args[1..]),
         Some("--update" | "update" | "backup") => snapshot::main(&args[1..]),
         Some("--seal" | "seal") if args.len() == 1 => snapshot::seal(&common::repo()),

@@ -27,17 +27,19 @@ Start with an installed Arch Linux system, a normal user with sudo access, Git,
 Rust/Cargo, base-devel, and working graphics drivers. This installs a desktop configuration, not
 Arch itself, a bootloader, GPU drivers, or a display manager.
 
-The installer, backup selector, integrity checks, and tests are written in Rust.
-Cargo builds and runs the tool directly; there are no shell launchers or installer
-`scripts/` directory. The first run downloads dependencies and compiles it, and
-later runs reuse the build. `Cargo.lock` records dependency versions; add
+The installer, backup selector, and integrity checks are written in Rust. Cargo
+builds and runs the installer directly. Applying the configuration also installs
+`~/.local/bin/dotfiles-desktop` for the shell entry points that use the Rust
+desktop helpers. The first
+run downloads dependencies and compiles the code, and later runs reuse the build.
+`Cargo.lock` records dependency versions. Add
 `--locked` before the separator to require those exact versions.
-There are no Node.js or Python dependencies for these tools. Some retained
-upstream desktop helpers still use Python, so `python` remains in the desktop
-package list. If needed, install the build prerequisites first:
+The bundled helpers use GIO for desktop entries, curl for weather, and ImageMagick
+for wallpaper rendering. They run without a Python interpreter. If needed, install
+the build prerequisites first:
 
 ```sh
-sudo pacman -Syu --needed rust base-devel git
+sudo pacman -Syu --needed rust base-devel git glib2
 ```
 
 ```sh

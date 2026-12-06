@@ -47,7 +47,7 @@ if [[ ! -f "$ROFI_CONFIG" && -f "${XDG_CONFIG_HOME:-$HOME/.config}/rofi/config.r
     ROFI_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/rofi/config.rasi"
 fi
 
-# Multi-engine background blur renderer (Python-Pillow -> ImageMagick -> ffmpeg -> fallback)
+# Try the desktop helper, then the alternate renderers.
 render_theme_background() {
     local src_raw="$1"
     local dst_bg="$2"
@@ -56,29 +56,9 @@ render_theme_background() {
     local overlay="${5:-}"
     local rendered=0
 
-    # 1. Try Python 3 with Pillow
-    if python3 -c "import PIL" >/dev/null 2>&1; then
-        if python3 -c "
-from PIL import Image, ImageFilter
-import sys, os
-try:
-    im = Image.open(sys.argv[1]).convert('RGBA')
-    im = im.resize((1920, 1080), Image.Resampling.LANCZOS)
-    radius = int(sys.argv[3])
-    if radius > 0:
-        im = im.filter(ImageFilter.GaussianBlur(radius=radius))
-    theme = sys.argv[4] if len(sys.argv) > 4 else ''
-    if theme == 'fuji':
-        ov = sys.argv[5] if len(sys.argv) > 5 else ''
-        if ov and os.path.exists(ov):
-            overlay = Image.open(ov).convert('RGBA')
-            im = Image.alpha_composite(im, overlay)
-    im.convert('RGB').save(sys.argv[2], 'PNG')
-except Exception:
-    sys.exit(1)
-" "$src_raw" "$dst_bg" "$radius" "$theme" "$overlay" 2>/dev/null; then
-            rendered=1
-        fi
+    if "$HOME/.local/bin/dotfiles-desktop" --desktop render-background \
+        "$src_raw" "$dst_bg" "$radius" "$theme" "$overlay" 2>/dev/null; then
+        rendered=1
     fi
 
     # 2. Try ImageMagick (magick / convert)

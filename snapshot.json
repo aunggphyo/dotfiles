@@ -177,18 +177,13 @@
       "mode": 493
     },
     {
-      "path": ".config/hypr/UserScripts/Weather.py",
-      "sha256": "0423a559d9a87e6d89114f7b79a35164df7d5e66ae2a5f61d41868a39fe5a672",
-      "mode": 493
-    },
-    {
       "path": ".config/hypr/UserScripts/Weather.sh",
-      "sha256": "102cfc43335a46afc52837fc5603aacd36ff8e259be762ff4c064d0c5e4ceb34",
+      "sha256": "15e6bca2276422a9d032c25b6fb217c65b58fe72c0a14bb931ec4bb2534ad2f0",
       "mode": 493
     },
     {
       "path": ".config/hypr/UserScripts/WeatherWrap.sh",
-      "sha256": "a1b99b7f875969376e7d5ec2cc5ecb78246115759384d95d7424655e6add4a66",
+      "sha256": "56a0f5c7c6b69c8633badc354775f8deca8f9511c336aa4d373b23ed94f76ce7",
       "mode": 493
     },
     {
@@ -238,7 +233,7 @@
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "3b86ef72db76a072ef72f4a6a4d68172db2ee3c7c97fb34ffe510c08cc61d72e",
+      "sha256": "f3da4616537a50351fee14984d1d70d4482addf586c9b3aa37b8ffbe462866f0",
       "mode": 420
     },
     {
@@ -480,7 +475,7 @@
     },
     {
       "path": ".config/hypr/rofi/themes/Spotlight.rasi",
-      "sha256": "8a7557941fe1d11ea342709520417b78416d24cc96c78d80445f547ddf6f4228",
+      "sha256": "361abeae79eb6f6ed50720a201981458aa243871a0fb04e910bb037f781a2794",
       "mode": 420
     },
     {
@@ -695,7 +690,7 @@
     },
     {
       "path": ".config/hypr/scripts/PersistWorkspaceLayout.sh",
-      "sha256": "5cf0117cdfba0b005bb98acb2029bbfbbfc68ae9c3ad0e8f7d9e2bc463694aca",
+      "sha256": "79d5589bcf053f9b0206a994aefc0463599b22b2bc46e886ad4492f2daaf6b7d",
       "mode": 493
     },
     {
@@ -729,8 +724,8 @@
       "mode": 493
     },
     {
-      "path": ".config/hypr/scripts/RofiApps.py",
-      "sha256": "b963e2da4d01ffa693f6108e630bd01c0a601b95ead7a7746e3567b0212b3508",
+      "path": ".config/hypr/scripts/RofiApps.sh",
+      "sha256": "99063bda23129f56c7370b5d71f4306b857d06f680dcef9c2a71ec1fd8aa5f6b",
       "mode": 493
     },
     {
@@ -745,7 +740,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiLauncher.sh",
-      "sha256": "3ff4bc4e9e562eb9c4ba1a1ec5dd2322940e24003fd18434fafa4e1f83b6ff8a",
+      "sha256": "869eac9188189b7b66391ad007137fcfa12204008d3ecb8fff296d901000b5f0",
       "mode": 493
     },
     {
@@ -765,17 +760,17 @@
     },
     {
       "path": ".config/hypr/scripts/RofiUserDefaults.sh",
-      "sha256": "2244fe3111256f91e4465892e584ea96284fe5d8d41b25d6809d88a2dbde1f5e",
+      "sha256": "e82268938abb92a752888e8b5be512d73cbf85a86190ae964b1a58e90c7cf088",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/RofiWlogoutTheme.sh",
-      "sha256": "6682542e389dbd8536a74e14fdf8e91b8431bc7a69db65d950e97fc345d509d7",
+      "sha256": "b585123672e02c97721f8bf8f11962bd6ad2f486a6a4c170a24992d1d9ba7c7d",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/RofiWlogoutWallust.sh",
-      "sha256": "df3b4344940b6eb2d89347d37fbcd94c2a15dba6eaf31b27c12a39d6714cfcbe",
+      "sha256": "4ee6d87c47a28fddb3fbd56dd63391b39844c85b94fc12a8ce982078cbf67164",
       "mode": 493
     },
     {

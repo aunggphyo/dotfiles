@@ -52,16 +52,8 @@ if [ -z "$city" ] || [ "$city" = "Unknown" ]; then
 fi
 
 # URL-encode city for safe use in URLs
-encoded_city="$city"
-if command -v python3 >/dev/null 2>&1; then
-    encoded_city=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$city")
-elif command -v jq >/dev/null 2>&1; then
+encoded_city=$("$HOME/.local/bin/dotfiles-desktop" --desktop url-encode "$city") ||
     encoded_city=$(printf '%s' "$city" | jq -sRr @uri)
-else
-    # Minimal fallback: encode a few common special characters
-    encoded_city=$(printf '%s' "$city" | sed -e 's/ /%20/g' -e 's/&/%26/g' -e 's/?/%3F/g' -e 's/#/%23/g')
-fi
-
 
 cachedir="$HOME/.cache/rbn"
 # Include city and arg in cache key so changing city invalidates old cache

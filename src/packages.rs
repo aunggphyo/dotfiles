@@ -49,8 +49,7 @@ pub const OFFICIAL: &[&str] = &[
     "swappy",
     "cava",
     "jq",
-    "python",
-    "python-gobject", // Categorized Rofi launcher reads desktop entries via Gio
+    "glib2", // GIO desktop entries for the Rust launcher
     "curl",
     "wget",
     "bc",
@@ -147,7 +146,6 @@ pub const AUR: &[&str] = &[
 // swappy 1.8.0-1
 // cava 1.0.0-2
 // jq 1.8.2-1
-// python 3.14.10-1
 // curl 8.23.0-2
 // wget 1.25.0-6
 // bc 1.08.2-1

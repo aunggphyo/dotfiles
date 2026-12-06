@@ -5,10 +5,9 @@
 #  License: GNU GPLv3
 #  SPDX-License-Identifier: GPL-3.0-or-later
 # ==================================================
-# Weather entrypoint: prefer Python (Open‑Meteo), fallback to legacy Bash (wttr.in)
+# Prefer the Rust Open-Meteo helper, then fall back to wttr.in.
 
 SCRIPT_DIR="$(dirname "$0")"
-PY_SCRIPT="$SCRIPT_DIR/Weather.py"
 BASH_FALLBACK="$SCRIPT_DIR/Weather.sh"
 
 # Function to check network connectivity
@@ -46,17 +45,7 @@ run_fallback() {
     fi
 }
 
-if command -v python3 >/dev/null 2>&1; then
-    python3 "$PY_SCRIPT" "$@"
-    exit_code=$?
-    if [ "$exit_code" -eq 0 ]; then
-        exit 0
-    fi
-    echo "Weather.py failed with code $exit_code — falling back to Weather.sh" >&2
-    run_fallback "$@"
-    exit $?
-else
-    echo "python3 not found in PATH — falling back to Weather.sh" >&2
-    run_fallback "$@"
-    exit $?
+if "$HOME/.local/bin/dotfiles-desktop" --desktop weather; then
+    exit 0
 fi
+run_fallback "$@"

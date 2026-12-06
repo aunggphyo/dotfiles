@@ -17,4 +17,4 @@ if [ -x "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" ]; then
   "$SCRIPTSDIR/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
 fi
 
-exec rofi -show apps -selected-row 1 -no-sort -modi "apps:$SCRIPTSDIR/RofiApps.py,filebrowser,run,window" -config "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config.rasi"
+exec rofi -show apps -no-sort -modi "apps:$SCRIPTSDIR/RofiApps.sh,filebrowser,run,window" -config "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config.rasi"
