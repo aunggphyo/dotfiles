@@ -49,7 +49,8 @@ ShellRoot {
     function close() {
         if (closing) return;
         closing = true;
-        panel.visible = false;
+        entrance.stop();
+        departure.start();
         // Keep IPC alive through the outside-click release so the clock cannot reopen it.
         quitTimer.start();
     }
@@ -146,6 +147,12 @@ ShellRoot {
                 id: entrance
                 NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 150; easing.type: Easing.OutCubic }
                 NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 150; easing.type: Easing.OutCubic }
+            }
+            ParallelAnimation {
+                id: departure
+                NumberAnimation { target: card; property: "opacity"; to: 0; duration: 110; easing.type: Easing.InCubic }
+                NumberAnimation { target: slide; property: "y"; to: -4; duration: 110; easing.type: Easing.InCubic }
+                onFinished: panel.visible = false
             }
             ColumnLayout {
                 anchors.fill: parent
