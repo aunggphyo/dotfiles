@@ -58,12 +58,12 @@
     },
     {
       "path": ".config/gtk-3.0/settings.ini",
-      "sha256": "f69577f5515249018520ab6f05b01bfa38e8e070a68bfab15c167337d9a0f49e",
+      "sha256": "4e27bba451e37b00a34e5a19c6b9ec322f9184bb6d6657b8d51b8f3c813b7aa8",
       "mode": 420
     },
     {
       "path": ".config/gtk-4.0/settings.ini",
-      "sha256": "1a066b991ad4ac9e8f142407b7748f6b7695e323be420b3e5818ba0e4153227b",
+      "sha256": "dd758f57185d6de24698a752ed6169f933fcde42c1f58af64b12b53401a68d45",
       "mode": 420
     },
     {
@@ -273,7 +273,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "53f9732f17ffe3f79bc0191f152d034e1dd2a3b2a2bcc21c0ea7fa55eb740956",
+      "sha256": "876645e81941b31495a970dbb906cad50860a58c7b064a038a76ca20f577f521",
       "mode": 420
     },
     {

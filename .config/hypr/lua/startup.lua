@@ -35,6 +35,8 @@ end
 -- Prefer lifecycle-hook orchestration for clarity while keeping exec_once
 -- reliability semantics for real-world startup behavior.
 local startup_commands = {
+  -- Keep GTK/Chromium window close buttons hidden across logins.
+  "gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:'",
   -- Fix an unresolvable Ghostty theme before the terminal is ever opened.
   scriptsDir .. "/GhosttyThemeGuard.sh",
   scriptsDir .. "/WallpaperDaemon.sh",
