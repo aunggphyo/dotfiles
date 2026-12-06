@@ -1,7 +1,7 @@
 /* BEGIN waybar-calendar palette */
 window#waybar,
 window#waybar.empty {
-    background-color: #0D0F18;
+    background-color: transparent;
     color: #E4E7EF;
 }
 #battery, #clock, #network, #tray, #custom-cava_mviz,
