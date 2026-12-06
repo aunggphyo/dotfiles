@@ -16,3 +16,6 @@ else
 fi
 
 [[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
+
+# Load highlighting after local widgets and bindings have been configured.
+[[ -r "$HOME/.config/zsh/setup.zsh" ]] && source "$HOME/.config/zsh/setup.zsh"

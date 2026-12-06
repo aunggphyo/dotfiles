@@ -1,5 +1,6 @@
 mod common;
 mod desktop;
+mod development;
 mod install;
 mod packages;
 mod snapshot;

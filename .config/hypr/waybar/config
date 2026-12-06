@@ -34,7 +34,6 @@
 	],
 
 "modules-right": [
-	"custom/network_speed",
 	"group/connectivity",
 	"group/laptop",
 	"group/status",

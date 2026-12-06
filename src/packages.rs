@@ -31,6 +31,8 @@ pub const OFFICIAL: &[&str] = &[
     "ghostty",
     "zsh",
     "zsh-completions",
+    "zsh-autosuggestions",
+    "zsh-syntax-highlighting",
     "thunar",
     "thunar-volman",
     "tumbler",
@@ -124,6 +126,7 @@ pub const OFFICIAL: &[&str] = &[
 ];
 
 pub const AUR: &[&str] = &[
+    "pokemon-colorscripts-git",
     // Required by the saved wallpaper/color generator, power menu, cursor theme
     "wallust",
     "wlogout",

@@ -1395,7 +1395,12 @@
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "0d4c8ddb78ebc37f5dc0ebcdae10326c0228ba37c81d19f8654e020f0b66e297",
+      "sha256": "fead6427c0eb22d11fb6ee56fb833826d5684b39764e6d4da19231877f1eb7c8",
+      "mode": 420
+    },
+    {
+      "path": ".config/zsh/setup.zsh",
+      "sha256": "aeccc163d25ec964597740d9d9188e837e9e83342e8942ba5bdfc58d483c1c68",
       "mode": 420
     },
     {

@@ -198,6 +198,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "Kvantum/kvantum.kvconfig",
         "Kvantum/catppuccin-mocha-blue",
         "starship.toml",
+        "zsh/setup.zsh",
         "fastfetch/config-pokemon.jsonc",
     ] {
         add(home, &format!(".config/{root}"), &mut selected)?;

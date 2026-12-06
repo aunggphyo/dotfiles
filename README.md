@@ -126,7 +126,14 @@ Full installation installs Zsh and clones [Oh My Zsh](https://github.com/ohmyzsh
 into `~/.oh-my-zsh`, reusing an existing installation without replacing custom
 plugins or themes. The installer copies `.config/zsh/.zshrc` from this repository
 to `~/.zshrc`. The managed `.zshrc` enables the Git plugin and `robbyrussell`
-theme; an existing `.zshrc` receives the normal configuration backup. `--update`
+theme, then sources the bundled `~/.config/zsh/setup.zsh` after local settings.
+The installer includes `zsh-autosuggestions`, `zsh-syntax-highlighting`, and
+[`pokemon-colorscripts-git`](https://gitlab.com/phoneybadger/pokemon-colorscripts).
+The setup script loads the plugins from their Arch package paths and displays a
+random Pokémon in interactive terminals. Set `DOTFILES_POKEMON=0` in
+`~/.zshrc.local` to disable the artwork. Missing optional shell components are
+skipped, so configuration-only installs still start successfully.
+An existing `.zshrc` receives the normal configuration backup. `--update`
 captures `~/.zshrc` back into `.config/zsh/.zshrc`. Configuration-only installation deploys `.zshrc` without
 downloading Oh My Zsh; it uses a basic Zsh prompt until the framework is installed.
 Package-only installation installs Zsh without changing shell configuration.
@@ -135,6 +142,15 @@ Run `zsh` to try the shell. To make it your login shell, run `chsh -s "$(command
 and log out and back in. The installer does not change your login shell.
 The selected Starship/Fastfetch configs are retained; optional Starship initialization
 can be added to `.zshrc.local` if Starship is installed.
+
+### Development tools
+
+Run `cargo run -- --install --development` to preview optional development tools on Arch Linux.
+The script installs NVM 0.41.0, Bun, Docker with Compose and Buildx, and Zed.
+NVM, Bun, and Zed use their upstream install scripts; Docker packages are
+installed with `pacman`. Restart the shell after setup so NVM and Bun are
+available. Docker service startup and non-root access are left to the user;
+Zed is an optional IDE and is not part of the desktop package list.
 
 The `OFFICIAL` and `AUR` arrays in `src/packages.rs` list packages used by the core
 desktop and controls. Optional application launchers and fallback branches in
