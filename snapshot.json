@@ -1353,7 +1353,7 @@
     },
     {
       "path": ".config/swaync/config.json",
-      "sha256": "628e12d0f379e20347d39494db41c59cf0ab3a6f6cd60381e0d4bdd5d70258a7",
+      "sha256": "7db9ddcc572699abaa5f524444b7c695bbda71be654e62150eb0056e3e5fada5",
       "mode": 493
     },
     {
@@ -1488,7 +1488,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "141d1fd6f9523b29ac6bdd1095197e00c7761e578c9feb1af2d41c021d5be516",
+      "sha256": "ea0035b391dbd7781fb76ea7635f650efef091513af1fc8d4cd290907888aaee",
       "mode": 493
     },
     {

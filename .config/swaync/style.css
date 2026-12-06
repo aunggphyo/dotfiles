@@ -276,8 +276,8 @@
 .widget-volume,
 .widget-slider {
     background: @noti-bg-alt;
-    padding: 2px;
-    margin: 10px 10px 5px 10px;
+    padding: 3px 6px;
+    margin: 10px 5px 5px 5px;
     border-radius: 6px;
     font-size: x-large;
     color: @text-color;
@@ -298,8 +298,8 @@
 
 .widget-backlight {
     background: @noti-bg-alt;
-    padding: 5px;
-    margin: 10px 10px 5px 10px;
+    padding: 3px 6px;
+    margin: 10px 5px 5px 5px;
     border-radius: 6px;
     font-size: x-large;
     color: @text-color;
