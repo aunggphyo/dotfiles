@@ -134,10 +134,10 @@ ShellRoot {
         Rectangle {
             id: card
             width: 460; height: 280
-            color: "#1D202A"
-            radius: 12
+            color: "#292D39"
+            radius: 6
             border.width: 1
-            border.color: "#3B404C"
+            border.color: "#454957"
             focus: true
             Keys.onEscapePressed: root.close()
             opacity: 0
