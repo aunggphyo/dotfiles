@@ -56,11 +56,13 @@
 
 
 .notification .notification-alt-actions {
-    padding: 2px 4px 1px 72px;
+    /* Reserve a compact action strip at the right of the 348px popup. */
+    padding: 2px 4px 1px 238px;
 }
 
 .control-center .notification .notification-alt-actions {
-    padding-left: 168px;
+    /* The control center is 102px wider than a popup. */
+    padding-left: 340px;
 }
 
 .notification .notification-action,
@@ -74,15 +76,15 @@
 
 .notification .notification-action > button,
 .notification .notification-action > button:hover {
-    min-height: 18px;
-    min-width: 0;
-    padding: 1px 8px;
+    min-height: 22px;
+    min-width: 22px;
+    padding: 0;
     font-family: "JetBrainsMono Nerd Font";
     font-size: 12px;
     color: @text-color;
     background: @noti-bg-alt;
     border: 1px solid @noti-border-color;
-    border-radius: 6px;
+    border-radius: 4px;
     box-shadow: none;
 }
 
@@ -91,7 +93,7 @@
 }
 
 .notification-action:only-child > button {
-    margin-left: 104px;
+    margin-left: 0;
 }
 
 .inline-reply {
@@ -123,6 +125,12 @@
 
 .inline-reply-button:hover {
     background: @noti-bg-hover;
+}
+
+/* Slightly rounded notification artwork instead of the default circle. */
+.notification .notification-content .image,
+.notification .notification-content .app-icon {
+    border-radius: 4px;
 }
 
 .body-image {

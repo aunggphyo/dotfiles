@@ -28,7 +28,7 @@
     },
     {
       "path": ".config/fcitx5/conf/classicui.conf",
-      "sha256": "2ec759cdfa0fe58b1098e746db941e0231365d3f77efdcc27e399df75640cb7d",
+      "sha256": "39f926a86f9774445b44fb1ca1460a0e9004489f7f5a11def2f64e7e682e3387",
       "mode": 420
     },
     {
@@ -700,7 +700,7 @@
     },
     {
       "path": ".config/hypr/scripts/ScreenShot.sh",
-      "sha256": "98abaad954bc1503609e37796b31ef96d6ce26badac26cf298c48a804fbdf339",
+      "sha256": "3c8c8c27f07fb64fe3267fb72189fd653fa3946f8ddfdd51112aa16d79ae289d",
       "mode": 493
     },
     {
@@ -915,22 +915,17 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "490f022b1ff79a854f0e63251a4020bc96a15e3987ea2695c2be7fe11c5b1447",
+      "sha256": "e514022d7217ee92f6c979b87d0ddf671a820d65e5c5a76010d563c72fadbc63",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/ModulesCustom",
-      "sha256": "ac04e54602b3d96bcf55dfdcc106135565a6df2806318526be9c44eb089c3f6c",
+      "sha256": "74f2d7c9bb2a86c90929681f1ba875193aec1787d53557a2a7b036ef6c3cca97",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "e5d0bc94dbf0835518045f7b5e4b272e3f89e0612be163399bcfbd0385f8dd08",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/waybar/ModulesWorkspaces",
-      "sha256": "b237a80c40856b54245824f3d4d81d76e8b41d17e1349ef9b59d754d080b974c",
+      "sha256": "6be7693901fb2b7d35f416ef1e1823d9f964b53ca7f73aac3449de05460feaff",
       "mode": 420
     },
     {
@@ -940,12 +935,12 @@
     },
     {
       "path": ".config/hypr/waybar/config",
-      "sha256": "ecd340d6ca7840be52f10fa19475eee0f9d0fbe7ffac990bb0f445ddb7540b1e",
+      "sha256": "97fc80ae232e8cea7f9c893b4a98c69aab9e2e200c43a75063b8dc6e5e287dbd",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "c92226ca0d83e9a0e3599fabc02a19226198a2d5d527296fb1ee45f333a7e6ba",
+      "sha256": "a9de298d8fc3a804fb7528a93ef3cc49f9ac708419696f529584a843749ee5a8",
       "mode": 420
     },
     {
@@ -990,7 +985,7 @@
     },
     {
       "path": ".config/quickshell/overview/README.md",
-      "sha256": "d66a7377ae4ddaadf8c90ee6acc7d03d8068af931cb934ed6251b9fdfd89de93",
+      "sha256": "f08620d4ae7b2d6f9bde5330a1acb85ff247fc25eabcb821029c960770adfb23",
       "mode": 420
     },
     {
@@ -1000,7 +995,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/Appearance.qml",
-      "sha256": "7bf4fa415017444d16fe968d0157087b931271d4dd236fc3f9c70d89addb8ff2",
+      "sha256": "0645b23e8e83787578c65350b1203e128bfeb96c8643200c90d844c387be8a12",
       "mode": 420
     },
     {
@@ -1055,17 +1050,17 @@
     },
     {
       "path": ".config/quickshell/overview/modules/overview/Overview.qml",
-      "sha256": "160cca9561c5e29ddfb5e801522d19c64b4c86189ca70584ac140eba62fffaaf",
+      "sha256": "d4c02ac4c049579e06c809f2db54feda10863e3eb6210ca746cdb335d9e5e8ca",
       "mode": 420
     },
     {
       "path": ".config/quickshell/overview/modules/overview/OverviewWidget.qml",
-      "sha256": "d21e8373cf6a3102bb2be7f64ff167b5e40437a03c66e5b67f4445c79a89b78d",
+      "sha256": "fdd505e76352385f0c70482a494f065cbcdcdd0b111b7659a3b48861e49d2f30",
       "mode": 420
     },
     {
       "path": ".config/quickshell/overview/modules/overview/OverviewWindow.qml",
-      "sha256": "dea6fcb904f6e3a04fb56c8d6f4bf74b6410a5770b30d969115744a8501add5a",
+      "sha256": "579da4d70902ff5d3382af177f11542aca6d346fcff348bbc10e2335ddab76e2",
       "mode": 420
     },
     {
@@ -1350,7 +1345,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "bd0c59a96bbb0cfc1c5ae56f2f7aa093546cbc12caf83553059b22c7de1c4c83",
+      "sha256": "8ed49975c64d52cbf2262c2a2e3baec63c9f013a2ff6499caf09c81aacb48871",
       "mode": 493
     },
     {
