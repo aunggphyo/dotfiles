@@ -24,11 +24,22 @@ button {
     outline-style: none;
     transition: background-color 150ms ease, border-color 150ms ease;
 }
-button:hover,
+button:hover {
+    border-color: #1687D9;
+}
+button:hover label {
+    color: #1687D9;
+}
+#lock:hover {
+    border-color: #1687D9;
+}
+#lock:hover label {
+    color: #1687D9;
+}
 button:focus {
-    color: #61afef;
-    background-color: #3b3f4e;
-    border-color: #61afef;
+    color: #e6e6eb;
+    background-color: #303340;
+    border-color: #454957;
     background-size: 42px;
 }
 button:active {
