@@ -145,13 +145,13 @@ ShellRoot {
             transform: Translate { id: slide; y: -6 }
             ParallelAnimation {
                 id: entrance
-                NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 150; easing.type: Easing.OutCubic }
-                NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 150; easing.type: Easing.OutCubic }
+                NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 120; easing.type: Easing.OutCubic }
+                NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 120; easing.type: Easing.OutCubic }
             }
             ParallelAnimation {
                 id: departure
-                NumberAnimation { target: card; property: "opacity"; to: 0; duration: 110; easing.type: Easing.InCubic }
-                NumberAnimation { target: slide; property: "y"; to: -4; duration: 110; easing.type: Easing.InCubic }
+                NumberAnimation { target: card; property: "opacity"; to: 0; duration: 90; easing.type: Easing.InCubic }
+                NumberAnimation { target: slide; property: "y"; to: -4; duration: 90; easing.type: Easing.InCubic }
                 onFinished: panel.visible = false
             }
             ColumnLayout {

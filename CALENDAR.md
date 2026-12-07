@@ -77,7 +77,7 @@ the screen midpoint. Waybar does not expose module rectangles through `hyprctl`.
 
 The overlay layer ignores exclusion zones and reserves no desktop space.
 The dedicated Lua `no_anim` rule prevents compositor animation from adding to
-the popup's own 150ms fade and 6px downward slide. A
+the popup's own 120ms fade and 6px downward slide. A
 [Hyprland focus grab](https://quickshell.org/docs/v0.3.2/types/Quickshell.Hyprland/HyprlandFocusGrab/)
 dismisses the popup on outside clicks, including on another monitor.
 A file lock covers startup and the process lifetime, and Quickshell's duplicate

@@ -128,7 +128,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_layer_rules.lua",
-      "sha256": "fcde1076ac974303c64a12a5fbd1957c94b6baf384d8519430be0131561f7bf5",
+      "sha256": "841cfdcb5b67f090ba8f81b7e241ef9374a95215f36acb7c0f5477d53ae1339d",
       "mode": 420
     },
     {
@@ -420,7 +420,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "abb98de5103889b6d891f8dcfcd20d7b42bc7656b0dab5dbecb7224d02a36a94",
+      "sha256": "5c286f3a34698de59a6efa1bac7c1955422646bf39d05ff92ed1f4abd30b72cc",
       "mode": 420
     },
     {
@@ -440,7 +440,7 @@
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "a4231c83991e46e21fef516712c583940b0c248881d54c5a941d152dae603aed",
+      "sha256": "aacaa111316ee84da682aec35674fa96db7f071578102fac00f3fcf7796983b0",
       "mode": 420
     },
     {
@@ -690,7 +690,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiLauncher.sh",
-      "sha256": "869eac9188189b7b66391ad007137fcfa12204008d3ecb8fff296d901000b5f0",
+      "sha256": "de0f692eb3d3afea7254d2b6e34703fe08a49365a2ecad3a96750b318168210e",
       "mode": 493
     },
     {
@@ -770,7 +770,7 @@
     },
     {
       "path": ".config/hypr/scripts/WallpaperSelect.sh",
-      "sha256": "5e4d4bf975fcaa0e5de6e256e94c9bbe87a8faa114c7797aa64ec96c4cdf77aa",
+      "sha256": "e97297f239d9d08b21a271f07a1f0555ae3d85f290dbff11316325b054cf4e14",
       "mode": 493
     },
     {
@@ -795,7 +795,7 @@
     },
     {
       "path": ".config/hypr/scripts/Wlogout.sh",
-      "sha256": "6c71838e1edfaa346fcfdf32a0573087e3c055de6248ef9106af0ab967320d91",
+      "sha256": "a1b693ca257c40bd70b6dc12a0b1578865e5c769a5e602e8ff0425fb4bb2eeee",
       "mode": 493
     },
     {
@@ -920,7 +920,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesCustom",
-      "sha256": "2c421dc9777c700a301f5d2eecc948305d1520443804aac8cae52461f12d036b",
+      "sha256": "8c80e20c683fc55169fa666b6b3af7a3ff1f58fdda509108a48062cd835b9462",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "ed032ee56e1b82145333bc4ec4110e1263836d878e6b03b25a5869647b84e145",
+      "sha256": "b642288bdb87c64289496ed402dca135ebf1a62d0cc599b110e21da0f987d470",
       "mode": 420
     },
     {
@@ -1240,7 +1240,7 @@
     },
     {
       "path": ".config/quickshell/waybar-calendar/shell.qml",
-      "sha256": "e267970fe04f4a5a630e512efcc32b45da9708d8db69ce6b291aeddbcb3f10a0",
+      "sha256": "0e8caa297b4f8be9a66950f596302f69723b3c5de71e025337f0f4f7ba9517af",
       "mode": 420
     },
     {
@@ -1260,7 +1260,7 @@
     },
     {
       "path": ".config/swaync/config.json",
-      "sha256": "edf1b1b1a8f57efd487098d041e5d53b5f1208a7794e61ec13b885c41424afd8",
+      "sha256": "8e0b723bee83774781fb90b4e0944b1da91f54da8eb9721fd075fcc2e7587c92",
       "mode": 493
     },
     {
@@ -1350,7 +1350,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "8ed49975c64d52cbf2262c2a2e3baec63c9f013a2ff6499caf09c81aacb48871",
+      "sha256": "efc8060de005644958ccb1aec472ddf65cd366b89450d0c4a7721d3ef7d137f5",
       "mode": 493
     },
     {
@@ -1395,7 +1395,7 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "8e7c9ad6b6f426d1ccd08facbbd301fd7c65c7795acdb1becff5b042ea0c8775",
+      "sha256": "9fe95de39b85913ef351f16a7768291d5d92faaf25fe7a0d8fb40cad76e8a977",
       "mode": 420
     },
     {
