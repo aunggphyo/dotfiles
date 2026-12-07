@@ -14,8 +14,8 @@ local wallust = (ok and helper and helper.load_wallust_colors)
   and helper.load_wallust_colors(home .. "/.config/hypr/wallust/wallust-hyprland.conf")
   or {}
 
--- Match the solid item backgrounds in hypr/waybar/style.css.
-local active_col = "rgba(1c1c1eff)"
+-- Match the item borders in hypr/waybar/style.css (#2C2C2E).
+local active_col = "rgba(2c2c2eff)"
 local inactive_col = active_col
 
 hl.config({
