@@ -11,7 +11,8 @@ their original attribution. This repository does not run the upstream installer.
   Run the installer from your normal user account. Full desktop installation
   requires `sudo` access for Pacman.
 - Git, Rust installed through rustup (which provides Cargo), `base-devel` for the linker
-  and build tools, and `glib2` for the Rust helper's GIO, GLib, and GObject libraries.
+  and build tools, plus `glib2`, `gtk4`, and `gtk4-layer-shell` for the native
+  desktop helper.
 - Internet access for the initial clone and Cargo dependency download. Full
   installation also downloads packages from the Arch repositories and AUR, and
   fetches the WhiteSur icons. The installer can bootstrap Yay. Install Paru
@@ -23,7 +24,7 @@ their original attribution. This repository does not run the upstream installer.
 Install the build prerequisites before running Cargo:
 
 ```sh
-sudo pacman -Syu --needed git curl base-devel glib2
+sudo pacman -Syu --needed git curl base-devel glib2 gtk4 gtk4-layer-shell iso-codes
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
@@ -308,3 +309,74 @@ The Waybar audio item shows eight thin Braille dot Cava spectrum bars at 30 FPS,
 or playback icon. Playerctl supplies playback state and artist/title tooltips,
 preferring a playing player. Non-MPRIS audio still drives the visualizer. Each
 module owns and cleans up its Cava process and temporary config.
+
+### ExpressVPN control center
+
+The native Rust VPN popup is part of `dotfiles-desktop`, the existing desktop
+helper. The normal configuration installer deploys the Waybar module and binary;
+there is no separate workspace or application installation. GTK4,
+`gtk4-layer-shell`, and `iso-codes` are included in the desktop dependency list.
+On a machine without those development libraries, install them before building
+this helper (`sudo pacman -S --needed gtk4 gtk4-layer-shell iso-codes`).
+
+Install and activate ExpressVPN separately using the vendor's instructions.
+The integration was verified against `expressvpnctl 5.0.1+11498`. Its daemon must
+be available. To use the controls without the official GUI, ExpressVPN requires
+background mode; explicitly enable it yourself with
+`expressvpnctl background enable` if desired. The helper never changes this
+setting, reads credentials, or needs root during normal use.
+
+- Left-click the shield in the connectivity group to toggle the popup.
+- Right-click to connect or disconnect. Commands are serialized; transitions
+  disable further connection actions until the CLI reports a stable state.
+- Use Change Location to search live CLI regions, select a server, or favorite
+  it. Smart Location appears when returned by the CLI. Recent locations record
+  accepted connect requests, including requests whose eventual connection fails.
+- Escape, the close button, or a click outside the card closes it. Tab/Shift-Tab,
+  Enter and Space navigate standard GTK controls. Opening VPN closes the calendar.
+- The popup follows the pointer's monitor and top Waybar geometry, horizontally
+  near the clicked module. Its transparent overlay reserves no desktop space.
+- Favorites and recent selections are saved atomically in
+  `${XDG_CONFIG_HOME:-~/.config}/dotfiles/expressvpn.json`; this private file is
+  not included in the desktop snapshot.
+
+The per-session GApplication service monitors `connectionstate`, `region`, and
+`protocol` using the CLI's monitor command. It remains running when the card is
+closed so Waybar stays synchronized; monitor failures retry after five seconds.
+The module consumes atomic status updates from `$XDG_RUNTIME_DIR/dotfiles-vpn`.
+Multiple bars and rapid popup clicks share one D-Bus application instance.
+No periodic public IP polling is used. `curl https://ipinfo.io/json` runs with
+HTTPS-only transport, connection/overall timeouts and a response size limit.
+IP checks run after a stable connection change, on open, or on Refresh IP.
+Connection changes invalidate displayed IP details immediately. Requests carry
+version checks so older responses cannot overwrite newer state. Failed checks
+show an error, including HTTP rate limits, and disable Copy IP. Country flags
+use the system ISO country metadata; an unknown country uses a neutral flag.
+
+Duration is explicitly labeled **Observed session**: the verified CLI exposes no
+connection start timestamp. Restarting the service or reconnecting resets the
+observation clock. The dashboard displays the actual `Protocol in use` from
+`expressvpnctl status`; Settings also shows the configured protocol preference,
+which may be `auto`. Settings is informational; account, Network Lock, and
+protocol changes remain under ExpressVPN's own controls.
+
+For manual launching or troubleshooting:
+
+```sh
+~/.local/bin/dotfiles-desktop --vpn popup
+~/.local/bin/dotfiles-desktop --vpn toggle
+~/.local/bin/dotfiles-desktop --vpn close
+~/.local/bin/dotfiles-desktop --vpn waybar
+```
+
+A graphical Wayland session with a session D-Bus and the layer-shell protocol is
+required. An exclusive keyboard grab implements outside-click dismissal; while
+open, the transparent overlay intercepts clicks on that monitor. No activation
+key is requested. CLI errors remain visible in the popup and Waybar tooltip.
+
+Validate changes with `cargo fmt --check`,
+`cargo clippy --all-targets -- -D warnings`, `cargo test`, and
+`cargo build --release`. Backend tests cover the installed CLI's plain-text
+states/regions, argument boundaries, subprocess failures/timeouts, and typed IP
+JSON. Live connect/disconnect/server switching and monitor placement require an
+authenticated daemon and an active Hyprland session.

@@ -3,6 +3,7 @@
     "orientation": "horizontal",
     "modules": [
       "tray",
+      "custom/expressvpn",
       "custom/fcitx_language"
     ]
   },

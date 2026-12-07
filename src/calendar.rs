@@ -62,7 +62,7 @@ fn number(v: &Value, key: &str) -> Result<f64> {
         .as_f64()
         .ok_or_else(|| format!("Missing numeric {key}").into())
 }
-fn placement(monitors: &Value, cursor: &Value, layers: &Value) -> Result<(String, i64)> {
+pub(crate) fn placement(monitors: &Value, cursor: &Value, layers: &Value) -> Result<(String, i64)> {
     let (cx, cy) = (number(cursor, "x")?, number(cursor, "y")?);
     for m in monitors.as_array().ok_or("Invalid monitor list")? {
         let (x, y, scale) = (number(m, "x")?, number(m, "y")?, number(m, "scale")?);
@@ -204,8 +204,8 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     let quote = |p: &std::path::Path| format!("'{}'", p.to_string_lossy().replace('\'', "'\\''"));
     modules["clock"]["on-click"] = json!(format!(
         "XDG_CONFIG_HOME={} {} --calendar",
-        quote(&config),
-        quote(&executable)
+        quote(config),
+        quote(executable)
     ));
     modules["clock"]["format-alt-click"] = json!("click-right");
     let mut css = fs::read_to_string(config.join("hypr/waybar/style.css"))?;
@@ -253,7 +253,7 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
             let saved = backup.join(if path == executable {
                 PathBuf::from("dotfiles-desktop")
             } else {
-                path.strip_prefix(&config)?.to_path_buf()
+                path.strip_prefix(config)?.to_path_buf()
             });
             fs::create_dir_all(saved.parent().unwrap())?;
             fs::copy(path, saved)?;

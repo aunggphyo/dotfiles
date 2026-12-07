@@ -322,3 +322,13 @@ window#waybar.empty #window:active,
 #battery.plugged {
     color: #8FA88B;
 }
+
+#custom-expressvpn.connected {
+    color: #8FA88B;
+}
+
+#custom-expressvpn.connected:hover,
+#custom-expressvpn.connected:hover label,
+#custom-expressvpn.connected:hover image {
+    color: #8FA88B;
+}

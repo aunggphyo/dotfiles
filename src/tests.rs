@@ -598,3 +598,34 @@ fn cargo_flag_commands_route_and_reject_conflicting_actions() {
         assert!(crate::dispatch(&args.into_iter().map(str::to_owned).collect::<Vec<_>>()).is_err());
     }
 }
+
+#[test]
+fn vpn_integrates_with_existing_desktop() {
+    let modules: serde_json::Value =
+        read_json(&repo().join(".config/hypr/waybar/UserModules")).unwrap();
+    let vpn = &modules["custom/expressvpn"];
+    assert_eq!(vpn["return-type"], "json");
+    assert_eq!(
+        vpn["on-click"],
+        "$HOME/.local/bin/dotfiles-desktop --vpn popup"
+    );
+    assert_eq!(
+        vpn["on-click-right"],
+        "$HOME/.local/bin/dotfiles-desktop --vpn toggle"
+    );
+    let groups: serde_json::Value =
+        read_json(&repo().join(".config/hypr/waybar/ModulesGroups")).unwrap();
+    assert!(
+        groups["group/connectivity"]["modules"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("custom/expressvpn"))
+    );
+    assert!(crate::packages::OFFICIAL.contains(&"gtk4-layer-shell"));
+    let temp = tempfile::tempdir().unwrap();
+    install(&repo(), temp.path(), true, false).unwrap();
+    assert_eq!(
+        fs::read(temp.path().join(".config/hypr/waybar/UserModules")).unwrap(),
+        fs::read(repo().join(".config/hypr/waybar/UserModules")).unwrap()
+    );
+}

@@ -29,7 +29,10 @@ pub const OFFICIAL: &[&str] = &[
     "vala",
     "blueprint-compiler",
     "sassc",
-    "glib2-devel", // GLib code/resource generation tools used by Meson
+    "glib2-devel",      // GLib code/resource generation tools used by Meson
+    "iso-codes",        // Country metadata for the VPN location selector
+    "gtk4",             // Native Rust VPN control center
+    "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
     // Active terminal and file manager
     "kitty",
     "ghostty",

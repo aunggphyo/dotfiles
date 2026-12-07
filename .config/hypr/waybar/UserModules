@@ -1,1 +1,10 @@
-{}
+{
+  "custom/expressvpn": {
+    "exec": "$HOME/.local/bin/dotfiles-desktop --vpn waybar",
+    "return-type": "json",
+    "restart-interval": 3,
+    "escape": true,
+    "on-click": "$HOME/.local/bin/dotfiles-desktop --vpn popup",
+    "on-click-right": "$HOME/.local/bin/dotfiles-desktop --vpn toggle"
+  }
+}

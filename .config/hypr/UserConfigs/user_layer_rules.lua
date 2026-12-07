@@ -82,3 +82,11 @@ apply_layer_rule({
 --   blur = true,
 --   ignore_alpha = 0,
 -- })
+
+-- Native Rust VPN overlay: the surface outside its card stays transparent.
+apply_layer_rule({
+  name = "dotfiles-vpn",
+  match = { namespace = "dotfiles-vpn" },
+  blur = false,
+  dim_around = false,
+})

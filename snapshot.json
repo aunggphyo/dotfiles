@@ -128,7 +128,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_layer_rules.lua",
-      "sha256": "841cfdcb5b67f090ba8f81b7e241ef9374a95215f36acb7c0f5477d53ae1339d",
+      "sha256": "462fb8d3efbc52d21576e4802f77a51ed052468b075d0fd58c2353fc4098503e",
       "mode": 420
     },
     {
@@ -915,7 +915,7 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "4efd91cbf02b592f3144a1197909cee3c25db5b3e074c261890c57576039204e",
+      "sha256": "5becedeb1823ba6041f4f09399156500b230350b318dfe1ae281a1757a438d04",
       "mode": 420
     },
     {
@@ -925,12 +925,12 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "e7c3ad4a3d585f4c9e41895bd7dc727cdeec400d9769f0b2b06152b89eed67f9",
+      "sha256": "ead746b1bfd9a2ef17473087885595e975720979da8ebe9356d87bc2e99d7476",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/UserModules",
-      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "sha256": "6ca1f3218e14fb27b19186b36f5f88d38c3d21646f1905b328f63a57625c195b",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "5da42c46b79573fe0e80083dcd9c9158d55662bd480f430d2ec6b7f80126863b",
+      "sha256": "4c93003506ea9481905db4873dc0db6bf238e2f56ffd2e36ecd4030789e60546",
       "mode": 420
     },
     {

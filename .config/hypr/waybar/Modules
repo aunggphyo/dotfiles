@@ -1,5 +1,6 @@
 {
   "battery": {
+    "interval": 3,
     "align": 0,
     "rotate": 0,
     "full-at": 100,
@@ -10,7 +11,7 @@
       "critical": 15
     },
     "format": "{icon} {capacity}%",
-    "format-charging": "\uf0e7 {capacity}%",
+    "format-charging": "\udb80\udc84 {capacity}%",
     "format-plugged": "\udb85\ude16 {capacity}%",
     "format-full": "{icon} {capacity}%",
     "format-icons": [
