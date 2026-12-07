@@ -26,6 +26,15 @@
     font-size: 14px;
 }
 
+/* Keep bordered modules uniform inside the 35px Waybar (29px after bar margins).
+ * 21px content + 4px vertical padding + 2px border + 2px margins = 29px.
+ */
+.module:not(#custom-separator),
+#connectivity,
+#tray > * {
+    min-height: 21px;
+}
+
 .modules-left>widget:first-child .module {
     /* margin-left: 2px; */
     margin-left: 0;
@@ -162,7 +171,7 @@ label:focus {
 }
 
 
-/* One shared surface for the tray buttons and language button. */
+/* Connectivity contains the tray as a single themed group. */
 #connectivity {
     background: #1C1C1E;
     border-radius: 5px;
@@ -202,16 +211,29 @@ label:focus {
   opacity: 1;
 }
 
-/* Real text avoids Fcitx's outlined tray bitmap and keeps both labels regular. */
+/* The group owns the shared module surface; its child paints only the SVG. */
 #custom-fcitx_language {
-    font-family: "Noto Sans";
-    font-weight: normal;
-    font-size: 14px;
-    /* Same content width and vertical alignment as the tray's 20px icons. */
+    /* Both SVGs share this fixed allocation so changing input never shifts the bar. */
+    font-size: 1px;
+    color: transparent;
     min-width: 20px;
-    margin: 0 1px 0 5px;
-    padding: 0 2px;
+    min-height: 27px;
+    margin: 0 0 0 4px;
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    background-repeat: no-repeat;
+    background-position: center;
     text-shadow: none;
+}
+
+#custom-fcitx_language.en {
+    background-image: url("file:///home/aungphyo/.config/hypr/waybar/icons/keyboard-us.svg");
+}
+
+#custom-fcitx_language.mm {
+    background-image: url("file:///home/aungphyo/.config/hypr/waybar/icons/keyboard-mm.svg");
 }
 
 /* Shared module shape. */

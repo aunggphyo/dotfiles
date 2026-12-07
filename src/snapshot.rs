@@ -278,6 +278,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         selected.insert(p.canonicalize()?);
         selected.insert(p);
     }
+    add(home, ".config/hypr/waybar/icons", &mut selected)?;
     add(
         home,
         ".config/hypr/waybar/wallust/colors-waybar.css",

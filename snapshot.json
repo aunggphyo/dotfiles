@@ -500,7 +500,7 @@
     },
     {
       "path": ".config/hypr/scripts/FcitxLanguage.sh",
-      "sha256": "7cbfc1c73aeee1df9e76cee9d83492c0b9a9968ef0e8b246678a64cc26f37313",
+      "sha256": "5eb7f730b5bcf97367bc0ccd864d317f17c51eb095b3d15082351585ad769974",
       "mode": 420
     },
     {
@@ -895,7 +895,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "aacdab3887864546f4aafce6d2b8942a8f9fd19ac1f706c0a86c9fea410099c3",
+      "sha256": "45f13919f7074425944b4eea0dcd330c05fbceb0267e1193dbcd91f61946e362",
       "mode": 420
     },
     {
@@ -905,12 +905,22 @@
     },
     {
       "path": ".config/hypr/waybar/config",
-      "sha256": "dd6fcddf4444fdfb4325fb0108d2c55008c0b98ab94c68250743037edeb41f12",
+      "sha256": "a3e024cb3c48c1709dbdefc267e5a387c3d4cd846419bb6abb906c8d08881f99",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/icons/keyboard-mm.svg",
+      "sha256": "c0bff76098630053fa1846ab170d879f4fa9a475e1214d5bd45e3d759825a292",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/waybar/icons/keyboard-us.svg",
+      "sha256": "ddfbd3fee406b6c9d0be42f21859f7587a90a263e0ab49a14a214421b792d9a7",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "05c91b9499bd97ad7e984da6b8f10c68cc8122eb638cb9d2b0281421ae59092b",
+      "sha256": "638e5835d969e57c589f68fa1ba932b78e4f4c55ffcfa8226f176549fd9bb918",
       "mode": 420
     },
     {

@@ -616,10 +616,24 @@ fn vpn_integrates_with_existing_desktop() {
     let groups: serde_json::Value =
         read_json(&repo().join(".config/hypr/waybar/ModulesGroups")).unwrap();
     assert!(
-        groups["group/vpn"]["modules"]
+        groups["group/expressvpn"]["modules"]
             .as_array()
             .unwrap()
             .contains(&serde_json::json!("custom/expressvpn"))
+    );
+    let waybar = crate::snapshot::jsonc(
+        &fs::read_to_string(repo().join(".config/hypr/waybar/config")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        waybar["modules-right"],
+        serde_json::json!([
+            "group/expressvpn",
+            "group/connectivity",
+            "group/language",
+            "group/laptop",
+            "group/status"
+        ])
     );
     assert!(crate::packages::OFFICIAL.contains(&"gtk4-layer-shell"));
     let temp = tempfile::tempdir().unwrap();
