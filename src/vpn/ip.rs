@@ -76,6 +76,15 @@ pub fn country_name(code: &str) -> String {
 // Only presentation metadata, never a server list. Unknown countries keep a
 // neutral flag; region identifiers always come from the installed CLI.
 pub fn region_flag(id: &str) -> String {
+    let mut normalized = id.trim().to_ascii_lowercase();
+    if let Some(location) = normalized.strip_prefix("smart (") {
+        normalized = location
+            .strip_suffix(')')
+            .unwrap_or(location)
+            .trim()
+            .to_owned();
+    }
+    normalized = normalized.split_whitespace().collect::<Vec<_>>().join("-");
     use std::sync::OnceLock;
     static COUNTRIES: OnceLock<Vec<(String, String)>> = OnceLock::new();
     let countries = COUNTRIES.get_or_init(|| {
@@ -128,7 +137,7 @@ pub fn region_flag(id: &str) -> String {
     countries
         .iter()
         .find_map(|(name, code)| {
-            (id == name || id.starts_with(&format!("{name}-"))).then(|| flag(code))
+            (normalized == *name || normalized.starts_with(&format!("{name}-"))).then(|| flag(code))
         })
         .unwrap_or_else(|| "⚑".into())
 }

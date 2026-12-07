@@ -1,10 +1,15 @@
 {
+  "group/vpn": {
+    "orientation": "horizontal",
+    "modules": [
+      "custom/expressvpn"
+    ]
+  },
   "group/connectivity": {
     "orientation": "horizontal",
     "modules": [
       "tray",
-      "custom/fcitx_language",
-      "custom/expressvpn"
+      "custom/fcitx_language"
     ]
   },
   "group/laptop": {

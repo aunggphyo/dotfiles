@@ -327,6 +327,11 @@ window#waybar.empty #window:active,
     color: #8FA88B;
 }
 
+#custom-expressvpn {
+    border: 1px solid #2C2C2E;
+    border-radius: 5px;
+}
+
 #custom-expressvpn.connected:hover,
 #custom-expressvpn.connected:hover label,
 #custom-expressvpn.connected:hover image {

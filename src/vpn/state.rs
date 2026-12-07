@@ -80,10 +80,20 @@ impl Controller {
             .as_ref()
             .map(|ip| ip.ip.to_string())
             .unwrap_or_else(|| m.ip_message.clone());
-        let text = if m.connection == Connection::Connected {
-            format!("󰒃 {label}")
+        let icon = if m.connection == Connection::Connected {
+            let flag = ip::region_flag(&m.region);
+            if flag == "⚑" {
+                "󰒃".to_owned()
+            } else {
+                flag
+            }
         } else {
-            format!("󰒃 {}", m.connection.label())
+            "󰒃".to_owned()
+        };
+        let text = if m.connection == Connection::Connected {
+            format!("{icon} {label}")
+        } else {
+            format!("{icon} {}", m.connection.label())
         };
         let tooltip = format!(
             "ExpressVPN: {}\nLocation: {label}\nPublic IP: {address}{}",
