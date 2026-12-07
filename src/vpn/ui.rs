@@ -219,13 +219,9 @@ impl Ui {
         let smart_name = label("Smart Location", "vpn-list-name");
         smart_name.set_xalign(0.);
         smart_name.set_hexpand(true);
-        let smart_subtitle = label("Automatically choose the best server", "vpn-secondary");
-        smart_subtitle.set_xalign(0.);
         let smart_text = column();
-        smart_text.set_spacing(1);
         smart_text.set_hexpand(true);
         smart_text.append(&smart_name);
-        smart_text.append(&smart_subtitle);
         smart_contents.append(&bolt);
         smart_contents.append(&smart_text);
         smart_contents.append(&label("›", "vpn-secondary"));

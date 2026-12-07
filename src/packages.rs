@@ -34,7 +34,6 @@ pub const OFFICIAL: &[&str] = &[
     "gtk4",             // Native Rust VPN control center
     "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
     // Active terminal and file manager
-    "kitty",
     "ghostty",
     "zsh",
     "zsh-completions",
@@ -218,7 +217,6 @@ pub fn development(apply: bool) -> Result<()> {
 // vala 0.56.19-2
 // blueprint-compiler 0.22.2-1
 // sassc 3.6.2-5
-// kitty 0.51.1-1
 // zsh 5.9.2-1
 // thunar 4.20.10-1
 // gvfs 1.62.0-3

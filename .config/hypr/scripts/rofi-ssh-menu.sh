@@ -102,10 +102,6 @@ if [[ -z "${selected_host}" ]]; then
   exit 0
 fi
 
-if command -v kitty >/dev/null 2>&1; then
-  exec kitty --title "SSH ${selected_host}" sh -lc "ssh ${selected_host}"
-fi
-
 if command -v ghostty >/dev/null 2>&1; then
   exec ghostty -e sh -lc "ssh ${selected_host}"
 fi
@@ -114,5 +110,5 @@ if command -v alacritty >/dev/null 2>&1; then
   exec alacritty -e sh -lc "ssh ${selected_host}"
 fi
 
-notify "No supported terminal found (kitty, ghostty, alacritty). Unable to start SSH session."
+notify "No supported terminal found (ghostty, alacritty). Unable to start SSH session."
 exit 1

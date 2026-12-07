@@ -75,7 +75,7 @@
 -- 3. CUSTOM OPACITY RULES (TRANSPARENCY):
 --    apply_window_rule({
 --      name = "user-transparent-terminal",
---      match = { class = "^(kitty|ghostty|Alacritty)$" },
+--      match = { class = "^(ghostty|Alacritty)$" },
 --      opacity = "0.90 0.80", -- active=0.90, inactive=0.80
 --    })
 --

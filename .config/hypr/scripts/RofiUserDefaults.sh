@@ -88,7 +88,7 @@ get_system_default() {
         val="${VISUAL:-}"
         ;;
       term)
-        val="kitty"
+        val="ghostty"
         ;;
       files)
         val="thunar"
@@ -366,7 +366,7 @@ edit_command_field() {
   local -a candidates=()
   case "$key" in
     term)
-      candidates=(kitty ghostty alacritty foot wezterm urxvt xterm ptyxis warp-terminal konsole gnome-terminal xfce4-terminal)
+      candidates=(ghostty alacritty foot wezterm urxvt xterm ptyxis warp-terminal konsole gnome-terminal xfce4-terminal)
       ;;
     edit)
       candidates=(nvim vim nano hx helix micro emacs jed joe mg)

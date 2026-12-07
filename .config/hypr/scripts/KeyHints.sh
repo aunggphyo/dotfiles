@@ -31,7 +31,7 @@ GDK_BACKEND=$BACKEND yad \
   "ESC" "close this app" "" " = " "SUPER KEY (Windows Key Button)" "(SUPER KEY)" \
   " SHIFT K" "Searchable Keybinds" "(Search all Keybinds via rofi)" \
   " SHIFT E" "KooL Hyprland Settings Menu" "Window rules and defaults" \
-  " enter" "Terminal" "(Default:kitty)" \
+  " enter" "Terminal" "(Default:ghostty)" \
   " SHIFT enter" "DropDown Terminal" " Q to close" \
   " B" "Launch Browser" "(Default browser)" \
   " A" "Desktop Overview" "Shows open apps in workspaces" \

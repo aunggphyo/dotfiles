@@ -43,8 +43,8 @@ local startup_commands = {
   scriptsDir .. "/WaybarStartup.sh",
   -- "$HOME/.config/hypr/initial-boot.sh", -- Stock theme reset excluded from this snapshot.
   "fcitx5 -d", -- Start the saved English/Burmese input configuration.
-  "dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP WEATHER_UNITS KITTY_CONFIG_DIRECTORY",
-  "systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP WEATHER_UNITS KITTY_CONFIG_DIRECTORY",
+  "dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP WEATHER_UNITS TERMINAL",
+  "systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP WEATHER_UNITS TERMINAL",
   scriptsDir .. "/Polkit.sh",
   "nm-applet",
   -- nm-tray now optional for ubuntu
@@ -67,8 +67,7 @@ local startup_commands = {
   -- LuaConfigWatch.sh watches the loaded directories and pokes the entrypoint.
   scriptsDir .. "/LuaConfigWatch.sh",
   scriptsDir .. "/Hyprsunset.sh init",
-  -- NOTE: Dropterminal is currently certified only with kitty. Not all terminals behave correctly as a dropdown.
-  scriptsDir .. "/Dropterminal.sh --startup kitty",
+  scriptsDir .. "/Dropterminal.sh --startup ghostty",
   -- Clipboard history: one supervised watcher handles every offered type
   -- (text, images, uri-lists) and is restarted if wl-paste dies.
   scriptsDir .. "/ClipboardWatcher.sh",

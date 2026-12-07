@@ -77,16 +77,6 @@
       "mode": 420
     },
     {
-      "path": ".config/hypr/UserConfigs/kitty-colors.conf",
-      "sha256": "19b0e47afee7bbf1a38a610e0a335554a307903c1960d35d735baa1fd341236e",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/UserConfigs/kitty.conf",
-      "sha256": "9a0c6f9a49ab67a8cd27e345896461ce642c4a4532135da827a93a3c6a1b6759",
-      "mode": 420
-    },
-    {
       "path": ".config/hypr/UserConfigs/monitors.lua",
       "sha256": "fce58df9b145f879b27957006a09ce81ddddcf257c696e3a4430849f49127535",
       "mode": 420
@@ -103,7 +93,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_defaults.lua",
-      "sha256": "3ca0927eab192bfc17e4ab219f1384cfa3140e75f802fcbf8d97523d2036d5fa",
+      "sha256": "d30662c1909ef6b506a111f24b78456cb2f91b5a095c354c9e916da673a2c0bb",
       "mode": 420
     },
     {
@@ -113,7 +103,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_keybinds.lua",
-      "sha256": "3f57432802773428ddf92b7d3a5c1e1de35b8229da797948e6dd95132d31d7f9",
+      "sha256": "c9563431b25bb3c10d81e159505f9963002139c4a2880020ab68bb18859354a8",
       "mode": 420
     },
     {
@@ -138,7 +128,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_window_rules.lua",
-      "sha256": "28d807bc4b6f009b97918dffa2b0d5d08deec8b55edb1d568da5c07a86b440f0",
+      "sha256": "c37ceb497d69c964d61090df4dd4b4c454ac79a156cb3cc79442bfe61cbafd62",
       "mode": 420
     },
     {
@@ -183,7 +173,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "5c5bce39551e824d0bc860b60301ebb93868df2184af8816a40ed15a1e146e51",
+      "sha256": "74fc134b0de56f82d77905efe3556794c1f95a6a6027087a10f7300df3adafa7",
       "mode": 420
     },
     {
@@ -238,7 +228,7 @@
     },
     {
       "path": ".config/hypr/lua/env.lua",
-      "sha256": "9b0ef89fc726b5b7c8ec051d99b09bc8fe5204b45e4aa804d6a8697d94fa71a9",
+      "sha256": "1f13eac01237dec3a86e55ebae654b58f78a82d1f14ebedc458aa0130987afd7",
       "mode": 420
     },
     {
@@ -263,12 +253,12 @@
     },
     {
       "path": ".config/hypr/lua/settings.lua",
-      "sha256": "d3fb7d3b735c6734ca40003f92c4a57aa3479d1179f04498ef9910b5ed139be9",
+      "sha256": "cdb839364c353d3d0990493ba6133b223858c79cfae28c0c0d635f15940bc87d",
       "mode": 420
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "876645e81941b31495a970dbb906cad50860a58c7b064a038a76ca20f577f521",
+      "sha256": "6e06e30b8d362af22b170b172d73d3ffbfd136131305a8cd388c95944a6c0650",
       "mode": 420
     },
     {
@@ -283,12 +273,12 @@
     },
     {
       "path": ".config/hypr/lua/user_defaults.lua",
-      "sha256": "b4d6ed4ac63cab36f1b82b32f00fefcc10180870242335d642d7526a29e9f114",
+      "sha256": "929ffe46abf8d9e97d964a6bd024fad5b1448f2d322ff638f01c68c9b26303c6",
       "mode": 420
     },
     {
       "path": ".config/hypr/lua/user_keybinds_helper.lua",
-      "sha256": "ea19f843417f5fe1be0e8acc13ed5e7261e4a46d8d2d8f19a1196c577baa2c90",
+      "sha256": "0c9a166a8ea699b5e52a7613f3a02de2192a394d1d037f408d02bde89c0a3c92",
       "mode": 420
     },
     {
@@ -318,7 +308,7 @@
     },
     {
       "path": ".config/hypr/lua/window_rules.lua",
-      "sha256": "7f1a7870ce978da66087a8ca4ad9eb8ce75a5dda577b4c47c0f9a3f7b9a63d68",
+      "sha256": "43c78d16026d2400ff6d773eb457b96525485d53b95ce584adad02e566fc04b8",
       "mode": 420
     },
     {
@@ -345,7 +335,7 @@
     },
     {
       "path": ".config/hypr/rofi/00-terminal.rasi",
-      "sha256": "65355d029b776304e1486e78799efbe6877af1907e3fd7e19328f4cb5cce4204",
+      "sha256": "beb674a83defb5bc7b9d19249eadd2cd19821916d272a2c6de0a2cc192e44bbb",
       "mode": 420
     },
     {
@@ -500,12 +490,12 @@
     },
     {
       "path": ".config/hypr/scripts/Dock.sh",
-      "sha256": "a040616458c861a6d54d5a8891fe697752795ff33c2f1c155e12fcba196ef3cd",
+      "sha256": "29b677526243f248719779fcc0e3bc123bf4cfabaa5e54f2934e872a24dd0b18",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/Dropterminal.sh",
-      "sha256": "dd34652af57c68936def7cae0a26977f1f56cc050c8c78df9f447a163567b75c",
+      "sha256": "a3acd4134bc942a3ea1d3078a93373ad87b27231434bad29922a2a3f4fcdb393",
       "mode": 493
     },
     {
@@ -565,7 +555,7 @@
     },
     {
       "path": ".config/hypr/scripts/KeyHints.sh",
-      "sha256": "c7a9161dd7bcdc002db7131a97e83e1890d1a4854199986eba626b6930478aa1",
+      "sha256": "e6e2d5133f28c7ea1524b985909e72ac1283255e80aff0db0aee2f35613b53ab",
       "mode": 493
     },
     {
@@ -580,17 +570,17 @@
     },
     {
       "path": ".config/hypr/scripts/Kool_Quick_Settings.sh",
-      "sha256": "ac92772406a9b4541b09f3737ff457df981a55e828588dc895b76a9bebab8330",
+      "sha256": "9ddde5b5190bd1214f97674861e8120c1ad23339cd8e031f599b4132d90964e4",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/LaunchFileManager.sh",
-      "sha256": "6d12d2bd703e16e478b7aeb84b98681729c00ef7a699bdc9583eac0099b56039",
+      "sha256": "26dcf9bb87224b0491b7f4454d665071243ec8b717c8fd46e37247b77967933b",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/LaunchTerminal.sh",
-      "sha256": "5cba6166864fd03fc6cc4d77c12a74a7b82d8fe566acccc4383fdebfbe1241f8",
+      "sha256": "05c01c5de15b2ce4b21b12384f80279aecd7bdb2247e7f0778556526cbce0401",
       "mode": 493
     },
     {
@@ -610,7 +600,7 @@
     },
     {
       "path": ".config/hypr/scripts/LuaConfigWatch.sh",
-      "sha256": "3c57667e3b8a1627550d7cbcf794f386f46d4ba910e951ecf9e85cf41e10b8a1",
+      "sha256": "c6a09bb23f012bf3530276c04ad44d3ed74db107c09543f3c8cd13ff3cd56689",
       "mode": 493
     },
     {
@@ -695,7 +685,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiUserDefaults.sh",
-      "sha256": "e82268938abb92a752888e8b5be512d73cbf85a86190ae964b1a58e90c7cf088",
+      "sha256": "029d53ffaacfaf672a7ee969e04218a7139181b67afdf40493c7c8801332e896",
       "mode": 493
     },
     {
@@ -755,7 +745,7 @@
     },
     {
       "path": ".config/hypr/scripts/WallpaperEffects.sh",
-      "sha256": "a5a3dd2449b52333fcef464df8e6a90ea3f09ec81f43e9ee7145402cd166ce02",
+      "sha256": "c0d6f04bec7902e2ae8fc12949ec4d0d8a62a6b8864d11598e9cc3d01bed5b81",
       "mode": 493
     },
     {
@@ -770,12 +760,12 @@
     },
     {
       "path": ".config/hypr/scripts/WallustConfig.sh",
-      "sha256": "27d4e774d6188a764ebb699a8918c0663a8797f4306fd101bbfdef4b99b6f611",
+      "sha256": "425e646cf4602d20cf63f03d90bb95f50afc07ed8e90cbbacfdeab427c541d5f",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/WallustSwww.sh",
-      "sha256": "e3719f54f49b5aaf9d419532c626e7e7b9c44ccbc92bf42b42f2d916797cb82b",
+      "sha256": "71707b0387040698c08caf39bba5067e9904a2e1107a1427c7186f8745c9ae8d",
       "mode": 493
     },
     {
@@ -810,12 +800,12 @@
     },
     {
       "path": ".config/hypr/scripts/rofi-ssh-menu.sh",
-      "sha256": "d4a1272a2b59ef11863e3c449f1b15527aa415f93514201bb7707ff20d1fee79",
+      "sha256": "244e93179c4c8407026d65264a1d6e0ddb5aab1539a7b1d72d9f4a0e2132f815",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/sddm_wallpaper.sh",
-      "sha256": "e675c0c696c1478e14ae736b006b0654bb1dfe36366b3915f2f705ffd0c01703",
+      "sha256": "3541a762a7d55046fb69b30d1b333ce771a3a9e81c9f0bfc0f59b816248e1592",
       "mode": 493
     },
     {
@@ -854,11 +844,6 @@
       "mode": 420
     },
     {
-      "path": ".config/hypr/wallust/templates/colors-kitty.conf",
-      "sha256": "56e351c100f27c9f18dc0b8071d2248e1ae52c5fae798e3c6ac66ad16d7cdd28",
-      "mode": 420
-    },
-    {
       "path": ".config/hypr/wallust/templates/colors-nwg-dock.css",
       "sha256": "82110db6cf672096e00ed002207b3fa324f1ae88ca7a2207222a40f3838d6396",
       "mode": 420
@@ -886,16 +871,6 @@
     {
       "path": ".config/hypr/wallust/wallust-hyprland.conf",
       "sha256": "f3e8f04fc2cb92d7b085c7ec886f27652ffa27b064ba5f9ab183973a9867ebaf",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/wallust/wallust-kitty-v4.toml",
-      "sha256": "9457163ee58f29628c2a4f2ec39d42ee240beb53ff348bf664ac9390f40a957d",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/wallust/wallust-kitty.toml",
-      "sha256": "49112e371605ba156291240246ef8f9ec4d4643aaf0463c9c871bee7f8dd6677",
       "mode": 420
     },
     {
@@ -946,11 +921,6 @@
     {
       "path": ".config/kdeglobals",
       "sha256": "6217c74410034319ed14d97b7ab41c146586853e1993024fb2d78c2fb555befb",
-      "mode": 420
-    },
-    {
-      "path": ".config/kitty/kitty.conf",
-      "sha256": "c244b233c108e19045552efb61b845c280003bee0cf925a4bc1299ed7c47fb96",
       "mode": 420
     },
     {

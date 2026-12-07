@@ -616,7 +616,7 @@ fn vpn_integrates_with_existing_desktop() {
     let groups: serde_json::Value =
         read_json(&repo().join(".config/hypr/waybar/ModulesGroups")).unwrap();
     assert!(
-        groups["group/connectivity"]["modules"]
+        groups["group/vpn"]["modules"]
             .as_array()
             .unwrap()
             .contains(&serde_json::json!("custom/expressvpn"))

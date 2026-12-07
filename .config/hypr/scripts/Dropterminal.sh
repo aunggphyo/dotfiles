@@ -12,7 +12,7 @@
 # Usage: ./Dropdown.sh [-d] <terminal_command>
 # Example: ./Dropdown.sh foot
 #          ./Dropdown.sh -d foot (with debug output)
-#          ./Dropdown.sh "kitty -e zsh"
+#          ./Dropdown.sh "ghostty -e zsh"
 #          ./Dropdown.sh "alacritty --working-directory /home/user"
 
 DEBUG=false
@@ -23,7 +23,7 @@ STATE_FILE="/tmp/dropdown_terminal_state"
 LOCK_FILE="/tmp/dropdown_terminal_lock"
 LAST_TOGGLE_FILE="/tmp/dropdown_terminal_last_toggle"
 MIN_TOGGLE_INTERVAL_MS=250
-DROPDOWN_KITTY_CLASS="kitty-dropterm"
+DROPDOWN_GHOSTTY_CLASS="ghostty-dropterm"
 focus_window() {
   local addr="$1"
   hyprctl dispatch "hl.dsp.focus({ window = 'address:$addr' })" >/dev/null 2>&1 || true
@@ -76,9 +76,9 @@ while [ $# -gt 0 ]; do
   -h | --help)
     echo "Usage: $0 [-d|--debug] [--startup|--init] <terminal_command>"
     echo "Examples:"
-    echo "  $0 kitty"
-    echo "  $0 --startup kitty"
-    echo "  $0 -d \"kitty -e zsh\""
+    echo "  $0 ghostty"
+    echo "  $0 --startup ghostty"
+    echo "  $0 -d \"ghostty -e zsh\""
     exit 0
     ;;
   *)
@@ -88,14 +88,8 @@ while [ $# -gt 0 ]; do
 done
 
 TERMINAL_CMD="$*"
-if [[ "$TERMINAL_CMD" == kitty* ]] && [[ "$TERMINAL_CMD" != *"--class"* ]] && [[ "$TERMINAL_CMD" != *"--name"* ]] && [[ "$TERMINAL_CMD" != *"--app-id"* ]]; then
-  TERMINAL_CMD="$TERMINAL_CMD --class $DROPDOWN_KITTY_CLASS --app-id $DROPDOWN_KITTY_CLASS"
-fi
-if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty.conf" ]]; then
-  export KITTY_CONFIG_DIRECTORY="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs}"
-  if [[ "$TERMINAL_CMD" == kitty* ]] && [[ "$TERMINAL_CMD" != *"--config"* ]] && [[ "$TERMINAL_CMD" != *"-c "* ]]; then
-    TERMINAL_CMD="$TERMINAL_CMD --config ${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty.conf"
-  fi
+if [[ "$TERMINAL_CMD" == ghostty* ]] && [[ "$TERMINAL_CMD" != *"--class"* ]]; then
+  TERMINAL_CMD="$TERMINAL_CMD --class=$DROPDOWN_GHOSTTY_CLASS"
 fi
 
 get_epoch_ms() {
@@ -165,10 +159,10 @@ resolve_terminal_address() {
 if [ -z "$TERMINAL_CMD" ]; then
   echo "Missing terminal command. Usage: $0 [-d|--debug] [--startup|--init] <terminal_command>"
   echo "Examples:"
-  echo "  $0 kitty"
-  echo "  $0 --startup kitty"
-  echo "  $0 -d kitty (with debug output)"
-  echo "  $0 'kitty -e zsh'"
+  echo "  $0 ghostty"
+  echo "  $0 --startup ghostty"
+  echo "  $0 -d ghostty (with debug output)"
+  echo "  $0 'ghostty -e zsh'"
   echo "  $0 'alacritty --working-directory /home/user'"
   echo ""
   echo "Edit the script to modify size and position:"
@@ -442,22 +436,20 @@ get_terminal_address() {
   fi
 }
 
-# Try to find an existing dropdown terminal by class (kitty only)
+# Try to find an existing dropdown terminal by its dedicated class.
 find_terminal_by_class() {
-  hyprctl clients -j 2>/dev/null | jq -r --arg CLASS "$DROPDOWN_KITTY_CLASS" \
+  hyprctl clients -j 2>/dev/null | jq -r --arg CLASS "$DROPDOWN_GHOSTTY_CLASS" \
     '.[] | select((.class == $CLASS) or (.initialClass == $CLASS)) | .address' | head -1
 }
 
 # Class the terminal window we are about to spawn is expected to report.
 #
-# Dropterminal forces kitty to $DROPDOWN_KITTY_CLASS (see the argument handling
-# near the top of the script), so for kitty the class is known exactly. Other
-# terminals keep their own class, which we cannot know for certain; fall back to
-# the binary name and compare case-insensitively.
+# Dropterminal sets Ghostty's class to $DROPDOWN_GHOSTTY_CLASS (see argument
+# handling near the top of this script). Other terminals use their own class.
 dropdown_expected_class() {
   local cmd="$1"
-  if [[ "$cmd" == kitty* ]]; then
-    printf '%s\n' "$DROPDOWN_KITTY_CLASS"
+  if [[ "$cmd" == ghostty* ]]; then
+    printf '%s\n' "$DROPDOWN_GHOSTTY_CLASS"
     return 0
   fi
   local bin="${cmd%% *}"
@@ -759,8 +751,8 @@ spawn_terminal() {
     # 2) A window that is new since launch AND of the expected class.
     #
     # Only a window of the expected class may be adopted. Anything else that
-    # appeared at the same moment - most commonly a plain `kitty` autostarted by
-    # user_startup.lua while `--startup kitty` is running - must be left alone,
+    # appeared at the same moment - most commonly a plain terminal autostarted
+    # by user_startup.lua while dropdown startup is running - must be left alone,
     # otherwise it is recorded as the dropdown terminal and hidden on the
     # special workspace.
     if [ -z "$new_addr" ] || [ "$new_addr" = "null" ]; then

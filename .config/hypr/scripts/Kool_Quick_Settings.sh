@@ -16,7 +16,7 @@ lua_defaults_file="$hypr_dir/UserConfigs/user_defaults.lua"
 lua_system_defaults_file="$hypr_dir/lua/user_defaults.lua"
 user_env_lua="$hypr_dir/UserConfigs/user_env.lua"
 system_env_lua="$hypr_dir/configs/system_env.lua"
-term="${term:-${TERMINAL:-kitty}}"
+term="${term:-${TERMINAL:-ghostty}}"
 edit="${edit:-${EDITOR:-}}"
 visual="${visual:-${VISUAL:-}}"
 
@@ -663,9 +663,6 @@ handle_choice() {
       if is_tui_editor "${selected_cmd[@]}"; then
         if [[ -x "$scriptsDir/LaunchTerminal.sh" ]]; then
           "$scriptsDir/LaunchTerminal.sh" "$term" "${selected_cmd[*]} '$file'; '$scriptsDir/Kool_Quick_Settings.sh' --check-lua '$file'"
-        elif command -v kitty >/dev/null 2>&1; then
-          kitty "${selected_cmd[@]}" "$file"
-          check_lua_syntax "$file"
         elif command -v ghostty >/dev/null 2>&1; then
           ghostty -e "${selected_cmd[@]}" "$file"
           check_lua_syntax "$file"

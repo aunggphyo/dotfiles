@@ -63,7 +63,7 @@ done
 [ "${#watch_dirs[@]}" -gt 0 ] || exit 0
 
 # Only `.lua` files are loaded from these directories. Everything else in them
-# (kitty themes, LegacyConfigs, wallust output) is not config, and reloading for
+# (generated themes, LegacyConfigs, wallust output) is not config, and reloading for
 # it would be pure churn.
 lua_re='\.lua$'
 

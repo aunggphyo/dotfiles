@@ -205,7 +205,7 @@ hl.config({
     vrr = 0,
     mouse_move_enables_dpms = true,
     enable_swallow = false,
-    swallow_regex = "^(kitty)$",
+    swallow_regex = "^(ghostty)$",
     focus_on_activate = false,
     initial_workspace_tracking = 0,
     middle_click_paste = false,
@@ -240,8 +240,7 @@ hl.config({
 -- Advertise the renderer's full dmabuf format list, not just the formats the
 -- display can scan out. The default (true) narrows the list to the display's
 -- scanout set; on virtio-gpu that is XRGB8888 only, so clients that need an
--- alpha config find no matching EGLConfig. kitty (GLFW asks for
--- EGL_ALPHA_SIZE 8) then fails with "EGL: No EGLConfigs returned".
+-- alpha config find no matching EGLConfig.
 hl.config({
   quirks = {
     skip_non_kms_dmabuf_formats = false,

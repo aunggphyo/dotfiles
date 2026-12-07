@@ -8,7 +8,7 @@
 # SDDM Wallpaper and Wallust Colors Setter
 
 # variables
-terminal=kitty
+terminal=ghostty
 PICTURES_DIR="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"
 wallDIR="$PICTURES_DIR/wallpapers"
 SCRIPTSDIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts"

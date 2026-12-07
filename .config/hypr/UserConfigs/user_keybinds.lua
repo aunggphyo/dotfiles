@@ -29,7 +29,7 @@
 --    bind("SUPER", "X", dispatch("killactive"), { description = "Close active window" })
 --
 -- 2. OVERRIDING AN EXISTING COMBO WITH A DIFFERENT APP/COMMAND:
---    -- To replace what SUPER+Return opens (default: kitty):
+--    -- To replace what SUPER+Return opens (default: ghostty):
 --    unbind("SUPER", "Return")
 --    bind("SUPER", "Return", exec_cmd("ghostty"), { description = "Launch Ghostty" })
 --

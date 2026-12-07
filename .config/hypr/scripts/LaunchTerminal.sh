@@ -9,14 +9,10 @@
 # Usage:
 #   LaunchTerminal.sh "<preferred-terminal-cmd>" [payload-command]
 # Examples:
-#   LaunchTerminal.sh "kitty"
+#   LaunchTerminal.sh "ghostty"
 #   LaunchTerminal.sh "ghostty" "yazi"
 
 set -u
-
-if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty.conf" ]]; then
-  export KITTY_CONFIG_DIRECTORY="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs}"
-fi
 
 notify_msg() {
   local urgency="${1:-normal}"
@@ -81,17 +77,12 @@ launch_command_string() {
 }
 
 build_terminal_command() {
-  local term_cmd payload bin q_payload user_kitty_cfg
+  local term_cmd payload bin q_payload
   term_cmd="$(trim "${1:-}")"
   payload="$(trim "${2:-}")"
   bin="$(command_bin_from_string "$term_cmd" 2>/dev/null || true)"
-  user_kitty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty.conf"
 
   if [[ -z "$payload" ]]; then
-    if [[ "$bin" == "kitty" && "$term_cmd" != *"--config"* && "$term_cmd" != *"-c "* && -f "$user_kitty_cfg" ]]; then
-      printf '%s --config "%s"' "$term_cmd" "$user_kitty_cfg"
-      return 0
-    fi
     printf '%s' "$term_cmd"
     return 0
   fi
@@ -99,13 +90,6 @@ build_terminal_command() {
   q_payload="$(shell_quote "$payload")"
 
   case "$bin" in
-  kitty)
-    local kitty_cfg_arg=""
-    if [[ "$term_cmd" != *"--config"* && "$term_cmd" != *"-c "* && -f "$user_kitty_cfg" ]]; then
-      kitty_cfg_arg="--config \"$user_kitty_cfg\" "
-    fi
-    printf '%s %s-- sh -c %s' "$term_cmd" "$kitty_cfg_arg" "$q_payload"
-    ;;
   ghostty)
     printf '%s -e sh -c %s' "$term_cmd" "$q_payload"
     ;;
@@ -149,12 +133,11 @@ preferred_term="$(trim "${1:-${TERMINAL:-}}")"
 payload_cmd="$(trim "${2:-}")"
 
 if [[ "$preferred_term" == '$term' || "$preferred_term" == '${term}' || "$preferred_term" == '$TERMINAL' || "$preferred_term" == '${TERMINAL}' ]]; then
-  preferred_term="${term:-${TERMINAL:-kitty}}"
+  preferred_term="${term:-${TERMINAL:-ghostty}}"
 fi
 
 declare -a CANDIDATES=()
 append_unique_candidate "$preferred_term"
-append_unique_candidate "kitty"
 append_unique_candidate "ghostty"
 append_unique_candidate "alacritty"
 append_unique_candidate "wezterm"
@@ -183,7 +166,7 @@ done
 if [[ -n "$payload_cmd" ]]; then
   notify_msg critical "Unable to launch terminal for command '$payload_cmd'."
 else
-  notify_msg critical "Unable to launch terminal. Install one of: kitty, ghostty, alacritty, wezterm, konsole, gnome-terminal."
+  notify_msg critical "Unable to launch terminal. Install one of: ghostty, alacritty, wezterm, konsole, gnome-terminal."
 fi
 
 exit 1

@@ -11,7 +11,6 @@
 set -euo pipefail
 # Wallust v3/v4 compatibility
 wallust_args=()
-wallust_kitty_args=()
 # shellcheck source=/dev/null
 if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/WallustConfig.sh" ]; then
   . "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/WallustConfig.sh"
@@ -309,23 +308,6 @@ if [ -f "$rofi_colors" ]; then
   fi
 fi
 
-# Run kitty-only wallust config to keep terminal palette separate
-run_wallust_with_config() {
-  local cfg="$1"
-  # Wallust v4: prefer config-file flag via WallustConfig.sh
-  if [ "${#wallust_kitty_args[@]}" -gt 0 ]; then
-    wallust "${wallust_kitty_args[@]}" run -s "$wallpaper_path" || true
-    return
-  fi
-  # Wallust v3+: prefer config-file flag when available.
-  # NOTE: Do not use -c here; on wallust 3.x it means colorspace, not config file.
-  if wallust run --help 2>&1 | grep -q -E -- '(^|[[:space:]])-C([,[:space:]]|$)|--config-file'; then
-    wallust run -s -C "$cfg" "$wallpaper_path" || true
-    return
-  fi
-  # Legacy fallback for builds that still honor env-based config override.
-  WALLUST_CONFIG="$cfg" wallust run -s "$wallpaper_path" || true
-}
 # Native Lua socket evaluation: re-evaluates decorations and applies fresh Wallust colors
 # directly within Hyprland's embedded Lua state via hl.config (~9ms, zero compositor stall).
 apply_hypr_border_fallback() {
@@ -371,26 +353,7 @@ if [ "${HYPR_FULL_RELOAD_ON_WALLPAPER:-0}" = "1" ] || [ "${KOOLDOTS_FULL_RELOAD_
   reload_hypr_preserve_layout
 fi
 
-kitty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/wallust/wallust-kitty.toml"
-if [ "${#wallust_kitty_args[@]}" -gt 0 ]; then
-  kitty_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/wallust/wallust-kitty-v4.toml"
-fi
 (
-  if [ -f "$kitty_cfg" ]; then
-    run_wallust_with_config "$kitty_cfg"
-  fi
-
-  # Reload kitty colors when wallpaper-based theme is active.
-  # Use SIGUSR1 directly to avoid extra latency from kitty remote-control calls.
-  kitty_wallust_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/kitty-colors.conf"
-  if [ -s "$kitty_wallust_theme" ]; then
-    if pidof kitty >/dev/null 2>&1; then
-      for pid in $(pidof kitty); do
-        kill -SIGUSR1 "$pid" 2>/dev/null || true
-      done
-    fi
-  fi
-
   # Normalize Ghostty palette syntax in case ':' was used by older files
   if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/wallust.conf" ]; then
     sed -i -E 's/^(\s*palette\s*=\s*)([0-9]{1,2}):/\1\2=/' "${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/wallust.conf" 2>/dev/null || true

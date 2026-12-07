@@ -155,8 +155,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         }
     }
     for name in [
-        "kitty.conf",
-        "kitty-colors.conf",
         "ghostty.conf",
         "hyprview-layout.conf",
         "display-layouts.json",
@@ -185,7 +183,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "wlogout/icons",
         "cava/config",
         "swappy/config",
-        "kitty/kitty.conf",
         "ghostty/config",
         "ghostty/wallust.conf",
         "fcitx5/config",
@@ -293,7 +290,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "UserScripts",
         "rofi",
         "wallust",
-        "UserConfigs/kitty-themes",
         "Monitor_Profiles",
     ] {
         for p in walk(&hypr.join(folder))? {
@@ -323,11 +319,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             candidates.push(p);
         }
     }
-    for name in [
-        "wallust.toml",
-        "wallust-kitty.toml",
-        "wallust-hyprland.conf",
-    ] {
+    for name in ["wallust.toml", "wallust-hyprland.conf"] {
         add(home, &format!(".config/hypr/wallust/{name}"), &mut selected)?;
     }
     add(home, ".config/hypr/wallust/templates", &mut selected)?;
@@ -405,13 +397,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
                 selected.insert(p);
             }
         }
-    }
-    for name in ["kitty-palette.conf", "kitty-font.conf", "kitty-ground.conf"] {
-        add(
-            home,
-            &format!(".local/state/quickshell/{name}"),
-            &mut selected,
-        )?;
     }
     let startup = hypr.join("lua/startup.lua");
     generated.insert(startup.clone(), fs::read_to_string(startup)?.replace(

@@ -13,7 +13,7 @@
 local dsp = hl.dsp or hl
 local function resolve_cmd(cmd)
   local defaults = rawget(_G, "KOOLDOTS_DEFAULTS") or {}
-  local resolved_term = defaults.term or os.getenv("TERMINAL") or "kitty"
+  local resolved_term = defaults.term or os.getenv("TERMINAL") or "ghostty"
   local resolved_files = defaults.files or "thunar"
   local resolved_edit = defaults.edit or os.getenv("EDITOR") or "nano"
   local resolved_visual = defaults.visual or os.getenv("VISUAL") or ""
@@ -521,7 +521,7 @@ end, { description = "Float all windows same size" })
 bind(
   "SUPER SHIFT",
   "Return",
-  exec_cmd("$HOME/.config/hypr/scripts/Dropterminal.sh kitty"),
+  exec_cmd("$HOME/.config/hypr/scripts/Dropterminal.sh ghostty"),
   { description = "DropDown terminal" }
 )
 bind("SUPER ALT", "mouse_down", function()

@@ -117,8 +117,7 @@ the targeted installer, dependencies, backups, and complete implementation files
   keybindings.
 - Quickshell overview and hyprview, SwayNC, Hypridle, Hyprlock, Wlogout and Cava.
 - Only the power-menu icons referenced by the active Wlogout stylesheet.
-- Kitty's **actual** config under `hypr/UserConfigs`, its generated `kitty-colors.conf`,
-  the standalone Kitty config, Ghostty, Fcitx5, and GTK/Qt appearance settings.
+- Ghostty configuration, Fcitx5, and GTK/Qt appearance settings.
 - Only wallpapers currently selected by the saved wallpaper symlinks.
 - Zed settings, keybindings and custom themes, with normal installation backups.
 

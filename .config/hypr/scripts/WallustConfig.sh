@@ -14,23 +14,17 @@
 #
 # This file detects Wallust major version and sets arrays used by scripts:
 # - wallust_args: args to pass to wallust for wallpaper-derived palette generation
-# - wallust_kitty_args: args to pass to wallust for kitty-only palette generation
-
 wallust_args=()
-wallust_kitty_args=()
 
 wallust_prepare_args() {
   wallust_args=()
-  wallust_kitty_args=()
 
   command -v wallust >/dev/null 2>&1 || return 0
   local wallust_cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/wallust"
   local legacy_wallust_cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/wallust"
   local wallust_templates_dir="$wallust_cfg_dir/templates"
   local v3_cfg=""
-  local v3_kitty_cfg=""
   local v4_cfg=""
-  local v4_kitty_cfg=""
   local version major
   version=$(wallust --version 2>/dev/null | awk '{print $2}')
   major=$(printf '%s' "$version" | sed -E 's/^[^0-9]*([0-9]+).*$/\1/' 2>/dev/null || true)
@@ -40,22 +34,10 @@ wallust_prepare_args() {
     v3_cfg="$legacy_wallust_cfg_dir/wallust.toml"
   fi
 
-  if [ -f "$wallust_cfg_dir/wallust-kitty.toml" ]; then
-    v3_kitty_cfg="$wallust_cfg_dir/wallust-kitty.toml"
-  elif [ -f "$legacy_wallust_cfg_dir/wallust-kitty.toml" ]; then
-    v3_kitty_cfg="$legacy_wallust_cfg_dir/wallust-kitty.toml"
-  fi
-
   if [ -f "$wallust_cfg_dir/wallust-v4.toml" ]; then
     v4_cfg="$wallust_cfg_dir/wallust-v4.toml"
   elif [ -f "$legacy_wallust_cfg_dir/wallust-v4.toml" ]; then
     v4_cfg="$legacy_wallust_cfg_dir/wallust-v4.toml"
-  fi
-
-  if [ -f "$wallust_cfg_dir/wallust-kitty-v4.toml" ]; then
-    v4_kitty_cfg="$wallust_cfg_dir/wallust-kitty-v4.toml"
-  elif [ -f "$legacy_wallust_cfg_dir/wallust-kitty-v4.toml" ]; then
-    v4_kitty_cfg="$legacy_wallust_cfg_dir/wallust-kitty-v4.toml"
   fi
 
   # Always pass an explicit config path after namespace migration.
@@ -64,15 +46,9 @@ wallust_prepare_args() {
     if [ -n "$v4_cfg" ]; then
       wallust_args=(--templates-dir "$wallust_templates_dir" -C "$v4_cfg")
     fi
-    if [ -n "$v4_kitty_cfg" ]; then
-      wallust_kitty_args=(--templates-dir "$wallust_templates_dir" -C "$v4_kitty_cfg")
-    fi
   else
     if [ -n "$v3_cfg" ]; then
       wallust_args=(--templates-dir "$wallust_templates_dir" -C "$v3_cfg")
-    fi
-    if [ -n "$v3_kitty_cfg" ]; then
-      wallust_kitty_args=(--templates-dir "$wallust_templates_dir" -C "$v3_kitty_cfg")
     fi
   fi
 
@@ -82,13 +58,6 @@ wallust_prepare_args() {
       wallust_args=(--templates-dir "$wallust_templates_dir" -C "$v3_cfg")
     elif [ -n "$v4_cfg" ]; then
       wallust_args=(--templates-dir "$wallust_templates_dir" -C "$v4_cfg")
-    fi
-  fi
-  if [ "${#wallust_kitty_args[@]}" -eq 0 ]; then
-    if [ -n "$v3_kitty_cfg" ]; then
-      wallust_kitty_args=(--templates-dir "$wallust_templates_dir" -C "$v3_kitty_cfg")
-    elif [ -n "$v4_kitty_cfg" ]; then
-      wallust_kitty_args=(--templates-dir "$wallust_templates_dir" -C "$v4_kitty_cfg")
     fi
   fi
 }
