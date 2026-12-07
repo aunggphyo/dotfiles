@@ -1,38 +1,90 @@
 diff --git a/data/ui/mpris_player.blp b/data/ui/mpris_player.blp
-index 19bf20f..645a31d 100644
+index 19bf20f..a552f49 100644
 --- a/data/ui/mpris_player.blp
 +++ b/data/ui/mpris_player.blp
-@@ -67,6 +67,30 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+@@ -21,14 +21,19 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+     ]
+ 
+     Box {
++      spacing: 8;
++      hexpand: true;
+       vexpand: true;
+-      spacing: 12;
++      valign: center;
+ 
+       Image album_art {
+         icon-name: "audio-x-generic-symbolic";
+         use-fallback: true;
+-        pixel-size: 96;
++        pixel-size: 48;
++        width-request: 48;
++        height-request: 48;
+         overflow: hidden;
++        valign: start;
+ 
+         styles [
+           "widget-mpris-album-art",
+@@ -40,11 +45,12 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+         spacing: 4;
+         hexpand: true;
+         valign: center;
++        styles ["widget-mpris-info"]
+ 
+         Label title {
+           justify: left;
+           ellipsize: end;
+-          wrap-mode: word_char;
++          wrap: false;
+           xalign: 0;
+           yalign: 0;
+ 
+@@ -54,9 +60,10 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+         }
+ 
+         Label sub_title {
++          visible: false;
+           justify: left;
+           ellipsize: end;
+-          wrap-mode: word_char;
++          wrap: false;
+           xalign: 0;
+           yalign: 0;
+ 
+@@ -64,6 +71,25 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+             "widget-mpris-subtitle",
+           ]
+         }
++
++        ProgressBar playback_progress {
++          hexpand: true;
++          styles ["widget-mpris-progress"]
++        }
++
++        Box {
++          hexpand: true;
++
++          Label elapsed_time {
++            label: "0:00";
++            xalign: 0;
++            hexpand: true;
++          }
++          Label total_time {
++            label: "--:--";
++            xalign: 1;
++          }
++        }
        }
      }
  
-+    Box {
-+      orientation: vertical;
-+      spacing: 4;
-+      margin-top: 8;
-+      margin-bottom: 4;
-+      styles ["widget-mpris-timeline"]
-+
-+      ProgressBar playback_progress {
-+        hexpand: true;
-+      }
-+
-+      Box {
-+        Label elapsed_time {
-+          label: "0:00";
-+          xalign: 0;
-+          hexpand: true;
-+        }
-+        Label total_time {
-+          label: "--:--";
-+          xalign: 1;
-+        }
-+      }
-+    }
-+
-     Box {
-       spacing: 6;
-       halign: center;
+@@ -100,7 +126,7 @@ template $SwayNotificationCenterWidgetsMprisMprisPlayer: $Underlay {
+         styles [
+           "circular",
+           "image-button",
+-          "flat",
++          "widget-mpris-play",
+         ]
+       }
+ 
 diff --git a/src/controlCenter/widgets/mpris/mpris_player.vala b/src/controlCenter/widgets/mpris/mpris_player.vala
 index 0aa47dc..7c0adcb 100644
 --- a/src/controlCenter/widgets/mpris/mpris_player.vala

@@ -1365,7 +1365,7 @@
     },
     {
       "path": ".config/swaync/patches/media-progress.patch",
-      "sha256": "79befbbe1b1117a815192df668af1510a93322c646ef565f4d549ca70411c633",
+      "sha256": "93182f0d66e400e7c19755717df9fd0b739277e5e5767078edddf177e07b0299",
       "mode": 420
     },
     {
