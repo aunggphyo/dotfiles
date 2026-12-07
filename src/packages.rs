@@ -23,6 +23,7 @@ pub const OFFICIAL: &[&str] = &[
     "qt6-5compat", // Qt5Compat.GraphicalEffects imported by the overview QML
     "swaync",
     // Build the bundled SwayNC playback timeline patch
+    "git",
     "base-devel",
     "meson",
     "ninja",

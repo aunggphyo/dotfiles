@@ -468,6 +468,116 @@
     border: none;
 }
 
+/* Compact graphite notification center and media card. */
+.control-center {
+    padding: 8px;
+    border: none;
+    border-radius: 10px;
+}
+
+.widget-title,
+.widget-dnd,
+.widget-mpris,
+.widget-volume,
+.widget-slider,
+.widget-backlight,
+.widget-label {
+    margin: 4px 0;
+}
+
+.widget-title,
+.widget-dnd,
+.widget-mpris,
+.widget-volume,
+.widget-slider,
+.widget-backlight,
+.widget-mpris-player,
+.notification {
+    border-radius: 8px;
+    background: @noti-bg-alt;
+    box-shadow: none;
+}
+
+.widget-title {
+    border: 1px solid @noti-border-color;
+}
+
+.widget-volume {
+    margin: 4px 0 0;
+    border: 1px solid @noti-border-color;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+}
+
+.widget-slider {
+    margin: 0;
+    border-left: 1px solid @noti-border-color;
+    border-right: 1px solid @noti-border-color;
+    border-top: none;
+    border-bottom: none;
+    border-radius: 0;
+}
+
+.widget-backlight {
+    margin: 0 0 4px;
+    border: 1px solid @noti-border-color;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+}
+
+.widget-mpris {
+    padding: 0;
+}
+
+.widget-mpris .widget-mpris-player {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid @noti-border-color;
+    border-radius: 8px;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay {
+    padding: 8px;
+    background: @noti-bg-alt;
+    background-image: none;
+    border-radius: 7px;
+}
+
+.widget-mpris-info {
+    min-width: 0;
+}
+
+.widget-mpris-title {
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+.widget-mpris-timeline {
+    margin: 0;
+}
+
+.widget-mpris-progress trough,
+.widget-mpris-progress progress {
+    min-height: 3px;
+    border-radius: 4px;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay > box > button {
+    min-width: 26px;
+    min-height: 26px;
+    padding: 3px;
+    margin: 0 2px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay > box > button.widget-mpris-play {
+    background: @noti-bg-hover;
+}
+
 /* Hover reveals the close button without highlighting the notification. */
 .control-center .notification-group,
 .control-center .notification-group:hover,

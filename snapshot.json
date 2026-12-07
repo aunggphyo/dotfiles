@@ -1370,8 +1370,8 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "cca5092bfbcd104445fe308ba3b4d92317d9ffc95862fbe0cab483cdc2f122f3",
-      "mode": 493
+      "sha256": "b56facea111708c6954adf1757f7f7f0f83438be8657acf922b37d4ca66b9301",
+      "mode": 420
     },
     {
       "path": ".config/systemd/user/swaync.service.d/media-progress.conf",
