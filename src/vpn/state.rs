@@ -37,6 +37,15 @@ pub struct Controller {
     monitors: RefCell<Vec<gio::Subprocess>>,
     pub app: gtk4::Application,
 }
+
+fn waybar_text(country: Option<&str>) -> String {
+    country
+        .map(str::trim)
+        .filter(|code| code.len() == 2 && code.bytes().all(|b| b.is_ascii_alphabetic()))
+        .map(|code| format!("{} {}", ip::flag(code), ip::country_name(code)))
+        .unwrap_or_else(|| "󰒃 Offline".into())
+}
+
 impl Controller {
     pub fn new(app: &gtk4::Application) -> Rc<Self> {
         let (preferences, error) = match Preferences::load() {
@@ -80,21 +89,7 @@ impl Controller {
             .as_ref()
             .map(|ip| ip.ip.to_string())
             .unwrap_or_else(|| m.ip_message.clone());
-        let icon = if m.connection == Connection::Connected {
-            let flag = ip::region_flag(&m.region);
-            if flag == "⚑" {
-                "󰒃".to_owned()
-            } else {
-                flag
-            }
-        } else {
-            "󰒃".to_owned()
-        };
-        let text = if m.connection == Connection::Connected {
-            format!("{icon} {label}")
-        } else {
-            format!("{icon} {}", m.connection.label())
-        };
+        let text = waybar_text(m.info.as_ref().and_then(|info| info.country.as_deref()));
         let tooltip = format!(
             "ExpressVPN: {}\nLocation: {label}\nPublic IP: {address}{}",
             m.connection.label(),
@@ -483,4 +478,19 @@ pub fn runtime() -> crate::common::Result<std::path::PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
     Ok(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::waybar_text;
+
+    #[test]
+    fn waybar_shows_vpn_or_current_ip_location() {
+        assert_eq!(
+            waybar_text(Some("MM")),
+            format!("🇲🇲 {}", crate::vpn::ip::country_name("MM"))
+        );
+        assert_eq!(waybar_text(None), "󰒃 Offline");
+        assert_eq!(waybar_text(Some("")), "󰒃 Offline");
+    }
 }

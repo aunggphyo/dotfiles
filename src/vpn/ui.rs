@@ -98,7 +98,7 @@ impl Ui {
         card.add_css_class("vpn-card");
         // 366px content + 24px padding + 2px border ~= 392px.
         card.set_width_request(366);
-        card.set_halign(gtk::Align::End);
+        card.set_halign(gtk::Align::Start);
         card.set_valign(gtk::Align::Start);
 
         let header = row();
@@ -244,7 +244,7 @@ impl Ui {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
             .child(&card)
-            .halign(gtk::Align::End)
+            .halign(gtk::Align::Start)
             .valign(gtk::Align::Start)
             .build();
         card_scroll.set_margin_top(46);
@@ -443,18 +443,31 @@ impl Controller {
                     .ok_or("Monitor missing")?;
                 let scale = monitor["scale"].as_f64().unwrap_or(1.);
                 let rotated = monitor["transform"].as_i64().unwrap_or(0) % 2 != 0;
+                let monitor_x = monitor["x"].as_f64().unwrap_or(0.);
+                let monitor_width = monitor[if rotated { "height" } else { "width" }]
+                    .as_f64()
+                    .unwrap_or(1920.)
+                    / scale;
                 let height = monitor[if rotated { "width" } else { "height" }]
                     .as_f64()
                     .unwrap_or(1080.)
                     / scale;
-                Ok::<_, String>((
-                    name,
-                    top as i32,
-                    // Anchor consistently to the monitor's right edge. The
-                    // computed top coordinate remains the Waybar bottom + 8px.
-                    8,
-                    height as i32,
-                ))
+                let module_text = super::status_path()
+                    .ok()
+                    .and_then(|path| std::fs::read_to_string(path).ok())
+                    .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+                    .and_then(|json| json["text"].as_str().map(str::to_owned))
+                    .unwrap_or_default();
+                let module_width =
+                    (module_text.chars().count() as f64 * 8.4 + 20.).clamp(80., 220.);
+                // Waybar doesn't expose per-module geometry. The click position
+                // and rendered label width approximate the button's start edge;
+                // clamp the popup so its full card stays on the selected monitor.
+                let left =
+                    (values[1]["x"].as_f64().unwrap_or(monitor_x) - monitor_x - module_width / 2.)
+                        .round()
+                        .clamp(8., (monitor_width - 400.).max(8.)) as i32;
+                Ok::<_, String>((name, top as i32, left, height as i32))
             }
             .await;
             if !this.opening.get() {
@@ -464,7 +477,7 @@ impl Controller {
                 this.ui.replace(Some(Ui::new(&this)));
             }
             if let Some(ui) = this.ui.borrow().as_ref() {
-                if let Ok((name, top, right, height)) = geometry {
+                if let Ok((name, top, left, height)) = geometry {
                     if let Some(display) = gdk::Display::default() {
                         for object in display.monitors().iter::<gdk::Monitor>().flatten() {
                             if object.connector().as_deref() == Some(&name) {
@@ -474,7 +487,8 @@ impl Controller {
                         }
                     }
                     ui.card.set_margin_top(top);
-                    ui.card.set_margin_end(right);
+                    ui.card.set_margin_start(left);
+                    ui.card.set_margin_end(0);
                     // Bound the whole card on small/scaled screens.
                     ui.stack.set_size_request(-1, -1);
                     ui.card.set_margin_bottom(8);

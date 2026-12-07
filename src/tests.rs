@@ -621,6 +621,12 @@ fn vpn_integrates_with_existing_desktop() {
             .unwrap()
             .contains(&serde_json::json!("custom/expressvpn"))
     );
+    assert!(
+        groups["group/connectivity"]["modules"]
+            .as_array()
+            .unwrap()
+            .contains(&serde_json::json!("custom/fcitx_language"))
+    );
     let waybar = crate::snapshot::jsonc(
         &fs::read_to_string(repo().join(".config/hypr/waybar/config")).unwrap(),
     )
@@ -630,7 +636,6 @@ fn vpn_integrates_with_existing_desktop() {
         serde_json::json!([
             "group/expressvpn",
             "group/connectivity",
-            "group/language",
             "group/laptop",
             "group/status"
         ])
