@@ -440,7 +440,7 @@
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "aacaa111316ee84da682aec35674fa96db7f071578102fac00f3fcf7796983b0",
+      "sha256": "2bb48339a299094c59e4c4dd7462a12460c27d463a5df90c4451e8993f6a9e1e",
       "mode": 420
     },
     {
@@ -920,7 +920,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesCustom",
-      "sha256": "8c80e20c683fc55169fa666b6b3af7a3ff1f58fdda509108a48062cd835b9462",
+      "sha256": "66bb3ffbada83d6a53f9a2226ae1895b1108767a16f3e4e9f67bb08f590e146b",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "b642288bdb87c64289496ed402dca135ebf1a62d0cc599b110e21da0f987d470",
+      "sha256": "6167a2954d38b18afd26e1894a02ae5a33e3c448125b44091f3132d9898e67ce",
       "mode": 420
     },
     {
@@ -1240,7 +1240,7 @@
     },
     {
       "path": ".config/quickshell/waybar-calendar/shell.qml",
-      "sha256": "0e8caa297b4f8be9a66950f596302f69723b3c5de71e025337f0f4f7ba9517af",
+      "sha256": "0b4f65629270fdac028508aba295c2661ecd735df962f9e8a81b15bdd1d0d2db",
       "mode": 420
     },
     {
@@ -1350,7 +1350,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "efc8060de005644958ccb1aec472ddf65cd366b89450d0c4a7721d3ef7d137f5",
+      "sha256": "cca5092bfbcd104445fe308ba3b4d92317d9ffc95862fbe0cab483cdc2f122f3",
       "mode": 493
     },
     {
@@ -1395,7 +1395,7 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "9fe95de39b85913ef351f16a7768291d5d92faaf25fe7a0d8fb40cad76e8a977",
+      "sha256": "db4d3e6fb6a8e5cee8957c1851cc7f2b1eeab99baca892a0118da9072e4087fe",
       "mode": 420
     },
     {

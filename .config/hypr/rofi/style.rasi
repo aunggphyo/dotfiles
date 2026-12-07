@@ -16,8 +16,8 @@ configuration {
 
 * {
     background-color: transparent;
-    text-color: #E4E7EF;
-    border-color: #454957;
+    text-color: #E8EAED;
+    border-color: #383A40;
     spacing: 0;
 }
 
@@ -26,7 +26,7 @@ window {
     anchor: center;
     width: 560px;
     transparency: "real";
-    background-color: #292D39;
+    background-color: #202124;
     border: 1px;
     border-radius: 6px;
     padding: 0;
@@ -44,27 +44,27 @@ inputbar {
     spacing: 12px;
     padding: 15px 18px 10px;
     border: 0 0 1px;
-    border-color: #454957;
+    border-color: #383A40;
 }
 textbox-search {
     width: 22px;
     str: "";
     font: "JetBrainsMono Nerd Font 16";
-    text-color: #8493A7;
+    text-color: #A1A7B3;
     expand: false;
     vertical-align: 0.5;
 }
 entry {
     font: "Noto Sans 14";
     placeholder: "Search applications…";
-    placeholder-color: #8493A7;
+    placeholder-color: #A1A7B3;
     vertical-align: 0.5;
 }
 prompt {
     expand: false;
     padding: 2px 12px 3px 48px;
     font: "Noto Sans 9";
-    text-color: #8493A7;
+    text-color: #A1A7B3;
 }
 listview {
     columns: 1;
@@ -89,11 +89,11 @@ element normal.normal, element alternate.normal,
 element normal.active, element alternate.active,
 element normal.urgent, element alternate.urgent {
     background-color: transparent;
-    text-color: #E4E7EF;
+    text-color: #E8EAED;
 }
 element selected.normal, element selected.active, element selected.urgent {
-    background-color: #303340;
-    text-color: #B4C4E4;
+    background-color: #202124;
+    text-color: #89B4FA;
 }
 element-icon {
     size: 24px;
@@ -112,29 +112,29 @@ footer {
     padding: 9px 20px 11px;
     margin: 5px 0 0;
     border: 1px 0 0;
-    border-color: #454957;
+    border-color: #383A40;
     spacing: 10px;
 }
 textbox-navigation {
     str: "↑ ↓  Navigate    ·    Esc  Close";
     font: "Noto Sans 9";
-    text-color: #8493A7;
+    text-color: #A1A7B3;
     expand: true;
     vertical-align: 0.5;
 }
 textbox-open {
     str: "Open  ↵";
     font: "Noto Sans 9";
-    text-color: #E4E7EF;
-    background-color: #303340;
+    text-color: #E8EAED;
+    background-color: #202124;
     border: 1px;
-    border-color: #454957;
+    border-color: #383A40;
     border-radius: 8px;
     padding: 5px 10px;
     expand: false;
 }
 message { padding: 0 20px; }
-textbox { text-color: #8493A7; }
+textbox { text-color: #A1A7B3; }
 error-message { padding: 12px; }
 
 /* Only application rows carry the active marker; other modes stay unlabeled. */
@@ -150,5 +150,5 @@ textbox-application-type {
 textbox-application-type normal.active,
 textbox-application-type alternate.active,
 textbox-application-type selected.active {
-    text-color: #8493A7;
+    text-color: #A1A7B3;
 }

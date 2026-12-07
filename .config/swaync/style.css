@@ -1,11 +1,11 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Solid palette matched to Waybar. */
-@define-color noti-border-color #454957;
-@define-color noti-bg #292D39;
-@define-color noti-bg-alt #303340;
-@define-color noti-bg-hover #3b3f4e;
-@define-color text-color #e6e6eb;
-@define-color accent-color #61afef;
+@define-color noti-border-color #383A40;
+@define-color noti-bg #202124;
+@define-color noti-bg-alt #202124;
+@define-color noti-bg-hover #2C2E33;
+@define-color text-color #E8EAED;
+@define-color accent-color #89B4FA;
 
 * {
     font-family: "JetBrains Mono Nerd Font";
@@ -38,7 +38,7 @@
 }
 
 .close-button {
-    background: #f7768e;
+    background: #E06C75;
     color: @noti-bg;
     text-shadow: none;
     padding: 0;
@@ -49,7 +49,7 @@
 
 .close-button:hover {
     box-shadow: none;
-    background: #f7768e;
+    background: #E06C75;
     transition: all .15s ease-in-out;
     border: none;
 }
@@ -208,6 +208,7 @@
 
 .widget-title {
     color: @text-color;
+    border: 1px solid @noti-border-color;
     background: @noti-bg-alt;
     padding: 3px 6px;
     margin: 5px;
@@ -307,6 +308,7 @@
 .widget-volume,
 .widget-slider {
     background: @noti-bg-alt;
+    border: none;
     padding: 3px 6px;
     margin: 0 5px;
     border-radius: 0;
@@ -317,7 +319,14 @@
 /* Adjacent controls share one surface with only the outer corners rounded. */
 .widget-volume {
     margin-top: 10px;
+    border: 1px solid @noti-border-color;
+    border-bottom: none;
     border-radius: 6px 6px 0 0;
+}
+
+.widget-slider {
+    border-left: 1px solid @noti-border-color;
+    border-right: 1px solid @noti-border-color;
 }
 
 .widget-volume>box>button {
@@ -344,6 +353,8 @@
 
 .widget-backlight {
     margin-bottom: 5px;
+    border: 1px solid @noti-border-color;
+    border-top: none;
     border-radius: 0 0 6px 6px;
 }
 

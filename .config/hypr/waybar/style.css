@@ -1,5 +1,5 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
-/* Graphite Blue foreground accents on the existing solid surfaces. */
+/* Graphite Dark: uniform surfaces with restrained foreground accents. */
 * {
     font-family: "JetBrainsMono Nerd Font";
     font-weight: bold;
@@ -40,16 +40,16 @@
 /* Window Styling */
 window#waybar {
     background-color: transparent;
-    color: #D7DCE5;
+    color: #E8EAED;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
     transition: background-color 0.5s;
 }
 
-/* Make window module transparent when no windows present */
+/* Keep the window surface consistent when no windows are present. */
 window#waybar.empty #window {
-    background-color: transparent;
-    background: transparent;
+    background-color: #202124;
+    background: #202124;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
 }
@@ -63,7 +63,7 @@ window#waybar.hidden {
 /* Tooltip styling */
 menu,
 tooltip {
-    background: #272935;
+    background: #202124;
     border-radius: 6px;
     border: 2px transparent;
     border-image: none;
@@ -74,7 +74,7 @@ tooltip {
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
 menu label,
 tooltip label {
-    color: #D7DCE5;
+    color: #E8EAED;
     /* Waybar scaling: adjust tooltip label font-size to scale the bar */
     font-size: 14px;
 }
@@ -96,37 +96,38 @@ window#waybar.empty {
 #custom-hypr_layout,
 #custom-power,
 #custom-swaync {
-    background-color: #272935;
-    color: #D7DCE5;
+    background-color: #202124;
+    color: #E8EAED;
 }
 
 
 #network.disconnected {
-    color: #e06c75;
+    color: #E06C75;
 }
 
 #battery.charging,
 #battery.plugged {
-    color: #D7DCE5;
-    background: #303340;
+    color: #A6C9A1;
+    background: #202124;
 }
 
 
 @keyframes blink {
     to {
-        background-color: #272935;
-        color: #e06c75;
+        background-color: #202124;
+        color: #383A40;
     }
 
 }
 
 #battery.warning:not(.charging),
 #battery.critical:not(.charging) {
-    background-color: #a44850;
-    color: #D7DCE5;
+    background-color: #202124;
+    color: #E06C75;
 }
 
 #battery.warning:not(.charging) {
+    color: #E5C07B;
     animation: blink 1s linear infinite alternate;
 }
 
@@ -136,13 +137,13 @@ window#waybar.empty {
 
 /* Focused Label Background */
 label:focus {
-    background-color: #272935;
+    background-color: #35383E;
 }
 
 
 /* Tray Styles */
 #tray {
-    background-color: #272935;
+    background-color: #202124;
 }
 
 #tray>.passive {
@@ -152,25 +153,25 @@ label:focus {
 #tray>.needs-attention {
     -gtk-icon-effect: highlight;
     padding: 0 5px;
-    background-color: #a44850;
+    background-color: #202124;
 }
 
-/* Gradient Module Styles */
+/* Window surface */
 #window {
-    background: #303340;
+    background: #202124;
 }
 
 
 /* One shared surface for the tray buttons and language button. */
 #connectivity {
-    background: #272935;
+    background: #202124;
     border-radius: 6px;
     margin: 1px;
     padding: 2px 4px;
 }
 
 #connectivity #tray {
-    background: transparent;
+    background: #202124;
     margin: 0;
     padding: 0;
 }
@@ -181,20 +182,20 @@ label:focus {
 #tray > .active,
 #tray > .needs-attention,
 #custom-fcitx_language {
-  background: #303340;
-  border-radius: 4px;
-  border: 1px solid #454957;
+  background: #202124;
+  border-radius: 6px;
+  border: 1px solid #383A40;
   margin-left: 1px;
   margin-right: 1px;
   padding-left: 2px;
   padding-right: 2px;
-  color: #D7DCE5;
+  color: #E8EAED;
   -gtk-icon-effect: none;
 }
 
 #tray image {
   background: transparent;
-  color: #D7DCE5;
+  color: #E8EAED;
   /* -gtk-icon-style: symbolic; */
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
@@ -213,7 +214,7 @@ label:focus {
     text-shadow: none;
 }
 
-/* Quiet solid item surfaces; original Prismatic Glow is preserved separately. */
+/* Shared module shape. */
 .module {
     border-radius: 6px;
 }
@@ -221,7 +222,7 @@ label:focus {
 
 menu,
 tooltip {
-    border: 1px solid #454957;
+    border: 1px solid #383A40;
     box-shadow: none;
 }
 
@@ -229,7 +230,7 @@ tooltip {
  * fit-height in hyprland/window handles fitting; GTK CSS has no overflow:hidden.
  */
 #window {
-    color: #D7DCE5;
+    color: #E8EAED;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -237,7 +238,7 @@ tooltip {
 
 /* Keep the visualizer baseline aligned to the bottom of the bar. */
 #custom-cava_mviz {
-    color: #8493A7;
+    color: #A1A7B3;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -245,11 +246,11 @@ tooltip {
 
 /* Restrained accents for the layout indicator and interactive foregrounds. */
 #custom-hypr_layout {
-    color: #1687D9;
+    color: #89B4FA;
 }
 
 #custom-hypr_layout:hover {
-    color: #D7DCE5;
+    color: #E8EAED;
 }
 
 #clock:hover,
@@ -258,20 +259,58 @@ tooltip {
 #custom-fcitx_language:hover,
 #tray > *:hover,
 #tray > *:hover image {
-    color: #1687D9;
+    color: #89B4FA;
 }
 
 /* BEGIN waybar-calendar palette */
 window#waybar,
 window#waybar.empty {
     background-color: transparent;
-    color: #E4E7EF;
+    color: #E8EAED;
 }
 #battery, #clock, #network, #tray, #custom-cava_mviz,
 #custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
-    background-color: #292D39;
+    background-color: #202124;
 }
-#connectivity #tray { background: transparent; }
-#clock { color: #E4E7EF; }
-#clock:hover { color: #B4C4E4; }
+#connectivity #tray { background: #202124; }
+#clock { color: #E8EAED; }
+#clock:hover { color: #89B4FA; }
 /* END waybar-calendar palette */
+
+/* Graphite interaction states change only colors and corner radii.
+ * Blank separator widgets retain their transparent spacing surfaces.
+ * Existing border widths are preserved to keep every module's dimensions.
+ */
+.module:not(#custom-separator),
+#connectivity,
+#tray > * {
+    background-color: #202124;
+    border: 1px solid #383A40;
+    border-radius: 6px;
+}
+
+.module:not(#custom-separator):hover,
+window#waybar.empty #window:hover,
+#connectivity:hover,
+#connectivity #tray:hover,
+#tray > *:hover {
+    background-color: #2C2E33;
+}
+
+.module:not(#custom-separator):active,
+window#waybar.empty #window:active,
+#connectivity:active,
+#connectivity #tray:active,
+#tray > *:active {
+    background-color: #35383E;
+}
+
+#tray > .needs-attention {
+    color: #E5C07B;
+    border-color: #383A40;
+}
+
+#battery.charging,
+#battery.plugged {
+    color: #A6C9A1;
+}

@@ -36,13 +36,13 @@
     "tooltip-format": "Left Click: Launch Notification Center\nRight Click: Do not Disturb",
     "format": "{} {icon} ",
     "format-icons": {
-      "notification": "\uf0a2<span foreground='red'><sup>\uf444</sup></span>",
+      "notification": "\uf0a2<span foreground='#E06C75'><sup>\uf444</sup></span>",
       "none": "\uf0a2",
-      "dnd-notification": "\uf1f7<span foreground='red'><sup>\uf444</sup></span>",
+      "dnd-notification": "\uf1f7<span foreground='#E06C75'><sup>\uf444</sup></span>",
       "dnd-none": "\uf1f7",
-      "inhibited-notification": "\uf0a2<span foreground='red'><sup>\uf444</sup></span>",
+      "inhibited-notification": "\uf0a2<span foreground='#E06C75'><sup>\uf444</sup></span>",
       "inhibited-none": "\uf0a2",
-      "dnd-inhibited-notification": "\uf1f7<span foreground='red'><sup>\uf444</sup></span>",
+      "dnd-inhibited-notification": "\uf1f7<span foreground='#E06C75'><sup>\uf444</sup></span>",
       "dnd-inhibited-none": "\uf1f7"
     },
     "return-type": "json",

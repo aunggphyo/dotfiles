@@ -41,10 +41,10 @@ ShellRoot {
     }
     property bool closing: false
     readonly property string fontFamily: "JetBrainsMono Nerd Font Mono"
-    readonly property color primary: "#E4E7EF"
-    readonly property color secondary: "#A1A7B5"
-    readonly property color muted: "#555B6A"
-    readonly property color accent: "#B4C4E4"
+    readonly property color primary: "#E8EAED"
+    readonly property color secondary: "#A1A7B3"
+    readonly property color muted: "#747984"
+    readonly property color accent: "#89B4FA"
 
     function close() {
         if (closing) return;
@@ -87,7 +87,7 @@ ShellRoot {
         }
         background: Rectangle {
             radius: 6
-            color: control.hovered || control.down ? "#353946" : "#2C303D"
+            color: control.hovered || control.down ? "#383A40" : "#2C2E33"
         }
     }
     component CalendarIcon: Item {
@@ -135,10 +135,10 @@ ShellRoot {
         Rectangle {
             id: card
             width: 460; height: 280
-            color: "#292D39"
+            color: "#202124"
             radius: 6
             border.width: 1
-            border.color: "#454957"
+            border.color: "#383A40"
             focus: true
             Keys.onEscapePressed: root.close()
             opacity: 0
@@ -165,8 +165,10 @@ ShellRoot {
                     Rectangle {
                         Layout.preferredWidth: 160
                         Layout.fillHeight: true
-                        color: "#252934"
+                        color: "#202124"
                         radius: 8
+                        border.width: 1
+                        border.color: "#383A40"
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 20
@@ -188,7 +190,7 @@ ShellRoot {
                             }
                             Rectangle {
                                 Layout.fillWidth: true; Layout.topMargin: 5; Layout.bottomMargin: 5
-                                implicitHeight: 1; color: "#353946"
+                                implicitHeight: 1; color: "#383A40"
                             }
                             Label {
                                 Layout.alignment: Qt.AlignHCenter
@@ -255,12 +257,12 @@ ShellRoot {
                                         text: dateButton.modelData.getDate()
                                         font.pixelSize: 11
                                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                        color: dateButton.isSelected ? "#161923" : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
+                                        color: dateButton.isSelected ? "#35383E" : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
                                     }
                                     background: Item {
                                         Rectangle {
                                             anchors.centerIn: parent; width: 24; height: 24; radius: 4
-                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? "#2C303D" : "transparent"
+                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? "#2C2E33" : "transparent"
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
                                             border.color: root.accent
                                         }
@@ -270,7 +272,13 @@ ShellRoot {
                         }
                     }
                 }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: "#353946" }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: -12
+                    Layout.rightMargin: -12
+                    implicitHeight: 1
+                    color: "#383A40"
+                }
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 20
