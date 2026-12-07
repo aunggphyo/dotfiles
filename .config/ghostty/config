@@ -3,6 +3,10 @@
 background = #1e1e1e
 background-opacity = 1
 background-blur = 0
+working-directory = home
+window-inherit-working-directory = false
+tab-inherit-working-directory = true
+split-inherit-working-directory = true
 adjust-cell-height = 10%
 window-theme = dark
 window-height = 32
