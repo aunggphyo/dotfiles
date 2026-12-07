@@ -19,12 +19,11 @@ pub struct Ui {
     region_value: gtk::Label,
     timezone_value: gtk::Label,
     org_value: gtk::Label,
+    verified_value: gtk::Label,
     protocol: gtk::Label,
     error: gtk::Label,
     power: gtk::Button,
     spinner: gtk::Spinner,
-    copy: gtk::Button,
-    refresh: gtk::Button,
     smart: gtk::Button,
     stack: gtk::Stack,
     list: gtk::Box,
@@ -49,6 +48,21 @@ fn column() -> gtk::Box {
 }
 pub(super) fn row() -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Horizontal, 8)
+}
+fn info_row(name: &str, value: &gtk::Label) -> gtk::Box {
+    let detail = row();
+    detail.add_css_class("vpn-detail-row");
+    let key = label(name, "vpn-secondary");
+    key.set_width_chars(11);
+    key.set_xalign(0.);
+    value.set_hexpand(true);
+    value.set_xalign(1.);
+    value.set_single_line_mode(true);
+    value.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    value.set_max_width_chars(36);
+    detail.append(&key);
+    detail.append(value);
+    detail
 }
 fn action(b: &gtk::Button, c: &Rc<Controller>, f: impl Fn(&Rc<Controller>) + 'static) {
     let weak = Rc::downgrade(c);
@@ -82,7 +96,7 @@ impl Ui {
         overlay.set_child(Some(&outside));
         let card = column();
         card.add_css_class("vpn-card");
-        // 366px content + 32px horizontal padding + 2px border ~= 400px.
+        // 366px content + 24px padding + 2px border ~= 392px.
         card.set_width_request(366);
         card.set_halign(gtk::Align::End);
         card.set_valign(gtk::Align::Start);
@@ -92,15 +106,11 @@ impl Ui {
         let title = label("ExpressVPN", "vpn-title");
         title.set_hexpand(true);
         title.set_xalign(0.);
-        let close = button("󰅖", "Close (Escape)");
-        close.add_css_class("vpn-icon-button");
         header.append(&shield);
         header.append(&title);
-        header.append(&close);
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
         stack.set_transition_duration(160);
-        stack.set_vexpand(true);
         let dashboard = column();
         dashboard.set_spacing(10);
         dashboard.append(&header);
@@ -130,76 +140,44 @@ impl Ui {
         location_text.set_spacing(2);
         location_text.set_hexpand(true);
         location_text.set_halign(gtk::Align::Start);
-        location_text.append(&label("VPN Location", "vpn-secondary"));
+        location_text.set_valign(gtk::Align::Center);
+        let location_heading = label("Location", "vpn-secondary");
+        location_heading.set_xalign(0.);
+        location_text.append(&location_heading);
         let location = label("Unavailable", "vpn-location");
         location.set_xalign(0.);
         location_text.append(&location);
-        let change = button("Change  ›", "Select a VPN server");
-        change.add_css_class("vpn-change-button");
+        let chevron = label("›", "vpn-secondary");
         server_contents.append(&location_flag);
         server_contents.append(&location_text);
-        server_contents.append(&change);
+        server_contents.append(&chevron);
         server.set_child(Some(&server_contents));
         dashboard.append(&server);
         let info = column();
         info.add_css_class("vpn-section");
-        info.set_spacing(8);
-        let info_header = row();
-        let info_title = label("Current public IP", "vpn-primary");
-        info_title.set_hexpand(true);
-        info_title.set_xalign(0.);
-        info_header.append(&info_title);
-        let copy = button("󰆏", "Copy verified IP");
-        let refresh = button("󰑐", "Refresh public IP");
-        copy.add_css_class("vpn-icon-button");
-        refresh.add_css_class("vpn-icon-button");
-        info_header.append(&copy);
-        info_header.append(&refresh);
-        info.append(&info_header);
+        info.set_spacing(4);
         let public_ip = label("Unavailable", "vpn-ip-address");
-        public_ip.set_xalign(0.);
         public_ip.set_selectable(true);
-        info.append(&public_ip);
-        let divider = gtk::Separator::new(gtk::Orientation::Horizontal);
-        divider.add_css_class("vpn-divider");
-        info.append(&divider);
         let city_value = label("Unavailable", "vpn-detail-value");
         let country_value = label("Unavailable", "vpn-detail-value");
         let region_value = label("Unavailable", "vpn-detail-value");
         let timezone_value = label("Unavailable", "vpn-detail-value");
         let org_value = label("Unavailable", "vpn-detail-value");
+        let verified_value = label("Unavailable", "vpn-detail-value");
+        let protocol = label("Unavailable", "vpn-detail-value");
         for (name, value) in [
+            ("IP Address", &public_ip),
             ("Country", &country_value),
             ("City", &city_value),
             ("Region", &region_value),
             ("Timezone", &timezone_value),
             ("ISP / Org", &org_value),
+            ("Verified by", &verified_value),
+            ("Protocol", &protocol),
         ] {
-            let detail = row();
-            detail.add_css_class("vpn-detail-row");
-            let key = label(name, "vpn-secondary");
-            key.set_xalign(0.);
-            key.set_hexpand(true);
-            value.set_xalign(1.);
-            value.set_hexpand(true);
-            detail.append(&key);
-            detail.append(value);
-            info.append(&detail);
+            info.append(&info_row(name, value));
         }
-        let protocol_card = column();
-        protocol_card.add_css_class("vpn-section");
-        protocol_card.set_spacing(2);
-        let protocol_label = label("Protocol", "vpn-secondary");
-        protocol_label.set_xalign(0.);
-        protocol_card.append(&protocol_label);
-        let protocol = label("Unavailable", "vpn-protocol");
-        protocol.set_xalign(0.);
-        protocol.set_halign(gtk::Align::Fill);
-        protocol_card.append(&protocol);
-        let protection = label("󰒃  System-wide VPN protection", "vpn-secondary");
         dashboard.append(&info);
-        dashboard.append(&protocol_card);
-        dashboard.append(&protection);
         let scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .child(&dashboard)
@@ -216,15 +194,20 @@ impl Ui {
         let location_title = label("Change Location", "vpn-title");
         location_title.set_hexpand(true);
         location_title.set_xalign(0.);
-        let location_close = button("󰅖", "Close (Escape)");
-        location_close.add_css_class("vpn-icon-button");
         location_header.append(&back);
         location_header.append(&location_title);
-        location_header.append(&location_close);
         locations.append(&location_header);
         let search = gtk::SearchEntry::new();
         search.set_placeholder_text(Some("Search country or city"));
-        locations.append(&search);
+        search.set_hexpand(true);
+        let search_row = row();
+        search_row.set_hexpand(true);
+        search_row.append(&search);
+        let retry = button("󰑐", "Reload locations from ExpressVPN");
+        retry.add_css_class("vpn-reload-icon");
+        retry.set_size_request(32, 32);
+        search_row.append(&retry);
+        locations.append(&search_row);
         let list = gtk::Box::new(gtk::Orientation::Vertical, 3);
         list.set_vexpand(true);
         let smart = button("", "Connect to ExpressVPN Smart Location");
@@ -255,10 +238,6 @@ impl Ui {
             .child(&list)
             .build();
         locations.append(&location_scroll);
-        let retry = button("↻  Reload locations", "Reload locations from ExpressVPN");
-        retry.set_halign(gtk::Align::Start);
-        retry.add_css_class("vpn-reload");
-        locations.append(&retry);
         stack.add_named(&locations, Some("locations"));
         stack.set_visible_child_name("dashboard");
         card.append(&stack);
@@ -278,21 +257,7 @@ impl Ui {
         overlay.add_overlay(&card_scroll);
         window.set_child(Some(&overlay));
         action(&outside, c, |c| c.hide());
-        action(&close, c, |c| c.hide());
         action(&power, c, |c| c.operate(None));
-        action(&refresh, c, |c| c.refresh_ip());
-        action(&copy, c, |c| {
-            if let Some(ip) = c.model.borrow().info.as_ref()
-                && let Some(display) = gdk::Display::default()
-            {
-                display.clipboard().set_text(&ip.ip.to_string());
-            }
-        });
-        let s = stack.clone();
-        action(&change, c, move |c| {
-            s.set_visible_child_name("locations");
-            c.load_regions();
-        });
         action(&server, c, move |c| {
             let stack = c.ui.borrow().as_ref().map(|ui| ui.stack.clone());
             if let Some(stack) = stack {
@@ -302,8 +267,6 @@ impl Ui {
         });
         let s = stack.clone();
         back.connect_clicked(move |_| s.set_visible_child_name("dashboard"));
-        let s = stack.clone();
-        location_close.connect_clicked(move |_| s.set_visible_child_name("dashboard"));
         action(&smart, c, |c| c.operate(Some("smart".into())));
         action(&retry, c, |c| {
             c.model.borrow_mut().regions.clear();
@@ -346,12 +309,11 @@ impl Ui {
             region_value,
             timezone_value,
             org_value,
+            verified_value,
             protocol,
             error,
             power,
             spinner,
-            copy,
-            refresh,
             smart,
             stack,
             list,
@@ -409,8 +371,13 @@ impl Ui {
             let org = ip::field(&info.org);
             self.org_value.set_text(org);
             self.org_value.set_tooltip_text(Some(org));
+            self.verified_value.set_text("ipinfo.io");
+            self.verified_value
+                .set_tooltip_text(Some("Public IP details fetched from ipinfo.io"));
         } else {
             self.public_ip.set_text(&m.ip_message);
+            self.verified_value.set_text("Unavailable");
+            self.verified_value.set_tooltip_text(None);
             for value in [
                 &self.country_value,
                 &self.city_value,
@@ -426,9 +393,6 @@ impl Ui {
         if m.connection == Connection::Connected {
             self.public_ip.add_css_class("vpn-ip-connected");
         }
-        self.copy.set_sensitive(m.info.is_some());
-        self.refresh
-            .set_sensitive(m.connection.stable() && !c.busy.get());
         self.smart
             .set_visible(m.regions.iter().any(|id| id == "smart"));
         self.smart
@@ -517,7 +481,6 @@ impl Controller {
                     ui.card.set_margin_end(right);
                     // Bound the whole card on small/scaled screens.
                     ui.stack.set_size_request(-1, -1);
-                    ui.stack.set_vexpand(true);
                     ui.card.set_margin_bottom(8);
                     ui.card.set_height_request(-1);
                     ui.card.set_max_content_height((height - top - 8).max(160));

@@ -1,5 +1,5 @@
 # pkill -SIGUSR2 ghostty
-theme = "Catppuccin Mocha"
+theme = "Vesper"
 #config-file = ~/.config/ghostty/wallust.conf
 adjust-cell-height = 10%
 window-theme = dark

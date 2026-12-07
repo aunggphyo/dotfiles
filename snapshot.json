@@ -43,12 +43,7 @@
     },
     {
       "path": ".config/ghostty/config",
-      "sha256": "4557607c72fea931caa5143481f697c44240eb6d7ea26918b7e85d1756236692",
-      "mode": 420
-    },
-    {
-      "path": ".config/ghostty/themes/Catppuccin Mocha",
-      "sha256": "9ae757c5f1b6106c317c304b26947de669609195c576e4c2a20d5b37a4a2a00f",
+      "sha256": "0059d32c348c55c776396ee80a2e16e871dbc489f3012907d45364d7f0af474e",
       "mode": 420
     },
     {

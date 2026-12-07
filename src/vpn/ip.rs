@@ -154,5 +154,6 @@ mod tests {
         assert!(serde_json::from_str::<PublicIp>(r#"{"ip":"invalid"}"#).is_err());
         assert!(serde_json::from_str::<PublicIp>(r#"{"error":{"title":"Rate limit"}}"#).is_err());
         assert_eq!(flag("JP"), "🇯🇵");
+        assert_eq!(region_flag("Smart (Singapore CBD)"), "🇸🇬");
     }
 }
