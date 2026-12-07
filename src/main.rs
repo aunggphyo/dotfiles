@@ -6,6 +6,7 @@ mod packages;
 mod snapshot;
 #[cfg(test)]
 mod tests;
+mod validation;
 mod vpn;
 fn dispatch(args: &[String]) -> common::Result<()> {
     match args.first().map(String::as_str) {
@@ -16,9 +17,10 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("--install" | "install") => install::main(&args[1..]),
         Some("--update" | "update" | "backup") => snapshot::main(&args[1..]),
         Some("--seal" | "seal") if args.len() == 1 => snapshot::seal(&common::repo()),
+        Some("--check" | "check") if args.len() == 1 => validation::check(&common::repo()),
         Some("--help" | "-h") | None => {
             println!(
-                "Usage: cargo run -- <command> [options]\n\nCommands:\n  --vpn       ExpressVPN popup and Waybar integration\n  --calendar  Toggle the Waybar calendar\n  --install-calendar  Install only the calendar\n  --install   Preview or install packages and configuration; opens a menu in a terminal\n  --update    Back up active desktop configuration into this repository\n  --seal      Refresh checksums after intentional snapshot edits\n  --help      Show this help\n\nExamples:\n  cargo run -- --install --dry-run --packages\n  cargo run -- --install --apply --packages\n  cargo run -- --update\n\nUse --install --help or --update --help for command options.\nThe separator -- passes arguments through Cargo to this tool."
+                "Usage: cargo run -- <command> [options]\n\nCommands:\n  --vpn       ExpressVPN popup and Waybar integration\n  --calendar  Toggle the Waybar calendar\n  --install-calendar  Install only the calendar\n  --install   Preview or install packages and configuration; opens a menu in a terminal\n  --check     Validate bundled config and script syntax\n  --update    Back up active desktop configuration into this repository\n  --seal      Refresh checksums after intentional snapshot edits\n  --help      Show this help\n\nExamples:\n  cargo run -- --check\n  cargo run -- --install --dry-run --packages\n  cargo run -- --install --apply --packages\n  cargo run -- --update\n\nUse --install --help or --update --help for command options.\nThe separator -- passes arguments through Cargo to this tool."
             );
             Ok(())
         }

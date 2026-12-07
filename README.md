@@ -374,7 +374,9 @@ required. An exclusive keyboard grab implements outside-click dismissal; while
 open, the transparent overlay intercepts clicks on that monitor. No activation
 key is requested. CLI errors remain visible in the popup and Waybar tooltip.
 
-Validate changes with `cargo fmt --check`,
+Run `cargo run -- --check` to verify snapshot integrity and syntax for bundled
+shell, Lua, JSON/JSONC, and TOML files. The installer runs this validation before
+deploying configurations. Validate Rust changes with `cargo fmt --check`,
 `cargo clippy --all-targets -- -D warnings`, `cargo test`, and
 `cargo build --release`. Backend tests cover the installed CLI's plain-text
 states/regions, argument boundaries, subprocess failures/timeouts, and typed IP

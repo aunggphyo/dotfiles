@@ -630,6 +630,7 @@ pub fn main(args: &[String]) -> Result<()> {
         return crate::packages::development(apply);
     }
     entries(&repo)?;
+    crate::validation::check(&repo)?;
     if !opt.packages_only {
         preflight(&repo, &target)?;
         if !opt.config_only {
