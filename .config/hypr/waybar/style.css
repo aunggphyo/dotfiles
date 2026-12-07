@@ -332,3 +332,9 @@ window#waybar.empty #window:active,
 #custom-expressvpn.connected:hover image {
     color: #8FA88B;
 }
+
+#custom-fcitx_language.mm,
+#custom-fcitx_language.mm:hover,
+#custom-fcitx_language.mm:hover label {
+    color: #8FA88B;
+}

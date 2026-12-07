@@ -515,7 +515,7 @@
     },
     {
       "path": ".config/hypr/scripts/FcitxLanguage.sh",
-      "sha256": "967e264af2747ebcf1b851c84a8b62bdbb729eb3a0980f697f95680b30e58be8",
+      "sha256": "7cbfc1c73aeee1df9e76cee9d83492c0b9a9968ef0e8b246678a64cc26f37313",
       "mode": 420
     },
     {
@@ -925,7 +925,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "ead746b1bfd9a2ef17473087885595e975720979da8ebe9356d87bc2e99d7476",
+      "sha256": "5b858961449d85e379ed2bfacc04a07eb3b5b9236c996891a9131a8dc22eb938",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "4c93003506ea9481905db4873dc0db6bf238e2f56ffd2e36ecd4030789e60546",
+      "sha256": "f90792f978df094fec5046f43360c94147b19dc00e72aaf5503b6d5f99d6e723",
       "mode": 420
     },
     {

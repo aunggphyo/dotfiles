@@ -3,8 +3,8 @@
     "orientation": "horizontal",
     "modules": [
       "tray",
-      "custom/expressvpn",
-      "custom/fcitx_language"
+      "custom/fcitx_language",
+      "custom/expressvpn"
     ]
   },
   "group/laptop": {
