@@ -89,11 +89,10 @@ Review `.config/hypr/UserConfigs/monitors.lua`, `user_laptops.lua` and
 `.config/hypr/lua/env.lua` before first login: the saved environment includes
 NVIDIA variables from the original setup. Select drivers appropriate to your GPU.
 
-Enable the system services you use, then log out and select Hyprland:
-
-```sh
-sudo systemctl enable --now NetworkManager bluetooth
-```
+The full `--apply` installer enables and starts `NetworkManager.service` and
+`bluetooth.service` after installing their packages. Configuration-only mode
+assumes those system services are already enabled. Log out and select Hyprland
+after applying the desktop configuration.
 
 The installer does not replace a display manager, change your login shell,
 restart your desktop, or run package removal commands. If you don't use a login
@@ -320,10 +319,11 @@ this helper (`sudo pacman -S --needed gtk4 gtk4-layer-shell iso-codes`).
 
 Install and activate ExpressVPN separately using the vendor's instructions.
 The integration was verified against `expressvpnctl 5.0.1+11498`. Its daemon must
-be available. To use the controls without the official GUI, ExpressVPN requires
-background mode; explicitly enable it yourself with
-`expressvpnctl background enable` if desired. The helper never changes this
-setting, reads credentials, or needs root during normal use.
+be available. Applying the configuration automatically runs
+`expressvpnctl background enable` when the CLI is installed, so its daemon can
+start without the official GUI. If ExpressVPN is not installed or authenticated,
+the installer leaves it alone and prints a warning when background mode cannot
+be enabled. The helper never reads credentials or needs root during normal use.
 
 - Left-click the shield in the connectivity group to toggle the popup.
 - Right-click to connect or disconnect. Commands are serialized; transitions
@@ -339,7 +339,8 @@ setting, reads credentials, or needs root during normal use.
   `${XDG_CONFIG_HOME:-~/.config}/dotfiles/expressvpn.json`; this private file is
   not included in the desktop snapshot.
 
-The per-session GApplication service monitors `connectionstate`, `region`, and
+The per-session GApplication service starts automatically with Waybar; no
+separate systemd user unit is needed. It monitors `connectionstate`, `region`, and
 `protocol` using the CLI's monitor command. It remains running when the card is
 closed so Waybar stays synchronized; monitor failures retry after five seconds.
 The module consumes atomic status updates from `$XDG_RUNTIME_DIR/dotfiles-vpn`.

@@ -43,7 +43,7 @@
     },
     {
       "path": ".config/ghostty/config",
-      "sha256": "0059d32c348c55c776396ee80a2e16e871dbc489f3012907d45364d7f0af474e",
+      "sha256": "72652c1cbfe46a621649c7dd248ddef18ca56a2d1ed942d69d9bf22dedff6c67",
       "mode": 420
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/ghostty.conf",
-      "sha256": "0306f547068006ab13d3537f9538d0d3ca4a054fb316c7540226016a84d522e2",
+      "sha256": "b765ca423b6e420771bac83c9fe26dc5a195e392c88b8e7c3b0dcdf9a1368dff",
       "mode": 420
     },
     {
@@ -515,7 +515,7 @@
     },
     {
       "path": ".config/hypr/scripts/GhosttyThemeGuard.sh",
-      "sha256": "9b38f658e351b14ee0f5b727c1a636e5ce604d7b301a440c9d5e10a542cd4a62",
+      "sha256": "6fb85767deed12d31ccf17aeca81f73d2d523ea2bf7c6cbb81268b20d78ea739",
       "mode": 493
     },
     {

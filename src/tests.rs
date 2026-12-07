@@ -262,7 +262,17 @@ fn existing_yay_skips_bootstrap() {
             .iter()
             .map(|c| c.0.as_str())
             .collect::<Vec<_>>(),
-        ["sudo", "yay"]
+        ["sudo", "yay", "sudo"]
+    );
+    assert_eq!(
+        sys.commands[2].1,
+        [
+            "systemctl",
+            "enable",
+            "--now",
+            "NetworkManager.service",
+            "bluetooth.service"
+        ]
     );
 }
 #[test]
@@ -275,7 +285,7 @@ fn missing_yay_bootstraps_before_aur_packages() {
             .iter()
             .map(|c| c.0.as_str())
             .collect::<Vec<_>>(),
-        ["sudo", "git", "makepkg", "yay"]
+        ["sudo", "git", "makepkg", "yay", "sudo"]
     );
     assert!(sys.commands[0].1.contains(&"base-devel".into()));
     assert_eq!(sys.commands[2].1, ["-si"]);
@@ -305,6 +315,16 @@ fn packages_dry_run_and_root_guard_run_no_commands() {
     sys.root = true;
     assert!(packages(true, "yay", home.path(), &mut sys).is_err());
     assert!(sys.commands.is_empty());
+}
+#[test]
+fn installer_detects_arch_from_os_release() {
+    assert!(crate::install::is_arch_release("ID=arch\n"));
+    assert!(crate::install::is_arch_release(
+        "ID=endeavouros\nID_LIKE=arch\n"
+    ));
+    assert!(!crate::install::is_arch_release(
+        "ID=debian\nID_LIKE=debian\n"
+    ));
 }
 #[test]
 fn jsonc_preserves_strings_and_removes_comments() {

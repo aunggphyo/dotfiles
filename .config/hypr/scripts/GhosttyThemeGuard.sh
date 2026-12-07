@@ -193,11 +193,7 @@ main() {
     fi
 
     log "theme '$theme' not found for $file; applying fallback"
-    if [ -s "$WALLUST_INCLUDE" ]; then
-      mode="wallust"
-    else
-      mode="plain"
-    fi
+    mode="plain"
 
     if rewrite_config "$file" "$mode"; then
       log "rewrote $file (mode=$mode)"

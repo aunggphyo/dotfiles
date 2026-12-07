@@ -229,6 +229,7 @@ impl System for RealSystem {
     }
     fn is_arch(&self) -> bool {
         Path::new("/etc/arch-release").exists()
+            || fs::read_to_string("/etc/os-release").is_ok_and(|release| is_arch_release(&release))
     }
     fn is_root(&self) -> Result<bool> {
         let out = Command::new("id").arg("-u").output()?;
@@ -249,6 +250,18 @@ impl System for RealSystem {
         }
         Ok(())
     }
+}
+
+pub(crate) fn is_arch_release(release: &str) -> bool {
+    let fields: std::collections::HashMap<_, _> = release
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(key, value)| (key, value.trim_matches('"').trim_matches('\'')))
+        .collect();
+    fields.get("ID").is_some_and(|id| *id == "arch")
+        || fields
+            .get("ID_LIKE")
+            .is_some_and(|ids| ids.split_whitespace().any(|id| id == "arch"))
 }
 const WHITESUR_ICON_REPO: &str = "https://github.com/vinceliuice/WhiteSur-icon-theme.git";
 const OH_MY_ZSH_REPO: &str = "https://github.com/ohmyzsh/ohmyzsh.git";
@@ -413,6 +426,52 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
         let mut args = strings(&["-S", "--needed"]);
         args.extend(aur);
         sys.run(helper, &args, None)?;
+    }
+    // These are the system network services used by the installed tray and
+    // desktop. Enabling them here avoids requiring a separate manual step.
+    sys.run(
+        "sudo",
+        &strings(&[
+            "systemctl",
+            "enable",
+            "--now",
+            "NetworkManager.service",
+            "bluetooth.service",
+        ]),
+        None,
+    )?;
+    Ok(())
+}
+
+fn enable_expressvpn_background() {
+    if !which("expressvpnctl") {
+        println!("ExpressVPN CLI not found; VPN background mode was not configured.");
+        return;
+    }
+    println!("Enabling ExpressVPN background mode for automatic daemon startup.");
+    match Command::new("expressvpnctl")
+        .args(["background", "enable"])
+        .status()
+    {
+        Ok(status) if status.success() => {}
+        Ok(status) => eprintln!(
+            "Warning: ExpressVPN background mode could not be enabled ({status}); check CLI authentication and daemon status."
+        ),
+        Err(error) => eprintln!("Warning: could not enable ExpressVPN background mode: {error}"),
+    }
+}
+
+fn install_swaync_media(target: &Path) -> Result<()> {
+    let helper = target.join(".config/swaync/build-media-progress.sh");
+    if !helper.is_file() {
+        return Ok(());
+    }
+    println!("Building and activating the configured SwayNC media timeline.");
+    let status = Command::new("bash").arg(&helper).status()?;
+    if !status.success() {
+        return fail(format!(
+            "SwayNC media timeline setup failed ({status}); see the build output above"
+        ));
     }
     Ok(())
 }
@@ -598,6 +657,10 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
+        if apply && target == home()?.canonicalize()? {
+            install_swaync_media(&target)?;
+            enable_expressvpn_background();
+        }
     }
     Ok(())
 }
