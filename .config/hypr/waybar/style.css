@@ -11,7 +11,7 @@
 
     border: none;
     /* border-radius: 10px; */
-    border-radius: 0;
+    border-radius: 5px;
     /* NOTE: Waybar v14+ ignores % font-size values */
     font-size: 99%;
     min-height: 20px;
@@ -40,7 +40,7 @@
 /* Window Styling */
 window#waybar {
     background-color: transparent;
-    color: #E8EAED;
+    color: #D1D1D6;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
     transition: background-color 0.5s;
@@ -48,8 +48,8 @@ window#waybar {
 
 /* Keep the window surface consistent when no windows are present. */
 window#waybar.empty #window {
-    background-color: #202124;
-    background: #202124;
+    background-color: #1C1C1E;
+    background: #1C1C1E;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
 }
@@ -63,8 +63,8 @@ window#waybar.hidden {
 /* Tooltip styling */
 menu,
 tooltip {
-    background: #202124;
-    border-radius: 6px;
+    background: #1C1C1E;
+    border-radius: 5px;
     border: 2px transparent;
     border-image: none;
     padding: 5px;
@@ -74,7 +74,7 @@ tooltip {
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
 menu label,
 tooltip label {
-    color: #E8EAED;
+    color: #D1D1D6;
     /* Waybar scaling: adjust tooltip label font-size to scale the bar */
     font-size: 14px;
 }
@@ -96,38 +96,38 @@ window#waybar.empty {
 #custom-hypr_layout,
 #custom-power,
 #custom-swaync {
-    background-color: #202124;
-    color: #E8EAED;
+    background-color: #1C1C1E;
+    color: #D1D1D6;
 }
 
 
 #network.disconnected {
-    color: #E06C75;
+    color: #B87C7C;
 }
 
 #battery.charging,
 #battery.plugged {
-    color: #A6C9A1;
-    background: #202124;
+    color: #8FA88B;
+    background: #1C1C1E;
 }
 
 
 @keyframes blink {
     to {
-        background-color: #202124;
-        color: #383A40;
+        background-color: #1C1C1E;
+        color: #2C2C2E;
     }
 
 }
 
 #battery.warning:not(.charging),
 #battery.critical:not(.charging) {
-    background-color: #202124;
-    color: #E06C75;
+    background-color: #1C1C1E;
+    color: #B87C7C;
 }
 
 #battery.warning:not(.charging) {
-    color: #E5C07B;
+    color: #B5A078;
     animation: blink 1s linear infinite alternate;
 }
 
@@ -137,13 +137,13 @@ window#waybar.empty {
 
 /* Focused Label Background */
 label:focus {
-    background-color: #35383E;
+    background-color: #1C1C1E;
 }
 
 
 /* Tray Styles */
 #tray {
-    background-color: #202124;
+    background-color: #1C1C1E;
 }
 
 #tray>.passive {
@@ -153,25 +153,25 @@ label:focus {
 #tray>.needs-attention {
     -gtk-icon-effect: highlight;
     padding: 0 5px;
-    background-color: #202124;
+    background-color: #1C1C1E;
 }
 
 /* Window surface */
 #window {
-    background: #202124;
+    background: #1C1C1E;
 }
 
 
 /* One shared surface for the tray buttons and language button. */
 #connectivity {
-    background: #202124;
-    border-radius: 6px;
+    background: #1C1C1E;
+    border-radius: 5px;
     margin: 1px;
     padding: 2px 4px;
 }
 
 #connectivity #tray {
-    background: #202124;
+    background: #1C1C1E;
     margin: 0;
     padding: 0;
 }
@@ -182,20 +182,20 @@ label:focus {
 #tray > .active,
 #tray > .needs-attention,
 #custom-fcitx_language {
-  background: #202124;
-  border-radius: 6px;
-  border: 1px solid #383A40;
+  background: #1C1C1E;
+  border-radius: 5px;
+  border: 1px solid #2C2C2E;
   margin-left: 1px;
   margin-right: 1px;
   padding-left: 2px;
   padding-right: 2px;
-  color: #E8EAED;
+  color: #D1D1D6;
   -gtk-icon-effect: none;
 }
 
 #tray image {
   background: transparent;
-  color: #E8EAED;
+  color: #D1D1D6;
   /* -gtk-icon-style: symbolic; */
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
@@ -216,13 +216,13 @@ label:focus {
 
 /* Shared module shape. */
 .module {
-    border-radius: 6px;
+    border-radius: 5px;
 }
 
 
 menu,
 tooltip {
-    border: 1px solid #383A40;
+    border: 1px solid #2C2C2E;
     box-shadow: none;
 }
 
@@ -230,7 +230,7 @@ tooltip {
  * fit-height in hyprland/window handles fitting; GTK CSS has no overflow:hidden.
  */
 #window {
-    color: #E8EAED;
+    color: #D1D1D6;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -238,7 +238,7 @@ tooltip {
 
 /* Keep the visualizer baseline aligned to the bottom of the bar. */
 #custom-cava_mviz {
-    color: #A1A7B3;
+    color: #98989D;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -246,11 +246,11 @@ tooltip {
 
 /* Restrained accents for the layout indicator and interactive foregrounds. */
 #custom-hypr_layout {
-    color: #89B4FA;
+    color: #8E9BAE;
 }
 
 #custom-hypr_layout:hover {
-    color: #E8EAED;
+    color: #D1D1D6;
 }
 
 #clock:hover,
@@ -259,22 +259,22 @@ tooltip {
 #custom-fcitx_language:hover,
 #tray > *:hover,
 #tray > *:hover image {
-    color: #89B4FA;
+    color: #8E9BAE;
 }
 
 /* BEGIN waybar-calendar palette */
 window#waybar,
 window#waybar.empty {
     background-color: transparent;
-    color: #E8EAED;
+    color: #D1D1D6;
 }
 #battery, #clock, #network, #tray, #custom-cava_mviz,
 #custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
-    background-color: #202124;
+    background-color: #1C1C1E;
 }
-#connectivity #tray { background: #202124; }
-#clock { color: #E8EAED; }
-#clock:hover { color: #89B4FA; }
+#connectivity #tray { background: #1C1C1E; }
+#clock { color: #D1D1D6; }
+#clock:hover { color: #8E9BAE; }
 /* END waybar-calendar palette */
 
 /* Graphite interaction states change only colors and corner radii.
@@ -284,17 +284,24 @@ window#waybar.empty {
 .module:not(#custom-separator),
 #connectivity,
 #tray > * {
-    background-color: #202124;
-    border: 1px solid #383A40;
-    border-radius: 6px;
+    background-color: #1C1C1E;
+    border: 1px solid #2C2C2E;
+    border-radius: 5px;
 }
 
 .module:not(#custom-separator):hover,
-window#waybar.empty #window:hover,
+.module:not(#custom-separator):hover label,
+.module:not(#custom-separator):hover image,
+.module:not(#custom-separator):hover *:not(.needs-attention),
 #connectivity:hover,
-#connectivity #tray:hover,
-#tray > *:hover {
-    background-color: #2C2E33;
+#connectivity:hover label,
+#connectivity:hover image,
+#tray > *:hover,
+#tray > *:hover label,
+#tray > *:hover image {
+    background-color: #252527;
+    color: #F0F0F2;
+    border-color: #38383A;
 }
 
 .module:not(#custom-separator):active,
@@ -302,15 +309,16 @@ window#waybar.empty #window:active,
 #connectivity:active,
 #connectivity #tray:active,
 #tray > *:active {
-    background-color: #35383E;
+    background-color: #1C1C1E;
+    border-color: #48484A;
 }
 
 #tray > .needs-attention {
-    color: #E5C07B;
-    border-color: #383A40;
+    color: #B5A078;
+    border-color: #2C2C2E;
 }
 
 #battery.charging,
 #battery.plugged {
-    color: #A6C9A1;
+    color: #8FA88B;
 }

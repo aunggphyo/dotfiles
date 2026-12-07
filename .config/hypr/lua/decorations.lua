@@ -15,8 +15,8 @@ local wallust = (ok and helper and helper.load_wallust_colors)
   and helper.load_wallust_colors(home .. "/.config/hypr/wallust/wallust-hyprland.conf")
   or {}
 
-local active_col = wallust.color12 or "rgba(8db4ffff)"
-local inactive_col = wallust.color10 or "rgba(5f6578ff)"
+local active_col = "rgba(1c1c1eff)"
+local inactive_col = "rgba(1c1c1eff)"
 
 hl.config({
   general = {

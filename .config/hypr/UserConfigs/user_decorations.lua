@@ -15,7 +15,7 @@ local wallust = (ok and helper and helper.load_wallust_colors)
   or {}
 
 -- Match the solid item backgrounds in hypr/waybar/style.css.
-local active_col = "rgba(272935ff)"
+local active_col = "rgba(1c1c1eff)"
 local inactive_col = active_col
 
 hl.config({

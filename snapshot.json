@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_decorations.lua",
-      "sha256": "f9ac89e02169057b144cbd7bdc38f0dcdf5781769e00e317430311cb1e21380f",
+      "sha256": "40eacbc873e86e76ce9c63f4bd7dc1162a4787921e2cd11e013a9b08ecc5ad88",
       "mode": 420
     },
     {
@@ -238,7 +238,7 @@
     },
     {
       "path": ".config/hypr/lua/decorations.lua",
-      "sha256": "6e411f2b946f22390278d26718344f633854929d02d04ef30a1818b29e3163b2",
+      "sha256": "a5aca65206b6348a429e298c0f6aa778e6c577c00977b55b80462261165d4c15",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "6167a2954d38b18afd26e1894a02ae5a33e3c448125b44091f3132d9898e67ce",
+      "sha256": "5da42c46b79573fe0e80083dcd9c9158d55662bd480f430d2ec6b7f80126863b",
       "mode": 420
     },
     {
