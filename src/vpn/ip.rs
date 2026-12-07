@@ -6,9 +6,13 @@ use std::net::IpAddr;
 pub struct PublicIp {
     pub ip: IpAddr,
     pub city: Option<String>,
+    #[serde(rename = "region_name")]
     pub region: Option<String>,
+    #[serde(rename = "country_iso")]
     pub country: Option<String>,
+    #[serde(rename = "asn_org")]
     pub org: Option<String>,
+    #[serde(rename = "time_zone")]
     pub timezone: Option<String>,
 }
 pub async fn fetch() -> Reply<PublicIp> {
@@ -26,7 +30,9 @@ pub async fn fetch() -> Reply<PublicIp> {
             "65536",
             "--proto",
             "=https",
-            "https://ipinfo.io/json",
+            "--header",
+            "Accept: application/json",
+            "https://ifconfig.co/json",
         ],
         15,
     )
@@ -147,9 +153,12 @@ mod tests {
     #[test]
     fn typed_json() {
         let ip: PublicIp =
-            serde_json::from_str(r#"{"ip":"2001:db8::1","city":null,"country":"JP","extra":true}"#)
+            serde_json::from_str(r#"{"ip":"2001:db8::1","city":null,"country":"Japan","country_iso":"JP","region_name":"Tokyo","asn_org":"Example ISP","time_zone":"Asia/Tokyo","extra":true}"#)
                 .unwrap();
         assert_eq!(ip.country.as_deref(), Some("JP"));
+        assert_eq!(ip.region.as_deref(), Some("Tokyo"));
+        assert_eq!(ip.org.as_deref(), Some("Example ISP"));
+        assert_eq!(ip.timezone.as_deref(), Some("Asia/Tokyo"));
         assert_eq!(field(&ip.city), "Unavailable");
         assert!(serde_json::from_str::<PublicIp>(r#"{"ip":"invalid"}"#).is_err());
         assert!(serde_json::from_str::<PublicIp>(r#"{"error":{"title":"Rate limit"}}"#).is_err());

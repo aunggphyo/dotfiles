@@ -229,11 +229,11 @@ label:focus {
 }
 
 #custom-fcitx_language.en {
-    background-image: url("file:///home/aungphyo/.config/hypr/waybar/icons/keyboard-us.svg");
+    background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-us.svg");
 }
 
 #custom-fcitx_language.mm {
-    background-image: url("file:///home/aungphyo/.config/hypr/waybar/icons/keyboard-mm.svg");
+    background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-mm.svg");
 }
 
 /* Shared module shape. */

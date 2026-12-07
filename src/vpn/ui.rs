@@ -367,9 +367,9 @@ impl Ui {
             let org = ip::field(&info.org);
             self.org_value.set_text(org);
             self.org_value.set_tooltip_text(Some(org));
-            self.verified_value.set_text("ipinfo.io");
+            self.verified_value.set_text("ifconfig.co");
             self.verified_value
-                .set_tooltip_text(Some("Public IP details fetched from ipinfo.io"));
+                .set_tooltip_text(Some("Public IP details fetched from ifconfig.co"));
         } else {
             self.public_ip.set_text(&m.ip_message);
             self.verified_value.set_text("Unavailable");

@@ -158,12 +158,12 @@
     },
     {
       "path": ".config/hypr/UserScripts/Weather.sh",
-      "sha256": "15e6bca2276422a9d032c25b6fb217c65b58fe72c0a14bb931ec4bb2534ad2f0",
+      "sha256": "9086272571d9f9b8a475d5ba8c8cdad0255c01da64be56d901ff6ec876a3acc8",
       "mode": 493
     },
     {
       "path": ".config/hypr/UserScripts/WeatherWrap.sh",
-      "sha256": "56a0f5c7c6b69c8633badc354775f8deca8f9511c336aa4d373b23ed94f76ce7",
+      "sha256": "755a2517aca22a3d0d4e47148690bcae11246d81d6f67ee0435607d9ce31cc07",
       "mode": 493
     },
     {
@@ -214,6 +214,46 @@
     {
       "path": ".config/hypr/hyprlock.conf",
       "sha256": "966cff45e36b1803da3170bdee481eec846a96e9610b656f108bca3a8c4420c4",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/eclipse-mountains.png",
+      "sha256": "0647ee717a74e3d5e3d59c2b75862e1aaad99318860c66892f6c5686ca31c1c0",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/moon-avatar.png",
+      "sha256": "a008b3ff4101c958f945cc843a935d4e34adaa58dfb8aa88ad6d1fcabe03b55b",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/password-frame.png",
+      "sha256": "a283447f70e8514a64a55b1e610ce608016f8d944b0d26454dda7a78508b44bc",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/password-frame.svg",
+      "sha256": "006ccee9aaee2d409a9d07c542ac8b30d68e7646482a39f75bc81f9fa871ffcb",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/power.svg",
+      "sha256": "56c88c93b5b4513251a402d63f5b465c16c71cea773c1b4a77e89c7ba1dc4615",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/profile-avatar.png",
+      "sha256": "a008b3ff4101c958f945cc843a935d4e34adaa58dfb8aa88ad6d1fcabe03b55b",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/restart.svg",
+      "sha256": "5d1915ecc2a5860faf48336672e5c8adc1c5240e1794b5d019e4217b1cd173e0",
+      "mode": 420
+    },
+    {
+      "path": "assets/hyprlock/suspend.svg",
+      "sha256": "b0fd684d581c5647852a58dbf867e5087b5401168d660b3cb24e48007113068e",
       "mode": 420
     },
     {
@@ -920,7 +960,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "638e5835d969e57c589f68fa1ba932b78e4f4c55ffcfa8226f176549fd9bb918",
+      "sha256": "387278e2770122c5d3ded279750fc375e8c0699e01d93380157c9b253079f1b3",
       "mode": 420
     },
     {
@@ -1214,6 +1254,11 @@
       "mode": 420
     },
     {
+      "path": ".config/quickshell/waybar-calendar/Calendar.js",
+      "sha256": "4610264c40a17f76bb070b840d9a77c8dfc2a1bd6631e0fbee0d34cb90d7a4f1",
+      "mode": 420
+    },
+    {
       "path": ".config/quickshell/waybar-calendar/shell.qml",
       "sha256": "0b4f65629270fdac028508aba295c2661ecd735df962f9e8a81b15bdd1d0d2db",
       "mode": 420
@@ -1384,53 +1429,13 @@
       "mode": 420
     },
     {
-      "path": ".config/zsh/.zshrc",
-      "sha256": "f86f36fb13e9735201998ea9c655e8170fae1602de298e548998719521b3a9e6",
-      "mode": 420
-    },
-    {
       "path": ".config/zsh/setup.zsh",
       "sha256": "aeccc163d25ec964597740d9d9188e837e9e83342e8942ba5bdfc58d483c1c68",
       "mode": 420
     },
     {
-      "path": "assets/hyprlock/eclipse-mountains.png",
-      "sha256": "0647ee717a74e3d5e3d59c2b75862e1aaad99318860c66892f6c5686ca31c1c0",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/moon-avatar.png",
-      "sha256": "a008b3ff4101c958f945cc843a935d4e34adaa58dfb8aa88ad6d1fcabe03b55b",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/password-frame.png",
-      "sha256": "a283447f70e8514a64a55b1e610ce608016f8d944b0d26454dda7a78508b44bc",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/password-frame.svg",
-      "sha256": "006ccee9aaee2d409a9d07c542ac8b30d68e7646482a39f75bc81f9fa871ffcb",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/power.svg",
-      "sha256": "56c88c93b5b4513251a402d63f5b465c16c71cea773c1b4a77e89c7ba1dc4615",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/profile-avatar.png",
-      "sha256": "a008b3ff4101c958f945cc843a935d4e34adaa58dfb8aa88ad6d1fcabe03b55b",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/restart.svg",
-      "sha256": "5d1915ecc2a5860faf48336672e5c8adc1c5240e1794b5d019e4217b1cd173e0",
-      "mode": 420
-    },
-    {
-      "path": "assets/hyprlock/suspend.svg",
-      "sha256": "b0fd684d581c5647852a58dbf867e5087b5401168d660b3cb24e48007113068e",
+      "path": ".config/zsh/.zshrc",
+      "sha256": "f86f36fb13e9735201998ea9c655e8170fae1602de298e548998719521b3a9e6",
       "mode": 420
     },
     {

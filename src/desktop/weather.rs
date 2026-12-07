@@ -40,6 +40,8 @@ fn request(url: &str, params: &[(&str, &str)]) -> Option<Value> {
         "8",
         "--user-agent",
         "KoolDots weather/1.0",
+        "--header",
+        "Accept: application/json",
         "--get",
         url,
     ]);
@@ -88,11 +90,7 @@ fn resolve_coords(place: &str, lang: &str, cache: &Value, fresh: bool) -> Coordi
         .filter(|value| value["success"].as_bool() == Some(true))
         .and_then(|value| coordinates(&value))
         .or_else(|| request("https://ipapi.co/json", &[]).and_then(|value| coordinates(&value)))
-        .or_else(|| {
-            let value = request("https://ipinfo.io/json", &[])?;
-            let (lat, lon) = value["loc"].as_str()?.split_once(',')?;
-            coordinates_from_strings(lat, lon)
-        })
+        .or_else(|| request("https://ifconfig.co/json", &[]).and_then(|value| coordinates(&value)))
     {
         return coords;
     }

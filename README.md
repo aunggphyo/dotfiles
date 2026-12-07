@@ -345,7 +345,7 @@ separate systemd user unit is needed. It monitors `connectionstate`, `region`, a
 closed so Waybar stays synchronized; monitor failures retry after five seconds.
 The module consumes atomic status updates from `$XDG_RUNTIME_DIR/dotfiles-vpn`.
 Multiple bars and rapid popup clicks share one D-Bus application instance.
-No periodic public IP polling is used. `curl https://ipinfo.io/json` runs with
+No periodic public IP polling is used. `curl https://ifconfig.co/json` runs with
 HTTPS-only transport, connection/overall timeouts and a response size limit.
 IP checks run after a stable connection change, on open, or on Refresh IP.
 Connection changes invalidate displayed IP details immediately. Requests carry

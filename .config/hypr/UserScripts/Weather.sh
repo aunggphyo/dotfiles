@@ -13,8 +13,8 @@
 get_current_city() {
     local city
     
-    # First try: ipinfo.io
-    local location_data=$(curl -fsS "https://ipinfo.io/json" 2>/dev/null)
+    # First try: ifconfig.co
+    local location_data=$(curl -fsS "https://ifconfig.co/json" 2>/dev/null)
     if [ $? -eq 0 ] && [ -n "$location_data" ]; then
         city=$(echo "$location_data" | grep -o '"city"[[:space:]]*:[[:space:]]*"[^"]*"' | cut -d'"' -f4)
         if [ -n "$city" ]; then
