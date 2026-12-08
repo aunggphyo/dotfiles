@@ -9,7 +9,7 @@ use std::{
     process::Command,
 };
 
-const BACKUP_DIR: &str = ".local/state/dotfiles/backups";
+const STATE_DIR: &str = ".local/state/dotfiles";
 
 pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
     let data: Manifest = read_json(&repo.join("snapshot.json"))?;
@@ -54,7 +54,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
         .iter()
         .map(|e| installation_path(Path::new(&e.path)))
         .chain([
-            Path::new(BACKUP_DIR).join(".probe"),
+            Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
         ])
     {
@@ -75,39 +75,29 @@ pub struct JournalEntry {
     pub existed: bool,
 }
 pub fn clean_backups(target: &Path, apply: bool) -> Result<()> {
-    let root = target.join(BACKUP_DIR);
-    check_parents(target, &root.join(".probe"))?;
-    let entries = match fs::read_dir(&root) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            println!("No installer backups in {}", root.display());
-            return Ok(());
+    let state = target.join(STATE_DIR);
+    check_parents(target, &state.join(".probe"))?;
+    if apply {
+        match fs::remove_dir_all(&state) {
+            Ok(()) => println!("Deleted {}", state.display()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => (),
+            Err(err) => return Err(err.into()),
         }
-        Err(err) => return Err(err.into()),
-    };
-
-    let name = regex_lite::Regex::new(r"^[0-9]+-[a-zA-Z0-9]{6}$")?;
-    let mut count = 0;
-    for entry in entries {
-        let entry = entry?;
-        if !entry.file_type()?.is_dir() || !name.is_match(&entry.file_name().to_string_lossy()) {
-            continue;
-        }
-        let backup = entry.path();
-        let journal = backup.join("restore.json");
-        if !journal.symlink_metadata().is_ok_and(|m| m.is_file()) {
-            continue;
-        }
-        let _: Vec<JournalEntry> = read_json(&journal)?;
-        if apply {
-            fs::remove_dir_all(&backup)?;
-            println!("Deleted {}", backup.display());
-        } else {
-            println!("Would delete {}", backup.display());
-        }
-        count += 1;
+    } else {
+        println!("Would remove {} if present", state.display());
     }
-    println!("{count} completed installer backup(s).");
+    let project = repo();
+    if apply {
+        let status = Command::new("cargo")
+            .arg("clean")
+            .current_dir(&project)
+            .status()?;
+        if !status.success() {
+            return fail(format!("cargo clean failed ({status})"));
+        }
+    } else {
+        println!("Would run cargo clean in {}", project.display());
+    }
     Ok(())
 }
 
@@ -162,7 +152,7 @@ fn install_snapshot(
         );
         return Ok(None);
     }
-    let backup_root = target.join(BACKUP_DIR);
+    let backup_root = target.join(STATE_DIR).join("backups");
     mkdir(&backup_root)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
