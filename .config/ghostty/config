@@ -15,6 +15,7 @@ selection-background = #2d3f76
 selection-foreground = #c8d3f5
 cursor-style = bar
 mouse-hide-while-typing = true
+confirm-close-surface = false
 
 # keybindings
 keybind = alt+s>r=reload_config
