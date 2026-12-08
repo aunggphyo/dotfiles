@@ -110,8 +110,8 @@
   "theme": "Snazzy Theme",
   "hidden_files": [".turbo", ".idea"],
   "format_on_save": "modifications_if_available",
-  "buffer_font_family": "OpenMono",
+  "buffer_font_family": "JetBrainsMono Nerd Font",
   "buffer_font_features": { "calt": true, "cv01": true, "cv04": true },
-  "terminal": { "font_family": "OpenMono Nerd", "show_count_badge": false },
-  "ui_font_family": "OpenMono Nerd",
+  "terminal": { "font_family": "JetBrainsMono Nerd Font", "show_count_badge": false },
+  "ui_font_family": "JetBrainsMono Nerd Font",
 }

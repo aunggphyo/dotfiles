@@ -38,9 +38,9 @@
   },
   "font": {
     "family": {
-      "uiFont": "Open Sans",
-      "iconFont": "FiraConde Nerd Font",
-      "codeFont": "JetBrains Mono NF"
+      "uiFont": "JetBrainsMono Nerd Font",
+      "iconFont": "JetBrainsMono Nerd Font",
+      "codeFont": "JetBrainsMono Nerd Font"
     },
     "pixelSize": {
       "textSmall": 13,

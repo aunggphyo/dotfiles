@@ -28,7 +28,7 @@
     },
     {
       "path": ".config/fcitx5/conf/classicui.conf",
-      "sha256": "39f926a86f9774445b44fb1ca1460a0e9004489f7f5a11def2f64e7e682e3387",
+      "sha256": "629f546bcf44d8a12585a4bcbf4bac8ddf9b6091c77d1e2e7f3e11ff30df35a4",
       "mode": 420
     },
     {
@@ -42,8 +42,13 @@
       "mode": 384
     },
     {
+      "path": ".config/fontconfig/conf.d/60-desktop-font.conf",
+      "sha256": "6f4c5f336d785fcbdb24e4450dd01567dc28cdab19ae51a54fe7237de736768d",
+      "mode": 420
+    },
+    {
       "path": ".config/ghostty/config",
-      "sha256": "c988e1e470690c4391257998e5673c705bd4d5ef2800d47e93b25235aa146c52",
+      "sha256": "0309f4a1852bdf72421dd76d940b39f48abb5c7866c4109a1b33707db1e5ae6b",
       "mode": 420
     },
     {
@@ -53,12 +58,12 @@
     },
     {
       "path": ".config/gtk-3.0/settings.ini",
-      "sha256": "4e27bba451e37b00a34e5a19c6b9ec322f9184bb6d6657b8d51b8f3c813b7aa8",
+      "sha256": "983c80d3bd88469d059e85d3cd2553903a0090058323e218098bbda37a1f579f",
       "mode": 420
     },
     {
       "path": ".config/gtk-4.0/settings.ini",
-      "sha256": "dd758f57185d6de24698a752ed6169f933fcde42c1f58af64b12b53401a68d45",
+      "sha256": "77e30c62b112c850d2746b3a57601ec9c4432d82a32e82220a1d4f43f85a6585",
       "mode": 420
     },
     {
@@ -68,7 +73,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/ghostty.conf",
-      "sha256": "b765ca423b6e420771bac83c9fe26dc5a195e392c88b8e7c3b0dcdf9a1368dff",
+      "sha256": "6c14877d68531142fddd69557ea9cfc098764cc6847ceed80f64239aeeba2f26",
       "mode": 420
     },
     {
@@ -213,7 +218,7 @@
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "966cff45e36b1803da3170bdee481eec846a96e9610b656f108bca3a8c4420c4",
+      "sha256": "8feb739adc0e467226f19c3976a218d7dface2fe3537ea1755a92558aff70ca2",
       "mode": 420
     },
     {
@@ -410,7 +415,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-layout.rasi",
-      "sha256": "8edeca6afda3c0513ed5f69076c76810ca0b1dcb3f57c69cf0b19d5ba6c4eb96",
+      "sha256": "4704e08e7fdbb7c1da1178df4e3c9d634dc9f3e7dfa18e2c6ad0a55f50269bdd",
       "mode": 420
     },
     {
@@ -465,7 +470,7 @@
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "2bb48339a299094c59e4c4dd7462a12460c27d463a5df90c4451e8993f6a9e1e",
+      "sha256": "ac3e67b30fe1e0eb24a95c34687d4630c6b2437c23e8c017405c181442150f1d",
       "mode": 420
     },
     {
@@ -980,7 +985,7 @@
     },
     {
       "path": ".config/qt5ct/qt5ct.conf",
-      "sha256": "d53b128a6eb303fd1328d4ebe2dd057fe725e4d0de939746ba2866b1bddb7703",
+      "sha256": "87fc86ce7bd85e5c579e2d24488531b1a3c3cf0f2715910e34b2f34c75c3c139",
       "mode": 420
     },
     {
@@ -990,12 +995,12 @@
     },
     {
       "path": ".config/qt6ct/qt6ct.conf",
-      "sha256": "879444e07e580a62c8f37e00f8c8056e007a3f83eaf0902e701d852afb7004d6",
+      "sha256": "1d6e63c2ab7659f9361fbae56f2a534c06d6d35f92942ddff9ec58133a2e7d22",
       "mode": 420
     },
     {
       "path": ".config/quickshell/config.json",
-      "sha256": "8ac740bbe1503b308b5c6ab71afcb1742b1fd7fd3bc4979be9e95f55f31e67a0",
+      "sha256": "0c1b58c2b9e0e74c58fa1bf044c6401a7f4bffc652a7143df12f79be1f00b681",
       "mode": 420
     },
     {
@@ -1010,7 +1015,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/Appearance.qml",
-      "sha256": "0645b23e8e83787578c65350b1203e128bfeb96c8643200c90d844c387be8a12",
+      "sha256": "732e9b1087bd1b08e112c43f04fc0f66b56c2d2a79d1608046ef909ae4e918b3",
       "mode": 420
     },
     {
@@ -1045,7 +1050,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/widgets/StyledText.qml",
-      "sha256": "e0e1c624f5398be9d12c28dd3d5f8618bbc875bfdb27b23c2fd3c26536fb65be",
+      "sha256": "e5f6f4659ad858622b2afaedeb957ea92e798cf401ec535777c94fd9b865f50e",
       "mode": 420
     },
     {
@@ -1260,7 +1265,7 @@
     },
     {
       "path": ".config/quickshell/waybar-calendar/shell.qml",
-      "sha256": "0b4f65629270fdac028508aba295c2661ecd735df962f9e8a81b15bdd1d0d2db",
+      "sha256": "fff1bcb4b96ff8395ba6c67419d0f938b65ca773d7ea0d9450a51bb777f91b11",
       "mode": 420
     },
     {
@@ -1370,7 +1375,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "b56facea111708c6954adf1757f7f7f0f83438be8657acf922b37d4ca66b9301",
+      "sha256": "1a85f222bbd172dc0263a55262062e47fbb67c91c49a707162be27e93e28896a",
       "mode": 420
     },
     {
@@ -1425,7 +1430,7 @@
     },
     {
       "path": ".config/zed/settings.json",
-      "sha256": "3aa9773232c612c5a82e88aec794ffc70fb0466cbe680a8b9c5cca0fcff21811",
+      "sha256": "e744e4a89351a2a9fc0cd4792e0afab2aa6b8949c0d3e6f1c3c1d82e4bfccb79",
       "mode": 420
     },
     {

@@ -81,9 +81,9 @@ Singleton {
 
     font: QtObject {
         property QtObject family: QtObject {
-            property string main: "sans-serif"
-            property string title: "sans-serif"
-            property string expressive: "sans-serif"
+            property string main: "JetBrainsMono Nerd Font"
+            property string title: "JetBrainsMono Nerd Font"
+            property string expressive: "JetBrainsMono Nerd Font"
         }
         property QtObject pixelSize: QtObject {
             property int smaller: 12

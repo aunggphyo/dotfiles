@@ -131,8 +131,8 @@ Hyprlock uses the Eclipse design in `.config/hypr/hyprlock.conf`, with its
 background, profile avatar and outline controls stored in `assets/hyprlock/` and installed
 to `~/.config/hypr/lock-assets/`.
 These assets are installed and backed up with the configuration. The composition
-targets 1920×1080 and uses Noto Sans Thin/Light, a live 12-hour clock with seconds and AM/PM, and a static
-1.5px graphite password outline and OpenMono password text. A pre-rendered blurred
+targets 1920×1080 and uses JetBrainsMono Nerd Font, a live 12-hour clock with seconds and AM/PM, and a static
+1.5px graphite password outline. A pre-rendered blurred
 wallpaper sample beneath the translucent charcoal field simulates input-only blur
 for the 1920×1080 composition; it is not live backdrop blur and may not align at
 other resolutions. The wallpaper itself stays sharp. Password input remains masked. Changes appear on the next lock.

@@ -40,7 +40,7 @@ ShellRoot {
         }
     }
     property bool closing: false
-    readonly property string fontFamily: "JetBrainsMono Nerd Font Mono"
+    readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property color primary: "#E8EAED"
     readonly property color secondary: "#A1A7B3"
     readonly property color muted: "#747984"

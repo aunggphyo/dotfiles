@@ -183,6 +183,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "wlogout/icons",
         "cava/config",
         "swappy/config",
+        "fontconfig/conf.d/60-desktop-font.conf",
         "ghostty/config",
         "ghostty/wallust.conf",
         "fcitx5/config",
