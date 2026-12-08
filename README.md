@@ -328,6 +328,8 @@ be enabled. The helper never reads credentials or needs root during normal use.
 - Left-click the shield in the connectivity group to toggle the popup.
 - Right-click to connect or disconnect. Commands are serialized; transitions
   disable further connection actions until the CLI reports a stable state.
+- While connecting or reconnecting, use **Cancel** in the popup to stop the
+  attempt and disconnect.
 - Use Change Location to search live CLI regions, select a server, or favorite
   it. Smart Location appears when returned by the CLI. Recent locations record
   accepted connect requests, including requests whose eventual connection fails.

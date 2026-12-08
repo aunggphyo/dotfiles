@@ -23,6 +23,7 @@ pub struct Ui {
     protocol: gtk::Label,
     error: gtk::Label,
     power: gtk::Button,
+    cancel: gtk::Button,
     spinner: gtk::Spinner,
     smart: gtk::Button,
     stack: gtk::Stack,
@@ -121,6 +122,8 @@ impl Ui {
         let spinner = gtk::Spinner::new();
         spinner.set_halign(gtk::Align::Center);
         let status = label("Unknown", "vpn-status");
+        let cancel = button("Cancel", "Cancel VPN connection");
+        cancel.set_visible(false);
         let duration = label("", "vpn-secondary");
         let power_block = column();
         power_block.set_spacing(3);
@@ -128,6 +131,7 @@ impl Ui {
         power_block.append(&power);
         power_block.append(&spinner);
         power_block.append(&status);
+        power_block.append(&cancel);
         power_block.append(&duration);
         dashboard.append(&power_block);
         let server = gtk::Button::new();
@@ -253,7 +257,14 @@ impl Ui {
         overlay.add_overlay(&card_scroll);
         window.set_child(Some(&overlay));
         action(&outside, c, |c| c.hide());
-        action(&power, c, |c| c.operate(None));
+        action(&power, c, |c| {
+            if c.can_cancel() {
+                c.cancel();
+            } else {
+                c.operate(None);
+            }
+        });
+        action(&cancel, c, |c| c.cancel());
         action(&server, c, move |c| {
             let stack = c.ui.borrow().as_ref().map(|ui| ui.stack.clone());
             if let Some(stack) = stack {
@@ -309,6 +320,7 @@ impl Ui {
             protocol,
             error,
             power,
+            cancel,
             spinner,
             smart,
             stack,
@@ -319,6 +331,7 @@ impl Ui {
         }
     }
     pub fn render(&self, c: &Controller) {
+        self.cancel.set_visible(c.can_cancel());
         let m = c.model.borrow();
         self.status.set_text(m.connection.label());
         for class in ["connected", "disconnected", "connecting", "unknown"] {
@@ -326,7 +339,12 @@ impl Ui {
         }
         self.power.add_css_class(m.connection.class());
         self.power
-            .set_sensitive(!c.busy.get() && m.connection.operable());
+            .set_sensitive(c.can_cancel() || (!c.busy.get() && m.connection.operable()));
+        self.power.set_tooltip_text(Some(if c.can_cancel() {
+            "Cancel VPN connection"
+        } else {
+            "Connect or disconnect VPN"
+        }));
         let transitioning =
             c.busy.get() || (!m.connection.stable() && m.connection != Connection::Unknown);
         self.spinner.set_spinning(transitioning);

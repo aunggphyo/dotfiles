@@ -33,9 +33,22 @@ pub struct Controller {
     pub generation: Cell<u64>,
     ip_serial: Cell<u64>,
     ip_task: RefCell<Option<glib::JoinHandle<()>>>,
+    operation: RefCell<Option<Operation>>,
     pub ui: RefCell<Option<super::ui::Ui>>,
     monitors: RefCell<Vec<gio::Subprocess>>,
     pub app: gtk4::Application,
+}
+
+struct Operation {
+    task: glib::JoinHandle<()>,
+    lock: Rc<fs::File>,
+    disconnect: bool,
+}
+impl Operation {
+    fn cancel(self) -> Rc<fs::File> {
+        self.task.abort();
+        self.lock
+    }
 }
 
 fn waybar_text(country: Option<&str>) -> String {
@@ -72,6 +85,7 @@ impl Controller {
             generation: Cell::new(0),
             ip_serial: Cell::new(0),
             ip_task: RefCell::new(None),
+            operation: RefCell::new(None),
             ui: RefCell::new(None),
             monitors: RefCell::new(vec![]),
             app: app.clone(),
@@ -341,13 +355,55 @@ impl Controller {
                 return;
             }
         };
-        self.busy.set(true);
-        self.invalidate_ip();
         let disconnect = region.is_none()
             && matches!(
                 self.model.borrow().connection,
                 Connection::Connected | Connection::Interrupted
             );
+        self.start_operation(region, disconnect, Rc::new(lock));
+    }
+    pub fn can_cancel(&self) -> bool {
+        matches!(
+            self.model.borrow().connection,
+            Connection::Connecting | Connection::Reconnecting
+        ) && self
+            .operation
+            .borrow()
+            .as_ref()
+            .is_none_or(|operation| !operation.disconnect)
+    }
+    pub fn cancel(self: &Rc<Self>) {
+        if !self.can_cancel() {
+            return;
+        }
+        let operation = self.operation.borrow_mut().take();
+        let lock = if let Some(operation) = operation {
+            // Retain the lock while replacing the connect task. Dropping the
+            // command future terminates its CLI process; disconnect also tells
+            // the daemon to stop the connection attempt.
+            operation.cancel()
+        } else {
+            match super::operation_lock() {
+                Ok(lock) => Rc::new(lock),
+                Err(e) => {
+                    self.error(&e.to_string());
+                    return;
+                }
+            }
+        };
+        self.pending_toggle.set(false);
+        self.start_operation(None, true, lock);
+    }
+    fn start_operation(
+        self: &Rc<Self>,
+        region: Option<String>,
+        disconnect: bool,
+        lock: Rc<fs::File>,
+    ) {
+        self.busy.set(true);
+        // Invalidate status requests that started before this operation.
+        self.generation.set(self.generation.get() + 1);
+        self.invalidate_ip();
         {
             let mut m = self.model.borrow_mut();
             m.error.clear();
@@ -358,9 +414,9 @@ impl Controller {
             };
             m.observed = None;
         }
-        self.publish();
         let this = self.clone();
-        glib::MainContext::default().spawn_local(async move {
+        let held_lock = lock.clone();
+        let task = glib::MainContext::default().spawn_local(async move {
             let args = if disconnect {
                 vec!["disconnect"]
             } else if let Some(id) = region.as_deref() {
@@ -370,7 +426,8 @@ impl Controller {
             };
             let result = backend::cli(&args).await;
             // Keep the lock through CLI completion, including failures/timeouts.
-            drop(lock);
+            this.operation.borrow_mut().take();
+            drop(held_lock);
             this.busy.set(false);
             if result.is_ok()
                 && let Some(id) = region
@@ -383,6 +440,12 @@ impl Controller {
                 this.error(&e);
             }
         });
+        self.operation.replace(Some(Operation {
+            task,
+            lock,
+            disconnect,
+        }));
+        self.publish();
     }
     pub fn error(&self, e: &str) {
         self.model.borrow_mut().error = e.into();
@@ -482,7 +545,40 @@ pub fn runtime() -> crate::common::Result<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::waybar_text;
+    use super::{Operation, waybar_text};
+    use gtk4::glib;
+    use std::{cell::Cell, fs, rc::Rc};
+
+    #[test]
+    fn cancelling_operation_stops_completion_and_retains_lock() {
+        let context = glib::MainContext::new();
+        let _guard = context.acquire().unwrap();
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let lock = Rc::new(file.reopen().unwrap());
+        lock.try_lock().unwrap();
+        let completed = Rc::new(Cell::new(false));
+        let observed = completed.clone();
+        let task = context.spawn_local(async move {
+            observed.set(true);
+        });
+        let operation = Operation {
+            task,
+            lock,
+            disconnect: false,
+        };
+        let retained_lock = operation.cancel();
+        while context.pending() {
+            context.iteration(false);
+        }
+        assert!(!completed.get(), "cancelled connect must not update state");
+        let other = fs::File::open(file.path()).unwrap();
+        assert!(
+            other.try_lock().is_err(),
+            "disconnect retains serialization"
+        );
+        drop(retained_lock);
+        assert!(other.try_lock().is_ok());
+    }
 
     #[test]
     fn waybar_shows_vpn_or_current_ip_location() {
