@@ -97,7 +97,6 @@ fi
 declare -a CANDIDATES=()
 append_unique_candidate "$preferred_files"
 append_unique_candidate "thunar"
-append_unique_candidate "dolphin"
 append_unique_candidate "nautilus"
 
 reported_preferred_issue=0
@@ -125,5 +124,5 @@ else
   notify_msg normal "No GUI file manager was launched and 'yazi' is not installed."
 fi
 
-notify_msg critical "Unable to launch file manager. Tried preferred app, thunar, dolphin, nautilus, then terminal + yazi."
+notify_msg critical "Unable to launch file manager. Tried preferred app, thunar, nautilus, then terminal + yazi."
 exit 1

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": ".config/Kvantum/catppuccin-mocha-blue/catppuccin-mocha-blue.kvconfig",
-      "sha256": "96fba7f2366f645f3cee66b5cf714b2406dd400aa12b733546b71066b12a3b49",
+      "sha256": "2e033539b960e454f8f4b82cdc9e37ddd2358268836f7287cef896a4f54501b1",
       "mode": 420
     },
     {
@@ -615,7 +615,7 @@
     },
     {
       "path": ".config/hypr/scripts/LaunchFileManager.sh",
-      "sha256": "26dcf9bb87224b0491b7f4454d665071243ec8b717c8fd46e37247b77967933b",
+      "sha256": "f1e2fc02d40e640a703710688bc7d446ef38ddf13b71db06329f47f58636830c",
       "mode": 493
     },
     {
@@ -725,7 +725,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiUserDefaults.sh",
-      "sha256": "029d53ffaacfaf672a7ee969e04218a7139181b67afdf40493c7c8801332e896",
+      "sha256": "d05db8d51255d0722b190d70d6e183a3fc915bd811ccdef07a6dfaf678675136",
       "mode": 493
     },
     {
@@ -1365,7 +1365,7 @@
     },
     {
       "path": ".config/swaync/patches/media-progress.patch",
-      "sha256": "93182f0d66e400e7c19755717df9fd0b739277e5e5767078edddf177e07b0299",
+      "sha256": "25de52b46fd339732a9416f4a878a599db403abebd6e4223e51e03cf1d73542b",
       "mode": 420
     },
     {

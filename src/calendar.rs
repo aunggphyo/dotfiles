@@ -213,17 +213,17 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     let end = "/* END waybar-calendar palette */";
     if let Some(a) = css.find(start) {
         let b = css[a..].find(end).ok_or("Unterminated calendar palette")? + a + end.len();
-        css.replace_range(a..b, include_str!("calendar_palette.css").trim_end());
+        css.replace_range(a..b, include_str!("../.config/waybar-calendar/calendar_palette.css").trim_end());
     } else {
         css.push('\n');
-        css.push_str(include_str!("calendar_palette.css"));
+        css.push_str(include_str!("../.config/waybar-calendar/calendar_palette.css"));
     }
     let mut rules = fs::read_to_string(config.join("hypr/UserConfigs/user_layer_rules.lua"))?;
     if !rules.contains("local apply_layer_rule =") {
         return fail("Expected existing Lua layer-rule helper");
     }
     if !rules.contains("name = \"waybar-calendar\"") {
-        rules.push_str(include_str!("calendar_rule.lua"));
+        rules.push_str(include_str!("../.config/waybar-calendar/calendar_rule.lua"));
     }
     let edits = vec![
         (

@@ -85,8 +85,24 @@ index 19bf20f..a552f49 100644
          ]
        }
  
+diff --git a/src/controlCenter/widgets/calendar/calendar.vala b/src/controlCenter/widgets/calendar/calendar.vala
+index 4195dfe..100289e 100644
+--- a/src/controlCenter/widgets/calendar/calendar.vala
++++ b/src/controlCenter/widgets/calendar/calendar.vala
+@@ -106,7 +106,11 @@ namespace SwayNotificationCenter.Widgets {
+ 
+         void reset_to_today () {
+             var today = new DateTime.now_local ();
++#if HAVE_GTK_4_20
++            calendar.set_date (today);
++#else
+             calendar.select_day (today);
++#endif
+             update_labels ();
+         }
+ 
 diff --git a/src/controlCenter/widgets/mpris/mpris_player.vala b/src/controlCenter/widgets/mpris/mpris_player.vala
-index 0aa47dc..7c0adcb 100644
+index 0aa47dc..41c82e5 100644
 --- a/src/controlCenter/widgets/mpris/mpris_player.vala
 +++ b/src/controlCenter/widgets/mpris/mpris_player.vala
 @@ -23,6 +23,17 @@ namespace SwayNotificationCenter.Widgets.Mpris {
@@ -189,3 +205,105 @@ index 0aa47dc..7c0adcb 100644
              // Emit signal
              content_updated ();
          }
+@@ -296,7 +368,7 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+ 
+                         unowned Gdk.Pixbuf ?pixbuf = loader.get_pixbuf ();
+                         if (pixbuf != null) {
+-                            album_art_texture = Gdk.Texture.for_pixbuf (pixbuf);
++                            album_art_texture = Functions.texture_from_pixbuf (pixbuf);
+                         }
+                     } else {
+                         // Load as a regular file/URL
+@@ -306,7 +378,7 @@ namespace SwayNotificationCenter.Widgets.Mpris {
+ 
+                         Gdk.Pixbuf pixbuf = yield new Gdk.Pixbuf.from_stream_async (
+                             stream, album_art_cancellable);
+-                        album_art_texture = Gdk.Texture.for_pixbuf (pixbuf);
++                        album_art_texture = Functions.texture_from_pixbuf (pixbuf);
+                     }
+                 } catch (Error e) {
+                     critical ("MPRIS (%s) album art error: %s. Using fallback...",
+diff --git a/src/functions.vala b/src/functions.vala
+index 11571e6..367bfc4 100644
+--- a/src/functions.vala
++++ b/src/functions.vala
+@@ -28,6 +28,12 @@ namespace SwayNotificationCenter {
+             return uri;
+         }
+ 
++        public static Gdk.Texture texture_from_pixbuf (Gdk.Pixbuf pixbuf) {
++            var format = pixbuf.has_alpha ? Gdk.MemoryFormat.R8G8B8A8 : Gdk.MemoryFormat.R8G8B8;
++            return new Gdk.MemoryTexture (pixbuf.width, pixbuf.height, format,
++                                          pixbuf.read_pixel_bytes (), pixbuf.rowstride);
++        }
++
+         public static void set_image_uri (owned string uri,
+                                           Gtk.Image img,
+                                           bool file_exists,
+@@ -49,7 +55,7 @@ namespace SwayNotificationCenter {
+                         Uri.unescape_string (uri),
+                         natural_size.width, natural_size.height);
+ 
+-                    Gdk.Texture texture = Gdk.Texture.for_pixbuf (pixbuf);
++                    Gdk.Texture texture = texture_from_pixbuf (pixbuf);
+                     img.set_from_paintable (texture);
+                 } catch (Error e) {
+                     warning ("%s", e.message);
+@@ -83,10 +89,16 @@ namespace SwayNotificationCenter {
+                                                      natural_size.height,
+                                                      Gdk.InterpType.BILINEAR);
+ 
+-            Gdk.Texture texture = Gdk.Texture.for_pixbuf (scaled);
++            Gdk.Texture texture = texture_from_pixbuf (scaled);
+             img.set_from_paintable (texture);
+         }
+ 
++        // Vala exposes this current GTK function on the deprecated StyleContext class.
++        [CCode (cname = "gtk_style_context_add_provider_for_display", cheader_filename = "gtk/gtk.h")]
++        private static extern void add_provider_for_display (Gdk.Display display,
++                                                             Gtk.StyleProvider provider,
++                                                             uint priority);
++
+         /** Load the package provided CSS file as a base.
+          * Without this, an empty user CSS file would result in widgets
+          * with default GTK style properties
+@@ -103,7 +115,7 @@ namespace SwayNotificationCenter {
+             if (!skip_packaged_css) {
+                 message ("Loading CSS: \"%s\"", system_css);
+                 system_css_provider.load_from_path (system_css);
+-                Gtk.StyleContext.add_provider_for_display (
++                add_provider_for_display (
+                     Gdk.Display.get_default (),
+                     system_css_provider,
+                     css_priority);
+@@ -116,7 +128,7 @@ namespace SwayNotificationCenter {
+             user_css = File.new_for_path (user_css).get_path () ?? user_css;
+             message ("Loading CSS: \"%s\"", user_css);
+             user_css_provider.load_from_path (user_css);
+-            Gtk.StyleContext.add_provider_for_display (
++            add_provider_for_display (
+                 Gdk.Display.get_default (),
+                 user_css_provider,
+                 css_priority);
+diff --git a/src/meson.build b/src/meson.build
+index 173e629..c06d02c 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -83,11 +83,16 @@ app_sources = [
+ 
+ assert(vala.version() >= '0.56')
+ 
++gtk4 = dependency('gtk4', version: '>= 4.16.13')
++if gtk4.version().version_compare('>= 4.20')
++  add_project_arguments('-D', 'HAVE_GTK_4_20', language: 'vala')
++endif
++
+ app_deps = [
+   dependency('gtk4-layer-shell-0', version: '>= 1.0.4'),
+   dependency('gio-2.0', version: '>= 2.50'),
+   dependency('gio-unix-2.0', version: '>= 2.50'),
+-  dependency('gtk4', version: '>= 4.16.13'),
++  gtk4,
+   dependency('gtk4-wayland', version: '>= 4.16.5'),
+   dependency('json-glib-1.0', version: '>= 1.0'),
+   dependency('libadwaita-1', version: '>= 1.6.1'),

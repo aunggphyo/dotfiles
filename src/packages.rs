@@ -53,7 +53,6 @@ pub const OFFICIAL: &[&str] = &[
     "ffmpegthumbnailer",
     "thunar-archive-plugin",
     "xarchiver",
-    "dolphin",
     "yazi",
     "gvfs",
     "gvfs-mtp",

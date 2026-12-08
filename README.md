@@ -105,8 +105,13 @@ The clock opens a compact horizontal calendar with date selection, month navigat
 and outside-click dismissal. The normal `cargo run -- --install` flow includes
 the calendar UI, Rust helper, clock binding, and styling when installing the full
 desktop or configuration. No separate calendar install is needed.
-See [calendar setup and controls](CALENDAR.md) for
-the targeted installer, dependencies, backups, and complete implementation files.
+Left-click the clock to open or close it; click outside or press Escape to close.
+Use the arrows to browse months and select a date. Right-click keeps Waybar's
+alternate clock format. To update the calendar alone, run
+`cargo run --release -- --install-calendar`, then reload Hyprland and Waybar.
+The popup uses Quickshell 0.3.2 or later. Its UI is in
+`.config/quickshell/waybar-calendar/shell.qml`; installer templates are in
+`.config/waybar-calendar/`.
 
 - The active Lua configuration, keybindings, monitor settings and required helpers.
 - The Waybar layout and stylesheet at `hypr/waybar/config` and
@@ -199,7 +204,7 @@ alone does not configure those services.
 
 ## WhiteSur Big Sur icons
 
-The GTK and Dolphin settings select `WhiteSur-dark`. Full installation fetches the
+The GTK settings select `WhiteSur-dark`. Full installation fetches the
 upstream [WhiteSur icon
 theme](https://github.com/vinceliuice/WhiteSur-icon-theme) and installs it into
 the target user's icon directory. No separate theme command is needed. Restart
