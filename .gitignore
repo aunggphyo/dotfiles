@@ -3,3 +3,4 @@ __pycache__/
 Install-Logs/
 .DS_Store
 /target/
+/outline.env
