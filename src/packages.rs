@@ -69,6 +69,9 @@ pub const OFFICIAL: &[&str] = &[
     "mpv",       // SUPER SHIFT M: RofiBeats.sh
     "mpv-mpris", // expose MPV playback to playerctl and SwayNC
     "yt-dlp",    // MPV playback of online music URLs
+    "zathura",
+    "telegram-desktop",
+    "discord",
     "brightnessctl",
     "qalculate-gtk",
     "nwg-displays",
@@ -133,6 +136,9 @@ pub const OFFICIAL: &[&str] = &[
 ];
 
 pub const AUR: &[&str] = &[
+    "brave-bin",
+    "viber",
+    "anydesk-bin",
     "pokemon-colorscripts-git",
     // Required by the saved wallpaper/color generator, power menu, cursor theme
     "wallust",
