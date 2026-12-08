@@ -2,6 +2,7 @@ use super::ip;
 use gtk4::{self as gtk, prelude::*};
 use std::time::Duration;
 
+#[derive(Clone, Copy)]
 pub struct ConnectionView<'a> {
     pub status: &'a str,
     pub class: &'a str,
@@ -14,7 +15,6 @@ pub struct ConnectionView<'a> {
 
 pub struct Dashboard {
     pub widget: gtk::Box,
-    pub power_block: gtk::Box,
     pub power: gtk::Button,
     status: gtk::Label,
     duration: gtk::Label,
@@ -96,7 +96,6 @@ impl Dashboard {
         widget.append(&info);
         Self {
             widget,
-            power_block,
             power,
             status,
             duration,

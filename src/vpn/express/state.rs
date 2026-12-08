@@ -1,6 +1,5 @@
 use super::{
     backend::{self, Connection},
-    config::Preferences,
     ip,
 };
 use gtk4::{gio, glib, prelude::*};
@@ -20,9 +19,6 @@ pub struct Model {
     pub info: Option<ip::PublicIp>,
     pub ip_message: String,
     pub error: String,
-    pub regions: Vec<String>,
-    pub regions_loading: bool,
-    pub preferences: Preferences,
 }
 pub struct Controller {
     pub model: RefCell<Model>,
@@ -61,10 +57,6 @@ fn waybar_text(country: Option<&str>) -> String {
 
 impl Controller {
     pub fn new(app: &gtk4::Application) -> Rc<Self> {
-        let (preferences, error) = match Preferences::load() {
-            Ok(p) => (p, String::new()),
-            Err(e) => (Preferences::default(), format!("Preferences: {e}")),
-        };
         Rc::new(Self {
             model: RefCell::new(Model {
                 connection: Connection::Unknown,
@@ -73,10 +65,7 @@ impl Controller {
                 observed: None,
                 info: None,
                 ip_message: "Not verified".into(),
-                error,
-                regions: vec![],
-                regions_loading: false,
-                preferences,
+                error: String::new(),
             }),
             busy: Cell::new(false),
             polling: Cell::new(false),
@@ -183,11 +172,10 @@ impl Controller {
                     } else {
                         m.observed = None;
                     }
-                    let was_unknown = m.connection == Connection::Unknown;
                     m.connection = connection;
                     m.region = region;
                     m.protocol = protocol;
-                    if was_unknown && !this.busy.get() && !m.error.starts_with("Preferences:") {
+                    if !this.busy.get() {
                         m.error.clear();
                     }
                 }
@@ -275,9 +263,7 @@ impl Controller {
                         m.connection = connection;
                         m.region = region;
                         m.protocol = protocol;
-                        if !m.error.starts_with("Preferences:") {
-                            m.error.clear();
-                        }
+                        m.error.clear();
                     }
                     this.publish();
                     if address_changed && connection.stable() && !this.busy.get() {
@@ -429,12 +415,6 @@ impl Controller {
             this.operation.borrow_mut().take();
             drop(held_lock);
             this.busy.set(false);
-            if result.is_ok()
-                && let Some(id) = region
-            {
-                this.model.borrow_mut().preferences.used(&id);
-                this.save();
-            }
             this.refresh();
             if let Err(e) = result {
                 this.error(&e);
@@ -450,50 +430,6 @@ impl Controller {
     pub fn error(&self, e: &str) {
         self.model.borrow_mut().error = e.into();
         self.publish();
-    }
-    pub fn save(&self) {
-        if let Err(e) = self.model.borrow().preferences.save() {
-            // Defer error reporting until the preferences borrow is dropped.
-            eprintln!("Cannot save VPN preferences: {e}");
-        }
-    }
-    pub fn favorite(&self, id: &str) {
-        {
-            let mut m = self.model.borrow_mut();
-            if m.preferences.favorites.iter().any(|r| r == id) {
-                m.preferences.favorites.retain(|r| r != id);
-            } else {
-                m.preferences.favorites.push(id.into());
-            }
-        }
-        let result = self.model.borrow().preferences.save();
-        if let Err(e) = result {
-            self.error(&format!("Cannot save favorites: {e}"));
-        } else {
-            self.publish();
-        }
-    }
-    pub fn load_regions(self: &Rc<Self>) {
-        if self.model.borrow().regions_loading || !self.model.borrow().regions.is_empty() {
-            return;
-        }
-        self.model.borrow_mut().regions_loading = true;
-        self.publish();
-        let this = self.clone();
-        glib::MainContext::default().spawn_local(async move {
-            let result = backend::cli(&["get", "regions"])
-                .await
-                .and_then(|s| backend::regions(&s));
-            {
-                let mut m = this.model.borrow_mut();
-                m.regions_loading = false;
-                match result {
-                    Ok(regions) => m.regions = regions,
-                    Err(e) => m.error = e,
-                }
-            }
-            this.publish();
-        });
     }
     pub fn monitor(self: &Rc<Self>, kind: &'static str) {
         let this = self.clone();

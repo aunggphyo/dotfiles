@@ -1,7 +1,5 @@
 pub(super) mod backend;
-mod config;
 use super::ip;
-mod locations;
 mod state;
 mod ui;
 
@@ -44,30 +42,18 @@ pub fn main(args: &[String]) -> Result<()> {
             let _ = &guard;
         });
         let c = state::Controller::new(app);
-        for (name, handler) in [("connect", true), ("favorite", false)] {
-            let action = gio::SimpleAction::new(name, Some(&String::static_variant_type()));
-            let weak = Rc::downgrade(&c);
-            action.connect_activate(move |_, parameter| {
-                let Some(c) = weak.upgrade() else {
-                    return;
-                };
-                let Some(id) = parameter.and_then(|p| p.get::<String>()) else {
-                    return;
-                };
-                if !c.model.borrow().regions.contains(&id) {
-                    return;
-                }
-                if handler {
-                    c.operate(Some(id));
-                    if let Some(ui) = c.ui.borrow().as_ref() {
-                        ui.dashboard();
-                    }
-                } else {
-                    c.favorite(&id);
-                }
-            });
-            app.add_action(&action);
-        }
+        let connect = gio::SimpleAction::new("connect", Some(&String::static_variant_type()));
+        let weak = Rc::downgrade(&c);
+        connect.connect_activate(move |_, parameter| {
+            let Some(c) = weak.upgrade() else { return };
+            let Some(id) = parameter.and_then(|p| p.get::<String>()) else {
+                return;
+            };
+            if id == "smart" {
+                c.operate(None);
+            }
+        });
+        app.add_action(&connect);
         for signal in [2, 15] {
             let app = app.clone();
             glib::unix_signal_add_local(signal, move || {

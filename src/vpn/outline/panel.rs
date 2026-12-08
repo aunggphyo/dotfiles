@@ -32,23 +32,6 @@ impl Panel {
             info: Default::default(),
             message: RefCell::new("Not verified".into()),
         });
-        for button in [&panel.dashboard.power, &panel.dashboard.cancel] {
-            let weak = Rc::downgrade(&panel);
-            button.connect_clicked(move |button| {
-                let Some(panel) = weak.upgrade() else { return };
-                let result = match *panel.shown.borrow() {
-                    State::Connected => backend::disconnect(),
-                    State::Disconnected => backend::connect(),
-                    State::Connecting => backend::cancel(),
-                    State::Disconnecting => return,
-                    State::Error(_) => backend::toggle(),
-                };
-                panel.refresh();
-                if let Err(e) = result {
-                    button.set_tooltip_text(Some(&e.to_string()));
-                }
-            });
-        }
         let weak = Rc::downgrade(&panel);
         panel.dashboard.widget.connect_map(move |_| {
             if let Some(panel) = weak.upgrade() {

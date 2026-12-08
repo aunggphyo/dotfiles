@@ -4,21 +4,26 @@ set +x
 ulimit -c 0
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin LC_ALL=C
 here=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
-# shellcheck source=vpn-down.sh
-source "$here/vpn-down.sh"
+# shellcheck source=down.sh
+source "$here/down.sh"
 
 # Decode only static SIP002/legacy Outline keys. Never source the env file
 # as shell code or pass its contents to an external program on argv.
 prepare_config() {
     python3 - "$state" <<'PY'
-import base64, ipaddress, json, os, pathlib, re, socket, sys, urllib.parse as url
+import base64, ipaddress, json, os, pathlib, pwd, re, socket, sys, urllib.parse as url
 from stat import S_IMODE, S_ISREG
 state = pathlib.Path(sys.argv[1])
-folder = pathlib.Path("/etc/outline")
-path = folder / "outline.env"
+uid = int(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or "-1")
 def check(ok, message):
     if not ok:
         sys.exit(message)
+try:
+    account = pwd.getpwuid(uid)
+except (KeyError, ValueError):
+    sys.exit("Cannot determine the desktop user's home directory.")
+folder = pathlib.Path(account.pw_dir)
+path = folder / ".env.vpn"
 def decode(value):
     return base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True).decode()
 def host(value):
@@ -31,19 +36,19 @@ def host(value):
         return value
 try:
     st = folder.lstat()
-    check(folder.is_dir() and not folder.is_symlink() and st.st_uid == 0 and S_IMODE(st.st_mode) == 0o700,
-          "Require root-owned /etc/outline with mode 700.")
+    check(folder.is_dir() and not folder.is_symlink() and st.st_uid == uid,
+          "Require the credential file in the invoking user's home directory.")
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
         st = os.fstat(f.fileno())
-        check(S_ISREG(st.st_mode) and st.st_uid == 0 and S_IMODE(st.st_mode) == 0o600,
-              "Require root-owned outline.env with mode 600.")
+        check(S_ISREG(st.st_mode) and st.st_uid == uid and S_IMODE(st.st_mode) == 0o600,
+              "Require ~/.env.vpn owned by the invoking user with mode 600.")
         values = {}
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
             match = re.fullmatch(r"(OUTLINE_KEY|OUTLINE_SERVER_HOST|OUTLINE_EXPECTED_EXIT_IPV4)='([^']+)'", line)
-            check(match and match[1] not in values, "Invalid or duplicate outline.env assignment.")
+            check(match and match[1] not in values, "Invalid or duplicate .env.vpn assignment.")
             values[match[1]] = match[2]
     if "OUTLINE_EXPECTED_EXIT_IPV4" in values:
         (state/"expected").write_text(str(ipaddress.IPv4Address(values["OUTLINE_EXPECTED_EXIT_IPV4"])))
@@ -74,9 +79,9 @@ try:
     (state/"port").write_text(str(port))
     (state/"config.json").write_text(json.dumps(dict(server_port=port, method=method, password=password, mode="tcp_and_udp")))
 except FileNotFoundError:
-    sys.exit("Missing /etc/outline/outline.env or its parent directory. Install your private configuration first.")
+    sys.exit("Missing ~/.env.vpn in the invoking user’s home directory.")
 except KeyError:
-    sys.exit("Both OUTLINE_KEY and OUTLINE_SERVER_HOST are required in outline.env.")
+    sys.exit("Both OUTLINE_KEY and OUTLINE_SERVER_HOST are required in ~/.env.vpn.")
 except socket.gaierror:
     sys.exit("Could not resolve the Outline server before connecting. Check the hostname and uplink DNS.")
 except (ValueError, AttributeError):
@@ -153,13 +158,13 @@ if [[ $# == 1 && $1 == --controlled ]]; then
     printf 'AUTHORIZED\n'
     IFS= read -r request && [[ $request == START ]] || exit 1
 elif (( $# )); then
-    die "Usage: sudo vpn-up.sh"
+    die "Usage: sudo up.sh"
 fi
 require setsid logger getent timeout cmp paste
 command -v sslocal >/dev/null || die 'sslocal is missing from the system PATH. For an existing Cargo installation, run this from your normal shell:
   sudo install -o root -g root -m 0755 "$HOME/.cargo/bin/sslocal" /usr/local/bin/sslocal'
 lock_network
-[[ ! -e $state ]] || die "Session state exists. Run vpn-down.sh before reconnecting."
+[[ ! -e $state ]] || die "Session state exists. Run down.sh before reconnecting."
 [[ -c /dev/net/tun ]] || die "Missing /dev/net/tun."
 help=$(sslocal --help)
 for flag in --tun-interface-name --tun-interface-address --outbound-fwmark --server-url; do
@@ -175,7 +180,7 @@ rollback() {
     local status=$?
     trap - EXIT
     trap '' HUP INT TERM
-    restore || log "Rollback incomplete. Run vpn-down.sh to retry."
+    restore || log "Rollback incomplete. Run down.sh to retry."
     exit "$status"
 }
 trap rollback EXIT
@@ -398,7 +403,7 @@ if (( resolved )); then
         die "Fresh DNS lookup through systemd-resolved failed."
 fi
 timeout 10 getent ahostsv4 example.org >/dev/null || die "System DNS lookup failed."
-setsid "$here/vpn-up.sh" --watch "$token" 9>&- </dev/null >/dev/null 2>&1 &
+setsid "$here/up.sh" --watch "$token" 9>&- </dev/null >/dev/null 2>&1 &
 for ((i=0; i<100; i++)); do
     [[ ! -s $state/watcher ]] || break
     sleep .05

@@ -1,12 +1,12 @@
 # Outline VPN on Arch Linux
 
-Run `sudo ~/scripts/vpn-up.sh` to connect and `sudo ~/scripts/vpn-down.sh` to disconnect. The scripts manage host IPv4 TCP and UDP through Shadowsocks. The transport to the Outline server can use IPv4 or IPv6. A temporary nftables firewall blocks ordinary IPv6 egress and off-tunnel DNS. No systemd service or NetworkManager profile is installed.
+Run `sudo ~/.config/outline/up.sh` to connect and `sudo ~/.config/outline/down.sh` to disconnect. The scripts manage host IPv4 TCP and UDP through Shadowsocks. The transport to the Outline server can use IPv4 or IPv6. A temporary nftables firewall blocks ordinary IPv6 egress and off-tunnel DNS. No systemd service or NetworkManager profile is installed.
 
 **Automatic disconnect restores ordinary internet access.** A detached Bash monitor checks the uplink and tunnel every ten seconds. It disconnects on a change to the selected family's uplink routes, a change in nameservers while router DNS redirection is active, loss of the TUN attachment, or three consecutive failed HTTPS checks. Each check has an eight-second timeout. Applications can use the physical connection again after restoration. Reconnect explicitly after roaming or recovering from an outage.
 
 ## Waybar controls
 
-Click the VPN shield to open VPN Control. The Outline tab shows its current state and one action button. The ExpressVPN tab contains the existing dashboard, power control and locations. Selecting a tab only changes the view.
+Click the VPN shield to open VPN Control. Outline is selected by default each time the popup opens. Both provider tabs use the same connect/cancel/disconnect controls; the selected tab determines the provider. Starting one provider first cancels or disconnects the other and waits for its cleanup to finish. A timeout leaves the selected provider disconnected and reports the failure in the control tooltip. Closing the popup resets the selection to Outline; it does not change either VPN connection.
 
 | Outline state | Button action |
 | --- | --- |
@@ -16,7 +16,7 @@ Click the VPN shield to open VPN Control. The Outline tab shows its current stat
 | Cleaning up | Wait for the operation to finish. Additional clicks have no effect. |
 | Error | Read the tooltip. Clicking retries setup or runs recovery if session state remains. |
 
-Waybar runs the existing desktop binary as the login user. ExpressVPN uses `--vpn`; Outline uses `--outline`. Only the fixed scripts under `/usr/local/lib/outline-vpn/` run through `pkexec`. Install both scripts together when updating them. The credentials remain under `/etc/outline/`. The integration uses the existing polkit policy and desktop authentication agent.
+Waybar runs the existing desktop binary as the login user. ExpressVPN uses `--vpn`; Outline uses `--outline`. Only the fixed scripts under `/usr/local/lib/outline-vpn/` run through `pkexec`. Install both scripts together when updating them. The credentials remain under `~/`. The integration uses the existing polkit policy and desktop authentication agent.
 
 The Outline worker holds an operation lock across authentication and cleanup. During startup it keeps a control pipe open to the up script. Cancellation or loss of that pipe before commit triggers the script’s rollback. After the HTTPS and DNS checks pass, the script publishes the daemon PID, its start time, and the interface index in `/run/outline-vpn.ready`. A restarted Waybar checks these against the live process and TUN interface before showing Connected. The Bash watchdog continues to handle later network failures.
 
@@ -37,19 +37,23 @@ To inspect the displayed Outline state without changing either connection, run:
 
 | Message or symptom | Cause | Fix |
 | --- | --- | --- |
-| `./outline-vpn.sh` gave “no such file or directory”; `./vpn-up.sh` asked for sudo | The repository has separate connect and disconnect scripts. Both need privileges to manage the host network. | From the repository root, run `sudo ./vpn-up.sh` or `sudo ./vpn-down.sh`. |
+| `./outline-vpn.sh` gave “no such file or directory”; `./vpn-up.sh` asked for sudo | The repository has separate connect and disconnect scripts. Both need privileges to manage the host network. | Run `sudo ~/.config/outline/up.sh` or `sudo ~/.config/outline/down.sh`. |
 | `Missing dependency: sslocal` even though `sslocal --version` worked | The interactive shell found the Cargo installation in `~/.cargo/bin`. The root script searches system binary directories. | Copy the verified binary once with `sudo install -o root -g root -m 0755 "$HOME/.cargo/bin/sslocal" /usr/local/bin/sslocal`. |
 | `Incompatible IPv4 policy routing` | An existing priority-50 rule looked up specific routes in the main table with `suppress_prefixlength 1`. The first script reserved priority 50. | The script now chooses priority 49 for this rule layout. The existing priority-50 and priority-70 rules stay in place. Check with `ip -4 rule show`. |
-| `Cannot read, decode or resolve the configured Outline key` | The private file was in the repository and `/etc/outline/` was missing. The key also had a `type=tcp` URL parameter the parser originally rejected. | Install the private file using the commands below. The parser accepts `type=tcp` and gives distinct messages for a missing file, an invalid key, and a hostname lookup failure. Keep the example file filled with placeholders. |
+| `Cannot read, decode or resolve the configured Outline key` | The private file was in the repository and `~/` was missing. The key also had a `type=tcp` URL parameter the parser originally rejected. | Install the private file using the commands below. The parser accepts `type=tcp` and gives distinct messages for a missing file, an invalid key, and a hostname lookup failure. Keep the example file filled with placeholders. |
 | `System DNS server is outside the tunnel` | NetworkManager supplied the Wi-Fi router, `192.168.100.1`, as the system resolver. Its LAN route would send port-53 traffic outside the VPN. | The session firewall redirects TCP and UDP queries addressed to that configured LAN resolver to `1.1.1.1` and checks that the outgoing interface is `tun0`. The script leaves `/etc/resolv.conf` in NetworkManager’s hands. |
 
-If the repository already contains your configured private `outline.env`, install it from the repository root. The second command replaces the active credentials in `/etc/outline/outline.env`.
+Create the private configuration directly in your home directory. Do not copy credentials into the repository.
 
 ```bash
-sudo install -d -o root -g root -m 0700 /etc/outline
-sudo install -o root -g root -m 0600 outline.env /etc/outline/outline.env
-sudo ./vpn-up.sh
+if [[ ! -e "$HOME/.env.vpn" && ! -L "$HOME/.env.vpn" ]]; then
+    install -m 0600 .env.vpn.example "$HOME/.env.vpn"
+fi
+${EDITOR:-nano} "$HOME/.env.vpn"
+sudo ./.config/outline/up.sh
 ```
+
+The install command creates `~/.env.vpn` from the repository's `.env.vpn.example` with mode `600` only when it is absent. An existing file or symlink is left unchanged. Edit `~/.env.vpn` only if it still has the example placeholders; the installer does not create another example file in your home directory.
 
 ## How the fixes were verified
 
@@ -78,24 +82,18 @@ sudo install -o root -g root -m 0755 ~/.cargo/bin/sslocal /usr/local/bin/sslocal
 
 Arch provides the package in Extra. Upstream documents the optional TUN feature. [Arch package](https://archlinux.org/packages/extra/x86_64/shadowsocks-rust/) · [Upstream 1.25.0 features](https://docs.rs/crate/shadowsocks-rust/1.25.0/source/Cargo.toml.orig)
 
-Install the two scripts together. The up script shares locking and recovery functions with the down script. The symlinks provide the requested home-directory commands while the installed implementations are root-owned. Run the symlink commands only if those names are free.
+Install the two scripts together. The up script shares locking and recovery functions with the down script. The root-owned copies under /usr/local/lib are the fixed scripts invoked by the Waybar helper. The copies in ~/.config remain convenient for direct sudo use.
 
 ```bash
 sudo install -d -o root -g root -m 0755 /usr/local/lib/outline-vpn
-sudo install -o root -g root -m 0755 vpn-up.sh vpn-down.sh /usr/local/lib/outline-vpn/
-mkdir -p ~/scripts
-ln -s /usr/local/lib/outline-vpn/vpn-up.sh ~/scripts/vpn-up.sh
-ln -s /usr/local/lib/outline-vpn/vpn-down.sh ~/scripts/vpn-down.sh
+sudo install -o root -g root -m 0755 .config/outline/up.sh .config/outline/down.sh /usr/local/lib/outline-vpn/
 
-sudo install -d -o root -g root -m 0700 /etc/outline
-sudo install -o root -g root -m 0600 outline.env.example /etc/outline/outline.env.example
-sudo cp --no-clobber /etc/outline/outline.env.example /etc/outline/outline.env
-sudo chown root:root /etc/outline/outline.env
-sudo chmod 0600 /etc/outline/outline.env
-sudoedit /etc/outline/outline.env
+if [[ ! -e "$HOME/.env.vpn" && ! -L "$HOME/.env.vpn" ]]; then
+    install -m 0600 .env.vpn.example "$HOME/.env.vpn"
+fi
 ```
 
-Paste the static `ss://` key and its hostname or IP into the single-quoted assignments. Use the host from the key, without a port. The parser accepts SIP002 and legacy Base64 keys with Outline AEAD ciphers. It rejects dynamic keys, plugin parameters and transport prefixes. If the operator has confirmed the server's public exit IPv4, set `OUTLINE_EXPECTED_EXIT_IPV4` to require an exact match at connect time. The server can exit through a different IP from its listening address.
+This creates only `~/.env.vpn`, with mode `600`, if it is absent; existing files and symlinks are left untouched. Its initial contents are exactly the placeholders in `.env.vpn.example`. Edit `~/.env.vpn` and paste the static `ss://` key and its hostname or IP into the single-quoted assignments. Use the host from the key, without a port. The parser accepts SIP002 and legacy Base64 keys with Outline AEAD ciphers. It rejects dynamic keys, plugin parameters and transport prefixes. If the operator has confirmed the server's public exit IPv4, set `OUTLINE_EXPECTED_EXIT_IPV4` to require an exact match at connect time. The server can exit through a different IP from its listening address.
 
 The installed 1.25.0 supports `--server-url`, which takes the credential as a literal process argument. These scripts use its secure `-c` alternative. The root-only JSON file in `/run` contains the decoded credential and pinned numeric endpoint. It is removed once `sslocal` attaches. The daemon receives `-U --protocol tun --tun-interface-name tun0 --tun-interface-address 10.255.0.1/24` and a socket mark. Its output is suppressed.
 
@@ -107,7 +105,7 @@ Record the current defaults and DNS settings for comparison. Then connect.
 ip -4 route show default
 ip -6 route show default
 resolvectl status                    # when resolved is active
-sudo ~/scripts/vpn-up.sh
+sudo ~/.config/outline/up.sh
 ip -br addr show tun0
 ip route show
 ip -6 route show
@@ -127,7 +125,7 @@ With systemd-resolved, only the temporary TUN link receives DNS servers `1.1.1.1
 ## Disconnect and verify
 
 ```bash
-sudo ~/scripts/vpn-down.sh
+sudo ~/.config/outline/down.sh
 ip -br link
 ip -4 route show default
 ip -6 route show default

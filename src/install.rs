@@ -4,7 +4,7 @@ use std::{
     collections::HashSet,
     fs,
     io::{self, IsTerminal, Write},
-    os::unix::fs::{PermissionsExt, symlink},
+    os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink},
     path::{Path, PathBuf},
     process::Command,
 };
@@ -237,6 +237,70 @@ fn install_snapshot(
         backup.display()
     );
     Ok(Some(backup))
+}
+
+fn install_outline_env(repo: &Path, target: &Path) -> Result<()> {
+    let source = repo.join(".env.vpn.example");
+    let destination = target.join(".env.vpn");
+    let mut output = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&destination)
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            println!("Keeping existing {}", destination.display());
+            return Ok(());
+        }
+        Err(error) => return Err(error.into()),
+    };
+
+    let result = (|| -> Result<()> {
+        let mut input = fs::File::open(&source)?;
+        io::copy(&mut input, &mut output)?;
+        output.sync_all()?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        drop(output);
+        let _ = fs::remove_file(&destination);
+        return Err(error);
+    }
+    println!(
+        "Created {} from .env.vpn.example (mode 600); replace its example values before connecting.",
+        destination.display()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod outline_env_tests {
+    use super::install_outline_env;
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    #[test]
+    fn outline_env_is_created_restrictively_and_existing_file_is_preserved() {
+        let repo = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let example = include_str!("../.env.vpn.example");
+        fs::write(repo.path().join(".env.vpn.example"), example).unwrap();
+
+        install_outline_env(repo.path(), home.path()).unwrap();
+        let env_file = home.path().join(".env.vpn");
+        assert_eq!(fs::read_to_string(&env_file).unwrap(), example);
+        assert_eq!(
+            fs::metadata(&env_file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+
+        fs::write(&env_file, "private existing credentials\n").unwrap();
+        install_outline_env(repo.path(), home.path()).unwrap();
+        assert_eq!(
+            fs::read(&env_file).unwrap(),
+            b"private existing credentials\n"
+        );
+    }
 }
 
 pub fn which(name: &str) -> bool {
@@ -690,6 +754,7 @@ pub fn main(args: &[String]) -> Result<()> {
         if apply && target == home()?.canonicalize()? {
             install_swaync_media(&target)?;
             enable_expressvpn_background();
+            install_outline_env(&repo, &target)?;
         }
     }
     Ok(())

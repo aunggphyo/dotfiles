@@ -107,27 +107,6 @@ impl Connection {
     }
 }
 
-pub fn regions(text: &str) -> Reply<Vec<String>> {
-    let mut result = Vec::new();
-    for line in text.lines().map(str::trim).filter(|s| !s.is_empty()) {
-        // Verified v5 output is one opaque identifier per line. Fail closed on
-        // diagnostics/format changes rather than offering them as VPN locations.
-        if line.len() > 160
-            || !line
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-().".contains(c))
-        {
-            return Err("Unrecognized ExpressVPN regions output".into());
-        }
-        if !result.iter().any(|r| r == line) {
-            result.push(line.to_owned());
-        }
-    }
-    if result.is_empty() {
-        return Err("ExpressVPN returned no regions".into());
-    }
-    Ok(result)
-}
 pub fn location(id: &str) -> String {
     if id == "smart" {
         return "Smart Location".into();
@@ -160,15 +139,6 @@ mod tests {
         }
         assert_eq!(Connection::parse("Connected\n"), Connection::Connected);
         assert_eq!(Connection::parse("not Connected"), Connection::Unknown);
-    }
-    #[test]
-    fn exact_identifiers() {
-        assert_eq!(
-            regions("smart\nindia-(via-uk)\nusa-st.-louis\nsmart\n").unwrap(),
-            ["smart", "india-(via-uk)", "usa-st.-louis"]
-        );
-        assert!(regions("Error: daemon unavailable").is_err());
-        assert!(regions("").is_err());
     }
 }
 

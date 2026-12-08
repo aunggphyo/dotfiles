@@ -17,8 +17,8 @@ use std::{
 
 const SESSION: &str = "/run/outline-vpn";
 const READY: &str = "/run/outline-vpn.ready";
-const UP: &str = "/usr/local/lib/outline-vpn/vpn-up.sh";
-const DOWN: &str = "/usr/local/lib/outline-vpn/vpn-down.sh";
+const UP: &str = "/usr/local/lib/outline-vpn/up.sh";
+const DOWN: &str = "/usr/local/lib/outline-vpn/down.sh";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum State {
@@ -226,7 +226,10 @@ fn diagnostic(line: &str) -> Option<&'static str> {
             "No reachable uplink",
             "No physical route to the configured Outline server.",
         ),
-        ("Missing /etc/outline", "Missing /etc/outline/outline.env."),
+        (
+            "Missing ~/.env.vpn",
+            "Missing ~/.env.vpn in your home directory.",
+        ),
         (
             "Require root-owned",
             "Check root ownership and permissions on the Outline configuration.",
