@@ -32,12 +32,11 @@ pub fn run() -> Result<()> {
             _ => express_class,
         };
         let tooltip = format!(
-            "VPN Control\nOutline: {}\nExpressVPN: {}",
+            "VPN\nOutline: {}\nExpressVPN: {}",
             outline.label(),
             express_class
         );
-        let message =
-            serde_json::json!({"text":"󰒃 VPN","class":class,"tooltip":tooltip}).to_string();
+        let message = serde_json::json!({"text":"󰒃","class":class,"tooltip":tooltip}).to_string();
         let mut out = io::stdout().lock();
         if writeln!(out, "{}", message.trim())
             .and_then(|_| out.flush())

@@ -365,6 +365,7 @@ window#waybar.empty #window:active,
 #custom-vpn {
     border: 1px solid @waybar_border;
     border-radius: 5px;
+    padding: 0 8px;
 }
 
 #custom-vpn.connected:hover,

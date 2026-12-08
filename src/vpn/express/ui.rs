@@ -38,7 +38,7 @@ impl Ui {
     pub fn new(c: &Rc<Controller>) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(&c.app)
-            .title("VPN Control")
+            .title("VPN")
             .decorated(false)
             .build();
         window.init_layer_shell();
@@ -51,7 +51,7 @@ impl Ui {
         }
         window.add_css_class("vpn-window");
         let overlay = gtk::Overlay::new();
-        let outside = button("", "Close VPN Control");
+        let outside = button("", "Close VPN");
         outside.add_css_class("vpn-outside");
         outside.set_hexpand(true);
         outside.set_vexpand(true);
@@ -65,7 +65,7 @@ impl Ui {
 
         let header = row();
         let shield = label("󰒃", "vpn-shield");
-        let title = label("VPN Control", "vpn-title");
+        let title = label("VPN", "vpn-title");
         title.set_wrap(false);
         title.set_hexpand(true);
         title.set_xalign(0.);

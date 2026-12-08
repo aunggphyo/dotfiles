@@ -55,7 +55,7 @@ fn info_row(name: &str, value: &gtk::Label) -> gtk::Box {
 }
 impl Dashboard {
     pub fn new() -> Self {
-        let widget = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        let widget = gtk::Box::new(gtk::Orientation::Vertical, 8);
         let power = button("󰐥", "Connect or disconnect VPN");
         power.add_css_class("vpn-power");
         power.set_halign(gtk::Align::Center);
@@ -66,8 +66,8 @@ impl Dashboard {
         let cancel = button("Cancel", "Cancel VPN connection");
         cancel.set_visible(false);
         let duration = label("", "vpn-secondary");
-        let power_block = gtk::Box::new(gtk::Orientation::Vertical, 3);
-        power_block.set_spacing(3);
+        let power_block = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        power_block.set_spacing(2);
         power_block.set_halign(gtk::Align::Center);
         power_block.append(&power);
         power_block.append(&spinner);
