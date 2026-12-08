@@ -196,8 +196,8 @@ Qt6 declarative/SVG/Wayland modules and FFmpeg are pulled in by package dependen
 Upstream's `waybar-git` is intentionally replaced by the official `waybar`
 package used by this snapshot. AGS (the legacy `SUPER CTRL A` binding),
 ASUS-specific buttons (`asusctl`/`rog-control-center`), NVIDIA drivers, SDDM,
-UWSM login, a web browser, and optional tools such as Starship, Fastfetch,
-Btop and Nvtop still require separate installation when wanted. The configured
+UWSM login, a web browser, and optional tools such as Btop and Nvtop
+still require separate installation when wanted. The configured
 overview uses Quickshell. NetworkManager/Bluetooth service activation and login
 manager setup remain the host system's responsibility; package installation
 alone does not configure those services.

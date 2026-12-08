@@ -44,6 +44,10 @@ pub const OFFICIAL: &[&str] = &[
     // Active terminal and file manager
     "ghostty",
     "zsh",
+    "starship",
+    "fastfetch",
+    "lsd",
+    "fzf",
     "zsh-completions",
     "zsh-autosuggestions",
     "zsh-syntax-highlighting",
@@ -54,6 +58,8 @@ pub const OFFICIAL: &[&str] = &[
     "thunar-archive-plugin",
     "xarchiver",
     "yazi",
+    "nemo",   // First folder opener in yazi.toml
+    "neovim", // Default text opener when EDITOR is unset
     "gvfs",
     "gvfs-mtp",
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
@@ -76,6 +82,7 @@ pub const OFFICIAL: &[&str] = &[
     "mpv-mpris", // expose MPV playback to playerctl and SwayNC
     "yt-dlp",    // MPV playback of online music URLs
     "zathura",
+    "zathura-pdf-mupdf", // PDF and EPUB support for Yazi's Zathura opener
     "telegram-desktop",
     "discord",
     "brightnessctl",
