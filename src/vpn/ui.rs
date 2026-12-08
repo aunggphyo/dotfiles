@@ -44,6 +44,32 @@ pub(super) fn button(text: &str, tooltip: &str) -> gtk::Button {
     b.set_tooltip_text(Some(tooltip));
     b
 }
+pub(super) fn location_button(
+    tooltip: &str,
+    icon_text: &str,
+    icon_class: &str,
+    name: &str,
+    indicator_text: &str,
+    indicator_class: &str,
+) -> gtk::Button {
+    let select = button("", tooltip);
+    select.add_css_class("vpn-location-row");
+    select.set_hexpand(true);
+    select.set_halign(gtk::Align::Fill);
+    let contents = row();
+    let icon = label(icon_text, icon_class);
+    icon.set_width_request(24);
+    let name = label(name, "vpn-list-name");
+    name.set_xalign(0.);
+    name.set_hexpand(true);
+    let indicator = label(indicator_text, indicator_class);
+    indicator.set_width_request(18);
+    contents.append(&icon);
+    contents.append(&name);
+    contents.append(&indicator);
+    select.set_child(Some(&contents));
+    select
+}
 fn column() -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Vertical, 12)
 }
@@ -214,22 +240,17 @@ impl Ui {
         locations.append(&search_row);
         let list = gtk::Box::new(gtk::Orientation::Vertical, 3);
         list.set_vexpand(true);
-        let smart = button("", "Connect to ExpressVPN Smart Location");
+        let smart = location_button(
+            "Connect to ExpressVPN Smart Location",
+            "ϟ",
+            "vpn-smart-icon",
+            "Smart Location",
+            "›",
+            "vpn-secondary",
+        );
         smart.add_css_class("vpn-smart-location");
-        smart.set_halign(gtk::Align::Fill);
-        let smart_contents = row();
-        let bolt = label("ϟ", "vpn-smart-icon");
-        bolt.set_width_request(24);
-        let smart_name = label("Smart Location", "vpn-list-name");
-        smart_name.set_xalign(0.);
-        smart_name.set_hexpand(true);
-        let smart_text = column();
-        smart_text.set_hexpand(true);
-        smart_text.append(&smart_name);
-        smart_contents.append(&bolt);
-        smart_contents.append(&smart_text);
-        smart_contents.append(&label("›", "vpn-secondary"));
-        smart.set_child(Some(&smart_contents));
+        // Reserve the same space as the location rows' favorite button and gap.
+        smart.set_margin_end(26 + 8);
         smart.set_visible(false);
         locations.append(&smart);
         let location_scroll = gtk::ScrolledWindow::builder()

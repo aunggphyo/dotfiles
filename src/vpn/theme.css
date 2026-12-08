@@ -25,7 +25,7 @@
 .vpn-card .vpn-list-name { color: #D1D1D6; font-size: 12px; }
 .vpn-card .vpn-list-flag { font-size: 17px; }
 .vpn-card .vpn-selected-check { color: #8FA88B; font-size: 13px; }
-.vpn-card .vpn-smart-location { text-align: left; min-height: 30px; padding: 0 6px; background: #1C1C1E; border: 1px solid #2C2C2E; }
+.vpn-card .vpn-smart-location { background: #1C1C1E; border: 1px solid #2C2C2E; }
 .vpn-card .vpn-smart-location:hover { background: #252527; border-color: #38383A; }
 .vpn-card .vpn-smart-icon { color: #8FA88B; font-size: 16px; }
 .vpn-card button.vpn-reload-icon { min-width: 32px; min-height: 32px; padding: 0; font-size: 14px; background: #1C1C1E; border: 1px solid #2C2C2E; border-radius: 5px; }

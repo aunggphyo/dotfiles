@@ -2,7 +2,7 @@ use super::{
     backend::{self, Connection},
     ip,
     state::Controller,
-    ui::{button, label, row},
+    ui::{button, label, location_button, row},
 };
 use gtk4::{self as gtk, prelude::*};
 use std::cell::RefCell;
@@ -62,29 +62,21 @@ pub fn render(
         for id in filtered {
             let line = row();
             let current = m.connection == Connection::Connected && &m.region == id;
-            let select = button("", id);
-            select.add_css_class("vpn-location-row");
+            let select = location_button(
+                id,
+                &ip::region_flag(id),
+                "vpn-list-flag",
+                &backend::location(id),
+                if current { "✓" } else { "" },
+                "vpn-selected-check",
+            );
             if current {
                 select.add_css_class("vpn-selected-location");
             }
-            select.set_hexpand(true);
-            select.set_halign(gtk::Align::Fill);
             select.set_sensitive(!c.busy.get() && m.connection.operable());
             if current {
                 select.set_tooltip_text(Some("Currently connected"));
             }
-            let contents = row();
-            let flag = label(&ip::region_flag(id), "vpn-list-flag");
-            flag.set_width_request(24);
-            let name = label(&backend::location(id), "vpn-list-name");
-            name.set_xalign(0.);
-            name.set_hexpand(true);
-            let check = label(if current { "✓" } else { "" }, "vpn-selected-check");
-            check.set_width_request(18);
-            contents.append(&flag);
-            contents.append(&name);
-            contents.append(&check);
-            select.set_child(Some(&contents));
             let star = button(
                 if m.preferences.favorites.contains(id) {
                     "★"
