@@ -30,6 +30,7 @@ truncation_symbol = "…/"
 "Downloads" = " "
 "Music" = " "
 "Pictures" = " "
+"Projects" = "󰲋 "
 
 [git_branch]
 symbol = ""
@@ -37,8 +38,21 @@ style = "bg:#394260"
 format = '[[ $symbol $branch ](fg:#769ff0 bg:#394260)]($style)'
 
 [git_status]
-style = "bg:#394260"
-format = '[[($all_status$ahead_behind )](fg:#769ff0 bg:#394260)]($style)'
+style = "fg:#a9b1d6 bg:#394260"
+format = '([$all_status$ahead_behind]($style))'
+
+conflicted = "󰞇 "
+ahead = "⇡${count} "
+behind = "⇣${count} "
+diverged = "⇕ "
+up_to_date = ""
+
+untracked = "󰞋 "
+stashed = "󰏗 "
+modified = "󰏫 "
+staged = "󰐖 "
+renamed = "󰑕 "
+deleted = "󰆴 "
 
 [jj_bookmark]
 symbol = ""
@@ -76,7 +90,7 @@ format = '[[ $symbol ($version) ](fg:#769ff0 bg:#212736)]($style)'
 
 [time]
 disabled = false
-time_format = "%R" # Hour:Minute Format
+time_format = "%-I:%M %p"
 style = "bg:#1d2230"
 format = '[[  $time ](fg:#a0a9cb bg:#1d2230)]($style)'
 
