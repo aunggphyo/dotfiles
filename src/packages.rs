@@ -34,6 +34,13 @@ pub const OFFICIAL: &[&str] = &[
     "iso-codes",        // Country metadata for the VPN location selector
     "gtk4",             // Native Rust VPN control center
     "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
+    // WebKit desktop application dependencies
+    "webkit2gtk-4.1",
+    "openssl",
+    "appmenu-gtk-module",
+    "libappindicator-gtk3",
+    "librsvg",
+    "xdotool",
     // Active terminal and file manager
     "ghostty",
     "zsh",
