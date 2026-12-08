@@ -1,5 +1,16 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark: uniform surfaces with restrained foreground accents. */
+
+/* Shared by the bar items and their GTK 3 tray menus. */
+@define-color waybar_surface #1C1C1E;
+@define-color waybar_text #D1D1D6;
+@define-color waybar_border #2C2C2E;
+@define-color waybar_hover #252527;
+@define-color waybar_hover_text #F0F0F2;
+@define-color waybar_hover_border #38383A;
+@define-color waybar_active_border #48484A;
+@define-color waybar_muted #98989D;
+
 * {
     font-family: "JetBrainsMono Nerd Font";
     font-weight: bold;
@@ -49,7 +60,7 @@
 /* Window Styling */
 window#waybar {
     background-color: transparent;
-    color: #D1D1D6;
+    color: @waybar_text;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
     transition: background-color 0.5s;
@@ -57,8 +68,8 @@ window#waybar {
 
 /* Keep the window surface consistent when no windows are present. */
 window#waybar.empty #window {
-    background-color: #1C1C1E;
-    background: #1C1C1E;
+    background-color: @waybar_surface;
+    background: @waybar_surface;
     /* Waybar scaling: adjust font-size to scale the bar */
     font-size: 14px;
 }
@@ -72,7 +83,7 @@ window#waybar.hidden {
 /* Tooltip styling */
 menu,
 tooltip {
-    background: #1C1C1E;
+    background: @waybar_surface;
     border-radius: 5px;
     border: 2px transparent;
     border-image: none;
@@ -83,7 +94,7 @@ tooltip {
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
 menu label,
 tooltip label {
-    color: #D1D1D6;
+    color: @waybar_text;
     /* Waybar scaling: adjust tooltip label font-size to scale the bar */
     font-size: 14px;
 }
@@ -105,8 +116,8 @@ window#waybar.empty {
 #custom-hypr_layout,
 #custom-power,
 #custom-swaync {
-    background-color: #1C1C1E;
-    color: #D1D1D6;
+    background-color: @waybar_surface;
+    color: @waybar_text;
 }
 
 
@@ -117,21 +128,21 @@ window#waybar.empty {
 #battery.charging,
 #battery.plugged {
     color: #8FA88B;
-    background: #1C1C1E;
+    background: @waybar_surface;
 }
 
 
 @keyframes blink {
     to {
-        background-color: #1C1C1E;
-        color: #2C2C2E;
+        background-color: @waybar_surface;
+        color: @waybar_border;
     }
 
 }
 
 #battery.warning:not(.charging),
 #battery.critical:not(.charging) {
-    background-color: #1C1C1E;
+    background-color: @waybar_surface;
     color: #B87C7C;
 }
 
@@ -146,13 +157,13 @@ window#waybar.empty {
 
 /* Focused Label Background */
 label:focus {
-    background-color: #1C1C1E;
+    background-color: @waybar_surface;
 }
 
 
 /* Tray Styles */
 #tray {
-    background-color: #1C1C1E;
+    background-color: @waybar_surface;
 }
 
 #tray>.passive {
@@ -162,25 +173,25 @@ label:focus {
 #tray>.needs-attention {
     -gtk-icon-effect: highlight;
     padding: 0 5px;
-    background-color: #1C1C1E;
+    background-color: @waybar_surface;
 }
 
 /* Window surface */
 #window {
-    background: #1C1C1E;
+    background: @waybar_surface;
 }
 
 
 /* Connectivity contains the tray as a single themed group. */
 #connectivity {
-    background: #1C1C1E;
+    background: @waybar_surface;
     border-radius: 5px;
     margin: 1px;
     padding: 2px 4px;
 }
 
 #connectivity #tray {
-    background: #1C1C1E;
+    background: @waybar_surface;
     margin: 0;
     padding: 0;
 }
@@ -191,20 +202,20 @@ label:focus {
 #tray > .active,
 #tray > .needs-attention,
 #custom-fcitx_language {
-  background: #1C1C1E;
+  background: @waybar_surface;
   border-radius: 5px;
-  border: 1px solid #2C2C2E;
+  border: 1px solid @waybar_border;
   margin-left: 1px;
   margin-right: 1px;
   padding-left: 2px;
   padding-right: 2px;
-  color: #D1D1D6;
+  color: @waybar_text;
   -gtk-icon-effect: none;
 }
 
 #tray image {
   background: transparent;
-  color: #D1D1D6;
+  color: @waybar_text;
   /* -gtk-icon-style: symbolic; */
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
@@ -244,7 +255,7 @@ label:focus {
 
 menu,
 tooltip {
-    border: 1px solid #2C2C2E;
+    border: 1px solid @waybar_border;
     box-shadow: none;
 }
 
@@ -252,7 +263,7 @@ tooltip {
  * fit-height in hyprland/window handles fitting; GTK CSS has no overflow:hidden.
  */
 #window {
-    color: #D1D1D6;
+    color: @waybar_text;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -260,7 +271,7 @@ tooltip {
 
 /* Keep the visualizer baseline aligned to the bottom of the bar. */
 #custom-cava_mviz {
-    color: #98989D;
+    color: @waybar_muted;
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -272,7 +283,7 @@ tooltip {
 }
 
 #custom-hypr_layout:hover {
-    color: #D1D1D6;
+    color: @waybar_text;
 }
 
 #clock:hover,
@@ -288,14 +299,14 @@ tooltip {
 window#waybar,
 window#waybar.empty {
     background-color: transparent;
-    color: #D1D1D6;
+    color: @waybar_text;
 }
 #battery, #clock, #network, #tray, #custom-cava_mviz,
 #custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
-    background-color: #1C1C1E;
+    background-color: @waybar_surface;
 }
-#connectivity #tray { background: #1C1C1E; }
-#clock { color: #D1D1D6; }
+#connectivity #tray { background: @waybar_surface; }
+#clock { color: @waybar_text; }
 #clock:hover { color: #8E9BAE; }
 /* END waybar-calendar palette */
 
@@ -306,8 +317,8 @@ window#waybar.empty {
 .module:not(#custom-separator),
 #connectivity,
 #tray > * {
-    background-color: #1C1C1E;
-    border: 1px solid #2C2C2E;
+    background-color: @waybar_surface;
+    border: 1px solid @waybar_border;
     border-radius: 5px;
 }
 
@@ -321,9 +332,9 @@ window#waybar.empty {
 #tray > *:hover,
 #tray > *:hover label,
 #tray > *:hover image {
-    background-color: #252527;
-    color: #F0F0F2;
-    border-color: #38383A;
+    background-color: @waybar_hover;
+    color: @waybar_hover_text;
+    border-color: @waybar_hover_border;
 }
 
 .module:not(#custom-separator):active,
@@ -331,13 +342,13 @@ window#waybar.empty #window:active,
 #connectivity:active,
 #connectivity #tray:active,
 #tray > *:active {
-    background-color: #1C1C1E;
-    border-color: #48484A;
+    background-color: @waybar_surface;
+    border-color: @waybar_active_border;
 }
 
 #tray > .needs-attention {
     color: #B5A078;
-    border-color: #2C2C2E;
+    border-color: @waybar_border;
 }
 
 #battery.charging,
@@ -350,7 +361,7 @@ window#waybar.empty #window:active,
 }
 
 #custom-expressvpn {
-    border: 1px solid #2C2C2E;
+    border: 1px solid @waybar_border;
     border-radius: 5px;
 }
 
@@ -364,4 +375,98 @@ window#waybar.empty #window:active,
 #custom-fcitx_language.mm:hover,
 #custom-fcitx_language.mm:hover label {
     color: #8FA88B;
+}
+
+/* VLC exports its Qt tray menu over StatusNotifierItem/DBusMenu. Waybar
+ * renders it with libdbusmenu-gtk3, attached below #tray (including submenus).
+ * Keep these overrides here, after the bar's broad hover selectors, so the
+ * host GTK theme and the hovered tray item cannot repaint menu children.
+ */
+#connectivity #tray menu {
+    background: @waybar_surface;
+    color: @waybar_text;
+    border: 1px solid @waybar_border;
+    border-radius: 5px;
+    padding: 5px;
+    opacity: 1;
+    box-shadow: none;
+    text-shadow: none;
+    font-family: "JetBrainsMono Nerd Font";
+    font-size: 14px;
+    font-weight: bold;
+}
+
+#connectivity #tray menu menuitem {
+    background: @waybar_surface;
+    color: @waybar_text;
+    border: 1px solid @waybar_border;
+    border-radius: 5px;
+    min-height: 21px;
+    margin: 1px;
+    padding: 2px 4px;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+/* Labels, symbolic icons, submenu arrows and toggle marks follow the row.
+ * Reset GTK's own selected/checked surfaces without hiding their glyphs.
+ */
+#connectivity #tray menu menuitem label,
+#connectivity #tray menu menuitem image,
+#connectivity #tray menu menuitem arrow,
+#connectivity #tray menu menuitem check,
+#connectivity #tray menu menuitem radio {
+    background: transparent;
+    color: inherit;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    opacity: 1;
+}
+
+#connectivity #tray menu menuitem image {
+    -gtk-icon-style: symbolic;
+    -gtk-icon-effect: none;
+}
+
+#connectivity #tray menu menuitem:hover {
+    background: @waybar_hover;
+    color: @waybar_hover_text;
+    border-color: @waybar_hover_border;
+}
+
+#connectivity #tray menu menuitem:active {
+    background: @waybar_surface;
+    border-color: @waybar_active_border;
+}
+
+#connectivity #tray menu menuitem:disabled {
+    background: @waybar_surface;
+    color: @waybar_muted;
+    border-color: @waybar_border;
+}
+
+#connectivity #tray menu separator {
+    background: @waybar_border;
+    border: none;
+    border-radius: 0;
+    min-height: 1px;
+    margin: 4px;
+    padding: 0;
+}
+
+/* Long menus retain their GTK scroll arrows and monochrome feedback. */
+#connectivity #tray menu > arrow {
+    background: @waybar_surface;
+    color: @waybar_text;
+    border-radius: 5px;
+}
+
+#connectivity #tray menu > arrow:hover {
+    background: @waybar_hover;
+    color: @waybar_hover_text;
+}
+
+#connectivity #tray menu > arrow:disabled {
+    color: @waybar_muted;
 }
