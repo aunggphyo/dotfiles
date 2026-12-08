@@ -9,6 +9,8 @@ use std::{
     process::Command,
 };
 
+const BACKUP_DIR: &str = ".local/state/dotfiles/backups";
+
 pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
     let data: Manifest = read_json(&repo.join("snapshot.json"))?;
     if data.format != 1 {
@@ -52,7 +54,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
         .iter()
         .map(|e| installation_path(Path::new(&e.path)))
         .chain([
-            PathBuf::from(".local/state/dotfiles/backups/.probe"),
+            Path::new(BACKUP_DIR).join(".probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
         ])
     {
@@ -72,6 +74,43 @@ pub struct JournalEntry {
     pub path: String,
     pub existed: bool,
 }
+pub fn clean_backups(target: &Path, apply: bool) -> Result<()> {
+    let root = target.join(BACKUP_DIR);
+    check_parents(target, &root.join(".probe"))?;
+    let entries = match fs::read_dir(&root) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            println!("No installer backups in {}", root.display());
+            return Ok(());
+        }
+        Err(err) => return Err(err.into()),
+    };
+
+    let name = regex_lite::Regex::new(r"^[0-9]+-[a-zA-Z0-9]{6}$")?;
+    let mut count = 0;
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() || !name.is_match(&entry.file_name().to_string_lossy()) {
+            continue;
+        }
+        let backup = entry.path();
+        let journal = backup.join("restore.json");
+        if !journal.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            continue;
+        }
+        let _: Vec<JournalEntry> = read_json(&journal)?;
+        if apply {
+            fs::remove_dir_all(&backup)?;
+            println!("Deleted {}", backup.display());
+        } else {
+            println!("Would delete {}", backup.display());
+        }
+        count += 1;
+    }
+    println!("{count} completed installer backup(s).");
+    Ok(())
+}
+
 pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Result<()> {
     for item in journal.iter().rev() {
         valid_path(&item.path)?;
@@ -123,7 +162,7 @@ fn install_snapshot(
         );
         return Ok(None);
     }
-    let backup_root = target.join(".local/state/dotfiles/backups");
+    let backup_root = target.join(BACKUP_DIR);
     mkdir(&backup_root)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?

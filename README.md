@@ -47,6 +47,8 @@ Cargo requires the `--` separator before application arguments: use
 | `cargo run -- --install --config-only --apply` | Install configuration and the desktop helper |
 | `cargo run -- --install --packages-only --apply` | Install required packages only |
 | `cargo run -- --update` | Back up active desktop configuration into this repo |
+| `cargo run -- --clean-backups` | List completed installer backups under `~/.local/state/dotfiles/backups/` |
+| `cargo run -- --clean-backups --apply` | Permanently delete all listed backups |
 | `cargo run -- --seal` | Refresh integrity records after editing snapshot files |
 | `cargo run -- --help` | Show available commands |
 
