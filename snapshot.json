@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_keybinds.lua",
-      "sha256": "c9563431b25bb3c10d81e159505f9963002139c4a2880020ab68bb18859354a8",
+      "sha256": "5f3b723c2999a83eb1a5666180a32fcaee9913cbd162ff07b2cbe9ea2d79fff6",
       "mode": 420
     },
     {
@@ -595,7 +595,7 @@
     },
     {
       "path": ".config/hypr/scripts/KeyHints.sh",
-      "sha256": "e6e2d5133f28c7ea1524b985909e72ac1283255e80aff0db0aee2f35613b53ab",
+      "sha256": "8ab0346008a33aa4ec5b07893007c73f11d76cbd65cd4f8d6449159915f0175f",
       "mode": 493
     },
     {

@@ -36,7 +36,7 @@ GDK_BACKEND=$BACKEND yad \
   " B" "Launch Browser" "(Default browser)" \
   " A" "Desktop Overview" "Shows open apps in workspaces" \
   " D" "Application Launcher" "(rofi-wayland)" \
-  " E" "Open File Manager" "(Thunar)" \
+  " E" "Open File Manager" "(Yazi)" \
   " S" "Google Search using rofi" "(rofi)" \
   " Q" "close active window" "(not kill)" \
   " Shift Q " "kills an active window" "(kill)" \
