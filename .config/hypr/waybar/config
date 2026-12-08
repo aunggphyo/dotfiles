@@ -34,7 +34,7 @@
 	],
 
 "modules-right": [
-	"group/expressvpn",
+	"group/vpn",
 	"group/connectivity",
 	"group/laptop",
 	"group/status",

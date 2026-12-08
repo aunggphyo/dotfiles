@@ -584,7 +584,7 @@ mod tests {
     fn waybar_shows_vpn_or_current_ip_location() {
         assert_eq!(
             waybar_text(Some("MM")),
-            format!("🇲🇲 {}", crate::vpn::ip::country_name("MM"))
+            format!("🇲🇲 {}", super::super::ip::country_name("MM"))
         );
         assert_eq!(waybar_text(None), "󰒃 Offline");
         assert_eq!(waybar_text(Some("")), "󰒃 Offline");

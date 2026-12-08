@@ -315,7 +315,7 @@ or playback icon. Playerctl supplies playback state and artist/title tooltips,
 preferring a playing player. Non-MPRIS audio still drives the visualizer. Each
 module owns and cleans up its Cava process and temporary config.
 
-### ExpressVPN control center
+### VPN Control
 
 The native Rust VPN popup is part of `dotfiles-desktop`, the existing desktop
 helper. The normal configuration installer deploys the Waybar module and binary;
@@ -332,8 +332,8 @@ start without the official GUI. If ExpressVPN is not installed or authenticated,
 the installer leaves it alone and prints a warning when background mode cannot
 be enabled. The helper never reads credentials or needs root during normal use.
 
-- Left-click the shield in the connectivity group to toggle the popup.
-- Right-click to connect or disconnect. Commands are serialized; transitions
+- Click the VPN shield to open the popup and select the Outline or ExpressVPN tab.
+- Use the selected provider’s connection button. Commands are serialized; transitions
   disable further connection actions until the CLI reports a stable state.
 - While connecting or reconnecting, use **Cancel** in the popup to stop the
   attempt and disconnect.
@@ -391,3 +391,8 @@ deploying configurations. Validate Rust changes with `cargo fmt --check`,
 states/regions, argument boundaries, subprocess failures/timeouts, and typed IP
 JSON. Live connect/disconnect/server switching and monitor placement require an
 authenticated daemon and an active Hyprland session.
+
+
+### Outline VPN
+
+The Outline tab offers Connect, Cancel, or Disconnect. Outline uses `dotfiles-desktop --outline` and its own root-owned connection scripts. See the [Outline setup and recovery guide](outline%20vpn.md).

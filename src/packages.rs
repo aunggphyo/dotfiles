@@ -64,6 +64,12 @@ pub const OFFICIAL: &[&str] = &[
     "gvfs-mtp",
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
     "networkmanager",
+    // Outline VPN scripts and the shared VPN control popup
+    "shadowsocks-rust", // sslocal TUN client used by vpn-up.sh
+    "iproute2",         // policy routes and TUN configuration
+    "nftables",         // temporary VPN leak protection and DNS routing
+    "python",           // key parsing, route snapshots and pidfd cleanup
+    "systemd",          // resolvectl, systemd-resolved integration
     "network-manager-applet",
     "bluez",
     "bluez-utils",

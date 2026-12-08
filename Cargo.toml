@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
+gio = "0.21"
+libc = "0.2"
 gtk4 = { version = "0.10", features = ["v4_10"] }
 gtk4-layer-shell = "0.7"
 regex-lite = "0.1.9"

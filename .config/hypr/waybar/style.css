@@ -356,18 +356,20 @@ window#waybar.empty #window:active,
     color: #8FA88B;
 }
 
-#custom-expressvpn.connected {
+#custom-vpn.connecting { color: @waybar_muted; }
+#custom-vpn.error { color: @waybar_hover_text; }
+#custom-vpn.connected {
     color: #8FA88B;
 }
 
-#custom-expressvpn {
+#custom-vpn {
     border: 1px solid @waybar_border;
     border-radius: 5px;
 }
 
-#custom-expressvpn.connected:hover,
-#custom-expressvpn.connected:hover label,
-#custom-expressvpn.connected:hover image {
+#custom-vpn.connected:hover,
+#custom-vpn.connected:hover label,
+#custom-vpn.connected:hover image {
     color: #8FA88B;
 }
 

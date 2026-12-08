@@ -1,8 +1,8 @@
 {
-  "group/expressvpn": {
+  "group/vpn": {
     "orientation": "horizontal",
     "modules": [
-      "custom/expressvpn"
+      "custom/vpn"
     ]
   },
   "group/connectivity": {

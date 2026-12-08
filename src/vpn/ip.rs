@@ -1,44 +1,84 @@
-use super::backend::{Reply, command};
+use super::express::backend::{Reply, command};
 use serde::Deserialize;
 use std::net::IpAddr;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct PublicIp {
+    #[serde(skip, default = "ifconfig_source")]
+    pub source: &'static str,
     pub ip: IpAddr,
-    pub city: Option<String>,
-    #[serde(rename = "region_name")]
-    pub region: Option<String>,
     #[serde(rename = "country_iso")]
     pub country: Option<String>,
+    #[serde(skip)]
+    _unused: (),
     #[serde(rename = "asn_org")]
     pub org: Option<String>,
-    #[serde(rename = "time_zone")]
-    pub timezone: Option<String>,
 }
+fn ifconfig_source() -> &'static str {
+    "ifconfig.co"
+}
+
+#[derive(Deserialize)]
+struct IpInfo {
+    ip: IpAddr,
+    country: Option<String>,
+    org: Option<String>,
+}
+
+async fn lookup(url: &str, outline: bool) -> Reply<String> {
+    let mut args = vec![
+        "-q",
+        "--silent",
+        "--show-error",
+        "--fail",
+        "--connect-timeout",
+        "5",
+        "--max-time",
+        "12",
+        "--max-filesize",
+        "65536",
+        "--proto",
+        "=https",
+        "--header",
+        "Accept: application/json",
+    ];
+    if outline {
+        args.extend([
+            "--interface",
+            "if!tun0",
+            "--ipv4",
+            "--noproxy",
+            "*",
+            "--doh-url",
+            "https://1.1.1.1/dns-query",
+        ]);
+    }
+    args.push(url);
+    command("curl", &args, 15).await
+}
+
+async fn ifconfig(outline: bool) -> Reply<PublicIp> {
+    let body = lookup("https://ifconfig.co/json", outline).await?;
+    serde_json::from_str(&body).map_err(|e| format!("Invalid IP lookup response: {e}"))
+}
+
 pub async fn fetch() -> Reply<PublicIp> {
-    let body = command(
-        "curl",
-        &[
-            "--silent",
-            "--show-error",
-            "--fail-with-body",
-            "--connect-timeout",
-            "5",
-            "--max-time",
-            "12",
-            "--max-filesize",
-            "65536",
-            "--proto",
-            "=https",
-            "--header",
-            "Accept: application/json",
-            "https://ifconfig.co/json",
-        ],
-        15,
-    )
-    .await?;
-    serde_json::from_str(&body)
-        .map_err(|e| format!("IP information unavailable (invalid response): {e}"))
+    ifconfig(false).await
+}
+
+pub async fn fetch_outline() -> Reply<PublicIp> {
+    if let Ok(body) = lookup("https://ipinfo.io/json", true).await
+        && let Ok(info) = serde_json::from_str::<IpInfo>(&body)
+    {
+        return Ok(PublicIp {
+            source: "ipinfo.io",
+            ip: info.ip,
+            country: info.country,
+            org: info.org,
+            _unused: (),
+        });
+    }
+    ifconfig(true).await
 }
 pub fn field(value: &Option<String>) -> &str {
     value
@@ -156,10 +196,7 @@ mod tests {
             serde_json::from_str(r#"{"ip":"2001:db8::1","city":null,"country":"Japan","country_iso":"JP","region_name":"Tokyo","asn_org":"Example ISP","time_zone":"Asia/Tokyo","extra":true}"#)
                 .unwrap();
         assert_eq!(ip.country.as_deref(), Some("JP"));
-        assert_eq!(ip.region.as_deref(), Some("Tokyo"));
         assert_eq!(ip.org.as_deref(), Some("Example ISP"));
-        assert_eq!(ip.timezone.as_deref(), Some("Asia/Tokyo"));
-        assert_eq!(field(&ip.city), "Unavailable");
         assert!(serde_json::from_str::<PublicIp>(r#"{"ip":"invalid"}"#).is_err());
         assert!(serde_json::from_str::<PublicIp>(r#"{"error":{"title":"Rate limit"}}"#).is_err());
         assert_eq!(flag("JP"), "🇯🇵");

@@ -147,7 +147,14 @@ watch_session() {
 
 require flock ip nft jq python3 curl grep awk
 if [[ ${1-} == --watch && $# == 2 ]]; then watch_session "$2"; exit; fi
-(( $# == 0 )) || die "Usage: sudo vpn-up.sh"
+controlled=0
+if [[ $# == 1 && $1 == --controlled ]]; then
+    controlled=1
+    printf 'AUTHORIZED\n'
+    IFS= read -r request && [[ $request == START ]] || exit 1
+elif (( $# )); then
+    die "Usage: sudo vpn-up.sh"
+fi
 require setsid logger getent timeout cmp paste
 command -v sslocal >/dev/null || die 'sslocal is missing from the system PATH. For an existing Cargo installation, run this from your normal shell:
   sudo install -o root -g root -m 0755 "$HOME/.cargo/bin/sslocal" /usr/local/bin/sslocal'
@@ -174,6 +181,21 @@ rollback() {
 trap rollback EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
+if (( controlled )); then
+    # EOF includes a crashed desktop worker. TERM runs this same shell's
+    # rollback under its existing lock. A pidfd pins the intended parent.
+    exec 3<&0
+    python3 -c '
+import os, select, signal, sys
+parent = os.pidfd_open(int(sys.argv[1]))
+ready, _, _ = select.select([0, parent], [], [])
+if parent not in ready and sys.stdin.readline() != "COMMIT\n":
+    signal.pidfd_send_signal(parent, signal.SIGTERM)
+    sys.exit(1)
+' "$$" <&3 3<&- 9>&- &
+    controller=$!
+    exec 3<&-
+fi
 cat /proc/sys/kernel/random/uuid > "$state/token"
 for family in 4 6; do
     ip -"$family" route show table main default > "$state/main$family"
@@ -382,5 +404,14 @@ for ((i=0; i<100; i++)); do
     sleep .05
 done
 [[ -s $state/watcher ]] || die "Tunnel monitor failed to start."
+if (( controlled )); then
+    printf 'READY\n'
+    wait "$controller"
+fi
+# Publish only the kernel identifiers needed for unprivileged status checks.
+# The private journal and credential directory stay root-only.
+cat "$state/client" "$state/ifindex" > "$state/ready"
+chmod 0644 "$state/ready"
+mv -T "$state/ready" /run/outline-vpn.ready
 trap - EXIT
 log "VPN connected via $dev. Observed tunnel exit IP: $exit_ip"

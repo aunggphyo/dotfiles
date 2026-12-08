@@ -3,47 +3,30 @@ use super::{
     ip,
     state::Controller,
 };
+use crate::vpn::{
+    dashboard::{ConnectionView, Dashboard},
+    outline::backend as outline,
+};
 use gtk4::{self as gtk, gdk, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::{rc::Rc, time::Duration};
 
 pub struct Ui {
     pub window: gtk::ApplicationWindow,
-    status: gtk::Label,
-    duration: gtk::Label,
+    common: Dashboard,
+    outline: Rc<crate::vpn::outline::panel::Panel>,
     location: gtk::Label,
     location_flag: gtk::Label,
-    public_ip: gtk::Label,
-    city_value: gtk::Label,
-    country_value: gtk::Label,
-    region_value: gtk::Label,
-    timezone_value: gtk::Label,
-    org_value: gtk::Label,
-    verified_value: gtk::Label,
-    protocol: gtk::Label,
     error: gtk::Label,
-    power: gtk::Button,
-    cancel: gtk::Button,
-    spinner: gtk::Spinner,
     smart: gtk::Button,
+    providers: gtk::Stack,
     stack: gtk::Stack,
     list: gtk::Box,
     search: gtk::SearchEntry,
     list_key: std::cell::RefCell<String>,
     card: gtk::ScrolledWindow,
 }
-pub(super) fn label(text: &str, class: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(text));
-    l.add_css_class(class);
-    l.set_wrap(true);
-    l.set_max_width_chars(44);
-    l
-}
-pub(super) fn button(text: &str, tooltip: &str) -> gtk::Button {
-    let b = gtk::Button::with_label(text);
-    b.set_tooltip_text(Some(tooltip));
-    b
-}
+pub(super) use crate::vpn::dashboard::{button, label};
 pub(super) fn location_button(
     tooltip: &str,
     icon_text: &str,
@@ -76,21 +59,6 @@ fn column() -> gtk::Box {
 pub(super) fn row() -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Horizontal, 8)
 }
-fn info_row(name: &str, value: &gtk::Label) -> gtk::Box {
-    let detail = row();
-    detail.add_css_class("vpn-detail-row");
-    let key = label(name, "vpn-secondary");
-    key.set_width_chars(11);
-    key.set_xalign(0.);
-    value.set_hexpand(true);
-    value.set_xalign(1.);
-    value.set_single_line_mode(true);
-    value.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    value.set_max_width_chars(36);
-    detail.append(&key);
-    detail.append(value);
-    detail
-}
 fn action(b: &gtk::Button, c: &Rc<Controller>, f: impl Fn(&Rc<Controller>) + 'static) {
     let weak = Rc::downgrade(c);
     b.connect_clicked(move |_| {
@@ -103,7 +71,7 @@ impl Ui {
     pub fn new(c: &Rc<Controller>) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(&c.app)
-            .title("ExpressVPN")
+            .title("VPN Control")
             .decorated(false)
             .build();
         window.init_layer_shell();
@@ -116,7 +84,7 @@ impl Ui {
         }
         window.add_css_class("vpn-window");
         let overlay = gtk::Overlay::new();
-        let outside = button("", "Close ExpressVPN");
+        let outside = button("", "Close VPN Control");
         outside.add_css_class("vpn-outside");
         outside.set_hexpand(true);
         outside.set_vexpand(true);
@@ -130,7 +98,8 @@ impl Ui {
 
         let header = row();
         let shield = label("󰒃", "vpn-shield");
-        let title = label("ExpressVPN", "vpn-title");
+        let title = label("VPN Control", "vpn-title");
+        title.set_wrap(false);
         title.set_hexpand(true);
         title.set_xalign(0.);
         header.append(&shield);
@@ -138,28 +107,8 @@ impl Ui {
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
         stack.set_transition_duration(160);
-        let dashboard = column();
-        dashboard.set_spacing(10);
-        dashboard.append(&header);
-        let power = button("󰐥", "Connect or disconnect VPN");
-        power.add_css_class("vpn-power");
-        power.set_halign(gtk::Align::Center);
-        power.set_size_request(104, 104);
-        let spinner = gtk::Spinner::new();
-        spinner.set_halign(gtk::Align::Center);
-        let status = label("Unknown", "vpn-status");
-        let cancel = button("Cancel", "Cancel VPN connection");
-        cancel.set_visible(false);
-        let duration = label("", "vpn-secondary");
-        let power_block = column();
-        power_block.set_spacing(3);
-        power_block.set_halign(gtk::Align::Center);
-        power_block.append(&power);
-        power_block.append(&spinner);
-        power_block.append(&status);
-        power_block.append(&cancel);
-        power_block.append(&duration);
-        dashboard.append(&power_block);
+        let common = Dashboard::new();
+        card.append(&header);
         let server = gtk::Button::new();
         server.add_css_class("vpn-section");
         server.add_css_class("vpn-location-card");
@@ -182,35 +131,12 @@ impl Ui {
         server_contents.append(&location_text);
         server_contents.append(&chevron);
         server.set_child(Some(&server_contents));
-        dashboard.append(&server);
-        let info = column();
-        info.add_css_class("vpn-section");
-        info.set_spacing(4);
-        let public_ip = label("Unavailable", "vpn-ip-address");
-        public_ip.set_selectable(true);
-        let city_value = label("Unavailable", "vpn-detail-value");
-        let country_value = label("Unavailable", "vpn-detail-value");
-        let region_value = label("Unavailable", "vpn-detail-value");
-        let timezone_value = label("Unavailable", "vpn-detail-value");
-        let org_value = label("Unavailable", "vpn-detail-value");
-        let verified_value = label("Unavailable", "vpn-detail-value");
-        let protocol = label("Unavailable", "vpn-detail-value");
-        for (name, value) in [
-            ("IP Address", &public_ip),
-            ("Country", &country_value),
-            ("City", &city_value),
-            ("Region", &region_value),
-            ("Timezone", &timezone_value),
-            ("ISP / Org", &org_value),
-            ("Verified by", &verified_value),
-            ("Protocol", &protocol),
-        ] {
-            info.append(&info_row(name, value));
-        }
-        dashboard.append(&info);
+        common
+            .widget
+            .insert_child_after(&server, Some(&common.power_block));
         let scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&dashboard)
+            .child(&common.widget)
             .max_content_height(640)
             .propagate_natural_height(true)
             .build();
@@ -261,10 +187,24 @@ impl Ui {
         locations.append(&location_scroll);
         stack.add_named(&locations, Some("locations"));
         stack.set_visible_child_name("dashboard");
-        card.append(&stack);
+        let express = column();
+        express.append(&stack);
         let error = label("", "vpn-error");
         error.set_selectable(true);
-        card.append(&error);
+        express.append(&error);
+        let outline = crate::vpn::outline::panel::Panel::new();
+        let providers = gtk::Stack::new();
+        providers.set_vhomogeneous(false);
+        providers.add_titled(&outline.dashboard.widget, Some("outline"), "Outline");
+        providers.add_titled(&express, Some("express"), "ExpressVPN");
+        let tabs = gtk::StackSwitcher::new();
+        tabs.set_stack(Some(&providers));
+        tabs.add_css_class("vpn-provider-tabs");
+        tabs.set_valign(gtk::Align::Center);
+        header.append(&tabs);
+        // Let the desktop authentication agent take keyboard focus.
+        window.set_keyboard_mode(KeyboardMode::OnDemand);
+        card.append(&providers);
         let card_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
@@ -278,14 +218,14 @@ impl Ui {
         overlay.add_overlay(&card_scroll);
         window.set_child(Some(&overlay));
         action(&outside, c, |c| c.hide());
-        action(&power, c, |c| {
+        action(&common.power, c, |c| {
             if c.can_cancel() {
                 c.cancel();
             } else {
                 c.operate(None);
             }
         });
-        action(&cancel, c, |c| c.cancel());
+        action(&common.cancel, c, |c| c.cancel());
         action(&server, c, move |c| {
             let stack = c.ui.borrow().as_ref().map(|ui| ui.stack.clone());
             if let Some(stack) = stack {
@@ -327,23 +267,13 @@ impl Ui {
         });
         Self {
             window,
-            status,
-            duration,
+            common,
+            outline,
             location,
             location_flag,
-            public_ip,
-            city_value,
-            country_value,
-            region_value,
-            timezone_value,
-            org_value,
-            verified_value,
-            protocol,
             error,
-            power,
-            cancel,
-            spinner,
             smart,
+            providers,
             stack,
             list,
             search,
@@ -352,82 +282,37 @@ impl Ui {
         }
     }
     pub fn render(&self, c: &Controller) {
-        self.cancel.set_visible(c.can_cancel());
+        self.outline.refresh();
         let m = c.model.borrow();
-        self.status.set_text(m.connection.label());
-        for class in ["connected", "disconnected", "connecting", "unknown"] {
-            self.power.remove_css_class(class);
-        }
-        self.power.add_css_class(m.connection.class());
-        self.power
-            .set_sensitive(c.can_cancel() || (!c.busy.get() && m.connection.operable()));
-        self.power.set_tooltip_text(Some(if c.can_cancel() {
-            "Cancel VPN connection"
-        } else {
-            "Connect or disconnect VPN"
-        }));
-        let transitioning =
-            c.busy.get() || (!m.connection.stable() && m.connection != Connection::Unknown);
-        self.spinner.set_spinning(transitioning);
-        self.spinner.set_visible(transitioning);
-        self.duration.set_text(
-            &m.observed
-                .map(|t| {
-                    let n = t.elapsed().as_secs();
-                    format!(
-                        "Observed session {:02}:{:02}:{:02}",
-                        n / 3600,
-                        n / 60 % 60,
-                        n % 60
-                    )
-                })
-                .unwrap_or_else(|| "Connection start time unavailable".into()),
+        let cancellable = c.can_cancel();
+        self.common.set_connection(ConnectionView {
+            status: m.connection.label(),
+            class: m.connection.class(),
+            action: if cancellable {
+                "Cancel ExpressVPN connection"
+            } else if m.connection == Connection::Connected {
+                "Disconnect ExpressVPN"
+            } else {
+                "Connect ExpressVPN"
+            },
+            enabled: cancellable || (!c.busy.get() && m.connection.operable()),
+            transitioning: c.busy.get()
+                || (!m.connection.stable() && m.connection != Connection::Unknown),
+            cancellable,
+            elapsed: m.observed.map(|t| t.elapsed()),
+        });
+        self.common.set_info(
+            m.info.as_ref(),
+            &m.ip_message,
+            &display_protocol(&m.protocol),
+            m.connection == Connection::Connected,
         );
         self.location.set_text(&if m.region.is_empty() {
             "Unavailable".into()
         } else {
             backend::location(&m.region)
         });
-        let protocol = display_protocol(&m.protocol);
-        self.protocol.set_text(&protocol);
         self.location_flag.set_text(&ip::region_flag(&m.region));
-        if let Some(info) = &m.info {
-            self.public_ip.set_text(&info.ip.to_string());
-            self.country_value.set_text(
-                &info
-                    .country
-                    .as_deref()
-                    .map(ip::country_name)
-                    .unwrap_or_else(|| "Unavailable".into()),
-            );
-            self.city_value.set_text(ip::field(&info.city));
-            self.region_value.set_text(ip::field(&info.region));
-            self.timezone_value.set_text(ip::field(&info.timezone));
-            let org = ip::field(&info.org);
-            self.org_value.set_text(org);
-            self.org_value.set_tooltip_text(Some(org));
-            self.verified_value.set_text("ifconfig.co");
-            self.verified_value
-                .set_tooltip_text(Some("Public IP details fetched from ifconfig.co"));
-        } else {
-            self.public_ip.set_text(&m.ip_message);
-            self.verified_value.set_text("Unavailable");
-            self.verified_value.set_tooltip_text(None);
-            for value in [
-                &self.country_value,
-                &self.city_value,
-                &self.region_value,
-                &self.timezone_value,
-                &self.org_value,
-            ] {
-                value.set_text("Unavailable");
-                value.set_tooltip_text(None);
-            }
-        }
-        self.public_ip.remove_css_class("vpn-ip-connected");
-        if m.connection == Connection::Connected {
-            self.public_ip.add_css_class("vpn-ip-connected");
-        }
         self.smart
             .set_visible(m.regions.iter().any(|id| id == "smart"));
         self.smart
@@ -453,11 +338,24 @@ fn display_protocol(protocol: &str) -> String {
         _ => protocol.into(),
     }
 }
+fn default_tab(outline: Option<&outline::State>, express: Connection) -> &'static str {
+    match (outline, express) {
+        (Some(outline::State::Connecting), _) => "outline",
+        (_, Connection::Connecting | Connection::Reconnecting) => "express",
+        (Some(outline::State::Connected), _) => "outline",
+        (_, Connection::Connected) => "express",
+        _ => "outline",
+    }
+}
+
 impl Controller {
     pub fn hide(&self) {
         self.opening.set(false);
         if let Some(ui) = self.ui.borrow().as_ref() {
             ui.window.set_visible(false);
+            ui.dashboard();
+            ui.search.set_text("");
+            ui.card.vadjustment().set_value(0.0);
         }
     }
     pub fn show(self: &Rc<Self>) {
@@ -509,6 +407,17 @@ impl Controller {
                 Ok::<_, String>((name, top as i32, left, height as i32))
             }
             .await;
+            // At login the background ExpressVPN monitor may still be starting.
+            let mut express = this.model.borrow().connection;
+            if express == Connection::Unknown
+                && let Ok(Ok(state)) = glib::future_with_timeout(
+                    Duration::from_secs(1),
+                    backend::cli(&["get", "connectionstate"]),
+                )
+                .await
+            {
+                express = Connection::parse(state.trim());
+            }
             if !this.opening.get() {
                 return;
             }
@@ -534,6 +443,9 @@ impl Controller {
                     ui.card.set_height_request(-1);
                     ui.card.set_max_content_height((height - top - 8).max(160));
                 }
+                let outline = outline::status().ok();
+                ui.providers
+                    .set_visible_child_name(default_tab(outline.as_ref(), express));
                 ui.dashboard();
                 ui.window.present();
             }
@@ -587,4 +499,24 @@ pub fn tick(c: &Rc<Controller>) {
         }
         glib::ControlFlow::Continue
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Connection, default_tab, outline::State};
+
+    #[test]
+    fn opening_prefers_connecting_then_connected_then_outline() {
+        for (outline, express, expected) in [
+            (State::Connected, Connection::Disconnected, "outline"),
+            (State::Disconnected, Connection::Connected, "express"),
+            (State::Connecting, Connection::Connected, "outline"),
+            (State::Connected, Connection::Reconnecting, "express"),
+            (State::Disconnected, Connection::Connecting, "express"),
+            (State::Connected, Connection::Connected, "outline"),
+            (State::Disconnected, Connection::Disconnected, "outline"),
+        ] {
+            assert_eq!(default_tab(Some(&outline), express), expected);
+        }
+    }
 }

@@ -623,23 +623,22 @@ fn cargo_flag_commands_route_and_reject_conflicting_actions() {
 fn vpn_integrates_with_existing_desktop() {
     let modules: serde_json::Value =
         read_json(&repo().join(".config/hypr/waybar/UserModules")).unwrap();
-    let vpn = &modules["custom/expressvpn"];
+    let vpn = &modules["custom/vpn"];
     assert_eq!(vpn["return-type"], "json");
+    assert_eq!(
+        vpn["exec"],
+        "$HOME/.local/bin/dotfiles-desktop --vpn waybar"
+    );
     assert_eq!(
         vpn["on-click"],
         "$HOME/.local/bin/dotfiles-desktop --vpn popup"
     );
-    assert_eq!(
-        vpn["on-click-right"],
-        "$HOME/.local/bin/dotfiles-desktop --vpn toggle"
-    );
+    assert!(vpn.get("on-click-right").is_none());
     let groups: serde_json::Value =
         read_json(&repo().join(".config/hypr/waybar/ModulesGroups")).unwrap();
-    assert!(
-        groups["group/expressvpn"]["modules"]
-            .as_array()
-            .unwrap()
-            .contains(&serde_json::json!("custom/expressvpn"))
+    assert_eq!(
+        groups["group/vpn"]["modules"],
+        serde_json::json!(["custom/vpn"])
     );
     assert!(
         groups["group/connectivity"]["modules"]
@@ -654,7 +653,7 @@ fn vpn_integrates_with_existing_desktop() {
     assert_eq!(
         waybar["modules-right"],
         serde_json::json!([
-            "group/expressvpn",
+            "group/vpn",
             "group/connectivity",
             "group/laptop",
             "group/status"

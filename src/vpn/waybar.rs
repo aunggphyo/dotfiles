@@ -1,4 +1,7 @@
-use super::{state, status_path};
+use super::{
+    express::status_path,
+    outline::backend::{self, State},
+};
 use crate::common::Result;
 use gtk4::{gio, glib, prelude::*};
 use std::{
@@ -12,9 +15,29 @@ pub fn run() -> Result<()> {
     let context = glib::MainContext::default();
     let _owner = context.acquire()?;
     let path = status_path()?;
+    let directory = path.parent().unwrap().to_owned();
     let emit = Rc::new(move || {
-        let message = fs::read_to_string(&path).ok().filter(|s| serde_json::from_str::<serde_json::Value>(s).is_ok())
-            .unwrap_or_else(|| serde_json::json!({"text":"󰒃 Unknown","class":"unknown","tooltip":"ExpressVPN service starting or unavailable"}).to_string());
+        let express = fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
+        let express_class = express
+            .as_ref()
+            .and_then(|v| v["class"].as_str())
+            .unwrap_or("unknown");
+        let outline = backend::status().unwrap_or_else(|e| State::Error(e.to_string()));
+        let class = match &outline {
+            State::Connecting | State::Disconnecting => "connecting",
+            State::Connected => "connected",
+            State::Error(_) if express_class != "connected" => "error",
+            _ => express_class,
+        };
+        let tooltip = format!(
+            "VPN Control\nOutline: {}\nExpressVPN: {}",
+            outline.label(),
+            express_class
+        );
+        let message =
+            serde_json::json!({"text":"󰒃 VPN","class":class,"tooltip":tooltip}).to_string();
         let mut out = io::stdout().lock();
         if writeln!(out, "{}", message.trim())
             .and_then(|_| out.flush())
@@ -23,7 +46,7 @@ pub fn run() -> Result<()> {
             std::process::exit(0);
         }
     });
-    let monitor = gio::File::for_path(state::runtime()?)
+    let monitor = gio::File::for_path(directory)
         .monitor_directory(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)?;
     // Print the last known state immediately, then keep stdout synchronized
     // even if the filesystem monitor misses an atomic-replace notification.

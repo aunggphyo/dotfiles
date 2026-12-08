@@ -101,8 +101,10 @@ dependencies = [
 name = "dotfiles"
 version = "0.1.0"
 dependencies = [
+ "gio",
  "gtk4",
  "gtk4-layer-shell",
+ "libc",
  "regex-lite",
  "serde",
  "serde_json",

@@ -54,6 +54,7 @@ remove_ip() {
 }
 restore() {
     [[ -d $state ]] || { log "VPN already down."; return 0; }
+    rm -f -- /run/outline-vpn.ready || return 1
     local entry nft_list token current fam before now
     local -a args records
     # Each NUL-separated record is atomically published before its operation.

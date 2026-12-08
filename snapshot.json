@@ -940,17 +940,17 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "45f13919f7074425944b4eea0dcd330c05fbceb0267e1193dbcd91f61946e362",
+      "sha256": "0a8db33edca7e0f9637e515a364c287293cc3178a06d26fb82d054b8f0c42eeb",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/UserModules",
-      "sha256": "6ca1f3218e14fb27b19186b36f5f88d38c3d21646f1905b328f63a57625c195b",
+      "sha256": "999630c44f8bd60f28aad03130a8d3d61971f06cc59a7cc6e7ac8b5fc496a3d3",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/config",
-      "sha256": "a3e024cb3c48c1709dbdefc267e5a387c3d4cd846419bb6abb906c8d08881f99",
+      "sha256": "dd6fcddf4444fdfb4325fb0108d2c55008c0b98ab94c68250743037edeb41f12",
       "mode": 420
     },
     {
@@ -965,7 +965,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "2350919e611ceec4912216126159d7fb7550dcfeabe183710bdd77bcc70b2cb3",
+      "sha256": "e02640f099eee5758beb799a3d7a1dddc476ccdfac6c92077ee0a5c455d51d7f",
       "mode": 420
     },
     {
