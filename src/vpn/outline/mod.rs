@@ -16,10 +16,10 @@ fn render() -> String {
         State::Disconnected => (
             "󰦞",
             "disconnected",
-            "Outline disconnected · Click to connect",
+            "Outline disconnected · Click for controls",
         ),
-        State::Connecting => ("󰔟", "connecting", "Outline connecting · Click to cancel"),
-        State::Connected => ("󰒃", "connected", "Outline connected · Click to disconnect"),
+        State::Connecting => ("󰔟", "connecting", "Outline connecting · Click for controls"),
+        State::Connected => ("󰒃", "connected", "Outline connected · Click for controls"),
         State::Disconnecting => ("󰔟", "disconnecting", "Outline cleaning up · Please wait"),
         State::Error(message) => ("󰀦", "error", message.as_str()),
     };
@@ -64,6 +64,7 @@ fn waybar() -> Result<()> {
 
 pub fn main(args: &[String]) -> Result<()> {
     match args {
+        [a] if a == "popup" || a == "close" => super::popup::run(a),
         [a] if a == "waybar" => waybar(),
         [a] if a == "status" => {
             println!("{}", render());
@@ -76,6 +77,6 @@ pub fn main(args: &[String]) -> Result<()> {
         [a, b] if a == "worker" && matches!(b.as_str(), "up" | "down") => {
             backend::worker(b == "down")
         }
-        _ => fail("Usage: --outline waybar|status|toggle|connect|cancel|disconnect"),
+        _ => fail("Usage: --outline popup|close|waybar|status|toggle|connect|cancel|disconnect"),
     }
 }

@@ -157,7 +157,7 @@ impl VpnInfoCard {
                 &info
                     .country
                     .as_deref()
-                    .map(ip::country_name)
+                    .map(|code| format!("{} {}", ip::flag(code), ip::country_name(code)))
                     .unwrap_or_else(|| "Unavailable".into()),
             );
             let org = ip::field(&info.org);

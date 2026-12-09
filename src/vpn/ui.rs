@@ -1,26 +1,20 @@
 use super::{
-    backend::{self, Connection},
+    command::command,
+    dashboard::{ProviderView, VpnInfoCard, button, label},
+    outline::backend as outline,
     state::VpnManager,
 };
-use crate::vpn::{
-    dashboard::{ConnectionView, ProviderView, VpnInfoCard},
-    outline::backend as outline,
-};
-use crate::vpn::{manager::operate_selected, network::Provider};
 use gtk4::{self as gtk, gdk, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::{rc::Rc, time::Duration};
 
 pub struct Ui {
     pub window: gtk::ApplicationWindow,
-    common: ProviderView,
     outline: ProviderView,
     info: VpnInfoCard,
-    error: gtk::Label,
-    providers: gtk::Stack,
     card: gtk::ScrolledWindow,
 }
-pub(super) use crate::vpn::dashboard::{button, label};
+
 fn column() -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Vertical, 12)
 }
@@ -39,7 +33,7 @@ impl Ui {
     pub fn new(c: &Rc<VpnManager>) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(&c.app)
-            .title("VPN")
+            .title("Outline VPN")
             .decorated(false)
             .build();
         window.init_layer_shell();
@@ -56,7 +50,7 @@ impl Ui {
     fn contents(c: &Rc<VpnManager>, window: gtk::ApplicationWindow) -> Self {
         window.add_css_class("vpn-window");
         let overlay = gtk::Overlay::new();
-        let outside = button("", "Close VPN");
+        let outside = button("", "Close Outline");
         outside.add_css_class("vpn-outside");
         outside.set_hexpand(true);
         outside.set_vexpand(true);
@@ -70,46 +64,20 @@ impl Ui {
 
         let header = row();
         let shield = label("󰒃", "vpn-shield");
-        let title = label("VPN", "vpn-title");
+        let title = label("Outline VPN", "vpn-title");
         title.set_wrap(false);
         title.set_hexpand(true);
         title.set_xalign(0.);
         header.append(&shield);
         header.append(&title);
-        let common = ProviderView::new();
         card.append(&header);
-        let express = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .child(&common.widget)
-            .max_content_height(640)
-            .propagate_natural_height(true)
-            .build();
-        let express_page = column();
-        let error = label("", "vpn-error");
-        error.set_selectable(true);
-        express_page.append(&express);
-        express_page.append(&error);
         let outline = ProviderView::new();
-        let providers = gtk::Stack::new();
-        providers.set_vhomogeneous(false);
-        providers.add_titled(&outline.widget, Some("outline"), "Outline");
-        providers.add_titled(&express_page, Some("express"), "ExpressVPN");
-        let tabs = gtk::StackSwitcher::new();
-        tabs.set_stack(Some(&providers));
-        tabs.add_css_class("vpn-provider-tabs");
-        tabs.set_valign(gtk::Align::Center);
-        header.append(&tabs);
-        card.append(&providers);
+        card.append(&outline.widget);
+        let error = label("", "vpn-error");
+        error.set_visible(false);
+        card.append(&error);
         let info = VpnInfoCard::new();
         card.append(&info.widget);
-        let weak = Rc::downgrade(c);
-        providers.connect_visible_child_name_notify(move |_| {
-            if let Some(c) = weak.upgrade()
-                && let Some(ui) = c.ui.borrow().as_ref()
-            {
-                ui.render(&c);
-            }
-        });
         let card_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
@@ -123,27 +91,21 @@ impl Ui {
         overlay.add_overlay(&card_scroll);
         window.set_child(Some(&overlay));
         action(&outside, c, |c| c.hide());
-        for dashboard in [&common, &outline] {
-            for (button, cancel) in [(&dashboard.power, false), (&dashboard.cancel, true)] {
-                let weak = Rc::downgrade(c);
-                let providers = providers.clone();
-                button.connect_clicked(move |button| {
-                    if let Some(c) = weak.upgrade() {
-                        let provider =
-                            if providers.visible_child_name().as_deref() == Some("express") {
-                                Provider::Express
-                            } else {
-                                Provider::Outline
-                            };
-                        let weak = button.downgrade();
-                        operate_selected(&c, provider, cancel, move |msg| {
-                            if let Some(button) = weak.upgrade() {
-                                button.set_tooltip_text(Some(msg));
-                            }
-                        });
-                    }
-                });
-            }
+        for (button, operation) in [
+            (
+                &outline.power,
+                outline::toggle as fn() -> crate::common::Result<()>,
+            ),
+            (&outline.cancel, outline::cancel),
+        ] {
+            let error = error.clone();
+            button.connect_clicked(move |_| match operation() {
+                Ok(()) => error.set_visible(false),
+                Err(e) => {
+                    error.set_text(&e.to_string());
+                    error.set_visible(true);
+                }
+            });
         }
         let key = gtk::EventControllerKey::new();
         let weak = Rc::downgrade(c);
@@ -166,86 +128,27 @@ impl Ui {
         });
         Self {
             window,
-            common,
             info,
             outline,
-            error,
-            providers,
             card: card_scroll,
         }
     }
     pub fn render(&self, c: &VpnManager) {
         let outline = c.outline.borrow();
         crate::vpn::outline::panel::render(&self.outline, &outline.0, outline.1);
-        let m = c.model.borrow();
-        let (protocol, connected) =
-            if self.providers.visible_child_name().as_deref() == Some("express") {
-                (
-                    display_protocol(&m.protocol),
-                    m.connection == Connection::Connected,
-                )
-            } else {
-                ("Shadowsocks".into(), outline.0 == outline::State::Connected)
-            };
-        let network = c.network.borrow();
-        self.info.set_info(&network, &protocol, connected);
-        if c.switching.get() {
-            let status = ConnectionView {
-                status: "Switching VPN",
-                class: "connecting",
-                action: "Waiting for the selected VPN provider",
-                enabled: false,
-                transitioning: true,
-                cancellable: false,
-                elapsed: None,
-            };
-            self.common.set_connection(status);
-            self.outline.set_connection(status);
-            return;
-        }
-        let cancellable = c.can_cancel();
-        self.common.set_connection(ConnectionView {
-            status: m.connection.label(),
-            class: m.connection.class(),
-            action: if cancellable {
-                "Cancel ExpressVPN connection"
-            } else if m.connection == Connection::Connected {
-                "Disconnect ExpressVPN"
-            } else {
-                "Connect ExpressVPN"
-            },
-            enabled: cancellable || (!c.busy.get() && m.connection.operable()),
-            transitioning: c.busy.get()
-                || (!m.connection.stable() && m.connection != Connection::Unknown),
-            cancellable,
-            elapsed: m.observed.map(|t| t.elapsed()),
-        });
-        self.error.set_text(&m.error);
-        self.error.set_visible(!m.error.is_empty());
-        drop(m);
+        self.info.set_info(
+            &c.network.borrow(),
+            "Shadowsocks",
+            outline.0 == outline::State::Connected,
+        );
     }
     fn present(&self, c: &VpnManager) {
-        self.providers.set_visible_child_name("outline");
         self.render(c);
         self.window.present();
     }
     fn duration_tick(&self, c: &VpnManager) {
-        self.common
-            .set_elapsed(c.model.borrow().observed.map(|t| t.elapsed()));
         self.outline
             .set_elapsed(c.outline.borrow().1.and_then(|t| t.elapsed().ok()));
-    }
-}
-fn display_protocol(protocol: &str) -> String {
-    match protocol.to_ascii_lowercase().as_str() {
-        "lightwayudp" => "Lightway UDP".into(),
-        "lightwaytcp" => "Lightway TCP".into(),
-        "openvpnudp" => "OpenVPN UDP".into(),
-        "openvpntcp" => "OpenVPN TCP".into(),
-        "wireguard" => "WireGuard".into(),
-        "auto" => "Automatic".into(),
-        "" => "Unavailable".into(),
-        _ => protocol.into(),
     }
 }
 impl VpnManager {
@@ -253,7 +156,6 @@ impl VpnManager {
         self.opening.set(false);
         if let Some(ui) = self.ui.borrow().as_ref() {
             ui.window.set_visible(false);
-            ui.providers.set_visible_child_name("outline");
             ui.card.vadjustment().set_value(0.0);
         }
     }
@@ -265,7 +167,7 @@ impl VpnManager {
             let geometry = async {
                 let mut values = Vec::new();
                 for name in ["monitors", "cursorpos", "layers"] {
-                    let output = backend::command("hyprctl", &["-j", name], 3).await?;
+                    let output = command("hyprctl", &["-j", name], 3).await?;
                     values.push(
                         serde_json::from_str::<serde_json::Value>(&output)
                             .map_err(|e| e.to_string())?,
@@ -288,21 +190,9 @@ impl VpnManager {
                     .as_f64()
                     .unwrap_or(1080.)
                     / scale;
-                let module_text = super::status_path()
-                    .ok()
-                    .and_then(|path| std::fs::read_to_string(path).ok())
-                    .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
-                    .and_then(|json| json["text"].as_str().map(str::to_owned))
-                    .unwrap_or_default();
-                let module_width =
-                    (module_text.chars().count() as f64 * 8.4 + 20.).clamp(80., 220.);
-                // Waybar doesn't expose per-module geometry. The click position
-                // and rendered label width approximate the button's start edge;
-                // clamp the popup so its full card stays on the selected monitor.
-                let left =
-                    (values[1]["x"].as_f64().unwrap_or(monitor_x) - monitor_x - module_width / 2.)
-                        .round()
-                        .clamp(8., (monitor_width - 400.).max(8.)) as i32;
+                let left = (values[1]["x"].as_f64().unwrap_or(monitor_x) - monitor_x - 16.)
+                    .round()
+                    .clamp(8., (monitor_width - 400.).max(8.)) as i32;
                 Ok::<_, String>((name, top as i32, left, height as i32))
             }
             .await;
@@ -326,7 +216,6 @@ impl VpnManager {
                     ui.card.set_margin_start(left);
                     ui.card.set_margin_end(0);
                     // Bound the whole card on small/scaled screens.
-                    ui.providers.set_size_request(-1, -1);
                     ui.card.set_margin_bottom(8);
                     ui.card.set_height_request(-1);
                     ui.card.set_max_content_height((height - top - 8).max(160));
@@ -339,7 +228,7 @@ impl VpnManager {
                 .or_else(|| crate::common::home().ok().map(|p| p.join(".config")));
             if let Some(config) = shell {
                 let path = config.join("quickshell/waybar-calendar");
-                let _ = backend::command(
+                let _ = command(
                     "quickshell",
                     &[
                         "-p",
@@ -384,18 +273,11 @@ pub fn tick(c: &Rc<VpnManager>) {
 
 #[cfg(test)]
 mod tests {
-    use super::Connection;
-
-    #[test]
-    fn provider_states_are_distinct() {
-        assert_ne!(Connection::Connected, Connection::Disconnected);
-        assert_ne!(Connection::Connecting, Connection::Disconnecting);
-    }
     #[test]
     #[ignore = "requires a GTK display; run with the Broadway test display"]
-    fn popup_tabs_and_ticks_share_one_verified_card_without_dispatch() {
+    fn popup_shows_verified_outline_details() {
         use super::*;
-        use crate::vpn::network::{Event, Phase, Provider};
+        use crate::vpn::network::{Event, Phase};
         gtk::init().unwrap();
         let app = gtk::Application::builder()
             .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
@@ -404,7 +286,7 @@ mod tests {
         let c = VpnManager::new(&app);
         {
             let mut network = c.network.borrow_mut();
-            network.observe(Event::Vpn(Provider::Express, Phase::Down));
+            network.observe(Event::Vpn(Phase::Down));
             network.observe(Event::Startup);
             let ticket = network.ticket().unwrap();
             network.begin(ticket).unwrap();
@@ -432,16 +314,13 @@ mod tests {
         };
         let version = c.network.borrow().generation();
         ui.present(&c);
-        for (tab, protocol) in [("express", "Unavailable"), ("outline", "Shadowsocks")] {
-            ui.providers.set_visible_child_name(tab);
-            ui.render(&c);
-            ui.duration_tick(&c);
-            assert_eq!(ui.info.widget, card);
-            assert_eq!(labels(0), "192.0.2.1");
-            assert_eq!(labels(3), "ifconfig.co");
-            assert_eq!(labels(4), protocol);
-            assert!(c.network.borrow().ticket().is_none());
-        }
+        ui.render(&c);
+        ui.duration_tick(&c);
+        assert_eq!(ui.info.widget, card);
+        assert_eq!(labels(0), "192.0.2.1");
+        assert_eq!(labels(3), "ifconfig.co");
+        assert_eq!(labels(4), "Shadowsocks");
+        assert!(c.network.borrow().ticket().is_none());
         c.hide();
         ui.present(&c);
         assert_eq!(c.network.borrow().generation(), version);

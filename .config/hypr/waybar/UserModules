@@ -1,10 +1,10 @@
 {
   "custom/vpn": {
-    "exec": "$HOME/.local/bin/dotfiles-desktop --vpn waybar",
+    "exec": "$HOME/.local/bin/dotfiles-desktop --outline waybar",
     "return-type": "json",
     "restart-interval": 3,
     "escape": true,
-    "on-click": "$HOME/.local/bin/dotfiles-desktop --vpn popup",
+    "on-click": "$HOME/.local/bin/dotfiles-desktop --outline popup",
     "exec-on-event": false
   }
 }

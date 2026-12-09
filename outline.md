@@ -6,7 +6,7 @@ Run `sudo /usr/local/lib/outline-vpn/outline-vpn up` to connect and `sudo /usr/l
 
 ## Waybar controls
 
-Click the VPN shield to open VPN Control. Outline is selected by default each time the popup opens. Both provider tabs use the same connect/cancel/disconnect controls; the selected tab determines the provider. Starting one provider first cancels or disconnects the other and waits for its cleanup to finish. A timeout leaves the selected provider disconnected and reports the failure in the control tooltip. Closing the popup resets the selection to Outline; it does not change either VPN connection.
+Click the Waybar shield to open the Outline controls. The panel shows the current connection state and network details. Closing it keeps the session active.
 
 | Outline state | Button action |
 | --- | --- |
@@ -16,11 +16,11 @@ Click the VPN shield to open VPN Control. Outline is selected by default each ti
 | Cleaning up | Wait for the operation to finish. Additional clicks have no effect. |
 | Error | Read the tooltip. Clicking retries setup or runs recovery if session state remains. |
 
-Waybar runs the existing desktop binary as the login user. ExpressVPN uses `--vpn`; Outline uses `--outline`. The panel invokes the root-owned Rust executable at `/usr/local/lib/outline-vpn/outline-vpn` through `pkexec`. The credentials remain under `~/`. The integration uses the existing polkit policy and desktop authentication agent.
+Waybar runs the existing desktop binary as the login user. The module uses `--outline waybar` for status and `--outline popup` to open the controls. The panel invokes the root-owned Rust executable at `/usr/local/lib/outline-vpn/outline-vpn` through `pkexec`. The credentials remain under `~/`. The integration uses the existing polkit policy and desktop authentication agent.
 
 The Outline worker holds an operation lock across authentication and cleanup. During startup it keeps a control pipe open to the helper. Cancellation or loss of that pipe before commit triggers the helper’s rollback. After the HTTPS and DNS checks pass, the helper publishes the daemon PID, its start time, and the interface index in `/run/outline-vpn.ready`. A restarted Waybar checks these against the live process and TUN interface before showing Connected. The Rust watchdog continues to handle later network failures.
 
-To inspect the displayed Outline state without changing either connection, run:
+To inspect the displayed Outline state without changing the connection, run:
 
 ```bash
 ~/.local/bin/dotfiles-desktop --outline status

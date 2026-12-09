@@ -633,11 +633,11 @@ fn vpn_integrates_with_existing_desktop() {
     assert_eq!(vpn["return-type"], "json");
     assert_eq!(
         vpn["exec"],
-        "$HOME/.local/bin/dotfiles-desktop --vpn waybar"
+        "$HOME/.local/bin/dotfiles-desktop --outline waybar"
     );
     assert_eq!(
         vpn["on-click"],
-        "$HOME/.local/bin/dotfiles-desktop --vpn popup"
+        "$HOME/.local/bin/dotfiles-desktop --outline popup"
     );
     assert!(vpn.get("on-click-right").is_none());
     let groups: serde_json::Value =

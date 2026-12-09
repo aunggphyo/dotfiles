@@ -594,24 +594,6 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     Ok(())
 }
 
-fn enable_expressvpn_background() {
-    if !which("expressvpnctl") {
-        println!("ExpressVPN CLI not found; VPN background mode was not configured.");
-        return;
-    }
-    println!("Enabling ExpressVPN background mode for automatic daemon startup.");
-    match Command::new("expressvpnctl")
-        .args(["background", "enable"])
-        .status()
-    {
-        Ok(status) if status.success() => {}
-        Ok(status) => eprintln!(
-            "Warning: ExpressVPN background mode could not be enabled ({status}); check CLI authentication and daemon status."
-        ),
-        Err(error) => eprintln!("Warning: could not enable ExpressVPN background mode: {error}"),
-    }
-}
-
 fn install_swaync_media(target: &Path) -> Result<()> {
     let helper = target.join(".config/swaync/build-media-progress.sh");
     if !helper.is_file() {
@@ -832,7 +814,6 @@ pub fn main(args: &[String]) -> Result<()> {
         if apply && install_outline {
             remove_legacy_outline_helpers()?;
             install_swaync_media(&target)?;
-            enable_expressvpn_background();
         }
     }
     Ok(())

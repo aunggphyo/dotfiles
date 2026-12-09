@@ -1,12 +1,6 @@
 //! The session service owns this state. Views can only read the current result.
 use super::ip::PublicIp;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Provider {
-    Outline,
-    Express,
-}
-
 #[derive(Clone, PartialEq, Eq)]
 pub enum Phase {
     Down,
@@ -21,7 +15,7 @@ pub enum Event {
     Cancelled,
     Wifi(Vec<String>),
     WifiChanging,
-    Vpn(Provider, Phase),
+    Vpn(Phase),
 }
 #[derive(Default)]
 struct ProviderState {
@@ -34,7 +28,6 @@ pub struct NetworkStateManager {
     wifi: Option<Vec<String>>,
     wifi_changing: bool,
     outline: ProviderState,
-    express: ProviderState,
     generation: u64,
     pending: bool,
     in_flight: Option<u64>,
@@ -67,11 +60,8 @@ impl NetworkStateManager {
                 }
                 self.pending = true;
             }
-            Event::Vpn(provider, next) => {
-                let state = match provider {
-                    Provider::Outline => &mut self.outline,
-                    Provider::Express => &mut self.express,
-                };
+            Event::Vpn(next) => {
+                let state = &mut self.outline;
                 let previous = state.phase.replace(next.clone());
                 if previous.as_ref() == Some(&next) {
                     return;
@@ -131,11 +121,12 @@ impl NetworkStateManager {
         }
     }
     pub fn ticket(&self) -> Option<u64> {
-        let settling = [&self.outline, &self.express]
-            .iter()
-            .any(|s| matches!(s.phase, Some(Phase::Connecting | Phase::Disconnecting)));
+        let settling = matches!(
+            self.outline.phase,
+            Some(Phase::Connecting | Phase::Disconnecting)
+        );
         (self.started
-            && self.express.phase.is_some()
+            && self.outline.phase.is_some()
             && !self.wifi_changing
             && self.pending
             && !settling
@@ -189,39 +180,36 @@ mod tests {
         let mut network = NetworkStateManager::default();
         network.observe(Event::Startup);
         network.observe(Event::Wifi(vec![]));
-        network.observe(Event::Vpn(Provider::Express, Phase::Down));
-        network.observe(Event::Vpn(Provider::Outline, Phase::Down));
+        network.observe(Event::Vpn(Phase::Down));
         assert_eq!(settle(&mut network), 1);
         network
     }
 
     #[test]
-    fn one_lookup_per_settled_network_event_for_either_provider() {
-        for provider in [Provider::Express, Provider::Outline] {
-            let mut network = startup();
-            for (phase, calls) in [
-                (Phase::Connecting, 0),
-                (Phase::Up("session".into()), 1),
-                (Phase::Up("session".into()), 0),
-                (Phase::Disconnecting, 0),
-                (Phase::Down, 1),
-                (Phase::Connecting, 0),
-                (Phase::Disconnecting, 0),
-            ] {
-                network.observe(Event::Vpn(provider, phase));
-                assert_eq!(settle(&mut network), calls);
-            }
-            network.observe(Event::Vpn(provider, Phase::Down));
-            network.observe(Event::Cancelled);
-            assert_eq!(settle(&mut network), 1);
-            for (wifi, calls) in [
-                (vec!["wifi".into()], 1),
-                (vec!["wifi".into()], 0),
-                (vec![], 1),
-            ] {
-                network.observe(Event::Wifi(wifi));
-                assert_eq!(settle(&mut network), calls);
-            }
+    fn one_lookup_per_settled_network_event() {
+        let mut network = startup();
+        for (phase, calls) in [
+            (Phase::Connecting, 0),
+            (Phase::Up("session".into()), 1),
+            (Phase::Up("session".into()), 0),
+            (Phase::Disconnecting, 0),
+            (Phase::Down, 1),
+            (Phase::Connecting, 0),
+            (Phase::Disconnecting, 0),
+        ] {
+            network.observe(Event::Vpn(phase));
+            assert_eq!(settle(&mut network), calls);
+        }
+        network.observe(Event::Vpn(Phase::Down));
+        network.observe(Event::Cancelled);
+        assert_eq!(settle(&mut network), 1);
+        for (wifi, calls) in [
+            (vec!["wifi".into()], 1),
+            (vec!["wifi".into()], 0),
+            (vec![], 1),
+        ] {
+            network.observe(Event::Wifi(wifi));
+            assert_eq!(settle(&mut network), calls);
         }
     }
 
@@ -234,9 +222,9 @@ mod tests {
         assert_eq!(network.begin(obsolete), None);
         let in_flight = network.ticket().unwrap();
         assert_eq!(network.begin(in_flight), Some(false));
-        network.observe(Event::Vpn(Provider::Outline, Phase::Connecting));
+        network.observe(Event::Vpn(Phase::Connecting));
         network.observe(Event::Wifi(vec![]));
-        network.observe(Event::Vpn(Provider::Outline, Phase::Up("new".into())));
+        network.observe(Event::Vpn(Phase::Up("new".into())));
         assert_eq!(network.ticket(), None);
         network.finish(in_flight, Ok(response("203.0.113.1")));
         assert!(network.current().is_none());
@@ -256,9 +244,9 @@ mod tests {
     #[test]
     fn failed_connection_and_unchanged_status_do_not_fetch() {
         let mut network = startup();
-        network.observe(Event::Vpn(Provider::Express, Phase::Connecting));
-        network.observe(Event::Vpn(Provider::Express, Phase::Unknown));
-        network.observe(Event::Vpn(Provider::Express, Phase::Down));
+        network.observe(Event::Vpn(Phase::Connecting));
+        network.observe(Event::Vpn(Phase::Unknown));
+        network.observe(Event::Vpn(Phase::Down));
         assert_eq!(settle(&mut network), 0);
         assert!(network.current().is_none());
     }

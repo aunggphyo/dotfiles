@@ -1,10 +1,6 @@
 //! Watch device transitions independently of the popup. NetworkManager signals
 //! are hints: only changes to the activated Wi-Fi device/profile set matter.
-use super::{
-    express::{backend, state::VpnManager},
-    network::Event,
-    outline,
-};
+use super::{command, network::Event, outline, state::VpnManager};
 use gtk4::{gio, glib, prelude::*};
 use std::{cell::Cell, path::Path, rc::Rc, time::Duration};
 
@@ -56,7 +52,7 @@ impl NetworkMonitor {
                 if generation.get() != id {
                     return;
                 }
-                let result = backend::command(
+                let result = command::command(
                     "env",
                     &[
                         "LC_ALL=C",

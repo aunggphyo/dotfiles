@@ -334,85 +334,12 @@ or playback icon. Playerctl supplies playback state and artist/title tooltips,
 preferring a playing player. Non-MPRIS audio still drives the visualizer. Each
 module owns and cleans up its Cava process and temporary config.
 
-### VPN Control
-
-The native Rust VPN popup is part of `dotfiles-desktop`, the existing desktop
-helper. The normal configuration installer deploys the Waybar module and binary;
-there is no separate workspace or application installation. GTK4,
-`gtk4-layer-shell`, and `iso-codes` are included in the desktop dependency list.
-On a machine without those development libraries, install them before building
-this helper (`sudo pacman -S --needed gtk4 gtk4-layer-shell iso-codes`).
-
-Install and activate ExpressVPN separately using the vendor's instructions.
-The integration was verified against `expressvpnctl 5.0.1+11498`. Its daemon must
-be available. Applying the configuration automatically runs
-`expressvpnctl background enable` when the CLI is installed, so its daemon can
-start without the official GUI. If ExpressVPN is not installed or authenticated,
-the installer leaves it alone and prints a warning when background mode cannot
-be enabled. The helper never reads credentials or needs root during normal use.
-
-- Click the VPN shield to open the popup and select the Outline or ExpressVPN tab.
-- Use the selected provider’s connection button. Commands are serialized; transitions
-  disable further connection actions until the CLI reports a stable state.
-- While connecting or reconnecting, use **Cancel** in the popup to stop the
-  attempt and disconnect.
-- Use Change Location to search live CLI regions, select a server, or favorite
-  it. Smart Location appears when returned by the CLI. Recent locations record
-  accepted connect requests, including requests whose eventual connection fails.
-- Escape, the close button, or a click outside the card closes it. Tab/Shift-Tab,
-  Enter and Space navigate standard GTK controls. Opening VPN closes the calendar.
-- The popup follows the pointer's monitor and top Waybar geometry, horizontally
-  near the clicked module. Its transparent overlay reserves no desktop space.
-- Favorites and recent selections are saved atomically in
-  `${XDG_CONFIG_HOME:-~/.config}/dotfiles/expressvpn.json`; this private file is
-  not included in the desktop snapshot.
-
-The per-session GApplication service starts automatically with Waybar; no
-separate systemd user unit is needed. It monitors `connectionstate`, `region`, and
-`protocol` using the CLI's monitor command. It remains running when the card is
-closed so Waybar stays synchronized; monitor failures retry after five seconds.
-The module consumes atomic status updates from `$XDG_RUNTIME_DIR/dotfiles-vpn`.
-Multiple bars and rapid popup clicks share one D-Bus application instance.
-No periodic public IP polling is used. `curl https://ifconfig.co/json` runs with
-HTTPS-only transport, connection/overall timeouts and a response size limit.
-One per-session lookup runs at startup and after a completed VPN connection,
-disconnect, cancellation, or Wi-Fi connection change. Nearby events share one
-lookup after routes settle. Both tabs display the same cached network details.
-A transition hides the previous verification, and a failed lookup displays
-Unavailable until the next network event. Country flags
-use the system ISO country metadata; an unknown country uses a neutral flag.
-
-Duration is explicitly labeled **Observed session**: the verified CLI exposes no
-connection start timestamp. Restarting the service or reconnecting resets the
-observation clock. The dashboard displays the actual `Protocol in use` from
-`expressvpnctl status`; Settings also shows the configured protocol preference,
-which may be `auto`. Settings is informational; account, Network Lock, and
-protocol changes remain under ExpressVPN's own controls.
-
-For manual launching or troubleshooting:
-
-```sh
-~/.local/bin/dotfiles-desktop --vpn popup
-~/.local/bin/dotfiles-desktop --vpn toggle
-~/.local/bin/dotfiles-desktop --vpn close
-~/.local/bin/dotfiles-desktop --vpn waybar
-```
-
-A graphical Wayland session with a session D-Bus and the layer-shell protocol is
-required. An exclusive keyboard grab implements outside-click dismissal; while
-open, the transparent overlay intercepts clicks on that monitor. No activation
-key is requested. CLI errors remain visible in the popup and Waybar tooltip.
-
-Run `cargo run -- --check` to verify snapshot integrity and syntax for bundled
-shell, Lua, JSON/JSONC, and TOML files. The installer runs this validation before
-deploying configurations. Validate Rust changes with `cargo fmt --check`,
-`cargo clippy --all-targets -- -D warnings`, `cargo test`, and
-`cargo build --release`. Backend tests cover the installed CLI's plain-text
-states/regions, argument boundaries, subprocess failures/timeouts, and typed IP
-JSON. Live connect/disconnect/server switching and monitor placement require an
-authenticated daemon and an active Hyprland session.
-
-
 ### Outline VPN
 
-The Outline tab offers Connect, Cancel, or Disconnect. Outline uses `dotfiles-desktop --outline` and a root-owned Rust helper installed by `cargo run -- --install --apply`. The installer initializes `~/.env.vpn` on first install. See the [Outline setup and recovery guide](outline.md).
+Click the Waybar shield to open the Outline panel. The connection button connects,
+cancels a pending connection, or disconnects according to the current state.
+The panel shows the session duration, public IP, country and ISP. Closing the
+panel keeps the connection active.
+
+The full installer installs the privileged Outline helper and creates
+`~/.env.vpn` on first install. See the [Outline setup and recovery guide](outline.md).

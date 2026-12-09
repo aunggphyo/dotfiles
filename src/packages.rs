@@ -32,7 +32,7 @@ pub const OFFICIAL: &[&str] = &[
     "blueprint-compiler",
     "sassc",
     "glib2-devel",      // GLib code/resource generation tools used by Meson
-    "iso-codes",        // Country metadata for the VPN location selector
+    "iso-codes",        // Country metadata for the Outline network details
     "gtk4",             // Native Rust VPN control center
     "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
     // WebKit desktop application dependencies
@@ -65,7 +65,7 @@ pub const OFFICIAL: &[&str] = &[
     "gvfs-mtp",
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
     "networkmanager",
-    // Outline VPN scripts and the shared VPN control popup
+    // Outline VPN helper and Waybar controls
     "shadowsocks-rust", // sslocal TUN client used by the Outline helper
     "iproute2",         // policy routes and TUN configuration
     "nftables",         // temporary VPN leak protection and DNS routing

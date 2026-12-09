@@ -35,9 +35,7 @@ pub async fn command(program: &str, args: &[&str], seconds: u32) -> Reply<String
     running.1 = true;
     if !process.is_successful() {
         if process.has_exited() && matches!(process.exit_status(), 124 | 137) {
-            return Err(format!(
-                "{program} timed out; check daemon/background mode and network"
-            ));
+            return Err(format!("{program} timed out"));
         }
         return Err(format!(
             "{program}: {}",
@@ -45,103 +43,11 @@ pub async fn command(program: &str, args: &[&str], seconds: u32) -> Reply<String
                 .or(out)
                 .map(|s| s.trim().to_owned())
                 .filter(|s| !s.is_empty())
-                .unwrap_or_else(
-                    || "command failed; check daemon, authentication and network".into()
-                )
+                .unwrap_or_else(|| "command failed".into())
         ));
     }
     Ok(out.map(|s| s.trim().to_owned()).unwrap_or_default())
 }
-pub async fn cli(args: &[&str]) -> Reply<String> {
-    let mut full = vec!["-t", "20"];
-    full.extend_from_slice(args);
-    command("expressvpnctl", &full, 25).await
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Connection {
-    Connected,
-    Disconnected,
-    Connecting,
-    Disconnecting,
-    Reconnecting,
-    Interrupted,
-    Unknown,
-}
-impl Connection {
-    pub fn parse(s: &str) -> Self {
-        match s.trim() {
-            "Connected" => Self::Connected,
-            "Disconnected" => Self::Disconnected,
-            "Connecting" => Self::Connecting,
-            "Disconnecting" => Self::Disconnecting,
-            "Reconnecting" | "DisconnectingToReconnect" => Self::Reconnecting,
-            "Interrupted" => Self::Interrupted,
-            _ => Self::Unknown,
-        }
-    }
-    pub fn stable(self) -> bool {
-        matches!(self, Self::Connected | Self::Disconnected)
-    }
-    pub fn operable(self) -> bool {
-        self.stable() || self == Self::Interrupted
-    }
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Connected => "Protected",
-            Self::Disconnected => "Disconnected",
-            Self::Connecting => "Connecting",
-            Self::Disconnecting => "Disconnecting",
-            Self::Reconnecting => "Reconnecting",
-            Self::Interrupted => "Interrupted",
-            Self::Unknown => "Unknown",
-        }
-    }
-    pub fn class(self) -> &'static str {
-        match self {
-            Self::Connected => "connected",
-            Self::Disconnected | Self::Interrupted => "disconnected",
-            Self::Unknown => "unknown",
-            _ => "connecting",
-        }
-    }
-}
-
-pub fn location(id: &str) -> String {
-    if id == "smart" {
-        return "Smart Location".into();
-    }
-    id.split('-')
-        .map(|word| {
-            let mut chars = word.chars();
-            chars
-                .next()
-                .map(|c| c.to_uppercase().to_string() + chars.as_str())
-                .unwrap_or_default()
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn states() {
-        for s in [
-            "Connecting",
-            "Disconnecting",
-            "Reconnecting",
-            "Interrupted",
-            "DisconnectingToReconnect",
-        ] {
-            assert!(!Connection::parse(s).stable());
-        }
-        assert_eq!(Connection::parse("Connected\n"), Connection::Connected);
-        assert_eq!(Connection::parse("not Connected"), Connection::Unknown);
-    }
-}
-
 #[cfg(test)]
 mod process_tests {
     use super::*;
