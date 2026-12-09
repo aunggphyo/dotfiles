@@ -81,17 +81,10 @@ append_unique_candidate() {
   CANDIDATES+=("$candidate")
 }
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-terminal_launcher="$script_dir/LaunchTerminal.sh"
-
 preferred_files="$(trim "${1:-${FILE_MANAGER:-}}")"
-preferred_term="$(trim "${2:-${TERMINAL:-ghostty}}")"
 
 if [[ "$preferred_files" == '$files' || "$preferred_files" == '${files}' || "$preferred_files" == '$FILE_MANAGER' || "$preferred_files" == '${FILE_MANAGER}' ]]; then
   preferred_files="${files:-${FILE_MANAGER:-thunar}}"
-fi
-if [[ "$preferred_term" == '$term' || "$preferred_term" == '${term}' || "$preferred_term" == '$TERMINAL' || "$preferred_term" == '${TERMINAL}' ]]; then
-  preferred_term="${term:-${TERMINAL:-ghostty}}"
 fi
 
 declare -a CANDIDATES=()
@@ -116,13 +109,5 @@ for candidate in "${CANDIDATES[@]}"; do
   fi
 done
 
-if command -v yazi >/dev/null 2>&1; then
-  if [[ -x "$terminal_launcher" ]] && "$terminal_launcher" "$preferred_term" "yazi"; then
-    exit 0
-  fi
-else
-  notify_msg normal "No GUI file manager was launched and 'yazi' is not installed."
-fi
-
-notify_msg critical "Unable to launch file manager. Tried preferred app, thunar, nautilus, then terminal + yazi."
+notify_msg critical "Unable to launch file manager. Tried preferred app, thunar, and nautilus."
 exit 1

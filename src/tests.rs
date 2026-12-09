@@ -364,7 +364,6 @@ fn current_snapshot_deploys_to_temporary_home() {
     for path in [
         ".config/hypr/hyprlock-1080p.conf",
         ".config/hypr/hyprlock-2k.conf",
-        ".config/yazi/yazi.toml",
     ] {
         let expected = fs::read(repo().join(path)).unwrap();
         assert_eq!(fs::read(target.join(path)).unwrap(), expected);

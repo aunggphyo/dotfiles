@@ -375,7 +375,7 @@ edit_command_field() {
       candidates=(neovide code vscodium codium cursor zed zed-editor subl sublime_text kate gedit gnome-text-editor mousepad geany emacs atom featherpad xed pluma)
       ;;
     files)
-      candidates=(thunar nautilus nemo pcmanfm pcmanfm-qt yazi ranger lf doublecmd spacefm)
+      candidates=(thunar nautilus nemo pcmanfm pcmanfm-qt ranger lf doublecmd spacefm)
       ;;
   esac
 

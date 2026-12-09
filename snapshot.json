@@ -108,7 +108,7 @@
     },
     {
       "path": ".config/hypr/UserConfigs/user_keybinds.lua",
-      "sha256": "5f3b723c2999a83eb1a5666180a32fcaee9913cbd162ff07b2cbe9ea2d79fff6",
+      "sha256": "c9563431b25bb3c10d81e159505f9963002139c4a2880020ab68bb18859354a8",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/hypr/scripts/KeyHints.sh",
-      "sha256": "8ab0346008a33aa4ec5b07893007c73f11d76cbd65cd4f8d6449159915f0175f",
+      "sha256": "e6e2d5133f28c7ea1524b985909e72ac1283255e80aff0db0aee2f35613b53ab",
       "mode": 493
     },
     {
@@ -630,12 +630,12 @@
     },
     {
       "path": ".config/hypr/scripts/LaunchFileManager.sh",
-      "sha256": "f1e2fc02d40e640a703710688bc7d446ef38ddf13b71db06329f47f58636830c",
+      "sha256": "460c04ad05d8b16eebe1896c457b12bb3c1db1c14afa1a9bbf21154d42303921",
       "mode": 493
     },
     {
       "path": ".config/hypr/scripts/LaunchTerminal.sh",
-      "sha256": "05c01c5de15b2ce4b21b12384f80279aecd7bdb2247e7f0778556526cbce0401",
+      "sha256": "bbc6f46a6fb23a01e06c20bf1150ddba6314a914fbfc0462b57c98a084c67b63",
       "mode": 493
     },
     {
@@ -740,7 +740,7 @@
     },
     {
       "path": ".config/hypr/scripts/RofiUserDefaults.sh",
-      "sha256": "d05db8d51255d0722b190d70d6e183a3fc915bd811ccdef07a6dfaf678675136",
+      "sha256": "30026487045311b071531f5ed9b39d94caae21ec2b2191eca016faae158a8636",
       "mode": 493
     },
     {
@@ -1431,11 +1431,6 @@
     {
       "path": ".config/wlogout/style.css",
       "sha256": "db4d3e6fb6a8e5cee8957c1851cc7f2b1eeab99baca892a0118da9072e4087fe",
-      "mode": 420
-    },
-    {
-      "path": ".config/yazi/yazi.toml",
-      "sha256": "0728b9d070b0223d165c4923d77759bb99070b8784fb354716b606ccb100d59b",
       "mode": 420
     },
     {

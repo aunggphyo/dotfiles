@@ -58,8 +58,6 @@ pub const OFFICIAL: &[&str] = &[
     "ffmpegthumbnailer",
     "thunar-archive-plugin",
     "xarchiver",
-    "yazi",
-    "nemo",   // First folder opener in yazi.toml
     "neovim", // Default text opener when EDITOR is unset
     "gvfs",
     "gvfs-mtp",
@@ -89,7 +87,7 @@ pub const OFFICIAL: &[&str] = &[
     "mpv-mpris", // expose MPV playback to playerctl and SwayNC
     "yt-dlp",    // MPV playback of online music URLs
     "zathura",
-    "zathura-pdf-mupdf", // PDF and EPUB support for Yazi's Zathura opener
+    "zathura-pdf-mupdf", // PDF and EPUB support for Zathura
     "telegram-desktop",
     "discord",
     "brightnessctl",

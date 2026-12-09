@@ -139,8 +139,5 @@ bind(
   { description = "Display layouts: apply the layout named Work" }
 )
 
-unbind("SUPER", "E")
-bind("SUPER", "E", exec_cmd("$HOME/.config/hypr/scripts/LaunchTerminal.sh '$term' 'yazi'"), { description = "Open Yazi" })
-
 bind("SUPER", "Z", exec_cmd("$HOME/.local/bin/zed"), { description = "Open Zed" })
 bind("SUPER", "V", exec_cmd("env QT_QUICK_CONTROLS_STYLE= viber"), { description = "Open Viber" })

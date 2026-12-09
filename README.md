@@ -144,7 +144,7 @@ The popup uses Quickshell 0.3.2 or later. Its UI is in
 - Only the power-menu icons referenced by the active Wlogout stylesheet.
 - Ghostty configuration, Fcitx5, and GTK/Qt appearance settings.
 - Only wallpapers currently selected by the saved wallpaper symlinks.
-- Yazi file openers and the 1080p and 2K Hyprlock profiles used by the wallpaper selector.
+- The 1080p and 2K Hyprlock profiles used by the wallpaper selector.
 - Zed settings, keybindings and custom themes, with normal installation backups.
 - Zen Browser UI stylesheet (`.config/zen/chrome/userChrome.css`, matching Waybar's 5px corner radius) symlinked into the detected active profile's `chrome/` directory, plus `.config/zen/user.js` merged into the profile's `user.js` without duplicating or overwriting existing preferences. Restart Zen Browser if running to apply changes.
 

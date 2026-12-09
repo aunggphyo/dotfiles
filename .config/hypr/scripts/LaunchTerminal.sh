@@ -10,7 +10,7 @@
 #   LaunchTerminal.sh "<preferred-terminal-cmd>" [payload-command]
 # Examples:
 #   LaunchTerminal.sh "ghostty"
-#   LaunchTerminal.sh "ghostty" "yazi"
+#   LaunchTerminal.sh "ghostty" "nvim"
 
 set -u
 

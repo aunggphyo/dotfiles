@@ -205,7 +205,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "Kvantum/kvantum.kvconfig",
         "Kvantum/catppuccin-mocha-blue",
         "starship.toml",
-        "yazi/yazi.toml",
         "zed/settings.json",
         "zed/keymap.json",
         "zed/themes",
