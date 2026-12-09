@@ -1,0 +1,135 @@
+/* Match Waybar module border-radius (.config/hypr/waybar/style.css: 5px) */
+:root {
+    --waybar-radius: 5px;
+    --zen-border-radius: var(--waybar-radius) !important;
+    --zen-webview-border-radius: var(--waybar-radius) !important;
+    --tab-border-radius: var(--waybar-radius) !important;
+    --toolbarbutton-border-radius: var(--waybar-radius) !important;
+    --button-border-radius: var(--waybar-radius) !important;
+    --panel-border-radius: var(--waybar-radius) !important;
+    --arrowpanel-border-radius: var(--waybar-radius) !important;
+    --arrowpanel-menuitem-border-radius: var(--waybar-radius) !important;
+    --menuitem-border-radius: var(--waybar-radius) !important;
+    --popup-border-radius: var(--waybar-radius) !important;
+    --urlbar-border-radius: var(--waybar-radius) !important;
+    --urlbar-icon-border-radius: var(--waybar-radius) !important;
+    --urlbar-inner-border-radius: var(--waybar-radius) !important;
+    --urlbarview-border-radius: var(--waybar-radius) !important;
+    --urlbarview-row-border-radius: var(--waybar-radius) !important;
+    --border-radius-small: var(--waybar-radius) !important;
+    --border-radius-medium: var(--waybar-radius) !important;
+    --border-radius-large: var(--waybar-radius) !important;
+}
+
+/* zen-tabs.css re-declares --border-radius-medium and --tab-border-radius here */
+#navigator-toolbox,
+.zen-library-space-body {
+    --border-radius-medium: var(--waybar-radius) !important;
+    --tab-border-radius: var(--waybar-radius) !important;
+    --toolbarbutton-border-radius: var(--waybar-radius) !important;
+}
+
+/* Tabs, toolbar buttons, and web content containers */
+#urlbar-background,
+#searchbar,
+.tab-background,
+.tabbrowser-tab[drag-image] .tab-background,
+.tabbrowser-tab .tabbrowser-tab .tab-background,
+.zen-essentials-container .tab-background,
+tab-group[split-view-group],
+zen-split-fake-tab,
+#tabbrowser-tabbox #tabbrowser-tabpanels .browserSidebarContainer:not(.zen-glance-overlay),
+.browserSidebarContainer:not(.zen-glance-overlay),
+.browserContainer,
+.browserStack,
+.browserStack > browser,
+.browserSidebarContainer.zen-glance-overlay .browserStack,
+#zen-splitview-dropzone,
+#zen-split-view-fake-browser,
+.zen-glance-element-preview,
+toolbarbutton,
+.toolbarbutton-icon,
+.toolbarbutton-badge-stack {
+    border-radius: var(--waybar-radius) !important;
+    corner-shape: round !important;
+}
+
+/* Address bar and omnibox controls */
+#urlbar,
+#urlbar-background,
+.urlbar-background,
+#urlbar-container,
+#urlbar-input-container,
+.urlbar-input-container,
+#urlbar[breakout-extend="true"],
+#urlbar[breakout-extend] .urlbar-background,
+#urlbar[zen-floating-urlbar="true"],
+#urlbar[zen-floating-urlbar="true"] .urlbar-background,
+#urlbar .urlbar-page-action,
+#urlbar #tracking-protection-icon-container,
+#urlbar #identity-icon-box,
+#notification-popup-box,
+.urlbarView-row {
+    border-radius: var(--waybar-radius) !important;
+    corner-shape: round !important;
+}
+
+/* Folder header and collapse button */
+zen-folder,
+zen-folder > .tab-group-label-container,
+zen-folder > .tab-group-label-container::before,
+zen-folder > .tab-group-label-container::after,
+.tab-group-label-container,
+.tab-group-label {
+    border-radius: var(--waybar-radius) !important;
+    corner-shape: round !important;
+}
+
+/* Zen folder group radius */
+#tabbrowser-tabs zen-folder > .tab-group-label-container,
+#tabbrowser-tabs zen-folder > .tab-group-label-container *,
+#tabbrowser-tabs zen-folder > .tab-group-label-container::before,
+#tabbrowser-tabs zen-folder > .tab-group-label-container::after,
+#tabbrowser-tabs zen-folder > .tab-group-label-container *::before,
+#tabbrowser-tabs zen-folder > .tab-group-label-container *::after {
+    border-radius: var(--waybar-radius) !important;
+    corner-shape: round !important;
+}
+
+/* Workspace group header and switcher buttons */
+.zen-workspace-tabs-section .zen-current-workspace-indicator,
+.zen-workspace-tabs-section .zen-current-workspace-indicator::before,
+.zen-workspace-tabs-section .zen-current-workspace-indicator::after,
+.zen-current-workspace-indicator.zen-squircle-before::before,
+.zen-squircle-before::before,
+#zen-workspaces-button toolbarbutton,
+.zen-current-workspace-indicator .zen-workspaces-actions image {
+    border-radius: var(--waybar-radius) !important;
+    corner-shape: round !important;
+}
+
+/* Popup menus and arrow panels */
+menupopup,
+panel {
+    --panel-border-radius: var(--waybar-radius) !important;
+    --arrowpanel-border-radius: var(--waybar-radius) !important;
+    --arrowpanel-menuitem-border-radius: var(--waybar-radius) !important;
+    --menuitem-border-radius: var(--waybar-radius) !important;
+}
+
+menupopup::part(content),
+panel::part(content),
+panel[type="arrow"]:not(#feature-callout)::part(content),
+menupopup menu,
+menupopup menuitem,
+menupopup menucaption,
+.panel-subview-body > toolbarbutton,
+.subviewbutton,
+.addon-banner-item,
+.panel-banner-item,
+.folders-tabs-list-item,
+.folders-tabs-list-item-content,
+.tab-preview-thumbnail-container > canvas {
+    border-radius: var(--waybar-radius) !important;
+    corner-shape: round !important;
+}

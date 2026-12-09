@@ -8,6 +8,7 @@ mod snapshot;
 mod tests;
 mod validation;
 mod vpn;
+mod zen;
 fn dispatch(args: &[String]) -> common::Result<()> {
     match args.first().map(String::as_str) {
         Some("--outline") => vpn::outline::main(&args[1..]),

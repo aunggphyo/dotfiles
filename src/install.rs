@@ -147,6 +147,7 @@ fn install_snapshot(
         }
     );
     if !apply {
+        crate::zen::preview(repo, target)?;
         println!(
             "No files changed. Add --apply to install; --portable-monitor for another machine."
         );
@@ -226,6 +227,7 @@ fn install_snapshot(
                 fs::set_permissions(dest, fs::Permissions::from_mode(item.mode.unwrap()))?;
             }
         }
+        crate::zen::apply(repo, target, &backup, &mut journal)?;
         write_json(&backup.join("restore.json"), &journal)
     })();
     if let Err(error) = outcome {

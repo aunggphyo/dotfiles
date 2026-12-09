@@ -70,6 +70,7 @@ pub fn check(repo: &Path) -> Result<()> {
             _ => {}
         }
     }
+    crate::zen::validate(repo)?;
     println!("Validated {checked} config and script files.");
     Ok(())
 }
