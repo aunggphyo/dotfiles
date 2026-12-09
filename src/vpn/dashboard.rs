@@ -1,6 +1,5 @@
 use super::{ip, network::NetworkStateManager};
 use gtk4::{self as gtk, prelude::*};
-use std::time::Duration;
 
 #[derive(Clone, Copy)]
 pub struct ConnectionView<'a> {
@@ -9,16 +8,12 @@ pub struct ConnectionView<'a> {
     pub action: &'a str,
     pub enabled: bool,
     pub transitioning: bool,
-    pub cancellable: bool,
-    pub elapsed: Option<Duration>,
 }
 
 pub struct ProviderView {
     pub widget: gtk::Box,
     pub power: gtk::Button,
     status: gtk::Label,
-    duration: gtk::Label,
-    pub cancel: gtk::Button,
     spinner: gtk::Spinner,
 }
 pub struct VpnInfoCard {
@@ -66,24 +61,17 @@ impl ProviderView {
         let spinner = gtk::Spinner::new();
         spinner.set_halign(gtk::Align::Center);
         let status = label("Unknown", "vpn-status");
-        let cancel = button("Cancel", "Cancel VPN connection");
-        cancel.set_visible(false);
-        let duration = label("", "vpn-secondary");
         let power_block = gtk::Box::new(gtk::Orientation::Vertical, 2);
         power_block.set_spacing(2);
         power_block.set_halign(gtk::Align::Center);
         power_block.append(&power);
         power_block.append(&spinner);
         power_block.append(&status);
-        power_block.append(&cancel);
-        power_block.append(&duration);
         widget.append(&power_block);
         Self {
             widget,
             power,
             status,
-            duration,
-            cancel,
             spinner,
         }
     }
@@ -97,25 +85,8 @@ impl ProviderView {
         self.power
             .update_property(&[gtk::accessible::Property::Label(view.action)]);
         self.power.set_sensitive(view.enabled);
-        self.cancel.set_visible(view.cancellable);
         self.spinner.set_visible(view.transitioning);
         self.spinner.set_spinning(view.transitioning);
-        self.set_elapsed(view.elapsed);
-    }
-    pub fn set_elapsed(&self, elapsed: Option<Duration>) {
-        self.duration.set_text(
-            &elapsed
-                .map(|t| {
-                    let s = t.as_secs();
-                    format!(
-                        "Observed session {:02}:{:02}:{:02}",
-                        s / 3600,
-                        s / 60 % 60,
-                        s % 60
-                    )
-                })
-                .unwrap_or_else(|| "Connection start time unavailable".into()),
-        );
     }
 }
 impl VpnInfoCard {

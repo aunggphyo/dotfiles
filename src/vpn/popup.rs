@@ -29,7 +29,6 @@ pub fn run(action: &str) -> Result<()> {
         }
         c.network_monitor.replace(Some(NetworkMonitor::start(&c)));
         c.network_event(Event::Startup);
-        ui::tick(&c);
         slot.replace(Some(c));
     });
     let slot = controller.clone();

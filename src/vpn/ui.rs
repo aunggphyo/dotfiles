@@ -6,7 +6,7 @@ use super::{
 };
 use gtk4::{self as gtk, gdk, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-use std::{rc::Rc, time::Duration};
+use std::rc::Rc;
 
 pub struct Ui {
     pub window: gtk::ApplicationWindow,
@@ -91,15 +91,9 @@ impl Ui {
         overlay.add_overlay(&card_scroll);
         window.set_child(Some(&overlay));
         action(&outside, c, |c| c.hide());
-        for (button, operation) in [
-            (
-                &outline.power,
-                outline::toggle as fn() -> crate::common::Result<()>,
-            ),
-            (&outline.cancel, outline::cancel),
-        ] {
+        {
             let error = error.clone();
-            button.connect_clicked(move |_| match operation() {
+            outline.power.connect_clicked(move |_| match outline::toggle() {
                 Ok(()) => error.set_visible(false),
                 Err(e) => {
                     error.set_text(&e.to_string());
@@ -135,7 +129,7 @@ impl Ui {
     }
     pub fn render(&self, c: &VpnManager) {
         let outline = c.outline.borrow();
-        crate::vpn::outline::panel::render(&self.outline, &outline.0, outline.1);
+        crate::vpn::outline::panel::render(&self.outline, &outline.0);
         self.info.set_info(
             &c.network.borrow(),
             "Shadowsocks",
@@ -145,10 +139,6 @@ impl Ui {
     fn present(&self, c: &VpnManager) {
         self.render(c);
         self.window.present();
-    }
-    fn duration_tick(&self, c: &VpnManager) {
-        self.outline
-            .set_elapsed(c.outline.borrow().1.and_then(|t| t.elapsed().ok()));
     }
 }
 impl VpnManager {
@@ -256,20 +246,6 @@ pub fn install_style() {
         );
     }
 }
-pub fn tick(c: &Rc<VpnManager>) {
-    let weak = Rc::downgrade(c);
-    glib::timeout_add_local(Duration::from_secs(1), move || {
-        let Some(c) = weak.upgrade() else {
-            return glib::ControlFlow::Break;
-        };
-        if let Some(ui) = c.ui.borrow().as_ref()
-            && ui.window.is_visible()
-        {
-            ui.duration_tick(&c);
-        }
-        glib::ControlFlow::Continue
-    });
-}
 
 #[cfg(test)]
 mod tests {
@@ -315,7 +291,6 @@ mod tests {
         let version = c.network.borrow().generation();
         ui.present(&c);
         ui.render(&c);
-        ui.duration_tick(&c);
         assert_eq!(ui.info.widget, card);
         assert_eq!(labels(0), "192.0.2.1");
         assert_eq!(labels(3), "ifconfig.co");
