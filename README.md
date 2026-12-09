@@ -144,6 +144,7 @@ The popup uses Quickshell 0.3.2 or later. Its UI is in
 - Only the power-menu icons referenced by the active Wlogout stylesheet.
 - Ghostty configuration, Fcitx5, and GTK/Qt appearance settings.
 - Only wallpapers currently selected by the saved wallpaper symlinks.
+- Yazi file openers and the 1080p and 2K Hyprlock profiles used by the wallpaper selector.
 - Zed settings, keybindings and custom themes, with normal installation backups.
 
 Hyprlock uses the Eclipse design in `.config/hypr/hyprlock.conf`, with its
@@ -166,10 +167,10 @@ not currently source `.zshrc.local`.
 Full installation installs Zsh and clones [Oh My Zsh](https://github.com/ohmyzsh/ohmyzsh)
 into `~/.oh-my-zsh`, reusing an existing installation without replacing custom
 plugins or themes. The installer copies `.config/zsh/.zshrc` from this repository
-to `~/.zshrc`. This configuration selects `agnosterzak`, enables the Git,
-Arch Linux, autosuggestions and syntax-highlighting plugins, and initializes
-Starship. It also configures Pokémon/Fastfetch output, lsd aliases, FZF bindings,
-history and local development tools.
+to `~/.zshrc`, which sources the bundled `~/.config/zsh/setup.zsh` for the packaged
+autosuggestions and syntax-highlighting plugins and the Pokémon/Fastfetch banner.
+Oh My Zsh loads the Git and Arch Linux plugins. The shell also configures
+Starship, lsd aliases, FZF bindings, history and local development tools.
 
 An existing `.zshrc` receives the normal configuration backup. `--update`
 captures `~/.zshrc` back into `.config/zsh/.zshrc`. Configuration-only installation
@@ -341,5 +342,6 @@ cancels a pending connection, or disconnects according to the current state.
 The panel shows the session duration, public IP, country and ISP. Closing the
 panel keeps the connection active.
 
-The full installer installs the privileged Outline helper and creates
+The full installer installs the privileged Outline helper, syncs the Polkit
+policy and passwordless rule for the active local user `aungphyo`, and creates
 `~/.env.vpn` on first install. See the [Outline setup and recovery guide](outline.md).

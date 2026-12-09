@@ -217,6 +217,16 @@
       "mode": 420
     },
     {
+      "path": ".config/hypr/hyprlock-1080p.conf",
+      "sha256": "d4fdcd8d1f4116fe9f1e559a25a03c0bcf62f849207829db289f522746cd024c",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/hyprlock-2k.conf",
+      "sha256": "d4fdcd8d1f4116fe9f1e559a25a03c0bcf62f849207829db289f522746cd024c",
+      "mode": 420
+    },
+    {
       "path": ".config/hypr/hyprlock.conf",
       "sha256": "8feb739adc0e467226f19c3976a218d7dface2fe3537ea1755a92558aff70ca2",
       "mode": 420
@@ -1424,6 +1434,11 @@
       "mode": 420
     },
     {
+      "path": ".config/yazi/yazi.toml",
+      "sha256": "0728b9d070b0223d165c4923d77759bb99070b8784fb354716b606ccb100d59b",
+      "mode": 420
+    },
+    {
       "path": ".config/zed/keymap.json",
       "sha256": "48eb051b5800482605e267ea9dbc1d53e4fe874f3c9feaecbf71373cb64a4e5e",
       "mode": 420
@@ -1435,12 +1450,12 @@
     },
     {
       "path": ".config/zsh/setup.zsh",
-      "sha256": "aeccc163d25ec964597740d9d9188e837e9e83342e8942ba5bdfc58d483c1c68",
+      "sha256": "7de238fdcf4e6e1b75faa358d0d4ee8903faf3696dfcd4b54832a2a7828c6702",
       "mode": 420
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "f86f36fb13e9735201998ea9c655e8170fae1602de298e548998719521b3a9e6",
+      "sha256": "f5405d45f3ee6b35bb9110e7769f41e0b427a75c8e5f0647ffe16c5f8c780354",
       "mode": 420
     },
     {

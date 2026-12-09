@@ -10,13 +10,13 @@ Click the Waybar shield to open the Outline controls. The panel shows the curren
 
 | Outline state | Button action |
 | --- | --- |
-| Disconnected | Start connecting. The desktop polkit agent handles authentication. |
+| Disconnected | Start connecting through pkexec. |
 | Connecting | Cancel the current startup and let the helper roll back partial changes. |
 | Connected | Run the helper’s `down` subcommand. |
 | Cleaning up | Wait for the operation to finish. Additional clicks have no effect. |
 | Error | Read the tooltip. Clicking retries setup or runs recovery if session state remains. |
 
-Waybar runs the existing desktop binary as the login user. The module uses `--outline waybar` for status and `--outline popup` to open the controls. The panel invokes the root-owned Rust executable at `/usr/local/lib/outline-vpn/outline-vpn` through `pkexec`. The credentials remain under `~/`. The integration uses the existing polkit policy and desktop authentication agent.
+Waybar runs the existing desktop binary as the login user. The module uses `--outline waybar` for status and `--outline popup` to open the controls. The panel invokes the root-owned Rust executable at `/usr/local/lib/outline-vpn/outline-vpn` through `pkexec`. The credentials remain under `~/`.
 
 The Outline worker holds an operation lock across authentication and cleanup. During startup it keeps a control pipe open to the helper. Cancellation or loss of that pipe before commit triggers the helper’s rollback. After the HTTPS and DNS checks pass, the helper publishes the daemon PID, its start time, and the interface index in `/run/outline-vpn.ready`. A restarted Waybar checks these against the live process and TUN interface before showing Connected. The Rust watchdog continues to handle later network failures.
 
@@ -25,6 +25,50 @@ To inspect the displayed Outline state without changing the connection, run:
 ```bash
 ~/.local/bin/dotfiles-desktop --outline status
 ```
+
+## Passwordless desktop authorization
+
+The popup requests `up --controlled` to connect and `down` to disconnect.
+The two actions bind pkexec to the root-owned helper and its first argument.
+The helper validates the complete argument list. The connect action also covers
+its existing standalone `up` mode. Internal `client` and `watch` commands
+fall outside these actions.
+
+The full installer syncs the policy and rule after installing the helper.
+Configuration-only installation does the same when targeting your own home.
+The rule grants access to `aungphyo` in an active local session. Changed files
+get numbered backups. Polkit monitors both directories automatically.
+
+```sh
+cargo run -- --install --apply
+```
+
+To check authorization from a terminal in the active local desktop session,
+run this in Bash. Polkit requires a trusted caller to supply action details, so
+`sudo pkcheck` evaluates the unprivileged desktop shell identified by its PID,
+start time and UID. Both Outline checks should return 0. The generic check
+should require authentication and return nonzero without user interaction.
+
+```bash
+subject="$$,$(awk '{print $22}' /proc/$$/stat),$(id -u)"
+for action in io.github.aunggphyo.outline.connect io.github.aunggphyo.outline.disconnect; do
+    sudo pkcheck --action-id "$action" --process "$subject" --detail user root --detail program /usr/local/lib/outline-vpn/outline-vpn
+    echo "$action result $?"
+done
+sudo pkcheck --action-id org.freedesktop.policykit.exec --process "$subject" --detail user root --detail program /usr/bin/id
+echo "Generic pkexec result $?"
+```
+
+To roll back a first installation, remove the rule first, then its action definitions.
+
+```sh
+sudo rm -- /etc/polkit-1/rules.d/49-outline-vpn.rules
+sudo rm -- /usr/share/polkit-1/actions/io.github.aunggphyo.outline.policy
+```
+
+If either file existed previously, restore its corresponding numbered backup
+with `sudo mv -T -- <backup> <original-path>`. Use the backup from immediately
+before this installation.
 
 ## How the helper manages the network
 

@@ -228,14 +228,17 @@ fn managed_zshrc_is_backed_up_and_restored() {
     let backup = install(&repo(), temp.path(), true, false).unwrap().unwrap();
     assert_eq!(
         fs::read(temp.path().join(".zshrc")).unwrap(),
-        fs::read(repo().join(".config/zsh/.zshrc")).unwrap()
+        fs::read_to_string(repo().join(".config/zsh/.zshrc"))
+            .unwrap()
+            .replace("@@DOTFILES_HOME@@", temp.path().to_str().unwrap())
+            .as_bytes()
     );
     assert!(!temp.path().join(".config/zsh/.zshrc").exists());
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(temp.path(), captured.path()).unwrap();
     assert_eq!(
         fs::read(captured.path().join(".config/zsh/.zshrc")).unwrap(),
-        fs::read(temp.path().join(".zshrc")).unwrap()
+        fs::read(repo().join(".config/zsh/.zshrc")).unwrap()
     );
     assert!(!captured.path().join(".zshrc").exists());
     let journal: Vec<JournalEntry> = read_json(&backup.join("restore.json")).unwrap();
@@ -358,6 +361,15 @@ fn current_snapshot_deploys_to_temporary_home() {
     );
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(&target, captured.path()).unwrap();
+    for path in [
+        ".config/hypr/hyprlock-1080p.conf",
+        ".config/hypr/hyprlock-2k.conf",
+        ".config/yazi/yazi.toml",
+    ] {
+        let expected = fs::read(repo().join(path)).unwrap();
+        assert_eq!(fs::read(target.join(path)).unwrap(), expected);
+        assert_eq!(fs::read(captured.path().join(path)).unwrap(), expected);
+    }
     for asset in [
         "eclipse-mountains.png",
         "profile-avatar.png",

@@ -141,7 +141,13 @@ pub fn collect(home: &Path) -> Result<Selection> {
     let mut selected = BTreeSet::new();
     let mut generated = HashMap::new();
     let hypr = home.join(".config/hypr");
-    for name in ["hyprland.lua", "hypridle.conf", "hyprlock.conf"] {
+    for name in [
+        "hyprland.lua",
+        "hypridle.conf",
+        "hyprlock.conf",
+        "hyprlock-1080p.conf",
+        "hyprlock-2k.conf",
+    ] {
         add(home, &format!(".config/hypr/{name}"), &mut selected)?;
     }
     for folder in ["configs", "UserConfigs"] {
@@ -199,6 +205,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "Kvantum/kvantum.kvconfig",
         "Kvantum/catppuccin-mocha-blue",
         "starship.toml",
+        "yazi/yazi.toml",
         "zed/settings.json",
         "zed/keymap.json",
         "zed/themes",

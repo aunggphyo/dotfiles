@@ -303,6 +303,37 @@ fn remove_legacy_outline_helpers() -> Result<()> {
     Ok(())
 }
 
+fn install_outline_polkit(repo: &Path) -> Result<()> {
+    let source = repo.join(".config/polkit-1");
+    for (name, directory) in [
+        (
+            "io.github.aunggphyo.outline.policy",
+            "/usr/share/polkit-1/actions",
+        ),
+        ("49-outline-vpn.rules", "/etc/polkit-1/rules.d"),
+    ] {
+        RealSystem.run(
+            "sudo",
+            &strings(&[
+                "install",
+                "--compare",
+                "--backup=numbered",
+                "-T",
+                "-o",
+                "root",
+                "-g",
+                "root",
+                "-m",
+                "0644",
+                name,
+                &format!("{directory}/{name}"),
+            ]),
+            Some(&source),
+        )?;
+    }
+    Ok(())
+}
+
 fn install_outline_env(repo: &Path, target: &Path) -> Result<()> {
     let destination = target.join(".env.vpn");
     if exists(&destination) {
@@ -802,10 +833,11 @@ pub fn main(args: &[String]) -> Result<()> {
         let install_outline = target == home()?.canonicalize()?;
         if install_outline {
             println!(
-                "Outline: install {OUTLINE_HELPER} with sudo and initialize ~/.env.vpn if absent."
+                "Outline: install {OUTLINE_HELPER}, sync the Polkit policy and rule for aungphyo, and initialize ~/.env.vpn if absent."
             );
             if apply {
                 install_outline_helper(&repo)?;
+                install_outline_polkit(&repo)?;
                 install_outline_env(&repo, &target)?;
             }
         }
