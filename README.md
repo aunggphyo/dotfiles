@@ -395,4 +395,4 @@ authenticated daemon and an active Hyprland session.
 
 ### Outline VPN
 
-The Outline tab offers Connect, Cancel, or Disconnect. Outline uses `dotfiles-desktop --outline` and its own root-owned connection scripts. See the [Outline setup and recovery guide](outline%20vpn.md).
+The Outline tab offers Connect, Cancel, or Disconnect. Outline uses `dotfiles-desktop --outline` and a root-owned Rust helper installed by `cargo run -- --install --apply`. The installer initializes `~/.env.vpn` on first install. See the [Outline setup and recovery guide](outline.md).

@@ -65,7 +65,7 @@ pub const OFFICIAL: &[&str] = &[
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
     "networkmanager",
     // Outline VPN scripts and the shared VPN control popup
-    "shadowsocks-rust", // sslocal TUN client used by up.sh
+    "shadowsocks-rust", // sslocal TUN client used by the Outline helper
     "iproute2",         // policy routes and TUN configuration
     "nftables",         // temporary VPN leak protection and DNS routing
     "python",           // key parsing, route snapshots and pidfd cleanup

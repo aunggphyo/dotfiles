@@ -4,7 +4,7 @@ use std::{
     collections::HashSet,
     fs,
     io::{self, IsTerminal, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt, symlink},
+    os::unix::fs::{PermissionsExt, symlink},
     path::{Path, PathBuf},
     process::Command,
 };
@@ -239,38 +239,90 @@ fn install_snapshot(
     Ok(Some(backup))
 }
 
-fn install_outline_env(repo: &Path, target: &Path) -> Result<()> {
-    let source = repo.join(".env.vpn.example");
-    let destination = target.join(".env.vpn");
-    let mut output = match fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&destination)
-    {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            println!("Keeping existing {}", destination.display());
-            return Ok(());
-        }
-        Err(error) => return Err(error.into()),
-    };
+const OUTLINE_HELPER: &str = "/usr/local/lib/outline-vpn/outline-vpn";
 
-    let result = (|| -> Result<()> {
-        let mut input = fs::File::open(&source)?;
-        io::copy(&mut input, &mut output)?;
-        output.sync_all()?;
-        Ok(())
-    })();
-    if let Err(error) = result {
-        drop(output);
-        let _ = fs::remove_file(&destination);
-        return Err(error);
+fn install_outline_helper(repo: &Path) -> Result<()> {
+    let build = Command::new("cargo")
+        .current_dir(repo)
+        .args([
+            "build",
+            "--release",
+            "--locked",
+            "--bin",
+            "outline-vpn",
+            "--message-format=json-render-diagnostics",
+        ])
+        .stderr(std::process::Stdio::inherit())
+        .output()?;
+    if !build.status.success() {
+        return fail("Could not build the Outline helper.");
     }
-    println!(
-        "Created {} from .env.vpn.example (mode 600); replace its example values before connecting.",
-        destination.display()
-    );
+    let mut executable = None;
+    for line in build
+        .stdout
+        .split(|&c| c == b'\n')
+        .filter(|s| !s.is_empty())
+    {
+        let message: serde_json::Value = serde_json::from_slice(line)?;
+        if message["reason"] == "compiler-artifact" && message["target"]["name"] == "outline-vpn" {
+            executable = message["executable"].as_str().map(String::from);
+        }
+    }
+    let binary = executable.ok_or("Cargo did not report the Outline executable.")?;
+    RealSystem.run(
+        "sudo",
+        &strings(&[
+            "install",
+            "-D",
+            "-T",
+            "-o",
+            "root",
+            "-g",
+            "root",
+            "-m",
+            "0755",
+            &binary,
+            OUTLINE_HELPER,
+        ]),
+        None,
+    )
+}
+
+fn remove_legacy_outline_helpers() -> Result<()> {
+    let dir = Path::new(OUTLINE_HELPER).parent().unwrap();
+    let mut args = strings(&["rm", "-f", "--"]);
+    for name in ["up.sh", "down.sh", "vpn-up.sh", "vpn-down.sh"] {
+        let path = dir.join(name);
+        if fs::symlink_metadata(&path).is_ok() {
+            args.push(path.to_string_lossy().into_owned());
+        }
+    }
+    if args.len() > 3 {
+        RealSystem.run("sudo", &args, None)?;
+    }
+    Ok(())
+}
+
+fn install_outline_env(repo: &Path, target: &Path) -> Result<()> {
+    let destination = target.join(".env.vpn");
+    if exists(&destination) {
+        println!("Keeping existing {}", destination.display());
+        return Ok(());
+    }
+    let mut source = fs::File::open(repo.join(".env.vpn.example"))?;
+    let mut staged = tempfile::NamedTempFile::new_in(target)?;
+    io::copy(&mut source, staged.as_file_mut())?;
+    staged
+        .as_file()
+        .set_permissions(fs::Permissions::from_mode(0o600))?;
+    staged.as_file().sync_all()?;
+    match staged.persist_noclobber(&destination) {
+        Ok(_) => println!("Created {} (mode 600).", destination.display()),
+        Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => {
+            println!("Keeping existing {}", destination.display())
+        }
+        Err(e) => return Err(e.error.into()),
+    }
     Ok(())
 }
 
@@ -486,7 +538,7 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
         return fail("Package installation requires Arch Linux.");
     }
     if sys.is_root()? {
-        return fail("Run as your normal user; sudo is used only for pacman.");
+        return fail("Run the installer as your normal user.");
     }
     if !aur.is_empty() && helper == "paru" && !sys.which("paru") {
         return fail("Install paru first, or use yay for automatic installation.");
@@ -749,12 +801,22 @@ pub fn main(args: &[String]) -> Result<()> {
             install_whitesur_icons(&target)?;
             oh_my_zsh(&target, true, &mut RealSystem)?;
         }
+        let install_outline = target == home()?.canonicalize()?;
+        if install_outline {
+            println!(
+                "Outline: install {OUTLINE_HELPER} with sudo and initialize ~/.env.vpn if absent."
+            );
+            if apply {
+                install_outline_helper(&repo)?;
+                install_outline_env(&repo, &target)?;
+            }
+        }
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
-        if apply && target == home()?.canonicalize()? {
+        if apply && install_outline {
+            remove_legacy_outline_helpers()?;
             install_swaync_media(&target)?;
             enable_expressvpn_background();
-            install_outline_env(&repo, &target)?;
         }
     }
     Ok(())

@@ -17,8 +17,7 @@ use std::{
 
 const SESSION: &str = "/run/outline-vpn";
 const READY: &str = "/run/outline-vpn.ready";
-const UP: &str = "/usr/local/lib/outline-vpn/up.sh";
-const DOWN: &str = "/usr/local/lib/outline-vpn/down.sh";
+const HELPER: &str = "/usr/local/lib/outline-vpn/outline-vpn";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum State {
@@ -85,7 +84,7 @@ fn saved() -> State {
         .unwrap_or(State::Disconnected)
 }
 
-// Read the root-published identity only after the shell's end-to-end probe.
+// Read the root-published identity only after the helper's end-to-end probe.
 // Check the same live daemon and attached kernel interface on every refresh.
 pub fn ready_since() -> Option<std::time::SystemTime> {
     fs::metadata(READY).ok()?.modified().ok()
@@ -184,9 +183,8 @@ fn dispatch(action: Action) -> Result<()> {
         Action::Disconnect => true,
         Action::Toggle => Path::new(SESSION).exists() || verified(),
     };
-    let script = if down { DOWN } else { UP };
-    if !Path::new(script).is_file() {
-        let message = format!("Missing root-installed {script}");
+    if !Path::new(HELPER).is_file() {
+        let message = format!("Missing root-installed {HELPER}");
         store(&State::Error(message.clone()))?;
         return fail(message);
     }
@@ -257,11 +255,12 @@ fn diagnostic(line: &str) -> Option<&'static str> {
 }
 
 // Keep the authentication process and control pipe in this detached user
-// worker. The privileged script owns networking and rolls back on pipe EOF.
+// worker. The privileged helper owns networking and rolls back on pipe EOF.
 fn run(down: bool) -> Result<()> {
     let mut cmd = Command::new("/usr/bin/pkexec");
     cmd.arg("--disable-internal-agent")
-        .arg(if down { DOWN } else { UP });
+        .arg(HELPER)
+        .arg(if down { "down" } else { "up" });
     if !down {
         cmd.arg("--controlled");
     }
@@ -297,7 +296,7 @@ fn run(down: bool) -> Result<()> {
             if saved() == State::Disconnecting && !cancelled {
                 cancelled = true;
                 input.take();
-                // Before START the script cannot have mutated networking.
+                // Before START the helper cannot have mutated networking.
                 if !started {
                     let _ = child.kill();
                 }
@@ -336,7 +335,7 @@ fn run(down: bool) -> Result<()> {
             Some(126) => "Authentication was dismissed. Click to retry.",
             Some(127) => "Authorization failed. Check the desktop polkit agent.",
             _ if down || cancelled => "Disconnect or rollback failed. Click to retry recovery.",
-            _ => "Outline setup failed. Check the credentials, uplink and script installation.",
+            _ => "Outline setup failed. Check the credentials, uplink and helper installation.",
         }));
     }
     if down && (Path::new(SESSION).exists() || Path::new(READY).exists()) {
