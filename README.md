@@ -356,10 +356,11 @@ The module consumes atomic status updates from `$XDG_RUNTIME_DIR/dotfiles-vpn`.
 Multiple bars and rapid popup clicks share one D-Bus application instance.
 No periodic public IP polling is used. `curl https://ifconfig.co/json` runs with
 HTTPS-only transport, connection/overall timeouts and a response size limit.
-IP checks run after a stable connection change, on open, or on Refresh IP.
-Connection changes invalidate displayed IP details immediately. Requests carry
-version checks so older responses cannot overwrite newer state. Failed checks
-show an error, including HTTP rate limits, and disable Copy IP. Country flags
+One per-session lookup runs at startup and after a completed VPN connection,
+disconnect, cancellation, or Wi-Fi connection change. Nearby events share one
+lookup after routes settle. Both tabs display the same cached network details.
+A transition hides the previous verification, and a failed lookup displays
+Unavailable until the next network event. Country flags
 use the system ISO country metadata; an unknown country uses a neutral flag.
 
 Duration is explicitly labeled **Observed session**: the verified CLI exposes no

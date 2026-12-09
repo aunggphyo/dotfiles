@@ -21,7 +21,7 @@ check_network() {
         return 0
     fi
 
-    if curl -s --connect-timeout 2 "https://ifconfig.co/json" >/dev/null 2>&1; then
+    if curl -sI --connect-timeout 2 --max-time 4 "https://api.open-meteo.com/" >/dev/null 2>&1; then
         return 0
     fi
 

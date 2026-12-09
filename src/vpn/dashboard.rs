@@ -1,4 +1,4 @@
-use super::ip;
+use super::{ip, network::NetworkStateManager};
 use gtk4::{self as gtk, prelude::*};
 use std::time::Duration;
 
@@ -13,13 +13,16 @@ pub struct ConnectionView<'a> {
     pub elapsed: Option<Duration>,
 }
 
-pub struct Dashboard {
+pub struct ProviderView {
     pub widget: gtk::Box,
     pub power: gtk::Button,
     status: gtk::Label,
     duration: gtk::Label,
     pub cancel: gtk::Button,
     spinner: gtk::Spinner,
+}
+pub struct VpnInfoCard {
+    pub widget: gtk::Box,
     public_ip: gtk::Label,
     country_value: gtk::Label,
     org_value: gtk::Label,
@@ -53,7 +56,7 @@ fn info_row(name: &str, value: &gtk::Label) -> gtk::Box {
     detail.append(value);
     detail
 }
-impl Dashboard {
+impl ProviderView {
     pub fn new() -> Self {
         let widget = gtk::Box::new(gtk::Orientation::Vertical, 8);
         let power = button("󰐥", "Connect or disconnect VPN");
@@ -75,6 +78,48 @@ impl Dashboard {
         power_block.append(&cancel);
         power_block.append(&duration);
         widget.append(&power_block);
+        Self {
+            widget,
+            power,
+            status,
+            duration,
+            cancel,
+            spinner,
+        }
+    }
+    pub fn set_connection(&self, view: ConnectionView<'_>) {
+        self.status.set_text(view.status);
+        for class in ["connected", "disconnected", "connecting", "unknown"] {
+            self.power.remove_css_class(class);
+        }
+        self.power.add_css_class(view.class);
+        self.power.set_tooltip_text(Some(view.action));
+        self.power
+            .update_property(&[gtk::accessible::Property::Label(view.action)]);
+        self.power.set_sensitive(view.enabled);
+        self.cancel.set_visible(view.cancellable);
+        self.spinner.set_visible(view.transitioning);
+        self.spinner.set_spinning(view.transitioning);
+        self.set_elapsed(view.elapsed);
+    }
+    pub fn set_elapsed(&self, elapsed: Option<Duration>) {
+        self.duration.set_text(
+            &elapsed
+                .map(|t| {
+                    let s = t.as_secs();
+                    format!(
+                        "Observed session {:02}:{:02}:{:02}",
+                        s / 3600,
+                        s / 60 % 60,
+                        s % 60
+                    )
+                })
+                .unwrap_or_else(|| "Connection start time unavailable".into()),
+        );
+    }
+}
+impl VpnInfoCard {
+    pub fn new() -> Self {
         let info = gtk::Box::new(gtk::Orientation::Vertical, 4);
         info.add_css_class("vpn-section");
         info.set_spacing(4);
@@ -93,14 +138,9 @@ impl Dashboard {
         ] {
             info.append(&info_row(name, value));
         }
-        widget.append(&info);
+
         Self {
-            widget,
-            power,
-            status,
-            duration,
-            cancel,
-            spinner,
+            widget: info,
             public_ip,
             country_value,
             org_value,
@@ -108,43 +148,10 @@ impl Dashboard {
             protocol,
         }
     }
-    pub fn set_connection(&self, view: ConnectionView<'_>) {
-        self.status.set_text(view.status);
-        for class in ["connected", "disconnected", "connecting", "unknown"] {
-            self.power.remove_css_class(class);
-        }
-        self.power.add_css_class(view.class);
-        self.power.set_tooltip_text(Some(view.action));
-        self.power
-            .update_property(&[gtk::accessible::Property::Label(view.action)]);
-        self.power.set_sensitive(view.enabled);
-        self.cancel.set_visible(view.cancellable);
-        self.spinner.set_visible(view.transitioning);
-        self.spinner.set_spinning(view.transitioning);
-        self.duration.set_text(
-            &view
-                .elapsed
-                .map(|t| {
-                    let s = t.as_secs();
-                    format!(
-                        "Observed session {:02}:{:02}:{:02}",
-                        s / 3600,
-                        s / 60 % 60,
-                        s % 60
-                    )
-                })
-                .unwrap_or_else(|| "Connection start time unavailable".into()),
-        );
-    }
-    pub fn set_info(
-        &self,
-        info: Option<&ip::PublicIp>,
-        message: &str,
-        protocol: &str,
-        connected: bool,
-    ) {
+    pub fn set_info(&self, network: &NetworkStateManager, protocol: &str, connected: bool) {
         self.protocol.set_text(protocol);
-        if let Some(info) = info {
+        self.public_ip.set_tooltip_text(network.error());
+        if let Some(info) = network.current() {
             self.public_ip.set_text(&info.ip.to_string());
             self.country_value.set_text(
                 &info
@@ -159,7 +166,7 @@ impl Dashboard {
             self.verified_value.set_text(info.source);
             self.verified_value.set_tooltip_text(Some(info.source));
         } else {
-            self.public_ip.set_text(message);
+            self.public_ip.set_text(network.message());
             self.verified_value.set_text("Unavailable");
             self.verified_value.set_tooltip_text(None);
             for value in [&self.country_value, &self.org_value] {

@@ -2,6 +2,10 @@ use super::{
     backend::{self, Connection},
     ip,
 };
+use crate::vpn::{
+    network::{Event, NetworkStateManager, Phase, Provider},
+    outline::backend as outline,
+};
 use gtk4::{gio, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -16,19 +20,22 @@ pub struct Model {
     pub region: String,
     pub protocol: String,
     pub observed: Option<Instant>,
-    pub info: Option<ip::PublicIp>,
-    pub ip_message: String,
     pub error: String,
 }
-pub struct Controller {
+pub struct VpnManager {
     pub model: RefCell<Model>,
     pub busy: Cell<bool>,
+    pub switching: Cell<bool>,
     polling: Cell<bool>,
     pub opening: Cell<bool>,
     pub pending_toggle: Cell<bool>,
-    pub generation: Cell<u64>,
-    ip_serial: Cell<u64>,
-    ip_task: RefCell<Option<glib::JoinHandle<()>>>,
+    generation: Cell<u64>,
+    cancel_completed: Cell<bool>,
+    pub network: RefCell<NetworkStateManager>,
+    pub outline: RefCell<(outline::State, Option<std::time::SystemTime>)>,
+    scheduled: Cell<Option<u64>>,
+    pub network_monitor: RefCell<Option<crate::vpn::network_monitor::NetworkMonitor>>,
+    cancel_marker: RefCell<Option<Option<String>>>,
     operation: RefCell<Option<Operation>>,
     pub ui: RefCell<Option<super::ui::Ui>>,
     monitors: RefCell<Vec<gio::Subprocess>>,
@@ -55,7 +62,7 @@ fn waybar_text(country: Option<&str>) -> String {
         .unwrap_or_else(|| "󰒃 Offline".into())
 }
 
-impl Controller {
+impl VpnManager {
     pub fn new(app: &gtk4::Application) -> Rc<Self> {
         Rc::new(Self {
             model: RefCell::new(Model {
@@ -63,17 +70,20 @@ impl Controller {
                 region: String::new(),
                 protocol: String::new(),
                 observed: None,
-                info: None,
-                ip_message: "Not verified".into(),
                 error: String::new(),
             }),
             busy: Cell::new(false),
+            switching: Cell::new(false),
             polling: Cell::new(false),
             opening: Cell::new(false),
             pending_toggle: Cell::new(false),
             generation: Cell::new(0),
-            ip_serial: Cell::new(0),
-            ip_task: RefCell::new(None),
+            cancel_completed: Cell::new(false),
+            network: Default::default(),
+            outline: RefCell::new((outline::State::Disconnected, None)),
+            scheduled: Default::default(),
+            network_monitor: Default::default(),
+            cancel_marker: Default::default(),
             operation: RefCell::new(None),
             ui: RefCell::new(None),
             monitors: RefCell::new(vec![]),
@@ -87,12 +97,12 @@ impl Controller {
         } else {
             backend::location(&m.region)
         };
-        let address = m
-            .info
-            .as_ref()
+        let network = self.network.borrow();
+        let address = network
+            .current()
             .map(|ip| ip.ip.to_string())
-            .unwrap_or_else(|| m.ip_message.clone());
-        let text = waybar_text(m.info.as_ref().and_then(|info| info.country.as_deref()));
+            .unwrap_or_else(|| network.message().into());
+        let text = waybar_text(network.current().and_then(|ip| ip.country.as_deref()));
         let tooltip = format!(
             "ExpressVPN: {}\nLocation: {label}\nPublic IP: {address}{}",
             m.connection.label(),
@@ -117,26 +127,97 @@ impl Controller {
             ui.render(self);
         }
     }
-    pub fn invalidate_ip(&self) {
-        if let Some(task) = self.ip_task.borrow_mut().take() {
-            task.abort();
+    pub fn network_event(self: &Rc<Self>, event: Event) {
+        let before = self.network.borrow().generation();
+        self.network.borrow_mut().observe(event);
+        if self.network.borrow().generation() != before {
+            self.publish();
         }
-        self.ip_serial.set(self.ip_serial.get() + 1);
-        let mut m = self.model.borrow_mut();
-        m.info = None;
-        m.ip_message = "Not verified after connection change".into();
+        self.schedule_lookup();
     }
+
+    pub(crate) fn schedule_lookup(self: &Rc<Self>) {
+        if self.switching.get() {
+            return;
+        }
+        let Some(ticket) = self.network.borrow().ticket() else {
+            return;
+        };
+        if self.scheduled.replace(Some(ticket)) == Some(ticket) {
+            return;
+        }
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            glib::timeout_future(Duration::from_millis(900)).await;
+            if this.scheduled.get() != Some(ticket) {
+                return;
+            }
+            this.scheduled.set(None);
+            if this.switching.get() {
+                return;
+            }
+            let outline = this.network.borrow_mut().begin(ticket);
+            if let Some(outline) = outline {
+                let result = ip::IpDetectionService::fetch(outline).await;
+                this.network.borrow_mut().finish(ticket, result);
+                this.publish();
+                this.schedule_lookup();
+            }
+        });
+    }
+
+    pub fn observe_outline(self: &Rc<Self>) {
+        let state = outline::status().unwrap_or_else(|e| outline::State::Error(e.to_string()));
+        let session = if state == outline::State::Connected {
+            outline::ready_since()
+        } else {
+            None
+        };
+        let phase = match &state {
+            outline::State::Connecting => Phase::Connecting,
+            outline::State::Disconnecting => Phase::Disconnecting,
+            outline::State::Connected => Phase::Up(format!("{session:?}")),
+            outline::State::Disconnected => Phase::Down,
+            outline::State::Error(_) => Phase::Unknown,
+        };
+        self.network_event(Event::Vpn(Provider::Outline, phase));
+        if state == outline::State::Disconnected || state == outline::State::Connected {
+            let marker = outline::runtime()
+                .ok()
+                .and_then(|dir| fs::read_to_string(dir.join("last-cancel")).ok());
+            if self
+                .cancel_marker
+                .replace(Some(marker.clone()))
+                .is_some_and(|previous| previous != marker)
+            {
+                self.network_event(Event::Cancelled);
+            }
+        }
+        if *self.outline.borrow() != (state.clone(), session) {
+            self.outline.replace((state, session));
+            self.publish();
+        }
+    }
+
     pub fn refresh(self: &Rc<Self>) {
         self.generation.set(self.generation.get() + 1);
         let generation = self.generation.get();
-        self.invalidate_ip();
-        self.publish();
         let this = self.clone();
-        glib::MainContext::default().spawn_local(async move {
+        glib::spawn_future_local(async move {
             glib::timeout_future(Duration::from_millis(250)).await;
-            if generation != this.generation.get() {
-                return;
+            if this.generation.get() == generation {
+                this.poll_status();
             }
+        });
+    }
+
+    pub fn poll_status(self: &Rc<Self>) {
+        if self.busy.get() || self.polling.replace(true) {
+            return;
+        }
+        let generation = self.generation.get();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
             let result = async {
                 let state = backend::cli(&["get", "connectionstate"]).await?;
                 let mut region = backend::cli(&["get", "region"]).await?;
@@ -159,14 +240,19 @@ impl Controller {
                 Ok::<_, String>((Connection::parse(&state), region, protocol))
             }
             .await;
-            if generation != this.generation.get() {
+            this.polling.set(false);
+            if this.generation.get() != generation {
+                this.poll_status();
                 return;
             }
-            match result {
+            let phase = match result {
                 Ok((connection, region, protocol)) => {
                     let mut m = this.model.borrow_mut();
+                    if m.connection == Connection::Unknown {
+                        m.error.clear();
+                    }
                     if connection == Connection::Connected {
-                        if m.connection != connection || m.region != region {
+                        if m.observed.is_none() || m.region != region {
                             m.observed = Some(Instant::now());
                         }
                     } else {
@@ -175,8 +261,12 @@ impl Controller {
                     m.connection = connection;
                     m.region = region;
                     m.protocol = protocol;
-                    if !this.busy.get() {
-                        m.error.clear();
+                    match connection {
+                        Connection::Connected => Phase::Up(m.region.clone()),
+                        Connection::Disconnected => Phase::Down,
+                        Connection::Connecting | Connection::Reconnecting => Phase::Connecting,
+                        Connection::Disconnecting => Phase::Disconnecting,
+                        _ => Phase::Unknown,
                     }
                 }
                 Err(error) => {
@@ -186,147 +276,23 @@ impl Controller {
                     m.protocol.clear();
                     m.observed = None;
                     m.error = error;
+                    Phase::Unknown
                 }
+            };
+            let cancelled = phase == Phase::Down && this.cancel_completed.replace(false);
+            this.network_event(Event::Vpn(Provider::Express, phase));
+            if cancelled {
+                this.network_event(Event::Cancelled);
             }
             this.publish();
             if this.pending_toggle.replace(false) {
                 if this.model.borrow().connection.stable() {
                     this.operate(None);
-                    return;
-                }
-                this.error("Cannot toggle VPN: connection state is unavailable.");
-            }
-            // Let routes settle, then verify that no newer monitor event arrived.
-            glib::timeout_future(Duration::from_millis(1200)).await;
-            if generation == this.generation.get() && this.model.borrow().connection.stable() {
-                this.refresh_ip();
-            }
-        });
-    }
-    /// Fallback state synchronization for CLI builds where `monitor` events
-    /// are unavailable or do not report server switches reliably.
-    pub fn poll_status(self: &Rc<Self>) {
-        if self.busy.get() || self.polling.replace(true) {
-            return;
-        }
-        let this = self.clone();
-        glib::MainContext::default().spawn_local(async move {
-            let result = async {
-                let state = backend::cli(&["get", "connectionstate"]).await?;
-                let connection = Connection::parse(&state);
-                let mut region = backend::cli(&["get", "region"]).await?;
-                let summary = backend::cli(&["status"]).await.unwrap_or_default();
-                let protocol = summary
-                    .lines()
-                    .find_map(|line| line.strip_prefix("Protocol in use: ").map(str::to_owned))
-                    .unwrap_or_default();
-                if connection == Connection::Connected {
-                    if let Some(actual) = summary
-                        .lines()
-                        .find_map(|line| line.strip_prefix("Connected to "))
-                    {
-                        region = actual.trim().to_owned();
-                    }
-                    if region == "smart" || region.starts_with("Smart (") {
-                        region = backend::cli(&["get", "smart"]).await?;
-                    }
-                }
-                Ok::<_, String>((connection, region, protocol))
-            }
-            .await;
-            this.polling.set(false);
-            match result {
-                Ok((connection, region, protocol)) => {
-                    let changed = {
-                        let m = this.model.borrow();
-                        m.connection != connection || m.region != region || m.protocol != protocol
-                    };
-                    if !changed {
-                        return;
-                    }
-                    let address_changed = {
-                        let m = this.model.borrow();
-                        m.connection != connection || m.region != region
-                    };
-                    if address_changed {
-                        this.invalidate_ip();
-                    }
-                    {
-                        let mut m = this.model.borrow_mut();
-                        if connection == Connection::Connected {
-                            if m.connection != connection || m.region != region {
-                                m.observed = Some(Instant::now());
-                            }
-                        } else {
-                            m.observed = None;
-                        }
-                        m.connection = connection;
-                        m.region = region;
-                        m.protocol = protocol;
-                        m.error.clear();
-                    }
-                    this.publish();
-                    if address_changed && connection.stable() && !this.busy.get() {
-                        glib::timeout_future(Duration::from_millis(1200)).await;
-                        if !this.busy.get() {
-                            this.refresh_ip();
-                        }
-                    }
-                }
-                Err(error) => {
-                    let changed = this.model.borrow().connection != Connection::Unknown;
-                    if changed {
-                        this.invalidate_ip();
-                        let mut m = this.model.borrow_mut();
-                        m.connection = Connection::Unknown;
-                        m.region.clear();
-                        m.protocol.clear();
-                        m.observed = None;
-                        m.error = error;
-                        drop(m);
-                        this.publish();
-                    }
+                } else {
+                    this.error("Cannot toggle VPN: connection state is unavailable.");
                 }
             }
         });
-    }
-    pub fn refresh_ip(self: &Rc<Self>) {
-        if !self.model.borrow().connection.stable()
-            || self.busy.get()
-            || self.model.borrow().ip_message == "Checking public IP…"
-        {
-            return;
-        }
-        self.ip_serial.set(self.ip_serial.get() + 1);
-        let serial = self.ip_serial.get();
-        let generation = self.generation.get();
-        {
-            let mut m = self.model.borrow_mut();
-            m.info = None;
-            m.ip_message = "Checking public IP…".into();
-        }
-        self.publish();
-        let this = self.clone();
-        let task = glib::MainContext::default().spawn_local(async move {
-            let response = ip::fetch().await;
-            if serial != this.ip_serial.get() || generation != this.generation.get() {
-                return;
-            }
-            {
-                let mut m = this.model.borrow_mut();
-                match response {
-                    Ok(ip) => {
-                        m.info = Some(ip);
-                    }
-                    Err(e) => {
-                        m.info = None;
-                        m.ip_message = e;
-                    }
-                }
-            }
-            this.publish();
-        });
-        self.ip_task.replace(Some(task));
     }
     pub fn operate(self: &Rc<Self>, region: Option<String>) {
         if self.busy.get() || !self.model.borrow().connection.operable() {
@@ -386,10 +352,19 @@ impl Controller {
         disconnect: bool,
         lock: Rc<fs::File>,
     ) {
+        let cancelling = disconnect && self.can_cancel();
+        self.cancel_completed.set(false);
         self.busy.set(true);
         // Invalidate status requests that started before this operation.
         self.generation.set(self.generation.get() + 1);
-        self.invalidate_ip();
+        self.network_event(Event::Vpn(
+            Provider::Express,
+            if disconnect {
+                Phase::Disconnecting
+            } else {
+                Phase::Connecting
+            },
+        ));
         {
             let mut m = self.model.borrow_mut();
             m.error.clear();
@@ -415,10 +390,12 @@ impl Controller {
             this.operation.borrow_mut().take();
             drop(held_lock);
             this.busy.set(false);
-            this.refresh();
+            this.cancel_completed.set(cancelling && result.is_ok());
             if let Err(e) = result {
+                this.network_event(Event::Vpn(Provider::Express, Phase::Unknown));
                 this.error(&e);
             }
+            this.refresh();
         });
         self.operation.replace(Some(Operation {
             task,
@@ -440,13 +417,24 @@ impl Controller {
                     this.monitors.borrow_mut().push(process.clone());
                     if let Some(stdout) = process.stdout_pipe() {
                         let input = gio::DataInputStream::new(&stdout);
+                        let mut previous=None;
                         while let Ok(Some(line)) = input.read_line_utf8_future(glib::Priority::DEFAULT).await {
+                            if previous.as_ref()==Some(&line){continue}
+                            previous=Some(line.clone());
                             if kind == "connectionstate" {
                                 let mut m = this.model.borrow_mut();
                                 let connection = Connection::parse(&line);
                                 if connection != Connection::Connected { m.observed = None; }
                                 else if m.connection != Connection::Connected { m.observed = Some(Instant::now()); }
                                 m.connection = connection;
+                                drop(m);
+                                if !this.busy.get() {
+                                    match connection {
+                                        Connection::Connecting|Connection::Reconnecting=>this.network_event(Event::Vpn(Provider::Express,Phase::Connecting)),
+                                        Connection::Disconnecting=>this.network_event(Event::Vpn(Provider::Express,Phase::Disconnecting)),
+                                        _=>{}
+                                    }
+                                }
                             }
                             this.refresh();
                         }
@@ -456,15 +444,12 @@ impl Controller {
                     this.monitors.borrow_mut().retain(|p| p != &process);
                 }
                 this.error("ExpressVPN monitor unavailable; retrying in 5 seconds. Check daemon/background mode.");
-                this.refresh();
                 glib::timeout_future(Duration::from_secs(5)).await;
             }
         });
     }
     pub fn stop(&self) {
-        if let Some(task) = self.ip_task.borrow_mut().take() {
-            task.abort();
-        }
+        self.network_monitor.borrow_mut().take();
         for process in self.monitors.borrow().iter() {
             process.force_exit();
         }

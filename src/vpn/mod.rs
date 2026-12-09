@@ -1,6 +1,9 @@
 mod dashboard;
 mod express;
 mod ip;
+mod manager;
+mod network;
+mod network_monitor;
 pub(crate) mod outline;
 mod waybar;
 

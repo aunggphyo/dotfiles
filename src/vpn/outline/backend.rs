@@ -358,8 +358,25 @@ pub fn worker(down: bool) -> Result<()> {
     held.try_lock()?;
     let outcome = run(down);
     let _gate = gate()?;
-    store(&match outcome {
+    let previous = saved();
+    let final_state = match outcome {
         Ok(()) => observed(),
         Err(e) => State::Error(e.to_string()),
-    })
+    };
+    store(&final_state)?;
+    if !down && previous == State::Disconnecting && final_state == State::Disconnected {
+        // A fast cancellation may finish before the service observes either
+        // intermediate state. Publish a distinct completion under the same gate.
+        let dir = runtime()?;
+        let mut marker = tempfile::NamedTempFile::new_in(&dir)?;
+        writeln!(
+            marker,
+            "{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        )?;
+        marker.persist(dir.join("last-cancel"))?;
+    }
+    Ok(())
 }

@@ -1,23 +1,24 @@
 use super::{
     backend::{self, Connection},
-    state::Controller,
+    state::VpnManager,
 };
 use crate::vpn::{
-    dashboard::{ConnectionView, Dashboard},
+    dashboard::{ConnectionView, ProviderView, VpnInfoCard},
     outline::backend as outline,
 };
+use crate::vpn::{manager::operate_selected, network::Provider};
 use gtk4::{self as gtk, gdk, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration};
 
 pub struct Ui {
     pub window: gtk::ApplicationWindow,
-    common: Dashboard,
-    outline: Rc<crate::vpn::outline::panel::Panel>,
+    common: ProviderView,
+    outline: ProviderView,
+    info: VpnInfoCard,
     error: gtk::Label,
     providers: gtk::Stack,
     card: gtk::ScrolledWindow,
-    switching: Rc<Cell<bool>>,
 }
 pub(super) use crate::vpn::dashboard::{button, label};
 fn column() -> gtk::Box {
@@ -26,7 +27,7 @@ fn column() -> gtk::Box {
 pub(super) fn row() -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Horizontal, 8)
 }
-fn action(b: &gtk::Button, c: &Rc<Controller>, f: impl Fn(&Rc<Controller>) + 'static) {
+fn action(b: &gtk::Button, c: &Rc<VpnManager>, f: impl Fn(&Rc<VpnManager>) + 'static) {
     let weak = Rc::downgrade(c);
     b.connect_clicked(move |_| {
         if let Some(c) = weak.upgrade() {
@@ -35,7 +36,7 @@ fn action(b: &gtk::Button, c: &Rc<Controller>, f: impl Fn(&Rc<Controller>) + 'st
     });
 }
 impl Ui {
-    pub fn new(c: &Rc<Controller>) -> Self {
+    pub fn new(c: &Rc<VpnManager>) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(&c.app)
             .title("VPN")
@@ -44,11 +45,15 @@ impl Ui {
         window.init_layer_shell();
         window.set_namespace(Some("dotfiles-vpn"));
         window.set_layer(Layer::Overlay);
-        window.set_keyboard_mode(KeyboardMode::Exclusive);
         window.set_exclusive_zone(-1);
         for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
             window.set_anchor(edge, true);
         }
+        // Let the desktop authentication agent take keyboard focus.
+        window.set_keyboard_mode(KeyboardMode::OnDemand);
+        Self::contents(c, window)
+    }
+    fn contents(c: &Rc<VpnManager>, window: gtk::ApplicationWindow) -> Self {
         window.add_css_class("vpn-window");
         let overlay = gtk::Overlay::new();
         let outside = button("", "Close VPN");
@@ -71,7 +76,7 @@ impl Ui {
         title.set_xalign(0.);
         header.append(&shield);
         header.append(&title);
-        let common = Dashboard::new();
+        let common = ProviderView::new();
         card.append(&header);
         let express = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
@@ -84,20 +89,27 @@ impl Ui {
         error.set_selectable(true);
         express_page.append(&express);
         express_page.append(&error);
-        let outline = crate::vpn::outline::panel::Panel::new();
+        let outline = ProviderView::new();
         let providers = gtk::Stack::new();
         providers.set_vhomogeneous(false);
-        providers.add_titled(&outline.dashboard.widget, Some("outline"), "Outline");
+        providers.add_titled(&outline.widget, Some("outline"), "Outline");
         providers.add_titled(&express_page, Some("express"), "ExpressVPN");
         let tabs = gtk::StackSwitcher::new();
         tabs.set_stack(Some(&providers));
         tabs.add_css_class("vpn-provider-tabs");
         tabs.set_valign(gtk::Align::Center);
         header.append(&tabs);
-        // Let the desktop authentication agent take keyboard focus.
-        window.set_keyboard_mode(KeyboardMode::OnDemand);
         card.append(&providers);
-        let switching = Rc::new(Cell::new(false));
+        let info = VpnInfoCard::new();
+        card.append(&info.widget);
+        let weak = Rc::downgrade(c);
+        providers.connect_visible_child_name_notify(move |_| {
+            if let Some(c) = weak.upgrade()
+                && let Some(ui) = c.ui.borrow().as_ref()
+            {
+                ui.render(&c);
+            }
+        });
         let card_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
@@ -111,14 +123,24 @@ impl Ui {
         overlay.add_overlay(&card_scroll);
         window.set_child(Some(&overlay));
         action(&outside, c, |c| c.hide());
-        for dashboard in [&common, &outline.dashboard] {
+        for dashboard in [&common, &outline] {
             for (button, cancel) in [(&dashboard.power, false), (&dashboard.cancel, true)] {
                 let weak = Rc::downgrade(c);
                 let providers = providers.clone();
-                let switching = switching.clone();
                 button.connect_clicked(move |button| {
                     if let Some(c) = weak.upgrade() {
-                        operate_selected(&c, &providers, &switching, cancel, button);
+                        let provider =
+                            if providers.visible_child_name().as_deref() == Some("express") {
+                                Provider::Express
+                            } else {
+                                Provider::Outline
+                            };
+                        let weak = button.downgrade();
+                        operate_selected(&c, provider, cancel, move |msg| {
+                            if let Some(button) = weak.upgrade() {
+                                button.set_tooltip_text(Some(msg));
+                            }
+                        });
                     }
                 });
             }
@@ -145,16 +167,29 @@ impl Ui {
         Self {
             window,
             common,
+            info,
             outline,
             error,
             providers,
             card: card_scroll,
-            switching,
         }
     }
-    pub fn render(&self, c: &Controller) {
-        self.outline.refresh();
-        if self.switching.get() {
+    pub fn render(&self, c: &VpnManager) {
+        let outline = c.outline.borrow();
+        crate::vpn::outline::panel::render(&self.outline, &outline.0, outline.1);
+        let m = c.model.borrow();
+        let (protocol, connected) =
+            if self.providers.visible_child_name().as_deref() == Some("express") {
+                (
+                    display_protocol(&m.protocol),
+                    m.connection == Connection::Connected,
+                )
+            } else {
+                ("Shadowsocks".into(), outline.0 == outline::State::Connected)
+            };
+        let network = c.network.borrow();
+        self.info.set_info(&network, &protocol, connected);
+        if c.switching.get() {
             let status = ConnectionView {
                 status: "Switching VPN",
                 class: "connecting",
@@ -165,10 +200,9 @@ impl Ui {
                 elapsed: None,
             };
             self.common.set_connection(status);
-            self.outline.dashboard.set_connection(status);
+            self.outline.set_connection(status);
             return;
         }
-        let m = c.model.borrow();
         let cancellable = c.can_cancel();
         self.common.set_connection(ConnectionView {
             status: m.connection.label(),
@@ -186,17 +220,21 @@ impl Ui {
             cancellable,
             elapsed: m.observed.map(|t| t.elapsed()),
         });
-        self.common.set_info(
-            m.info.as_ref(),
-            &m.ip_message,
-            &display_protocol(&m.protocol),
-            m.connection == Connection::Connected,
-        );
         self.error.set_text(&m.error);
         self.error.set_visible(!m.error.is_empty());
         drop(m);
     }
-    pub fn dashboard(&self) {}
+    fn present(&self, c: &VpnManager) {
+        self.providers.set_visible_child_name("outline");
+        self.render(c);
+        self.window.present();
+    }
+    fn duration_tick(&self, c: &VpnManager) {
+        self.common
+            .set_elapsed(c.model.borrow().observed.map(|t| t.elapsed()));
+        self.outline
+            .set_elapsed(c.outline.borrow().1.and_then(|t| t.elapsed().ok()));
+    }
 }
 fn display_protocol(protocol: &str) -> String {
     match protocol.to_ascii_lowercase().as_str() {
@@ -210,198 +248,12 @@ fn display_protocol(protocol: &str) -> String {
         _ => protocol.into(),
     }
 }
-fn operate_selected(
-    c: &Rc<Controller>,
-    providers: &gtk::Stack,
-    switching: &Rc<Cell<bool>>,
-    cancel: bool,
-    button: &gtk::Button,
-) {
-    if switching.get() {
-        return;
-    }
-    let selected = providers
-        .visible_child_name()
-        .unwrap_or_else(|| "outline".into());
-    let state = outline::status().unwrap_or_else(|e| outline::State::Error(e.to_string()));
-    let express = c.model.borrow().connection;
-    if selected == "outline" {
-        match &state {
-            outline::State::Connecting => {
-                if let Err(e) = outline::cancel() {
-                    button.set_tooltip_text(Some(&e.to_string()));
-                }
-                return;
-            }
-            outline::State::Disconnecting => return,
-            outline::State::Connected if !cancel => {
-                if let Err(e) = outline::disconnect() {
-                    button.set_tooltip_text(Some(&e.to_string()));
-                }
-                return;
-            }
-            outline::State::Connected => return,
-            outline::State::Disconnected | outline::State::Error(_) => {}
-        }
-        if cancel {
-            return;
-        }
-        if express != Connection::Disconnected {
-            switch_provider(
-                c.clone(),
-                switching.clone(),
-                button.downgrade(),
-                Provider::Outline,
-            );
-        } else if let Err(e) = if matches!(state, outline::State::Error(_)) {
-            outline::toggle()
-        } else {
-            outline::connect()
-        } {
-            button.set_tooltip_text(Some(&e.to_string()));
-        }
-    } else {
-        if c.can_cancel() {
-            c.cancel();
-            return;
-        }
-        if matches!(
-            express,
-            Connection::Disconnecting | Connection::Reconnecting | Connection::Connecting
-        ) {
-            return;
-        }
-        if matches!(express, Connection::Connected | Connection::Interrupted) {
-            if !cancel {
-                c.operate(None);
-            }
-            return;
-        }
-        if cancel || express != Connection::Disconnected {
-            return;
-        }
-        if state != outline::State::Disconnected {
-            switch_provider(
-                c.clone(),
-                switching.clone(),
-                button.downgrade(),
-                Provider::Express,
-            );
-        } else {
-            c.operate(None);
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Provider {
-    Outline,
-    Express,
-}
-
-fn switch_provider(
-    c: Rc<Controller>,
-    switching: Rc<Cell<bool>>,
-    button: glib::WeakRef<gtk::Button>,
-    target: Provider,
-) {
-    if switching.replace(true) {
-        return;
-    }
-    glib::MainContext::default().spawn_local(async move {
-        let result = async {
-            if c.model.borrow().connection == Connection::Unknown {
-                c.refresh();
-                wait_until(|| c.model.borrow().connection != Connection::Unknown).await?;
-            }
-            match target {
-                Provider::Outline => {
-                    match outline::status().map_err(|e| e.to_string())? {
-                        outline::State::Connecting => {
-                            outline::cancel().map_err(|e| e.to_string())?
-                        }
-                        outline::State::Connected | outline::State::Error(_) => {
-                            outline::disconnect().map_err(|e| e.to_string())?
-                        }
-                        outline::State::Disconnecting | outline::State::Disconnected => {}
-                    }
-                    wait_until(|| {
-                        outline::status().is_ok_and(|s| s == outline::State::Disconnected)
-                    })
-                    .await?;
-                    if c.can_cancel() {
-                        c.cancel();
-                    } else if c.model.borrow().connection != Connection::Disconnected {
-                        c.operate(None);
-                    }
-                    wait_until(|| {
-                        c.model.borrow().connection == Connection::Disconnected && !c.busy.get()
-                    })
-                    .await?;
-                    outline::connect().map_err(|e| e.to_string())
-                }
-                Provider::Express => {
-                    let state = c.model.borrow().connection;
-                    if c.can_cancel() {
-                        c.cancel();
-                    } else if state != Connection::Disconnected {
-                        c.operate(None);
-                    }
-                    wait_until(|| {
-                        c.model.borrow().connection == Connection::Disconnected && !c.busy.get()
-                    })
-                    .await?;
-                    match outline::status().map_err(|e| e.to_string())? {
-                        outline::State::Connecting => {
-                            outline::cancel().map_err(|e| e.to_string())?
-                        }
-                        outline::State::Connected | outline::State::Error(_) => {
-                            outline::disconnect().map_err(|e| e.to_string())?
-                        }
-                        outline::State::Disconnecting | outline::State::Disconnected => {}
-                    }
-                    wait_until(|| {
-                        outline::status().is_ok_and(|s| s == outline::State::Disconnected)
-                    })
-                    .await?;
-                    c.operate(None);
-                    Ok(())
-                }
-            }
-        }
-        .await;
-        if let Err(error) = result {
-            if let Some(button) = button.upgrade() {
-                button.set_tooltip_text(Some(&error));
-            }
-        }
-        switching.set(false);
-        if let Some(ui) = c.ui.borrow().as_ref() {
-            ui.render(&c);
-        }
-    });
-}
-
-async fn wait_until(mut ready: impl FnMut() -> bool) -> Result<(), String> {
-    for _ in 0..450 {
-        if ready() {
-            return Ok(());
-        }
-        glib::timeout_future(Duration::from_millis(200)).await;
-    }
-    Err(
-        "Timed out waiting for the other VPN to disconnect; the selected VPN was not started."
-            .into(),
-    )
-}
-
-impl Controller {
+impl VpnManager {
     pub fn hide(&self) {
         self.opening.set(false);
         if let Some(ui) = self.ui.borrow().as_ref() {
             ui.window.set_visible(false);
             ui.providers.set_visible_child_name("outline");
-            ui.dashboard();
             ui.card.vadjustment().set_value(0.0);
         }
     }
@@ -479,9 +331,7 @@ impl Controller {
                     ui.card.set_height_request(-1);
                     ui.card.set_max_content_height((height - top - 8).max(160));
                 }
-                ui.providers.set_visible_child_name("outline");
-                ui.dashboard();
-                ui.window.present();
+                ui.present(&this);
             }
             // Existing popups expose close IPC; no global popup broker exists.
             let shell = std::env::var_os("XDG_CONFIG_HOME")
@@ -503,8 +353,6 @@ impl Controller {
                 )
                 .await;
             }
-            this.publish();
-            this.refresh();
         });
     }
 }
@@ -519,7 +367,7 @@ pub fn install_style() {
         );
     }
 }
-pub fn tick(c: &Rc<Controller>) {
+pub fn tick(c: &Rc<VpnManager>) {
     let weak = Rc::downgrade(c);
     glib::timeout_add_local(Duration::from_secs(1), move || {
         let Some(c) = weak.upgrade() else {
@@ -528,7 +376,7 @@ pub fn tick(c: &Rc<Controller>) {
         if let Some(ui) = c.ui.borrow().as_ref()
             && ui.window.is_visible()
         {
-            ui.render(&c);
+            ui.duration_tick(&c);
         }
         glib::ControlFlow::Continue
     });
@@ -542,5 +390,61 @@ mod tests {
     fn provider_states_are_distinct() {
         assert_ne!(Connection::Connected, Connection::Disconnected);
         assert_ne!(Connection::Connecting, Connection::Disconnecting);
+    }
+    #[test]
+    #[ignore = "requires a GTK display; run with the Broadway test display"]
+    fn popup_tabs_and_ticks_share_one_verified_card_without_dispatch() {
+        use super::*;
+        use crate::vpn::network::{Event, Phase, Provider};
+        gtk::init().unwrap();
+        let app = gtk::Application::builder()
+            .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gtk::gio::Cancellable::NONE).unwrap();
+        let c = VpnManager::new(&app);
+        {
+            let mut network = c.network.borrow_mut();
+            network.observe(Event::Vpn(Provider::Express, Phase::Down));
+            network.observe(Event::Startup);
+            let ticket = network.ticket().unwrap();
+            network.begin(ticket).unwrap();
+            network.finish(
+                ticket,
+                Ok(serde_json::from_str(r#"{"ip":"192.0.2.1"}"#).unwrap()),
+            );
+        }
+        let window = gtk::ApplicationWindow::builder().application(&app).build();
+        c.ui.replace(Some(Ui::contents(&c, window)));
+        let ui = c.ui.borrow();
+        let ui = ui.as_ref().unwrap();
+        let card = ui.info.widget.clone();
+        let labels = |index: usize| {
+            let mut row = card.first_child().unwrap();
+            for _ in 0..index {
+                row = row.next_sibling().unwrap();
+            }
+            row.last_child()
+                .unwrap()
+                .downcast::<gtk::Label>()
+                .unwrap()
+                .text()
+                .to_string()
+        };
+        let version = c.network.borrow().generation();
+        ui.present(&c);
+        for (tab, protocol) in [("express", "Unavailable"), ("outline", "Shadowsocks")] {
+            ui.providers.set_visible_child_name(tab);
+            ui.render(&c);
+            ui.duration_tick(&c);
+            assert_eq!(ui.info.widget, card);
+            assert_eq!(labels(0), "192.0.2.1");
+            assert_eq!(labels(3), "ifconfig.co");
+            assert_eq!(labels(4), protocol);
+            assert!(c.network.borrow().ticket().is_none());
+        }
+        c.hide();
+        ui.present(&c);
+        assert_eq!(c.network.borrow().generation(), version);
+        assert!(c.network.borrow().ticket().is_none());
     }
 }

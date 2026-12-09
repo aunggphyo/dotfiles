@@ -1,6 +1,6 @@
 pub(super) mod backend;
 use super::ip;
-mod state;
+pub(super) mod state;
 mod ui;
 
 use crate::common::{Result, fail};
@@ -32,7 +32,7 @@ pub fn main(args: &[String]) -> Result<()> {
         .application_id("io.github.aunggphyo.Dotfiles.Vpn")
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
-    let controller: Rc<RefCell<Option<Rc<state::Controller>>>> = Default::default();
+    let controller: Rc<RefCell<Option<Rc<state::VpnManager>>>> = Default::default();
     let slot = controller.clone();
     app.connect_startup(move |app| {
         ui::install_style();
@@ -41,7 +41,7 @@ pub fn main(args: &[String]) -> Result<()> {
         app.connect_shutdown(move |_| {
             let _ = &guard;
         });
-        let c = state::Controller::new(app);
+        let c = state::VpnManager::new(app);
         let connect = gio::SimpleAction::new("connect", Some(&String::static_variant_type()));
         let weak = Rc::downgrade(&c);
         connect.connect_activate(move |_, parameter| {
@@ -61,6 +61,9 @@ pub fn main(args: &[String]) -> Result<()> {
                 glib::ControlFlow::Break
             });
         }
+        c.network_monitor
+            .replace(Some(crate::vpn::network_monitor::NetworkMonitor::start(&c)));
+        c.network_event(crate::vpn::network::Event::Startup);
         c.refresh();
         for kind in ["connectionstate", "region", "protocol"] {
             c.monitor(kind);

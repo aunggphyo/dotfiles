@@ -163,12 +163,12 @@
     },
     {
       "path": ".config/hypr/UserScripts/Weather.sh",
-      "sha256": "9086272571d9f9b8a475d5ba8c8cdad0255c01da64be56d901ff6ec876a3acc8",
+      "sha256": "5050b404dff62d18d214d68858141009a0849631c9a5ecc1d5a9d70439fda53b",
       "mode": 493
     },
     {
       "path": ".config/hypr/UserScripts/WeatherWrap.sh",
-      "sha256": "755a2517aca22a3d0d4e47148690bcae11246d81d6f67ee0435607d9ce31cc07",
+      "sha256": "5c0e99e818943582f57ff3041cc2e3189e199b2b578e4884bab6d37fa12a2ab9",
       "mode": 493
     },
     {

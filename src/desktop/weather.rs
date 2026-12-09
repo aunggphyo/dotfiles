@@ -90,7 +90,6 @@ fn resolve_coords(place: &str, lang: &str, cache: &Value, fresh: bool) -> Coordi
         .filter(|value| value["success"].as_bool() == Some(true))
         .and_then(|value| coordinates(&value))
         .or_else(|| request("https://ipapi.co/json", &[]).and_then(|value| coordinates(&value)))
-        .or_else(|| request("https://ifconfig.co/json", &[]).and_then(|value| coordinates(&value)))
     {
         return coords;
     }

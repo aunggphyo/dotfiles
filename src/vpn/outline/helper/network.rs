@@ -165,24 +165,24 @@ fn lan_routes(routes: &Value, dev: &str) -> Result<Vec<Ipv4Net>> {
     lan.dedup();
     Ok(lan)
 }
+fn tunnel_https(request: &[&str]) -> Result<String> {
+    let mut args = vec![
+        "-q",
+        "-4fsS",
+        "--proxy",
+        "",
+        "--interface",
+        "tun0",
+        "--max-time",
+        "8",
+        "--resolve",
+        "one.one.one.one:443:1.1.1.1",
+    ];
+    args.extend_from_slice(request);
+    run("curl", &args).map_err(|_| "HTTPS probe through tun0 failed.".into())
+}
 fn probe() -> Result<Ipv4Addr> {
-    let response = run(
-        "curl",
-        &[
-            "-q",
-            "-4fsS",
-            "--proxy",
-            "",
-            "--interface",
-            "tun0",
-            "--max-time",
-            "8",
-            "--resolve",
-            "one.one.one.one:443:1.1.1.1",
-            "https://one.one.one.one/cdn-cgi/trace",
-        ],
-    )
-    .map_err(|_| "HTTPS probe through tun0 failed.")?;
+    let response = tunnel_https(&["https://one.one.one.one/cdn-cgi/trace"])?;
     Ok(response
         .lines()
         .find_map(|l| l.strip_prefix("ip="))
@@ -436,7 +436,18 @@ fn health(af: &str, dev: &str, failures: &mut usize) -> Result<()> {
         )?;
     }
     ensure(session::attached()?, "Tunnel detached.")?;
-    *failures = if probe().is_ok() { 0 } else { *failures + 1 };
+    *failures = if tunnel_https(&[
+        "--head",
+        "--output",
+        "/dev/null",
+        "https://one.one.one.one/",
+    ])
+    .is_ok()
+    {
+        0
+    } else {
+        *failures + 1
+    };
     ensure(*failures < 3, "Tunnel health check failed.")
 }
 pub fn watch(token: &str) -> Result<()> {

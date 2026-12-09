@@ -9,8 +9,6 @@ pub struct PublicIp {
     pub ip: IpAddr,
     #[serde(rename = "country_iso")]
     pub country: Option<String>,
-    #[serde(skip)]
-    _unused: (),
     #[serde(rename = "asn_org")]
     pub org: Option<String>,
 }
@@ -18,68 +16,43 @@ fn ifconfig_source() -> &'static str {
     "ifconfig.co"
 }
 
-#[derive(Deserialize)]
-struct IpInfo {
-    ip: IpAddr,
-    country: Option<String>,
-    org: Option<String>,
-}
+pub struct IpDetectionService;
 
-async fn lookup(url: &str, outline: bool) -> Reply<String> {
-    let mut args = vec![
-        "-q",
-        "--silent",
-        "--show-error",
-        "--fail",
-        "--connect-timeout",
-        "5",
-        "--max-time",
-        "12",
-        "--max-filesize",
-        "65536",
-        "--proto",
-        "=https",
-        "--header",
-        "Accept: application/json",
-    ];
-    if outline {
-        args.extend([
-            "--interface",
-            "if!tun0",
-            "--ipv4",
+impl IpDetectionService {
+    pub async fn fetch(outline: bool) -> Reply<PublicIp> {
+        let mut args = vec![
+            "-q",
+            "--silent",
+            "--show-error",
+            "--fail",
             "--noproxy",
             "*",
-            "--doh-url",
-            "https://1.1.1.1/dns-query",
-        ]);
+            "--connect-timeout",
+            "5",
+            "--max-time",
+            "12",
+            "--max-filesize",
+            "65536",
+            "--proto",
+            "=https",
+            "--header",
+            "Accept: application/json",
+        ];
+        if outline {
+            args.extend([
+                "--interface",
+                "if!tun0",
+                "--ipv4",
+                "--doh-url",
+                "https://1.1.1.1/dns-query",
+            ]);
+        }
+        args.push("https://ifconfig.co/json");
+        let body = command("curl", &args, 15).await?;
+        serde_json::from_str(&body).map_err(|e| format!("Invalid IP lookup response: {e}"))
     }
-    args.push(url);
-    command("curl", &args, 15).await
 }
 
-async fn ifconfig(outline: bool) -> Reply<PublicIp> {
-    let body = lookup("https://ifconfig.co/json", outline).await?;
-    serde_json::from_str(&body).map_err(|e| format!("Invalid IP lookup response: {e}"))
-}
-
-pub async fn fetch() -> Reply<PublicIp> {
-    ifconfig(false).await
-}
-
-pub async fn fetch_outline() -> Reply<PublicIp> {
-    if let Ok(body) = lookup("https://ipinfo.io/json", true).await
-        && let Ok(info) = serde_json::from_str::<IpInfo>(&body)
-    {
-        return Ok(PublicIp {
-            source: "ipinfo.io",
-            ip: info.ip,
-            country: info.country,
-            org: info.org,
-            _unused: (),
-        });
-    }
-    ifconfig(true).await
-}
 pub fn field(value: &Option<String>) -> &str {
     value
         .as_deref()
