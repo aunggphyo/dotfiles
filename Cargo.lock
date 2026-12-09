@@ -121,6 +121,7 @@ dependencies = [
  "tempfile",
  "toml",
  "urlencoding",
+ "xml-rs",
 ]
 
 [[package]]

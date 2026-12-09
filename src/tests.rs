@@ -919,3 +919,29 @@ fn zen_install_creates_missing_chrome_dir_and_handles_symlinked_user_js() {
         "user_pref(\"custom.setting\", 42);\n"
     );
 }
+
+#[test]
+fn apply_thunar_preserves_nested_arrays_and_reads_saved_icon_size() {
+    let mut sys = Fake::default();
+    crate::thunar::apply(
+        &repo().join(".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"),
+        &mut sys,
+    )
+    .unwrap();
+    assert!(sys.commands.iter().any(|(cmd, args, _)| {
+        cmd == "xfconf-query" && args[3] == "/shortcuts-icon-size" && args[6] == "string"
+    }));
+
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("thunar.xml");
+    fs::write(&file, r#"<channel name="thunar"><property name="view" type="empty">
+        <property name="columns" type="array"><value type="string" value="A &amp; B"/>
+        <value type="int" value="2"/></property></property></channel>"#).unwrap();
+    sys.commands.clear();
+    crate::thunar::apply(&file, &mut sys).unwrap();
+    assert_eq!(sys.commands.len(), 1);
+    assert_eq!(sys.commands[0].1, [
+        "-c", "thunar", "-p", "/view/columns", "-n", "--force-array",
+        "-t", "string", "-s", "A & B", "-t", "int", "-s", "2",
+    ]);
+}

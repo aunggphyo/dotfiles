@@ -441,7 +441,6 @@ pub(crate) fn is_arch_release(release: &str) -> bool {
             .get("ID_LIKE")
             .is_some_and(|ids| ids.split_whitespace().any(|id| id == "arch"))
 }
-const WHITESUR_ICON_REPO: &str = "https://github.com/vinceliuice/WhiteSur-icon-theme.git";
 const OH_MY_ZSH_REPO: &str = "https://github.com/ohmyzsh/ohmyzsh.git";
 
 pub fn oh_my_zsh(target: &Path, apply: bool, sys: &mut impl System) -> Result<()> {
@@ -487,45 +486,6 @@ pub fn oh_my_zsh(target: &Path, apply: bool, sys: &mut impl System) -> Result<()
         return fail("Oh My Zsh checkout is missing oh-my-zsh.sh");
     }
     fs::rename(checkout, destination)?;
-    Ok(())
-}
-
-fn install_whitesur_icons(target: &Path) -> Result<()> {
-    if !which("git") {
-        return fail("WhiteSur icons require git to fetch their source.");
-    }
-    let checkout = tempfile::Builder::new()
-        .prefix("dotfiles-whitesur-icons-")
-        .tempdir()?;
-    let source = checkout.path().join("WhiteSur-icon-theme");
-    let status = Command::new("git")
-        .args([
-            "clone",
-            "--depth",
-            "1",
-            WHITESUR_ICON_REPO,
-            source.to_str().ok_or("Non-UTF8 source path")?,
-        ])
-        .status()?;
-    if !status.success() {
-        return fail(format!("fetching WhiteSur icon source failed ({status})"));
-    }
-    let icon_dir = target.join(".local/share/icons");
-    fs::create_dir_all(&icon_dir)?;
-    let status = Command::new("bash")
-        .arg(source.join("install.sh"))
-        .args([
-            "--dest",
-            icon_dir.to_str().ok_or("Non-UTF8 icon path")?,
-            "--name",
-            "WhiteSur",
-            "--theme",
-            "default",
-        ])
-        .status()?;
-    if !status.success() {
-        return fail(format!("WhiteSur icon installation failed ({status})"));
-    }
     Ok(())
 }
 
@@ -796,7 +756,6 @@ pub fn main(args: &[String]) -> Result<()> {
         return crate::packages::development(apply);
     }
     entries(&repo)?;
-    crate::validation::check(&repo)?;
     if !opt.packages_only {
         preflight(&repo, &target)?;
         if !opt.config_only {
@@ -820,20 +779,18 @@ pub fn main(args: &[String]) -> Result<()> {
         }
     }
     if !opt.packages_only {
-        if !opt.config_only && !apply {
-            println!(
-                "WhiteSur icon source: {} -> {}/.local/share/icons",
-                WHITESUR_ICON_REPO,
-                target.display()
-            );
+        crate::validation::check(&repo)?;
+        let current_home = target == home()?.canonicalize()?;
+        if apply
+            && current_home
+            && !Path::new("/usr/share/icons/WhiteSur-dark/index.theme").is_file()
+        {
+            return fail("Install whitesur-icon-theme before applying the GTK configuration.");
         }
         if !opt.config_only && apply {
-            println!("Installing WhiteSur Big Sur icons from upstream source.");
-            install_whitesur_icons(&target)?;
             oh_my_zsh(&target, true, &mut RealSystem)?;
         }
-        let install_outline = target == home()?.canonicalize()?;
-        if install_outline {
+        if current_home {
             println!(
                 "Outline: install {OUTLINE_HELPER}, sync the Polkit policy and rule for aungphyo, and initialize ~/.env.vpn if absent."
             );
@@ -843,11 +800,33 @@ pub fn main(args: &[String]) -> Result<()> {
                 install_outline_env(&repo, &target)?;
             }
         }
+        let mut theme_args = strings(&[".config/Thunar/apply-whitesur.sh"]);
+        if !current_home {
+            check_parents(
+                &target,
+                &target.join(".local/share/icons/WhiteSur-dark-color/index.theme"),
+            )?;
+            theme_args.extend(strings(&[
+                "--files-only",
+                target.to_str().ok_or("Non-UTF8 home")?,
+            ]));
+        }
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
-        if apply && install_outline {
+        println!("Install WhiteSur color icons for {}.", target.display());
+        if apply {
+            RealSystem.run("sh", &theme_args, Some(&repo))?;
+        }
+        if apply && current_home {
+            let thunar = ".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml";
+            if repo.join(thunar).is_file() {
+                crate::thunar::apply(&target.join(thunar), &mut RealSystem)?;
+            }
             remove_legacy_outline_helpers()?;
             install_swaync_media(&target)?;
+            if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|id| !id.is_empty()) {
+                RealSystem.run("hyprctl", &strings(&["reload"]), None)?;
+            }
         }
     }
     Ok(())

@@ -14,9 +14,8 @@ their original attribution. This repository does not run the upstream installer.
   and build tools, plus `glib2`, `gtk4`, and `gtk4-layer-shell` for the native
   desktop helper.
 - Internet access for the initial clone and Cargo dependency download. Full
-  installation also downloads packages from the Arch repositories and AUR, and
-  fetches the WhiteSur icons. The installer can bootstrap Yay. Install Paru
-  beforehand if you choose `--aur-helper paru`.
+  installation also downloads packages from the Arch repositories and AUR. The installer can bootstrap
+  Yay. Install Paru beforehand if you choose `--aur-helper paru`.
 - For `--config-only`, have the desktop packages and WhiteSur icons installed
   already. The package lists are in [`src/packages.rs`](src/packages.rs). This
   snapshot was tested with **Hyprland 0.57.2 using the Lua configuration API**.
@@ -112,8 +111,9 @@ NVIDIA variables from the original setup. Select drivers appropriate to your GPU
 
 The full `--apply` installer enables and starts `NetworkManager.service` and
 `bluetooth.service` after installing their packages. Configuration-only mode
-assumes those system services are already enabled. Log out and select Hyprland
-after applying the desktop configuration.
+assumes those system services are already enabled. The installer reloads an active
+Hyprland session after applying the local configuration. Login-only startup commands
+take effect on the next Hyprland login.
 
 The installer does not replace a display manager, change your login shell,
 restart your desktop, or run package removal commands. If you don't use a login
@@ -227,11 +227,22 @@ alone does not configure those services.
 
 ## WhiteSur Big Sur icons
 
-The GTK settings select `WhiteSur-dark`. Full installation fetches the
-upstream [WhiteSur icon
-theme](https://github.com/vinceliuice/WhiteSur-icon-theme) and installs it into
-the target user's icon directory. No separate theme command is needed. Restart
-file manager and GTK apps after installation.
+Full installation gets `whitesur-icon-theme` through the selected AUR helper.
+For a config-only installation, install it first with `yay -S --needed whitesur-icon-theme`.
+The managed GTK 3, GTK 4, Qt 5, Qt 6, and KDE settings select `WhiteSur-dark-color`. When applying
+configuration to your own home, `cargo run -- --install --apply` automatically
+runs `.config/Thunar/apply-whitesur.sh`. It installs and selects a local theme named
+`WhiteSur-dark-color` that uses WhiteSur’s scalable folder, file, device, and
+application icons at every zoom level. Other icons inherit from `WhiteSur-dark`.
+The saved Thunar preferences select regular toolbar and sidebar icons, with matching 24 px icons in Places and Details view.
+
+### Thunar backup and restore
+
+`cargo run -- --update` captures Thunar’s Xfconf preferences, keyboard shortcuts
+(`accels.scm`), custom actions (`uca.xml`), and the GTK 3 bookmarks used by its
+Places sidebar. Review bookmark locations and custom action commands before
+sharing the snapshot. `cargo run -- --install --apply` restores these files
+and applies the saved preferences to the current user’s Xfconf session.
 
 ## Backup / update this repository
 

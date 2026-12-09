@@ -6,6 +6,7 @@ mod packages;
 mod snapshot;
 #[cfg(test)]
 mod tests;
+mod thunar;
 mod validation;
 mod vpn;
 mod zen;

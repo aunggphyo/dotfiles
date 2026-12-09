@@ -17,6 +17,21 @@
       "mode": 420
     },
     {
+      "path": ".config/Thunar/accels.scm",
+      "sha256": "76bbda3ec47d3940cbd808a28c2221566c54ed938bda2cf3bf6d28f03e52b53d",
+      "mode": 420
+    },
+    {
+      "path": ".config/Thunar/apply-whitesur.sh",
+      "sha256": "cb40ba9ff4644054f42a197e3ee229979d91ecfe9e03aa1135caa07e21ce7742",
+      "mode": 420
+    },
+    {
+      "path": ".config/Thunar/uca.xml",
+      "sha256": "4aa7e5f408a92afc6badc338ba53590c509f18daa1a4fafedc19d8b46fc647cb",
+      "mode": 420
+    },
+    {
       "path": ".config/cava/config",
       "sha256": "98a3db97c3b4f17d153e425b5d7e0fb0e3246256f61056e663d7555a828a5c7e",
       "mode": 420
@@ -57,18 +72,23 @@
       "mode": 420
     },
     {
+      "path": ".config/gtk-3.0/bookmarks",
+      "sha256": "9946e8e82e517d1057548ae5e5e861b5a956d83ccc738ac442189d6ab3f663b2",
+      "mode": 420
+    },
+    {
       "path": ".config/gtk-3.0/gtk.css",
       "sha256": "d04e2b167ff88cd34c5908102dd9ee4841aceb064ee70aabb40787fce3b68ef3",
       "mode": 420
     },
     {
       "path": ".config/gtk-3.0/settings.ini",
-      "sha256": "983c80d3bd88469d059e85d3cd2553903a0090058323e218098bbda37a1f579f",
+      "sha256": "eee6fd98cda1c905e3c741ae3e54cde571844faec62df7f6beef41911385c352",
       "mode": 420
     },
     {
       "path": ".config/gtk-4.0/settings.ini",
-      "sha256": "77e30c62b112c850d2746b3a57601ec9c4432d82a32e82220a1d4f43f85a6585",
+      "sha256": "f525af293e770a286650625a53b85cf9454326ac28764519dec1fedc6d1dc770",
       "mode": 420
     },
     {
@@ -990,7 +1010,7 @@
     },
     {
       "path": ".config/kdeglobals",
-      "sha256": "6217c74410034319ed14d97b7ab41c146586853e1993024fb2d78c2fb555befb",
+      "sha256": "e99195c334ce662e4a8c03f5cedf8b882f52bffd025b8946c158f4e8f706a1bb",
       "mode": 420
     },
     {
@@ -1000,7 +1020,7 @@
     },
     {
       "path": ".config/qt5ct/qt5ct.conf",
-      "sha256": "87fc86ce7bd85e5c579e2d24488531b1a3c3cf0f2715910e34b2f34c75c3c139",
+      "sha256": "0258fe29ea03289effbb2bef1801dbe83e407866f16d6a70fa224570f3f0fa38",
       "mode": 420
     },
     {
@@ -1010,7 +1030,7 @@
     },
     {
       "path": ".config/qt6ct/qt6ct.conf",
-      "sha256": "1d6e63c2ab7659f9361fbae56f2a534c06d6d35f92942ddff9ec58133a2e7d22",
+      "sha256": "84ea11bea4351c81b809daea61af1db2e9853f4c11b00c58bb4edf5b7301b746",
       "mode": 420
     },
     {
@@ -1436,6 +1456,11 @@
     {
       "path": ".config/wlogout/style.css",
       "sha256": "db4d3e6fb6a8e5cee8957c1851cc7f2b1eeab99baca892a0118da9072e4087fe",
+      "mode": 420
+    },
+    {
+      "path": ".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml",
+      "sha256": "c29d4ec6cd96261e888dbd9417c843028896633254b82dc019fbdd8f6e7a5b71",
       "mode": 420
     },
     {

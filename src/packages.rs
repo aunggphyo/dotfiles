@@ -93,7 +93,6 @@ pub const OFFICIAL: &[&str] = &[
     "brightnessctl",
     "qalculate-gtk",
     "nwg-displays",
-    "nwg-look",
     "nwg-dock-hyprland", // CTRL ALT D: Dock.sh
     // Clipboard, screenshots, menus, watcher scripts
     "wl-clipboard",
@@ -156,6 +155,7 @@ pub const OFFICIAL: &[&str] = &[
 pub const AUR: &[&str] = &[
     "brave-bin",
     "zen-browser-bin",
+    "whitesur-icon-theme",
     "viber",
     "anydesk-bin",
     "pokemon-colorscripts-git",
