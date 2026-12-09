@@ -57,6 +57,11 @@
       "mode": 420
     },
     {
+      "path": ".config/gtk-3.0/gtk.css",
+      "sha256": "d04e2b167ff88cd34c5908102dd9ee4841aceb064ee70aabb40787fce3b68ef3",
+      "mode": 420
+    },
+    {
       "path": ".config/gtk-3.0/settings.ini",
       "sha256": "983c80d3bd88469d059e85d3cd2553903a0090058323e218098bbda37a1f579f",
       "mode": 420
@@ -975,7 +980,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "ebfa6883751c0f4738174e5672df800103bf0bfd8b129eb000447a5a1da5485c",
+      "sha256": "008bb539a343aee7d6fff0858520194b1f01bff93bc4ca93acbea2a588e8869c",
       "mode": 420
     },
     {

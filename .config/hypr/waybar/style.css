@@ -81,7 +81,6 @@ window#waybar.hidden {
 }
 
 /* Tooltip styling */
-menu,
 tooltip {
     background: @waybar_surface;
     border-radius: 5px;
@@ -92,7 +91,6 @@ tooltip {
 }
 
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
-menu label,
 tooltip label {
     color: @waybar_text;
     /* Waybar scaling: adjust tooltip label font-size to scale the bar */
@@ -253,7 +251,6 @@ label:focus {
 }
 
 
-menu,
 tooltip {
     border: 1px solid @waybar_border;
     box-shadow: none;
@@ -380,96 +377,498 @@ window#waybar.empty #window:active,
     color: #8FA88B;
 }
 
-/* VLC exports its Qt tray menu over StatusNotifierItem/DBusMenu. Waybar
- * renders it with libdbusmenu-gtk3, attached below #tray (including submenus).
- * Keep these overrides here, after the bar's broad hover selectors, so the
- * host GTK theme and the hovered tray item cannot repaint menu children.
+/* Tray popup menus rendered by Waybar via libdbusmenu-gtk3 (nm-applet,
+ * blueman, fcitx, VLC, etc., including nested submenus). Keep these rules
+ * after the bar's broad hover selectors so hovered tray items cannot repaint
+ * menu containers or children, and only the outer popup carries a border.
  */
-#connectivity #tray menu {
+window.popup,
+window.popup:hover,
+window.popup:active,
+window.popup:focus,
+window.popup:focus-within,
+window.popup:backdrop,
+window.csd.popup,
+window.csd.popup:hover,
+window.csd.popup:active,
+window.csd.popup:focus,
+window.csd.popup:focus-within,
+window.csd.popup:backdrop,
+#connectivity #tray window.popup,
+#connectivity #tray window.popup:hover,
+#connectivity #tray window.popup:active,
+#connectivity #tray window.popup:focus,
+#connectivity #tray window.popup:focus-within,
+#connectivity #tray window.popup:backdrop,
+#connectivity #tray window.csd.popup,
+#connectivity #tray window.csd.popup:hover,
+#connectivity #tray window.csd.popup:active,
+#connectivity #tray window.csd.popup:focus,
+#connectivity #tray window.csd.popup:focus-within,
+#connectivity #tray window.csd.popup:backdrop {
+    background: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    opacity: 1;
+    transition: none;
+}
+
+window.popup > decoration,
+window.popup > decoration:hover,
+window.popup > decoration:active,
+window.popup > decoration:focus,
+window.popup > decoration:backdrop,
+.csd.popup decoration,
+.csd.popup decoration:hover,
+.csd.popup decoration:active,
+.csd.popup decoration:focus,
+.csd.popup decoration:backdrop,
+#connectivity #tray window.popup > decoration,
+#connectivity #tray window.popup > decoration:hover,
+#connectivity #tray window.popup > decoration:active,
+#connectivity #tray window.popup > decoration:focus,
+#connectivity #tray window.popup > decoration:backdrop,
+#connectivity #tray .csd.popup decoration,
+#connectivity #tray .csd.popup decoration:hover,
+#connectivity #tray .csd.popup decoration:active,
+#connectivity #tray .csd.popup decoration:focus,
+#connectivity #tray .csd.popup decoration:backdrop {
+    background: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 5px;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+    opacity: 1;
+    transition: none;
+}
+
+menu,
+menu:hover,
+menu:active,
+menu:focus,
+menu:focus-within,
+menu:checked,
+menu:backdrop,
+.menu,
+.menu:hover,
+.menu:active,
+.menu:focus,
+.menu:focus-within,
+.menu:checked,
+.menu:backdrop,
+.context-menu,
+.context-menu:hover,
+.context-menu:active,
+.context-menu:focus,
+.context-menu:focus-within,
+.context-menu:checked,
+.context-menu:backdrop,
+.csd menu,
+.csd menu:hover,
+.csd menu:active,
+.csd menu:focus,
+.csd menu:backdrop,
+.csd .menu,
+.csd .menu:hover,
+.csd .menu:active,
+.csd .menu:focus,
+.csd .menu:backdrop,
+.csd .context-menu,
+.csd .context-menu:hover,
+.csd .context-menu:active,
+.csd .context-menu:focus,
+.csd .context-menu:backdrop,
+#connectivity #tray menu,
+#connectivity #tray menu:hover,
+#connectivity #tray menu:active,
+#connectivity #tray menu:focus,
+#connectivity #tray menu:focus-within,
+#connectivity #tray menu:checked,
+#connectivity #tray menu:backdrop {
     background: @waybar_surface;
+    background-image: none;
+    background-clip: padding-box;
     color: @waybar_text;
     border: 1px solid @waybar_border;
     border-radius: 5px;
-    padding: 5px;
+    margin: 0;
+    padding: 0;
     opacity: 1;
     box-shadow: none;
     text-shadow: none;
+    transition: none;
     font-family: "JetBrainsMono Nerd Font";
     font-size: 14px;
     font-weight: bold;
+    font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 }
 
-#connectivity #tray menu menuitem {
-    background: @waybar_surface;
+/* Inset menu items by 1px so GtkMenu (which allocates children without
+ * reserving menu border thickness at padding: 0) never paints hovered or
+ * active rows over the 1px outer container border.
+ */
+menu menuitem,
+.menu menuitem,
+.context-menu menuitem,
+menu menuitem:backdrop,
+.menu menuitem:backdrop,
+.context-menu menuitem:backdrop,
+#connectivity #tray menu menuitem,
+#connectivity #tray menu menuitem:backdrop {
+    background: transparent;
+    background-image: none;
+    background-clip: padding-box;
     color: @waybar_text;
-    border: 1px solid @waybar_border;
+    border: none;
+    outline: none;
+    outline-style: none;
+    outline-width: 0;
     border-radius: 5px;
-    min-height: 21px;
+    min-height: 20px;
+    min-width: 40px;
     margin: 1px;
-    padding: 2px 4px;
+    padding: 5px 12px;
     box-shadow: none;
     text-shadow: none;
+    transition: none;
 }
 
-/* Labels, symbolic icons, submenu arrows and toggle marks follow the row.
- * Reset GTK's own selected/checked surfaces without hiding their glyphs.
+/* Reset Waybar's global wildcard sizing/margins inside menu rows and keep
+ * icons, checkmarks, radio dots, labels, and submenu arrows aligned.
  */
+menu menuitem box,
+menu menuitem label,
+menu menuitem accelerator,
+menu menuitem image,
+menu menuitem arrow,
+menu menuitem check,
+menu menuitem radio,
+.menu menuitem box,
+.menu menuitem label,
+.menu menuitem accelerator,
+.menu menuitem image,
+.menu menuitem arrow,
+.menu menuitem check,
+.menu menuitem radio,
+.context-menu menuitem box,
+.context-menu menuitem label,
+.context-menu menuitem accelerator,
+.context-menu menuitem image,
+.context-menu menuitem arrow,
+.context-menu menuitem check,
+.context-menu menuitem radio,
+#connectivity #tray menu menuitem box,
 #connectivity #tray menu menuitem label,
+#connectivity #tray menu menuitem accelerator,
 #connectivity #tray menu menuitem image,
 #connectivity #tray menu menuitem arrow,
 #connectivity #tray menu menuitem check,
 #connectivity #tray menu menuitem radio {
     background: transparent;
+    background-image: none;
     color: inherit;
     border: none;
+    outline: none;
     box-shadow: none;
     text-shadow: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
     opacity: 1;
 }
 
+menu menuitem accelerator,
+.menu menuitem accelerator,
+.context-menu menuitem accelerator,
+#connectivity #tray menu menuitem accelerator {
+    color: @waybar_muted;
+}
+
+menu menuitem accelerator:dir(ltr),
+.menu menuitem accelerator:dir(ltr),
+.context-menu menuitem accelerator:dir(ltr),
+#connectivity #tray menu menuitem accelerator:dir(ltr) {
+    margin-left: 16px;
+}
+
+menu menuitem accelerator:dir(rtl),
+.menu menuitem accelerator:dir(rtl),
+.context-menu menuitem accelerator:dir(rtl),
+#connectivity #tray menu menuitem accelerator:dir(rtl) {
+    margin-right: 16px;
+}
+
+menu menuitem image,
+.menu menuitem image,
+.context-menu menuitem image,
 #connectivity #tray menu menuitem image {
+    min-width: 16px;
+    min-height: 16px;
     -gtk-icon-style: symbolic;
     -gtk-icon-effect: none;
 }
 
-#connectivity #tray menu menuitem:hover {
+menu menuitem box image:dir(ltr),
+.menu menuitem box image:dir(ltr),
+.context-menu menuitem box image:dir(ltr),
+#connectivity #tray menu menuitem box image:dir(ltr) {
+    margin-right: 3px;
+}
+
+menu menuitem box image:dir(rtl),
+.menu menuitem box image:dir(rtl),
+.context-menu menuitem box image:dir(rtl),
+#connectivity #tray menu menuitem box image:dir(rtl) {
+    margin-left: 3px;
+}
+
+menu menuitem > image:dir(ltr),
+menu menuitem check:dir(ltr),
+menu menuitem radio:dir(ltr),
+.menu menuitem > image:dir(ltr),
+.menu menuitem check:dir(ltr),
+.menu menuitem radio:dir(ltr),
+.context-menu menuitem > image:dir(ltr),
+.context-menu menuitem check:dir(ltr),
+.context-menu menuitem radio:dir(ltr),
+#connectivity #tray menu menuitem > image:dir(ltr),
+#connectivity #tray menu menuitem check:dir(ltr),
+#connectivity #tray menu menuitem radio:dir(ltr) {
+    margin-right: 8px;
+}
+
+menu menuitem > image:dir(rtl),
+menu menuitem check:dir(rtl),
+menu menuitem radio:dir(rtl),
+.menu menuitem > image:dir(rtl),
+.menu menuitem check:dir(rtl),
+.menu menuitem radio:dir(rtl),
+.context-menu menuitem > image:dir(rtl),
+.context-menu menuitem check:dir(rtl),
+.context-menu menuitem radio:dir(rtl),
+#connectivity #tray menu menuitem > image:dir(rtl),
+#connectivity #tray menu menuitem check:dir(rtl),
+#connectivity #tray menu menuitem radio:dir(rtl) {
+    margin-left: 8px;
+}
+
+menu menuitem check,
+menu menuitem radio,
+.menu menuitem check,
+.menu menuitem radio,
+.context-menu menuitem check,
+.context-menu menuitem radio,
+#connectivity #tray menu menuitem check,
+#connectivity #tray menu menuitem radio {
+    min-width: 14px;
+    min-height: 14px;
+    -gtk-icon-shadow: none;
+}
+
+menu menuitem check,
+.menu menuitem check,
+.context-menu menuitem check,
+#connectivity #tray menu menuitem check {
+    border-radius: 3px;
+}
+
+menu menuitem radio,
+.menu menuitem radio,
+.context-menu menuitem radio,
+#connectivity #tray menu menuitem radio {
+    border-radius: 100%;
+}
+
+menu menuitem arrow,
+.menu menuitem arrow,
+.context-menu menuitem arrow,
+#connectivity #tray menu menuitem arrow {
+    min-width: 16px;
+    min-height: 16px;
+}
+
+menu menuitem arrow:dir(ltr),
+.menu menuitem arrow:dir(ltr),
+.context-menu menuitem arrow:dir(ltr),
+#connectivity #tray menu menuitem arrow:dir(ltr) {
+    margin-left: 12px;
+}
+
+menu menuitem arrow:dir(rtl),
+.menu menuitem arrow:dir(rtl),
+.context-menu menuitem arrow:dir(rtl),
+#connectivity #tray menu menuitem arrow:dir(rtl) {
+    margin-right: 12px;
+}
+
+menu menuitem:hover,
+menu menuitem:selected,
+menu menuitem:hover:backdrop,
+menu menuitem:selected:backdrop,
+.menu menuitem:hover,
+.menu menuitem:selected,
+.menu menuitem:hover:backdrop,
+.menu menuitem:selected:backdrop,
+.context-menu menuitem:hover,
+.context-menu menuitem:selected,
+.context-menu menuitem:hover:backdrop,
+.context-menu menuitem:selected:backdrop,
+#connectivity #tray menu menuitem:hover,
+#connectivity #tray menu menuitem:selected,
+#connectivity #tray menu menuitem:hover:backdrop,
+#connectivity #tray menu menuitem:selected:backdrop {
     background: @waybar_hover;
+    background-image: none;
     color: @waybar_hover_text;
-    border-color: @waybar_hover_border;
-}
-
-#connectivity #tray menu menuitem:active {
-    background: @waybar_surface;
-    border-color: @waybar_active_border;
-}
-
-#connectivity #tray menu menuitem:disabled {
-    background: @waybar_surface;
-    color: @waybar_muted;
-    border-color: @waybar_border;
-}
-
-#connectivity #tray menu separator {
-    background: @waybar_border;
     border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+menu menuitem:active,
+.menu menuitem:active,
+.context-menu menuitem:active,
+#connectivity #tray menu menuitem:active {
+    background: @waybar_active_border;
+    background-image: none;
+    color: @waybar_hover_text;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+menu menuitem:hover accelerator,
+menu menuitem:selected accelerator,
+menu menuitem:hover:backdrop accelerator,
+menu menuitem:selected:backdrop accelerator,
+menu menuitem:active accelerator,
+.menu menuitem:hover accelerator,
+.menu menuitem:selected accelerator,
+.menu menuitem:hover:backdrop accelerator,
+.menu menuitem:selected:backdrop accelerator,
+.menu menuitem:active accelerator,
+.context-menu menuitem:hover accelerator,
+.context-menu menuitem:selected accelerator,
+.context-menu menuitem:hover:backdrop accelerator,
+.context-menu menuitem:selected:backdrop accelerator,
+.context-menu menuitem:active accelerator,
+#connectivity #tray menu menuitem:hover accelerator,
+#connectivity #tray menu menuitem:selected accelerator,
+#connectivity #tray menu menuitem:hover:backdrop accelerator,
+#connectivity #tray menu menuitem:selected:backdrop accelerator,
+#connectivity #tray menu menuitem:active accelerator {
+    color: @waybar_text;
+}
+
+menu menuitem:disabled,
+menu menuitem:disabled:hover,
+menu menuitem:disabled:selected,
+menu menuitem:disabled:active,
+menu menuitem:disabled:backdrop,
+menu menuitem:disabled:hover:backdrop,
+.menu menuitem:disabled,
+.menu menuitem:disabled:hover,
+.menu menuitem:disabled:selected,
+.menu menuitem:disabled:active,
+.menu menuitem:disabled:backdrop,
+.menu menuitem:disabled:hover:backdrop,
+.context-menu menuitem:disabled,
+.context-menu menuitem:disabled:hover,
+.context-menu menuitem:disabled:selected,
+.context-menu menuitem:disabled:active,
+.context-menu menuitem:disabled:backdrop,
+.context-menu menuitem:disabled:hover:backdrop,
+#connectivity #tray menu menuitem:disabled,
+#connectivity #tray menu menuitem:disabled:hover,
+#connectivity #tray menu menuitem:disabled:selected,
+#connectivity #tray menu menuitem:disabled:active,
+#connectivity #tray menu menuitem:disabled:backdrop,
+#connectivity #tray menu menuitem:disabled:hover:backdrop {
+    background: transparent;
+    background-image: none;
+    color: @waybar_muted;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    opacity: 1;
+}
+
+menu menuitem:disabled image,
+.menu menuitem:disabled image,
+.context-menu menuitem:disabled image,
+#connectivity #tray menu menuitem:disabled image {
+    color: @waybar_muted;
+    -gtk-icon-effect: dim;
+    opacity: 0.6;
+}
+
+menu separator,
+.menu separator,
+.context-menu separator,
+#connectivity #tray menu separator {
+    background: @waybar_hover_border;
+    background-image: none;
+    border-top: none;
+    border-bottom: none;
+    border-left: 1px solid @waybar_border;
+    border-right: 1px solid @waybar_border;
     border-radius: 0;
     min-height: 1px;
-    margin: 4px;
+    min-width: 1px;
+    margin: 0;
     padding: 0;
+    opacity: 1;
+    transition: none;
 }
 
 /* Long menus retain their GTK scroll arrows and monochrome feedback. */
+menu > arrow,
+.menu > arrow,
+.context-menu > arrow,
 #connectivity #tray menu > arrow {
     background: @waybar_surface;
-    color: @waybar_text;
-    border-radius: 5px;
+    background-image: none;
+    background-clip: padding-box;
+    color: @waybar_muted;
+    border: none;
+    border-radius: 0;
+    min-height: 16px;
+    min-width: 16px;
+    margin: 1px;
+    padding: 4px;
+    box-shadow: none;
+    transition: none;
 }
 
+menu > arrow.top,
+.menu > arrow.top,
+.context-menu > arrow.top,
+#connectivity #tray menu > arrow.top {
+    border-radius: 5px 5px 0 0;
+}
+
+menu > arrow.bottom,
+.menu > arrow.bottom,
+.context-menu > arrow.bottom,
+#connectivity #tray menu > arrow.bottom {
+    border-radius: 0 0 5px 5px;
+}
+
+menu > arrow:hover,
+.menu > arrow:hover,
+.context-menu > arrow:hover,
 #connectivity #tray menu > arrow:hover {
     background: @waybar_hover;
     color: @waybar_hover_text;
 }
 
+menu > arrow:disabled,
+.menu > arrow:disabled,
+.context-menu > arrow:disabled,
 #connectivity #tray menu > arrow:disabled {
-    color: @waybar_muted;
+    background: transparent;
+    color: transparent;
 }
