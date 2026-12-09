@@ -33,7 +33,7 @@ impl Ui {
     pub fn new(c: &Rc<VpnManager>) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(&c.app)
-            .title("Outline VPN")
+            .title("VPN")
             .decorated(false)
             .build();
         window.init_layer_shell();
@@ -50,7 +50,7 @@ impl Ui {
     fn contents(c: &Rc<VpnManager>, window: gtk::ApplicationWindow) -> Self {
         window.add_css_class("vpn-window");
         let overlay = gtk::Overlay::new();
-        let outside = button("", "Close Outline");
+        let outside = button("", "Close VPN");
         outside.add_css_class("vpn-outside");
         outside.set_hexpand(true);
         outside.set_vexpand(true);
@@ -64,7 +64,7 @@ impl Ui {
 
         let header = row();
         let shield = label("󰒃", "vpn-shield");
-        let title = label("Outline VPN", "vpn-title");
+        let title = label("VPN", "vpn-title");
         title.set_wrap(false);
         title.set_hexpand(true);
         title.set_xalign(0.);
@@ -129,7 +129,7 @@ impl Ui {
     }
     pub fn render(&self, c: &VpnManager) {
         let outline = c.outline.borrow();
-        crate::vpn::outline::panel::render(&self.outline, &outline.0);
+        crate::vpn::outline::panel::render(&self.outline, &self.info, &outline.0);
         self.info.set_info(
             &c.network.borrow(),
             "Shadowsocks",
@@ -309,24 +309,26 @@ mod tests {
         ui.present(&c);
         ui.render(&c);
         assert_eq!(ui.info.widget, card);
-        assert_eq!(labels(0), "192.0.2.1");
-        assert_eq!(labels(3), "ifconfig.co");
-        assert_eq!(labels(4), "Shadowsocks");
+        assert_eq!(labels(0), "Disconnected");
+        assert_eq!(labels(1), "192.0.2.1");
+        assert_eq!(labels(4), "ifconfig.co");
+        assert_eq!(labels(5), "Shadowsocks");
         assert!(c.network.borrow().ticket().is_none());
         c.hide();
         ui.present(&c);
         assert_eq!(c.network.borrow().generation(), version);
         assert!(c.network.borrow().ticket().is_none());
 
-        for state in [
-            outline::State::Disconnected,
-            outline::State::Connecting,
-            outline::State::Connected,
-            outline::State::Disconnecting,
-            outline::State::Error("Sample error".into()),
+        for (state, expected_status) in [
+            (outline::State::Disconnected, "Disconnected"),
+            (outline::State::Connecting, "Connecting…"),
+            (outline::State::Connected, "Connected"),
+            (outline::State::Disconnecting, "Disconnecting…"),
+            (outline::State::Error("Sample error".into()), "Needs attention"),
         ] {
             c.outline.borrow_mut().0 = state;
             ui.render(&c);
+            assert_eq!(labels(0), expected_status);
         }
     }
 }

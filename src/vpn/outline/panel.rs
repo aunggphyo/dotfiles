@@ -1,35 +1,39 @@
 use super::backend::State;
-use crate::vpn::dashboard::{ConnectionView, ProviderView};
+use crate::vpn::dashboard::{ConnectionView, ProviderView, VpnInfoCard};
 
-pub fn render(view: &ProviderView, state: &State) {
-    let (status, detail, button_label, class, action) = match state {
+pub fn render(view: &ProviderView, info: &VpnInfoCard, state: &State) {
+    let (status, detail, button_label, class, action, show_detail) = match state {
         State::Disconnected => (
             "Disconnected",
-            "Tunnel inactive · Click to connect",
+            "",
             "CONNECT",
             "disconnected",
             "Connect Outline",
+            false,
         ),
         State::Connecting => (
             "Connecting…",
-            "Establishing tunnel · Click to cancel",
+            "",
             "CANCEL",
             "connecting",
             "Cancel Outline connection",
+            false,
         ),
         State::Connected => (
             "Connected",
-            "Traffic routed via Shadowsocks",
+            "",
             "DISCONNECT",
             "connected",
             "Disconnect Outline",
+            false,
         ),
         State::Disconnecting => (
             "Disconnecting…",
-            "Restoring routes and firewall",
+            "",
             "WAIT",
             "connecting",
             "Disconnecting Outline",
+            false,
         ),
         State::Error(_) => (
             "Needs attention",
@@ -37,15 +41,17 @@ pub fn render(view: &ProviderView, state: &State) {
             "RETRY",
             "unknown",
             "Retry Outline",
+            true,
         ),
     };
     view.set_connection(ConnectionView {
-        status,
         detail,
         button_label,
         class,
         action,
         enabled: *state != State::Disconnecting,
         transitioning: matches!(state, State::Connecting | State::Disconnecting),
+        show_detail,
     });
+    info.set_status(status, class, show_detail.then_some(detail));
 }

@@ -3,27 +3,25 @@ use gtk4::{self as gtk, prelude::*};
 
 #[derive(Clone, Copy)]
 pub struct ConnectionView<'a> {
-    pub status: &'a str,
     pub detail: &'a str,
     pub button_label: &'a str,
     pub class: &'a str,
     pub action: &'a str,
     pub enabled: bool,
     pub transitioning: bool,
+    pub show_detail: bool,
 }
 
 pub struct ProviderView {
     pub widget: gtk::Box,
     pub power: gtk::Button,
     button_label: gtk::Label,
-    status_pill: gtk::Box,
-    status_dot: gtk::Label,
-    status: gtk::Label,
     detail: gtk::Label,
     spinner: gtk::Spinner,
 }
 pub struct VpnInfoCard {
     pub widget: gtk::Box,
+    status_value: gtk::Label,
     public_ip: gtk::Label,
     country_value: gtk::Label,
     org_value: gtk::Label,
@@ -77,65 +75,45 @@ impl ProviderView {
         power_content.append(&button_label);
         power.set_child(Some(&power_content));
 
-        let status_pill = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        status_pill.add_css_class("vpn-status-pill");
-        status_pill.set_halign(gtk::Align::Center);
-        let status_dot = label("●", "vpn-status-dot");
-        status_dot.set_wrap(false);
         let spinner = gtk::Spinner::new();
         spinner.set_halign(gtk::Align::Center);
         spinner.set_valign(gtk::Align::Center);
         spinner.set_size_request(14, 14);
         spinner.set_visible(false);
-        let status = label("Disconnected", "vpn-status");
-        status.set_wrap(false);
-        status_pill.append(&status_dot);
-        status_pill.append(&spinner);
-        status_pill.append(&status);
 
-        let detail = label("", "vpn-status-detail");
+        let detail = label("", "vpn-error");
         detail.set_halign(gtk::Align::Center);
         detail.set_justify(gtk::Justification::Center);
         detail.set_max_width_chars(40);
+        detail.set_visible(false);
 
-        let power_block = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        let power_block = gtk::Box::new(gtk::Orientation::Vertical, 6);
         power_block.add_css_class("vpn-hero");
         power_block.set_halign(gtk::Align::Center);
         power_block.append(&power);
-        power_block.append(&status_pill);
+        power_block.append(&spinner);
         power_block.append(&detail);
         widget.append(&power_block);
         Self {
             widget,
             power,
             button_label,
-            status_pill,
-            status_dot,
-            status,
             detail,
             spinner,
         }
     }
     pub fn set_connection(&self, view: ConnectionView<'_>) {
-        self.status.set_text(view.status);
         self.detail.set_text(view.detail);
-        self.detail.set_visible(!view.detail.is_empty());
+        self.detail.set_visible(view.show_detail && !view.detail.is_empty());
         self.button_label.set_text(view.button_label);
         for class in ["connected", "disconnected", "connecting", "unknown"] {
             self.power.remove_css_class(class);
-            self.status_pill.remove_css_class(class);
-            self.status.remove_css_class(class);
-            self.detail.remove_css_class(class);
         }
         self.power.add_css_class(view.class);
-        self.status_pill.add_css_class(view.class);
-        self.status.add_css_class(view.class);
-        self.detail.add_css_class(view.class);
         self.power.set_tooltip_text(Some(view.action));
         self.power
             .update_property(&[gtk::accessible::Property::Label(view.action)]);
         self.power.set_sensitive(view.enabled);
-        self.status_dot.set_visible(!view.transitioning);
         self.spinner.set_visible(view.transitioning);
         self.spinner.set_spinning(view.transitioning);
     }
@@ -145,6 +123,7 @@ impl VpnInfoCard {
         let info = gtk::Box::new(gtk::Orientation::Vertical, 4);
         info.add_css_class("vpn-section");
         info.set_spacing(4);
+        let status_value = label("Disconnected", "vpn-detail-value");
         let public_ip = label("Unavailable", "vpn-detail-value");
         public_ip.set_selectable(true);
         let country_value = label("Unavailable", "vpn-detail-value");
@@ -152,6 +131,7 @@ impl VpnInfoCard {
         let verified_value = label("Unavailable", "vpn-detail-value");
         let protocol = label("Unavailable", "vpn-detail-value");
         for (name, value) in [
+            ("Status", &status_value),
             ("IP Address", &public_ip),
             ("Country", &country_value),
             ("ISP / Org", &org_value),
@@ -163,12 +143,21 @@ impl VpnInfoCard {
 
         Self {
             widget: info,
+            status_value,
             public_ip,
             country_value,
             org_value,
             verified_value,
             protocol,
         }
+    }
+    pub fn set_status(&self, status: &str, class: &str, tooltip: Option<&str>) {
+        self.status_value.set_text(status);
+        self.status_value.set_tooltip_text(tooltip);
+        for c in ["connected", "disconnected", "connecting", "unknown"] {
+            self.status_value.remove_css_class(c);
+        }
+        self.status_value.add_css_class(class);
     }
     pub fn set_info(&self, network: &NetworkStateManager, protocol: &str, connected: bool) {
         self.protocol.set_text(protocol);
