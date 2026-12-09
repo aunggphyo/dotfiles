@@ -503,6 +503,7 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     if !["yay", "paru"].contains(&helper) {
         return fail("Choose yay or paru");
     }
+    println!("Pacman: set ParallelDownloads = 10 and seed the mirrorlist if unconfigured.");
     let mut official = strings(crate::packages::OFFICIAL);
     let aur = strings(crate::packages::AUR);
     let bootstrap = !aur.is_empty() && helper == "yay" && !sys.which("yay");
@@ -543,6 +544,11 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     if !aur.is_empty() && helper == "paru" && !sys.which("paru") {
         return fail("Install paru first, or use yay for automatic installation.");
     }
+    sys.run(
+        "sudo",
+        &strings(&["./.config/pacman/UpdateMirrors.sh", "--install"]),
+        Some(&repo()),
+    )?;
     let mut args = strings(&["pacman", "-Syu", "--needed"]);
     args.extend(official);
     sys.run("sudo", &args, None)?;
@@ -787,6 +793,16 @@ pub fn main(args: &[String]) -> Result<()> {
             return fail("Package installation cannot target a different home.");
         }
         packages(apply, &opt.helper, &home()?, &mut RealSystem)?;
+        if !opt.packages_only {
+            println!("Refresh the Pacman mirrorlist with Reflector.");
+            if apply {
+                RealSystem.run(
+                    "sudo",
+                    &strings(&["./.config/pacman/UpdateMirrors.sh"]),
+                    Some(&repo),
+                )?;
+            }
+        }
     }
     if !opt.packages_only {
         if !opt.config_only && !apply {

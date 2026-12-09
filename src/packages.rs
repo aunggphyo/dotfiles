@@ -5,6 +5,7 @@ use crate::common::Result;
 use std::process::Command;
 
 pub const OFFICIAL: &[&str] = &[
+    "reflector", // Arch mirror updates
     // Session, authentication, wallpaper, panels and overview
     "hyprland",
     "hyprland-qt-support",
@@ -156,6 +157,7 @@ pub const OFFICIAL: &[&str] = &[
 
 pub const AUR: &[&str] = &[
     "brave-bin",
+    "zen-browser-bin",
     "viber",
     "anydesk-bin",
     "pokemon-colorscripts-git",

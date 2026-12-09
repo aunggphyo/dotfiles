@@ -79,6 +79,25 @@ Use `--aur-helper paru` to use an already installed Paru instead.
 Pacman, makepkg, and the AUR helper retain their normal prompts. Official packages
 are installed with a full system upgrade (`pacman -Syu --needed`).
 
+Full and package-only installations first set `ParallelDownloads = 10` in the
+host's `/etc/pacman.conf`. They preserve other settings and configured mirror
+lists. A missing, empty, or fully commented mirrorlist is seeded from
+`.config/pacman/mirrorlist`. After package installation, the full
+`cargo run -- --install --apply` workflow runs the mirror update command below.
+Pacman and Yay use the resulting mirrorlist.
+
+To update mirrors manually, run this from the repository root:
+
+```sh
+sudo ./.config/pacman/UpdateMirrors.sh
+```
+
+Reflector selects the latest 20 HTTPS candidates from Japan, Taiwan, Singapore
+and South Korea and sorts them by measured download rate. The script validates
+and deduplicates the result, backs up the current file alongside it as
+`mirrorlist.bak.*`, and atomically installs the new list. Installation also
+backs up a changed Pacman configuration as `pacman.conf.bak.*`.
+
 If packages and icons are already installed:
 
 ```sh

@@ -262,10 +262,16 @@ fn existing_yay_skips_bootstrap() {
             .iter()
             .map(|c| c.0.as_str())
             .collect::<Vec<_>>(),
-        ["sudo", "yay", "sudo"]
+        ["sudo", "sudo", "yay", "sudo"]
     );
     assert_eq!(
-        sys.commands[2].1,
+        sys.commands[0].1,
+        ["./.config/pacman/UpdateMirrors.sh", "--install"]
+    );
+    assert_eq!(sys.commands[0].2, Some(repo()));
+    assert!(sys.commands[1].1.contains(&"reflector".into()));
+    assert_eq!(
+        sys.commands[3].1,
         [
             "systemctl",
             "enable",
@@ -285,13 +291,13 @@ fn missing_yay_bootstraps_before_aur_packages() {
             .iter()
             .map(|c| c.0.as_str())
             .collect::<Vec<_>>(),
-        ["sudo", "git", "makepkg", "yay", "sudo"]
+        ["sudo", "sudo", "git", "makepkg", "yay", "sudo"]
     );
-    assert!(sys.commands[0].1.contains(&"base-devel".into()));
-    assert_eq!(sys.commands[2].1, ["-si"]);
+    assert!(sys.commands[1].1.contains(&"base-devel".into()));
+    assert_eq!(sys.commands[3].1, ["-si"]);
     assert_eq!(
-        sys.commands[2].2.as_ref().unwrap().to_str().unwrap(),
-        sys.commands[1].1[2]
+        sys.commands[3].2.as_ref().unwrap().to_str().unwrap(),
+        sys.commands[2].1[2]
     );
     assert_eq!(fs::read_dir(home.path()).unwrap().count(), 0);
 }
