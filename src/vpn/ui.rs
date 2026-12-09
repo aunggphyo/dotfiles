@@ -255,6 +255,23 @@ mod tests {
         use super::*;
         use crate::vpn::network::{Event, Phase};
         gtk::init().unwrap();
+        let provider = gtk::CssProvider::new();
+        let css_errors = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let recorded = css_errors.clone();
+        provider.connect_parsing_error(move |_, section, error| {
+            recorded.borrow_mut().push(format!(
+                "{}:{}: {error}",
+                section.start_location().lines() + 1,
+                section.start_location().chars() + 1
+            ));
+        });
+        provider.load_from_data(include_str!("theme.css"));
+        assert!(
+            css_errors.borrow().is_empty(),
+            "CSS errors: {:?}",
+            css_errors.borrow()
+        );
+        install_style();
         let app = gtk::Application::builder()
             .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
             .build();
@@ -300,5 +317,16 @@ mod tests {
         ui.present(&c);
         assert_eq!(c.network.borrow().generation(), version);
         assert!(c.network.borrow().ticket().is_none());
+
+        for state in [
+            outline::State::Disconnected,
+            outline::State::Connecting,
+            outline::State::Connected,
+            outline::State::Disconnecting,
+            outline::State::Error("Sample error".into()),
+        ] {
+            c.outline.borrow_mut().0 = state;
+            ui.render(&c);
+        }
     }
 }

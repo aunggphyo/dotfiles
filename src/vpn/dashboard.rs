@@ -4,6 +4,8 @@ use gtk4::{self as gtk, prelude::*};
 #[derive(Clone, Copy)]
 pub struct ConnectionView<'a> {
     pub status: &'a str,
+    pub detail: &'a str,
+    pub button_label: &'a str,
     pub class: &'a str,
     pub action: &'a str,
     pub enabled: bool,
@@ -13,7 +15,11 @@ pub struct ConnectionView<'a> {
 pub struct ProviderView {
     pub widget: gtk::Box,
     pub power: gtk::Button,
+    button_label: gtk::Label,
+    status_pill: gtk::Box,
+    status_dot: gtk::Label,
     status: gtk::Label,
+    detail: gtk::Label,
     spinner: gtk::Spinner,
 }
 pub struct VpnInfoCard {
@@ -54,37 +60,82 @@ fn info_row(name: &str, value: &gtk::Label) -> gtk::Box {
 impl ProviderView {
     pub fn new() -> Self {
         let widget = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let power = button("󰐥", "Connect or disconnect VPN");
+        let power = gtk::Button::new();
+        power.set_tooltip_text(Some("Connect or disconnect VPN"));
         power.add_css_class("vpn-power");
         power.set_halign(gtk::Align::Center);
-        power.set_size_request(104, 104);
+        power.set_size_request(112, 112);
+
+        let power_content = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        power_content.set_halign(gtk::Align::Center);
+        power_content.set_valign(gtk::Align::Center);
+        let power_icon = label("󰐥", "vpn-power-icon");
+        power_icon.set_wrap(false);
+        let button_label = label("CONNECT", "vpn-power-label");
+        button_label.set_wrap(false);
+        power_content.append(&power_icon);
+        power_content.append(&button_label);
+        power.set_child(Some(&power_content));
+
+        let status_pill = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        status_pill.add_css_class("vpn-status-pill");
+        status_pill.set_halign(gtk::Align::Center);
+        let status_dot = label("●", "vpn-status-dot");
+        status_dot.set_wrap(false);
         let spinner = gtk::Spinner::new();
         spinner.set_halign(gtk::Align::Center);
-        let status = label("Unknown", "vpn-status");
-        let power_block = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        power_block.set_spacing(2);
+        spinner.set_valign(gtk::Align::Center);
+        spinner.set_size_request(14, 14);
+        spinner.set_visible(false);
+        let status = label("Disconnected", "vpn-status");
+        status.set_wrap(false);
+        status_pill.append(&status_dot);
+        status_pill.append(&spinner);
+        status_pill.append(&status);
+
+        let detail = label("", "vpn-status-detail");
+        detail.set_halign(gtk::Align::Center);
+        detail.set_justify(gtk::Justification::Center);
+        detail.set_max_width_chars(40);
+
+        let power_block = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        power_block.add_css_class("vpn-hero");
         power_block.set_halign(gtk::Align::Center);
         power_block.append(&power);
-        power_block.append(&spinner);
-        power_block.append(&status);
+        power_block.append(&status_pill);
+        power_block.append(&detail);
         widget.append(&power_block);
         Self {
             widget,
             power,
+            button_label,
+            status_pill,
+            status_dot,
             status,
+            detail,
             spinner,
         }
     }
     pub fn set_connection(&self, view: ConnectionView<'_>) {
         self.status.set_text(view.status);
+        self.detail.set_text(view.detail);
+        self.detail.set_visible(!view.detail.is_empty());
+        self.button_label.set_text(view.button_label);
         for class in ["connected", "disconnected", "connecting", "unknown"] {
             self.power.remove_css_class(class);
+            self.status_pill.remove_css_class(class);
+            self.status.remove_css_class(class);
+            self.detail.remove_css_class(class);
         }
         self.power.add_css_class(view.class);
+        self.status_pill.add_css_class(view.class);
+        self.status.add_css_class(view.class);
+        self.detail.add_css_class(view.class);
         self.power.set_tooltip_text(Some(view.action));
         self.power
             .update_property(&[gtk::accessible::Property::Label(view.action)]);
         self.power.set_sensitive(view.enabled);
+        self.status_dot.set_visible(!view.transitioning);
         self.spinner.set_visible(view.transitioning);
         self.spinner.set_spinning(view.transitioning);
     }

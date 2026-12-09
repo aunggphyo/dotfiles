@@ -9,13 +9,99 @@
 .vpn-card button:disabled { opacity: 0.5; }
 .vpn-card .vpn-icon-button { min-width: 24px; min-height: 24px; padding: 0; font-size: 14px; }
 .vpn-card .vpn-change-button { padding: 3px 0 3px 5px; font-size: 11px; }
-.vpn-card .vpn-power { background: #1C1C1E; border: 1px solid #48484A; border-radius: 999px; min-width: 104px; min-height: 104px; padding: 0; font-size: 38px; box-shadow: none; }
-.vpn-card .vpn-power.connected { color: #8FA88B; border-color: #8FA88B; }
-.vpn-card .vpn-power.connecting { color: #B5A078; border-color: #B5A078; }
-.vpn-card .vpn-power.disconnected { color: #B87C7C; }
+.vpn-hero { padding: 4px 0 2px 0; }
+.vpn-card .vpn-power {
+    background-image: radial-gradient(circle at 50% 35%, #26262A, #19191C 78%);
+    border: 2px solid #48484A;
+    border-radius: 999px;
+    min-width: 112px;
+    min-height: 112px;
+    margin: 6px;
+    padding: 0;
+    color: #D1D1D6;
+    box-shadow: 0 0 0 5px rgba(209, 209, 214, 0.04), 0 6px 16px rgba(0, 0, 0, 0.45);
+    transition: all 160ms ease;
+}
+.vpn-power-icon { font-size: 32px; }
+.vpn-power-label { font-size: 10px; font-weight: bold; }
+.vpn-card .vpn-power.disconnected {
+    color: #D1D1D6;
+    border-color: #48484A;
+}
+.vpn-card .vpn-power.disconnected:hover {
+    background-image: radial-gradient(circle at 50% 35%, #263026, #191E1A 78%);
+    color: #A6C2A1;
+    border-color: #8FA88B;
+    box-shadow: 0 0 0 6px rgba(143, 168, 139, 0.14), 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.vpn-card .vpn-power.connecting {
+    background-image: radial-gradient(circle at 50% 35%, #2B271E, #1B1915 78%);
+    color: #D4BE92;
+    border-color: #B5A078;
+    box-shadow: 0 0 0 6px rgba(181, 160, 120, 0.14), 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.vpn-card .vpn-power.connecting:hover {
+    background-image: radial-gradient(circle at 50% 35%, #322C21, #1F1C17 78%);
+    color: #E2CE9F;
+    border-color: #C9B389;
+    box-shadow: 0 0 0 7px rgba(181, 160, 120, 0.2), 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.vpn-card .vpn-power.connected {
+    background-image: radial-gradient(circle at 50% 35%, #222D23, #171D18 78%);
+    color: #A6C2A1;
+    border-color: #8FA88B;
+    box-shadow: 0 0 0 6px rgba(143, 168, 139, 0.16), 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.vpn-card .vpn-power.connected:hover {
+    background-image: radial-gradient(circle at 50% 35%, #2E2223, #1D1717 78%);
+    color: #CF9191;
+    border-color: #B87C7C;
+    box-shadow: 0 0 0 7px rgba(184, 124, 124, 0.18), 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.vpn-card .vpn-power.unknown {
+    background-image: radial-gradient(circle at 50% 35%, #2C2122, #1C1617 78%);
+    color: #CF9191;
+    border-color: #B87C7C;
+    box-shadow: 0 0 0 6px rgba(184, 124, 124, 0.14), 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.vpn-card .vpn-power.unknown:hover {
+    background-image: radial-gradient(circle at 50% 35%, #352728, #21191A 78%);
+    color: #DFAAAA;
+    border-color: #CA8E8E;
+    box-shadow: 0 0 0 7px rgba(184, 124, 124, 0.2), 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+.vpn-card .vpn-power:active {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.vpn-card .vpn-power:disabled { opacity: 0.65; }
 .vpn-title { font-size: 14px; font-weight: bold; }
-.vpn-status { font-size: 16px; font-weight: bold; }
-.vpn-status.connected { color: #8FA88B; }
+.vpn-status-pill {
+    background: #232326;
+    border: 1px solid #343438;
+    border-radius: 999px;
+    padding: 4px 12px;
+}
+.vpn-status-pill.connected {
+    background: rgba(143, 168, 139, 0.12);
+    border-color: rgba(143, 168, 139, 0.35);
+}
+.vpn-status-pill.connecting {
+    background: rgba(181, 160, 120, 0.12);
+    border-color: rgba(181, 160, 120, 0.35);
+}
+.vpn-status-pill.unknown {
+    background: rgba(184, 124, 124, 0.12);
+    border-color: rgba(184, 124, 124, 0.35);
+}
+.vpn-status-dot { font-size: 9px; color: #98989D; }
+.vpn-status-pill.connected .vpn-status-dot { color: #8FA88B; }
+.vpn-status-pill.unknown .vpn-status-dot { color: #B87C7C; }
+.vpn-status { font-size: 13px; font-weight: bold; color: #D1D1D6; }
+.vpn-status.connected { color: #A6C2A1; }
+.vpn-status.connecting { color: #D4BE92; }
+.vpn-status.unknown { color: #CF9191; }
+.vpn-status-detail { font-size: 11px; color: #98989D; }
+.vpn-status-detail.unknown { color: #CF9191; }
 .vpn-location, .vpn-protocol { font-size: 13px; color: #D1D1D6; }
 .vpn-secondary { color: #98989D; font-size: 11px; }
 .vpn-section { background: #1C1C1E; border: 1px solid #2C2C2E; border-radius: 5px; padding: 12px; }
