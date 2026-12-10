@@ -56,13 +56,10 @@ Item {
             tryCompare(session.popup, "visible", true);
             verify(session.popup.y < 0);
             session.popup.close();
-            let keyboardButton = findChild(screen, "keyboardLayoutSelector");
+            const keyboardButton = findChild(screen, "keyboardToggle");
             verify(keyboardButton !== null);
-            verify(keyboardButton.mapToItem(screen, 0, 0).x > screen.width * 0.85);
+            verify(keyboardButton.mapToItem(screen, 0, 0).x > screen.width * 0.9);
             verify(keyboardButton.visible);
-            keyboardButton.popup.open();
-            tryCompare(keyboardButton.popup, "visible", true);
-            keyboardButton.popup.close();
             verify(screen.ready);
             screen.startLogin();
             compare(mockGreeter.submittedUser, "Kyaw Gyi");

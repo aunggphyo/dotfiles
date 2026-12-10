@@ -840,7 +840,7 @@
     },
     {
       "path": ".config/sddm/README.md",
-      "sha256": "043cf2f902d2eb7f68009991d822d127a83f99bec5a633c0643034ff70a1819f",
+      "sha256": "607e2fbdc7d51a8bdc99e15cb88e4fe6b82f6977a2f76358d6255ec2f6907629",
       "mode": 420
     },
     {
@@ -905,7 +905,7 @@
     },
     {
       "path": ".config/sddm/theme/Main.qml",
-      "sha256": "07511c3a252017bfdf7a533c83a1416103db039a71eaedc83c39cfe0be6b5167",
+      "sha256": "0f590cea36592b147c0595077fc83e04cc325894e370a4a274c0d3c1257b314f",
       "mode": 420
     },
     {

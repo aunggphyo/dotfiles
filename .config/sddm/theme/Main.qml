@@ -197,13 +197,6 @@ Item {
         }
     }
 
-    PowerControls {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: root.loginAreaHeight - (78 + height / 2) * root.uiScale
-        scale: root.uiScale
-        greeter: root.greeter
-    }
-
     SessionSelector {
         id: session
         objectName: "sessionSelector"
@@ -226,29 +219,6 @@ Item {
         y: root.loginAreaHeight - height - root.margin
         anchors.rightMargin: root.margin
         spacing: 8
-
-        Selector {
-            id: keyboardLayout
-            objectName: "keyboardLayoutSelector"
-            width: 116
-            height: 44
-            enabled: count > 0 && !root.authenticating
-            glyph: "settings"
-            wallpaper: backgroundImage
-            sampleOrigin: mapToItem(root, 0, 0)
-            textRole: "shortName"
-            model: root.keyboardState.layouts
-            currentIndex: root.keyboardState.currentLayout
-            font.family: root.fontFamily
-            Accessible.name: qsTr("Keyboard layout")
-            onActivated: index => root.keyboardState.currentLayout = index
-            popup.width: 220
-            popup.x: width - popup.width
-            popup.y: -popup.height - 8
-            ToolTip.visible: hovered
-            ToolTip.delay: 650
-            ToolTip.text: qsTr("Keyboard layout: %1").arg(currentText)
-        }
 
         IconButton {
             objectName: "keyboardToggle"
