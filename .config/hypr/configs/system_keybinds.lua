@@ -653,6 +653,7 @@ bind(
   { description = "Terminate active process" }
 )
 bind("SUPER", "L", exec_cmd("$HOME/.local/bin/arch lockscreen"), { description = "lock screen" })
+bind("SUPER SHIFT", "L", exec_cmd("$HOME/.local/bin/arch logout"), { description = "log out" })
 bind("CTRL ALT", "P", exec_cmd("$HOME/.local/bin/arch wlogout"), { description = "powermenu" })
 bind("CTRL ALT", "D", exec_cmd("$HOME/.local/bin/arch dock"), { description = "toggle dock" })
 bind("SUPER SHIFT", "N", exec_cmd("swaync-client -t -sw"), { description = "notification panel" })
