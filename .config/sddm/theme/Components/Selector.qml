@@ -14,31 +14,47 @@ ComboBox {
     textRole: "name"
     hoverEnabled: true
     activeFocusOnTab: true
-    implicitHeight: 46
+    implicitHeight: 48
     font.pixelSize: 14
-    leftPadding: glyph ? 38 : rightPadding
-    rightPadding: count > 1 ? 31 : 12
-    popup.modal: true
-    popup.padding: 4
-    popup.margins: 10
-    popup.implicitHeight: Math.min(count * 40 + 8, 208)
-    popup.background: Rectangle {
-        radius: 11
-        color: EclipseColors.popup
-        border.width: 1
-        border.color: EclipseColors.outline
+    leftPadding: glyph ? 44 : 18
+    rightPadding: count > 1 ? 38 : 18
+
+    popup: Popup {
+        y: control.height + 8
+        width: control.width
+        padding: 6
+        margins: 12
+        modal: true
+        implicitHeight: Math.min(contentItem.implicitHeight + 12, 236)
+        background: Rectangle {
+            radius: 18
+            color: EclipseColors.popup
+            border.width: 1.5
+            border.color: EclipseColors.outline
+        }
+        contentItem: ListView {
+            clip: true
+            implicitHeight: contentHeight
+            model: control.popup.visible ? control.delegateModel : null
+            currentIndex: control.highlightedIndex
+            spacing: 3
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollIndicator.vertical: ScrollIndicator {}
+        }
     }
 
     delegate: ItemDelegate {
         id: option
-
         required property int index
         width: ListView.view.width
-        height: 40
+        height: 44
         highlighted: control.highlightedIndex === index
         hoverEnabled: true
         text: control.textAt(index)
         Accessible.name: text
+        Accessible.selected: index === control.currentIndex
+        leftPadding: 14
+        rightPadding: 36
 
         contentItem: Text {
             text: option.text
@@ -48,10 +64,20 @@ ComboBox {
             font: control.font
             color: EclipseColors.text
         }
-
+        Icon {
+            anchors.right: parent.right
+            anchors.rightMargin: 13
+            anchors.verticalCenter: parent.verticalCenter
+            name: "check"
+            visible: option.index === control.currentIndex
+            color: EclipseColors.accent
+            width: 16
+            height: 16
+        }
         background: Rectangle {
-            radius: 7
-            color: option.highlighted || option.hovered ? EclipseColors.highlight : "transparent"
+            radius: height / 2
+            color: option.highlighted || option.hovered ? EclipseColors.highlight
+                : option.index === control.currentIndex ? "#182e3542" : "transparent"
         }
     }
 
@@ -59,27 +85,29 @@ ComboBox {
         visible: !control.bare || control.visualFocus || control.hovered
         wallpaper: control.wallpaper
         sampleOrigin: control.sampleOrigin
-        highlighted: control.visualFocus || control.popup.visible
+        highlighted: control.visualFocus || control.popup.visible || control.hovered
     }
 
     indicator: Icon {
         visible: control.count > 1
         anchors.right: control.right
-        anchors.rightMargin: 12
+        anchors.rightMargin: 16
         anchors.verticalCenter: control.verticalCenter
         width: 14
         height: 14
         name: "chevron"
+        rotation: control.popup.visible ? 180 : 0
+        Behavior on rotation { NumberAnimation { duration: 140 } }
     }
 
     contentItem: Item {
         Icon {
             visible: control.glyph !== ""
-            x: 13 - control.leftPadding
+            x: 18 - control.leftPadding
             anchors.verticalCenter: parent.verticalCenter
             name: control.glyph
+            color: EclipseColors.accent
         }
-
         Text {
             anchors.fill: parent
             text: control.currentText || control.emptyLabel

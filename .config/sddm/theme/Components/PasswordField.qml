@@ -6,6 +6,7 @@ FocusScope {
 
     property string fontFamily
     property alias text: input.text
+    readonly property alias editor: input
     property Item wallpaper
     property point sampleOrigin
     property bool busy: false
@@ -27,6 +28,7 @@ FocusScope {
         anchors.fill: parent
         wallpaper: field.wallpaper
         sampleOrigin: field.sampleOrigin
+        highlighted: input.activeFocus
     }
 
     Icon {
@@ -39,8 +41,10 @@ FocusScope {
     TextField {
         id: input
         anchors.left: parent.left
-        anchors.leftMargin: 45
-        anchors.right: reveal.left
+        anchors.leftMargin: 84
+        anchors.right: parent.right
+        anchors.rightMargin: 84
+        horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height - 2
         focus: true

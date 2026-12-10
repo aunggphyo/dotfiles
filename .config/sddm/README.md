@@ -1,8 +1,8 @@
 # Eclipse Mountain for SDDM
 
-A native Qt 6 greeter for Arch Linux. It uses SDDM’s account and session lists and starts with the last successful account and session when available. Select Hyprland from the session menu if another session is selected. The desktop session selector sits in the bottom-left corner. The keyboard button stays in the bottom-right corner and opens the available keyboard layouts; an on-screen keyboard toggle also appears when supported by the greeter.
+A native Qt 6 greeter for Arch Linux. It uses SDDM’s account and session lists and starts with the last successful account and session when available. Select Hyprland from the session menu if another session is selected. The desktop session selector sits in the bottom-left corner. The bottom-right corner has a keyboard layout selector and an always-available on-screen keyboard button.
 
-The theme reuses the original [Eclipse Mountain wallpaper](../../assets/hyprlock/eclipse-mountains.png) and [profile avatar](../../assets/hyprlock/profile-avatar.png) through relative asset symlinks. The installer materializes those same files in the installed theme. It scales the image proportionally to fill each display, with a centered crop only when needed for the aspect ratio. The password control blurs its small background area on supported renderers. The software renderer uses translucent controls. The circular avatar uses the existing Hyprlock profile image on every renderer.
+The theme reuses the original [Eclipse Mountain wallpaper](../../assets/hyprlock/eclipse-mountains.png) and [profile avatar](../../assets/hyprlock/profile-avatar.png) through relative asset symlinks. The installer materializes those same files in the installed theme. It scales the image proportionally to fill each display, with a centered crop only when needed for the aspect ratio. The inputs and selectors share the lock screen’s frosted pill surface, 1.5px outline, and focus treatment. These controls blur their small background areas on supported renderers. The software renderer uses translucent controls. The circular avatar uses the existing Hyprlock profile image on every renderer.
 
 ## Preview and install
 
@@ -28,3 +28,11 @@ Press Tab and Shift+Tab to move between controls. Enter submits from the passwor
 The layout matches Hyprlock: a centered 12-hour clock with seconds, an uppercase date between separators, a borderless avatar, account name and password pill, with power controls at the bottom center. The controls share the Hyprlock theme’s pill outline, graphite fill, text colors, original power icons and separators. The default font is JetBrainsMono Nerd Font, matching the lock screen.
 
 The Arch Linux logo is supplied by Arch Linux’s `filesystem` package.
+
+The on-screen keyboard is a centered panel, at most 720px wide, with matching dark keycaps. It supports English letters, digits, Shift, symbols, spaces, selection replacement, Backspace, and Enter. It edits the focused username or password field without taking keyboard focus; Enter advances from username to password, then submits sign-in. Hide it with the chevron or keyboard button. Physical keyboards continue to use the selected system layout. The themed panel does not require Qt Virtual Keyboard.
+
+Run the greeter interaction checks with Qt 6:
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+```
