@@ -396,3 +396,58 @@ fi
     assert_eq!(fs::read_to_string(home.join("qs-calls")).unwrap(), calls);
     assert!(!home.join("opened-url").exists());
 }
+
+#[test]
+fn wallpaper_menu_uses_current_shared_waybar_theme_without_changing_wallpaper() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let css = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(".config/hypr/waybar/style.css"),
+    )
+    .unwrap();
+    save(home, "config/hypr/waybar/style.css", &css);
+    save(
+        home,
+        "Pictures/wallpapers/sample.png",
+        "unused by the cancelled menu",
+    );
+    tool(
+        home,
+        "hyprctl",
+        r#"printf '[{"name":"eDP-1","focused":true}]'"#,
+    );
+    tool(
+        home,
+        "rofi",
+        r#"printf '%s\000' "$@" > "$HOME/rofi-args"
+exit 1"#,
+    );
+    tool(
+        home,
+        "awww",
+        r#"if [ "$1" = img ]; then : > "$HOME/wallpaper-changed"; fi; exit 1"#,
+    );
+    for accent in ["#f02468", "#12ab34"] {
+        save(
+            home,
+            "config/hypr/waybar/style.css",
+            &format!("{css}\n@define-color waybar_accent {accent};\n"),
+        );
+        success(run(home, &["wallpaperselect"]));
+        let args = fs::read(home.join("rofi-args")).unwrap();
+        let args: Vec<_> = args
+            .split(|b| *b == 0)
+            .map(|b| String::from_utf8_lossy(b).into_owned())
+            .collect();
+        let theme = &args[args.iter().position(|a| a == "-theme-str").unwrap() + 1];
+        assert!(theme.contains("inputbar { padding: 8px 16px; }"));
+        assert!(theme.contains("footer { padding: 4px 16px;"));
+        assert!(theme.contains("element selected.normal"));
+        assert!(theme.contains(if accent == "#f02468" {
+            "rgba(240, 36, 104"
+        } else {
+            "rgba(18, 171, 52"
+        }));
+        assert!(!home.join("wallpaper-changed").exists());
+    }
+}

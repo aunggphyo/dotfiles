@@ -3,50 +3,104 @@
 
 window {
     width: 880px;
+    padding: 0;
+    margin: 0;
+    border: 1px;
+}
+
+mainbox {
+    children: [ inputbar, listview, footer ];
+    padding: 0;
+    margin: 0;
+    spacing: 0;
 }
 
 inputbar {
-    padding: 18px 20px 12px;
+    padding: 8px 16px;
+    margin: 0;
+    spacing: 12px;
+    border: 0 0 1px;
+}
+
+textbox-search {
+    padding: 0;
+    margin: 0;
+    vertical-align: 0.5;
 }
 
 entry {
     placeholder: "Search wallpapers…";
+    padding: 0;
+    margin: 0;
+    vertical-align: 0.5;
 }
 
 listview {
     columns: 4;
-    lines: 2;
+    lines: 3;
     flow: horizontal;
     fixed-columns: true;
-    spacing: 10px;
-    padding: 0 4px;
+    fixed-height: false;
+    spacing: 12px;
+    padding: 12px;
+    margin: 0;
+    border: 0;
 }
 
 element {
     orientation: vertical;
     children: [ element-icon, element-text ];
-    padding: 8px;
-    spacing: 4px;
-    border: 2px;
-    border-color: transparent;
+    padding: 0;
+    margin: 0;
+    /* Rofi reserves a square icon box. Remove its unused 81px tail so the
+       visible 186x105 thumbnail sits exactly 6px above the filename. */
+    spacing: -75px;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
 }
 
 element-icon {
-    size: 138px;
-    squared: false;
+    size: 186px;
+    squared: true;
     horizontal-align: 0.5;
+    vertical-align: 0;
+    border-radius: 4px;
+    padding: 0;
+    margin: 0 9px;
 }
 
 element-text {
     horizontal-align: 0.5;
+    padding: 0;
+    margin: 0;
+    highlight: none;
+    ellipsize: true;
 }
 
-element normal.active,
-element alternate.active,
-element selected.active {
-    border-color: #61afef;
+element selected.normal,
+element selected.active,
+element selected.urgent {
+    background-color: transparent;
+}
+
+footer {
+    padding: 4px 16px;
+    margin: 0;
+    border: 1px 0 0;
+    spacing: 12px;
+}
+
+textbox-navigation {
+    padding: 0;
+    margin: 0;
+    vertical-align: 0.5;
 }
 
 textbox-open {
     str: "Apply  ↵";
+    padding: 2px 8px;
+    margin: 0;
+    border-radius: 4px;
+    vertical-align: 0.5;
 }

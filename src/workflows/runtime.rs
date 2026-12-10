@@ -284,6 +284,11 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
     if theme_path.is_file() {
         command.arg("-config").arg(theme_path);
     }
+    if theme == "config-wallpaper.rasi" {
+        command.arg("-theme-str").arg(crate::desktop::rofi_theme(
+            &config()?.join("hypr/waybar/style.css"),
+        )?);
+    }
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

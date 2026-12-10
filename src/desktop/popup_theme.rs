@@ -238,6 +238,7 @@ fn theme(path: &Path) -> Result<Value> {
     let text = color("text");
     let border = color("border");
     let muted = color("muted");
+    let accent = color("accent");
     let search_padding = format!(
         "{}px {}px",
         result["searchPaddingY"], result["sectionPaddingX"]
@@ -255,8 +256,21 @@ fn theme(path: &Path) -> Result<Value> {
         format!("textbox-escape {{ font: {}; text-color: {muted}; }}",font(9)),
         format!("message {{ padding: {footer_padding}; border-color: {border}; }}"),
         format!("message textbox {{ text-color: {muted}; }}"),
+        format!("textbox-search {{ font: {}; text-color: {muted}; }}",font(16)),
+        format!("element-text {{ font: {}; }}",font(11)),
+        format!("element selected.normal, element selected.active, element selected.urgent, element-text selected.normal, element-text selected.active, element-text selected.urgent {{ text-color: {accent}; }}"),
+        format!("footer {{ padding: {footer_padding}; border-color: {border}; }}"),
+        format!("textbox-navigation {{ font: {}; text-color: {muted}; }}",font(9)),
+        format!("textbox-open {{ font: {}; text-color: {text}; background-color: {}; border-color: {border}; }}",font(9),color("hover")),
     ].join("\n"));
     Ok(result)
+}
+
+pub fn rofi_theme(style: &Path) -> Result<String> {
+    Ok(theme(style)?["rofi"]
+        .as_str()
+        .ok_or("Missing Rofi theme tokens")?
+        .to_owned())
 }
 
 pub fn main(args: &[String]) -> Result<()> {
