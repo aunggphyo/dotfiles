@@ -267,10 +267,14 @@ fn theme(path: &Path) -> Result<Value> {
 }
 
 pub fn rofi_theme(style: &Path) -> Result<String> {
-    Ok(theme(style)?["rofi"]
+    let appearance = theme(style)?["rofi"]
         .as_str()
         .ok_or("Missing Rofi theme tokens")?
-        .to_owned())
+        .to_owned();
+    // These menus use the roomier Spotlight header/footer proportions.
+    Ok(format!(
+        "{appearance}\ninputbar {{ padding: 16px 20px; }}\nfooter {{ padding: 12px 20px; }}"
+    ))
 }
 
 pub fn main(args: &[String]) -> Result<()> {

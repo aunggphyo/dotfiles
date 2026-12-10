@@ -18,6 +18,7 @@ ShellRoot {
     readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
     property var theme: ({})
     property bool themeReady: false
+    property bool opened: Quickshell.env("ARCH_LAUNCHER_PRELOAD") !== "1"
     readonly property color popupSurface: theme.surface || "transparent"
     readonly property color foreground: theme.text || "transparent"
     readonly property color secondary: theme.muted || "transparent"
@@ -29,6 +30,7 @@ ShellRoot {
     readonly property string fontFamily: theme.fontFamily || Qt.application.font.family
     readonly property int fontWeight: Font.Normal
     property var apps: []
+    property string appsJson: ""
     readonly property var results: searchApps(search.text)
     property int selectedIndex: 0
     property string loadError: ""
@@ -126,14 +128,32 @@ ShellRoot {
         const app = results[index];
         if (app) {
             Quickshell.execDetached([desktopHelper, "desktop", "launch-app", app.id]);
-            Qt.quit();
+            root.setOpened(false);
         }
     }
 
     function openRofi(mode: string) {
-        panel.visible = false;
+        root.setOpened(false);
         Quickshell.execDetached(["rofi", "-show", mode, "-modi", "filebrowser,run,window", "-sort", "-sorting-method", "fzf", "-matching", "normal", "-config", configHome + "/hypr/rofi/config.rasi"]);
-        Qt.quit();
+    }
+
+    function setOpened(value: bool) {
+        if (value) {
+            search.clear();
+            selectedIndex = 0;
+            resultList.positionViewAtBeginning();
+            if (!appProcess.running)
+                appProcess.running = true;
+        }
+        opened = value;
+        if (value)
+            Qt.callLater(() => search.forceActiveFocus());
+    }
+
+    IpcHandler {
+        target: "launcher"
+        function toggle(): void { root.setOpened(!root.opened); }
+        function close(): void { root.setOpened(false); }
     }
 
     onResultsChanged: {
@@ -143,16 +163,22 @@ ShellRoot {
     }
 
     Process {
+        id: appProcess
         running: true
         command: [root.desktopHelper, "desktop", "launcher-apps"]
         stdout: StdioCollector {
             id: appData
         }
         onExited: (code, status) => {
-            if (code === 0 && status === 0 && appData.text)
-                root.apps = JSON.parse(appData.text);
-            else
+            if (code === 0 && status === 0 && appData.text) {
+                if (root.appsJson !== appData.text) {
+                    root.appsJson = appData.text;
+                    root.apps = JSON.parse(appData.text);
+                }
+                root.loadError = "";
+            } else {
                 root.loadError = "Could not load applications.";
+            }
         }
     }
 
@@ -160,7 +186,7 @@ ShellRoot {
         id: panel
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
-        visible: root.themeReady
+        visible: root.opened && root.themeReady
         // The card is 640px; the surrounding transparent area holds its shadow.
         implicitWidth: 640 + 32
         implicitHeight: card.implicitHeight + 32
@@ -174,7 +200,7 @@ ShellRoot {
         HyprlandFocusGrab {
             windows: [panel]
             active: panel.visible
-            onCleared: Qt.quit()
+            onCleared: root.setOpened(false)
         }
 
         RectangularShadow {
@@ -219,11 +245,13 @@ ShellRoot {
                 spacing: 0
 
                 RowLayout {
+                    id: headerRow
                     Layout.fillWidth: true
-                    Layout.leftMargin: root.theme.sectionPaddingX || 0
-                    Layout.rightMargin: root.theme.sectionPaddingX || 0
-                    Layout.topMargin: root.theme.searchPaddingY || 0
-                    Layout.bottomMargin: root.theme.searchPaddingY || 0
+                    Layout.minimumHeight: 24
+                    Layout.leftMargin: 20
+                    Layout.rightMargin: 20
+                    Layout.topMargin: 16
+                    Layout.bottomMargin: 16
                     spacing: root.theme.iconGap || 0
 
                     Text {
@@ -256,10 +284,11 @@ ShellRoot {
                         Layout.minimumHeight: 0
                         Layout.alignment: Qt.AlignVCenter
                         background: null
+                        verticalAlignment: TextInput.AlignVCenter
 
                         Keys.onUpPressed: root.moveSelection(-1)
                         Keys.onDownPressed: root.moveSelection(1)
-                        Keys.onEscapePressed: Qt.quit()
+                        Keys.onEscapePressed: root.setOpened(false)
                         onAccepted: root.openApp(root.selectedIndex)
                         Keys.onPressed: event => {
                             if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Tab)
@@ -386,11 +415,13 @@ ShellRoot {
                 }
 
                 RowLayout {
+                    id: footerRow
                     Layout.fillWidth: true
-                    Layout.leftMargin: root.theme.sectionPaddingX || 0
-                    Layout.rightMargin: root.theme.sectionPaddingX || 0
-                    Layout.topMargin: root.theme.footerPaddingY || 0
-                    Layout.bottomMargin: root.theme.footerPaddingY || 0
+                    Layout.minimumHeight: 20
+                    Layout.leftMargin: 20
+                    Layout.rightMargin: 20
+                    Layout.topMargin: 12
+                    Layout.bottomMargin: 12
                     spacing: 0
 
                     Text {
@@ -409,10 +440,10 @@ ShellRoot {
                         text: "Open ↵"
                         focusPolicy: Qt.NoFocus
                         padding: 0
-                        leftPadding: 8
-                        rightPadding: 8
-                        topPadding: 2
-                        bottomPadding: 2
+                        leftPadding: 12
+                        rightPadding: 12
+                        topPadding: 4
+                        bottomPadding: 4
                         topInset: 0
                         bottomInset: 0
                         leftInset: 0

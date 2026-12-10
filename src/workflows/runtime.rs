@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::{
     env, fs,
     io::{Read, Write},
-    os::unix::net::UnixStream,
+    os::unix::{fs::MetadataExt, net::UnixStream, process::ExitStatusExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::Duration,
@@ -278,40 +278,108 @@ pub fn events(mut event: impl FnMut(&str) -> Result<()>) -> Result<()> {
     })
 }
 pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> {
+    let theme_path = config()?.join("hypr/rofi").join(theme);
+    let toggle = matches!(theme, "config-wallpaper.rasi" | "config-ssh.rasi");
+    // Hold only the check/spawn interval: the next keypress must be able to
+    // close the running menu rather than waiting for its selection to finish.
+    let startup_lock = if toggle {
+        let guard = lock(&format!("popup-{theme}"))?;
+        if close_rofi_menu(&theme_path, title)? {
+            return Ok(None);
+        }
+        Some(guard)
+    } else {
+        None
+    };
     let mut command = Command::new("rofi");
     command.args(["-i", "-dmenu", "-no-custom", "-format", "i", "-p", title]);
-    let theme_path = config()?.join("hypr/rofi").join(theme);
     if theme_path.is_file() {
         command.arg("-config").arg(theme_path);
     }
-    if theme == "config-wallpaper.rasi" {
+    if matches!(theme, "config-wallpaper.rasi" | "config-ssh.rasi") {
         command.arg("-theme-str").arg(crate::desktop::rofi_theme(
             &config()?.join("hypr/waybar/style.css"),
         )?);
+    }
+    let empty_ssh = theme == "config-ssh.rasi" && rows.is_empty();
+    if theme == "config-ssh.rasi" {
+        command.args([
+            "-markup-rows",
+            "-theme-str",
+            "window { border: 1px; border-radius: 16px; }",
+        ]);
+        if empty_ssh {
+            command.args(["-mesg", "No named SSH hosts in ~/.ssh/config", "-theme-str",
+                "mainbox { children: [ inputbar, message, footer ]; } message { padding: 16px 20px; } textbox-open { action: \"\"; }"]);
+        }
     }
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
+    drop(startup_lock);
     let mut input = child.stdin.take().ok_or("No Rofi stdin")?;
-    let row_data = rows.join("\n") + "\n";
+    // With -no-custom Rofi exits on empty stdin. Keep the empty state open
+    // using a non-selectable entry behind the message-only layout.
+    let row_data = if empty_ssh {
+        "empty\0nonselectable\x1ftrue\n".to_owned()
+    } else {
+        rows.join("\n") + "\n"
+    };
     let writer = std::thread::spawn(move || input.write_all(row_data.as_bytes()));
     let out = child.wait_with_output()?;
     let written = writer.join().map_err(|_| "Menu input writer failed")?;
     if out.status.success() {
         written?;
     }
-    if out.status.code() == Some(1) {
+    if out.status.code() == Some(1) || (toggle && out.status.signal() == Some(15)) {
         return Ok(None);
     }
     if !out.status.success() {
         return fail(format!("Rofi failed: {}", out.status));
+    }
+    if empty_ssh {
+        return Ok(None);
     }
     let index = String::from_utf8(out.stdout)?.trim().parse::<usize>()?;
     if index >= rows.len() {
         return fail("Invalid menu selection");
     }
     Ok(Some(index))
+}
+
+fn close_rofi_menu(theme: &Path, title: &str) -> Result<bool> {
+    use std::os::unix::ffi::OsStrExt;
+    let uid = fs::metadata("/proc/self")?.uid();
+    for entry in fs::read_dir("/proc")? {
+        let Ok(entry) = entry else { continue };
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let path = entry.path();
+        if !fs::metadata(&path).is_ok_and(|m| m.uid() == uid)
+            || !fs::read_link(path.join("exe"))
+                .is_ok_and(|p| p.file_name().is_some_and(|n| n == "rofi"))
+        {
+            continue;
+        }
+        let args = fs::read(path.join("cmdline")).unwrap_or_default();
+        let args = args.split(|b| *b == 0).collect::<Vec<_>>();
+        let same_config = args
+            .windows(2)
+            .any(|a| a[0] == b"-config" && a[1] == theme.as_os_str().as_bytes());
+        let same_title = args
+            .windows(2)
+            .any(|a| a[0] == b"-p" && a[1] == title.as_bytes());
+        if same_config && same_title && status("kill", &["-TERM", &pid.to_string()]) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 pub fn input(title: &str, initial: &str) -> Result<Option<String>> {
     let out = Command::new("rofi")

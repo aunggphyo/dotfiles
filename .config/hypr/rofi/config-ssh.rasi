@@ -1,0 +1,49 @@
+/* SSH connection picker. Colors and text fonts follow the active Waybar theme. */
+@import "~/.config/hypr/rofi/config.rasi"
+
+window { location: center; anchor: center; width: 600px; padding: 0; margin: 0; }
+mainbox { children: [ inputbar, message, listview, footer ]; padding: 0; margin: 0; spacing: 0; }
+
+inputbar { children: [ textbox-search, entry, textbox-escape ]; spacing: 12px; }
+entry { placeholder: "Search SSH hosts..."; }
+textbox-escape { str: "SSH"; expand: false; vertical-align: 0.5; }
+
+listview {
+    fixed-height: false;
+    dynamic: true;
+    lines: 8;
+    spacing: 4px;
+    margin: 0;
+    padding: 8px;
+}
+element {
+    children: [ textbox-server, element-text, textbox-terminal ];
+    padding: 12px;
+    spacing: 16px;
+    border-radius: 8px;
+}
+textbox-server {
+    str: "";
+    font: "Symbols Nerd Font Mono 48px";
+    width: 48px;
+    expand: false;
+    vertical-align: 0.5;
+    horizontal-align: 0.5;
+}
+element-text { vertical-align: 0.5; highlight: none; }
+textbox-terminal {
+    str: "";
+    font: "Symbols Nerd Font Mono 16px";
+    expand: false;
+    vertical-align: 0.5;
+}
+footer { margin: 0; }
+textbox-navigation { str: "↑ ↓ Navigate · Esc Close"; }
+textbox-open {
+    str: "Connect ↵";
+    action: "kb-accept-entry";
+    cursor: pointer;
+    padding: 4px 12px;
+    border-radius: 6px;
+    vertical-align: 0.5;
+}

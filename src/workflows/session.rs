@@ -82,7 +82,22 @@ pub fn files(args: &[String]) -> Result<()> {
     fail("No configured file manager could be launched")
 }
 pub fn launcher() -> Result<()> {
+    let _lock = lock("application-launcher")?;
     let path = config()?.join("quickshell/app_launcher/shell.qml");
+    if status(
+        "qs",
+        &[
+            "ipc",
+            "-p",
+            &path.to_string_lossy(),
+            "call",
+            "launcher",
+            "toggle",
+        ],
+    ) {
+        return Ok(());
+    }
+    // Close an older running configuration which does not expose launcher IPC.
     if status("qs", &["kill", "-p", &path.to_string_lossy()]) {
         return Ok(());
     }
@@ -90,7 +105,7 @@ pub fn launcher() -> Result<()> {
         run("pkill", &["-x", "rofi"])?;
         return Ok(());
     }
-    launch("qs", &["-n", "-p", &path.to_string_lossy()])
+    launch("qs", &["-d", "-n", "-p", &path.to_string_lossy()])
 }
 pub fn overview() -> Result<()> {
     if status(

@@ -2,7 +2,7 @@
 use super::runtime::*;
 use crate::common::{Result, fail};
 use serde_json::json;
-use std::{env, fs};
+use std::{env, fs, path::PathBuf, process::Child};
 
 pub fn touchpad(args: &[String]) -> Result<()> {
     let action = action(args, "toggle", &["toggle", "on", "off", "status", "get"])?;
@@ -324,6 +324,16 @@ pub fn gamemode(args: &[String]) -> Result<()> {
     Ok(())
 }
 pub fn sound(args: &[String]) -> Result<()> {
+    let (tool, path) = sound_player(args)?;
+    launch(tool, &[path.to_str().ok_or("Invalid sound path")?])
+}
+
+pub fn start_sound(args: &[String]) -> Result<Child> {
+    let (tool, path) = sound_player(args)?;
+    spawn(tool, &[path.to_str().ok_or("Invalid sound path")?])
+}
+
+fn sound_player(args: &[String]) -> Result<(&'static str, PathBuf)> {
     let action = action(args, "volume", &["screenshot", "volume", "error"])?;
     let stem = match action {
         "screenshot" => "screen-capture",
@@ -359,8 +369,7 @@ pub fn sound(args: &[String]) -> Result<()> {
         .ok_or("No sound file found")?;
     for tool in ["paplay", "pw-play", "aplay"] {
         if exists(tool) {
-            launch(tool, &[path.to_str().ok_or("Invalid sound path")?])?;
-            return Ok(());
+            return Ok((tool, path.clone()));
         }
     }
     fail("No sound player is installed")

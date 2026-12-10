@@ -3,13 +3,60 @@ use super::runtime::*;
 use crate::common::{Result, fail};
 use std::{
     fs,
-    io::Write,
-    path::PathBuf,
+    io::{BufRead, BufReader, Write},
+    path::{Path, PathBuf},
     process::{Command, Stdio},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
+struct ScreenshotTiming {
+    enabled: bool,
+    start: Instant,
+    previous: Instant,
+    trace_file: Option<fs::File>,
+}
+
+impl ScreenshotTiming {
+    fn new() -> Self {
+        let start = Instant::now();
+        let enabled = std::env::var("ARCH_SCREENSHOT_TRACE").as_deref() == Ok("1");
+        Self {
+            enabled,
+            start,
+            previous: start,
+            trace_file: enabled
+                .then(|| env_path("ARCH_SCREENSHOT_TRACE_FILE"))
+                .flatten()
+                .and_then(|path| {
+                    fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(path)
+                        .ok()
+                }),
+        }
+    }
+
+    fn mark(&mut self, stage: &str) {
+        let now = Instant::now();
+        if self.enabled {
+            let line = format!(
+                "arch-screenshot pid={} stage={stage} stage_us={} elapsed_us={}\n",
+                std::process::id(),
+                now.duration_since(self.previous).as_micros(),
+                now.duration_since(self.start).as_micros()
+            );
+            eprint!("{line}");
+            if let Some(file) = &mut self.trace_file {
+                let _ = file.write_all(line.as_bytes());
+            }
+        }
+        self.previous = now;
+    }
+}
+
 pub fn screenshot(args: &[String], advanced: bool) -> Result<()> {
+    let mut timing = ScreenshotTiming::new();
     if advanced && !args.iter().any(|s| matches!(s.as_str(), "-m" | "--mode")) {
         return fail("hyprshot requires -m output, -m window or -m region");
     }
@@ -104,6 +151,7 @@ pub fn screenshot(args: &[String], advanced: bool) -> Result<()> {
     {
         return fail("Screenshot filename must be a single filename");
     }
+    timing.mark("arguments");
     let mut picker = ChildGuard(if freeze && exists("hyprpicker") {
         Some(spawn("hyprpicker", &["-r", "-z"])?)
     } else {
@@ -176,96 +224,196 @@ pub fn screenshot(args: &[String], advanced: bool) -> Result<()> {
                 let _ = child.kill();
                 let _ = child.wait();
             }
+            timing.mark("cancelled_or_selection_failed");
             return other.map(|_| ());
         }
     };
+    timing.mark("selection");
     let geometry = if mode == "window" {
         crop_geometry(&geometry)?
     } else {
         geometry
     };
+    timing.mark("geometry");
     if delay > 0. {
         std::thread::sleep(std::time::Duration::from_secs_f64(delay))
     }
+    timing.mark("requested_delay");
     let mut cmd = Command::new("grim");
     if !geometry.trim().is_empty() {
         validate_geometry(geometry.trim())?;
         cmd.args(["-g", geometry.trim()]);
     }
     let captured = cmd.arg("-").output();
+    timing.mark("capture");
     if let Some(child) = picker.0.as_mut() {
         let _ = child.kill();
         let _ = child.wait();
     }
     let out = captured?;
+    timing.mark("freeze_cleanup");
     if !out.status.success() {
+        timing.mark("capture_failed");
         return fail(format!(
             "grim failed: {}",
             String::from_utf8_lossy(&out.stderr)
         ));
     }
+    if out.stdout.is_empty() {
+        timing.mark("capture_failed");
+        return fail("grim returned an empty screenshot");
+    }
     if raw {
         std::io::stdout().write_all(&out.stdout)?;
+        timing.mark("raw_output");
         return Ok(());
     }
-    pipe("wl-copy", &["--type", "image/png"], &out.stdout)?;
-    if swappy {
+    if swappy || clipboard {
         let mut file = tempfile::Builder::new().suffix(".png").tempfile()?;
         file.write_all(&out.stdout)?;
-        let status = Command::new("swappy")
-            .args(["-f"])
-            .arg(file.path())
-            .status()?;
-        if !status.success() {
-            return fail("Swappy failed");
+        timing.mark("temporary_save");
+        let copied = screenshot_clipboard(file.reopen()?);
+        timing.mark("clipboard");
+        copied?;
+        if swappy {
+            let status = Command::new("swappy")
+                .args(["-f"])
+                .arg(file.path())
+                .status()?;
+            timing.mark("annotation");
+            if !status.success() {
+                return fail("Swappy failed");
+            }
+        } else {
+            screenshot_feedback(None, silent, &mut timing);
         }
+        timing.mark("complete");
         return Ok(());
     }
-    if !clipboard {
-        fs::create_dir_all(&dir)?;
-        let path = dir.join(filename);
-        save(&path, &out.stdout)?;
-        {
-            let command = &after;
-            if !command.is_empty() {
-                launch(
-                    &command[0],
-                    &command[1..]
-                        .iter()
-                        .map(String::as_str)
-                        .chain(std::iter::once(
-                            path.to_str().ok_or("Invalid capture path")?,
-                        ))
-                        .collect::<Vec<_>>(),
-                )?
-            }
-        }
-        if !silent {
-            let result = output(
-                "notify-send",
-                &[
-                    "-e",
-                    "-t",
-                    "3000",
-                    "-A",
-                    "action1=Open",
-                    "-A",
-                    "action2=Delete",
-                    "Screenshot saved",
-                    &path.to_string_lossy(),
-                ],
-            )
-            .unwrap_or_default();
-            match result.trim() {
-                "action1" => launch("xdg-open", &[&path.to_string_lossy()])?,
-                "action2" => fs::remove_file(path)?,
-                _ => {}
-            }
-        }
-    } else if !silent {
-        notify("Screenshot", "Copied to clipboard")
+
+    fs::create_dir_all(&dir)?;
+    let path = dir.join(filename);
+    save(&path, &out.stdout)?;
+    // Open the fully written file before notification actions can delete its name.
+    let clipboard_source = fs::File::open(&path)?;
+    timing.mark("save");
+    screenshot_feedback(Some(&path), silent, &mut timing);
+    let copied = screenshot_clipboard(clipboard_source);
+    timing.mark("clipboard");
+    copied?;
+    if !after.is_empty() {
+        launch(
+            &after[0],
+            &after[1..]
+                .iter()
+                .map(String::as_str)
+                .chain(std::iter::once(
+                    path.to_str().ok_or("Invalid capture path")?,
+                ))
+                .collect::<Vec<_>>(),
+        )?;
     }
-    let _ = own(&["sounds", "--screenshot"]);
+    timing.mark("after_command");
+    timing.mark("complete");
+    Ok(())
+}
+
+fn screenshot_clipboard(source: fs::File) -> Result<()> {
+    // wl-copy forks a clipboard owner. That child must not inherit output pipes
+    // which wait_with_output (or the caller of arch) would keep waiting to close.
+    let status = Command::new("wl-copy")
+        .args(["--type", "image/png"])
+        .stdin(Stdio::from(source))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if !status.success() {
+        return fail(format!("wl-copy failed: {status}"));
+    }
+    Ok(())
+}
+
+fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut ScreenshotTiming) {
+    match super::hardware::start_sound(&["--screenshot".into()]) {
+        Ok(_) => timing.mark("sound_spawn"),
+        Err(_) => timing.mark("sound_unavailable"),
+    }
+    if silent {
+        return;
+    }
+    let spawned = (|| -> Result<()> {
+        let mut command = if let Some(path) = path {
+            // A small native worker keeps Open/Delete alive for the notification
+            // lifetime; none of its descriptors keep the capture process open.
+            let mut command = Command::new(std::env::current_exe()?);
+            command.arg("__screenshot-notify").arg(path);
+            command
+        } else {
+            let mut command = Command::new("notify-send");
+            command.args([
+                "-e",
+                "-u",
+                "low",
+                "-a",
+                "Arch",
+                "Screenshot",
+                "Copied to clipboard",
+            ]);
+            command
+        };
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        Ok(())
+    })();
+    if let Err(error) = spawned {
+        eprintln!("arch: screenshot notification could not start: {error}");
+        timing.mark("notification_spawn_failed");
+    } else {
+        timing.mark("notification_spawn");
+    }
+}
+
+pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
+    let [path] = args else {
+        return fail("Screenshot notification worker requires one saved path");
+    };
+    let mut timing = ScreenshotTiming::new();
+    let mut child = Command::new("notify-send")
+        .args([
+            "-e",
+            "-t",
+            "3000",
+            "--id-fd=1",
+            "-A",
+            "action1=Open",
+            "-A",
+            "action2=Delete",
+            "Screenshot saved",
+            path,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    timing.mark("notification_submit");
+    let output = child.stdout.take().ok_or("No notification action stream")?;
+    for line in BufReader::new(output).lines() {
+        let line = line?;
+        match line.trim() {
+            "action1" => launch("xdg-open", &[path])?,
+            "action2" => fs::remove_file(path)?,
+            id if id.parse::<u32>().is_ok() => timing.mark("notification_delivered"),
+            _ => {}
+        }
+    }
+    let status = child.wait()?;
+    timing.mark("notification_closed");
+    if !status.success() {
+        return fail(format!("Screenshot notification failed: {status}"));
+    }
     Ok(())
 }
 fn window_geometry(window: &serde_json::Value) -> Result<String> {

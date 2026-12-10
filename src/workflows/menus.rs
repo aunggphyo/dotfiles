@@ -82,18 +82,25 @@ pub fn ssh() -> Result<()> {
             }
         }
     }
-    if hosts.is_empty() {
-        return fail("No named SSH hosts in ~/.ssh/config");
-    };
+    let local_user = env::var("USER").unwrap_or_default();
     let names = hosts.keys().cloned().collect::<Vec<_>>();
     let rows = names
         .iter()
         .map(|name| {
             let (u, h) = &hosts[name];
-            format!("{name} | {u}@{}", if h.is_empty() { name } else { h })
+            let user = if u.is_empty() { &local_user } else { u };
+            let hostname = if h.is_empty() { name } else { h };
+            let address = if user.is_empty() {
+                hostname.clone()
+            } else {
+                format!("{user}@{hostname}")
+            };
+            let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+            // Rofi searches the plain entry. Its display field carries the two-line layout.
+            format!("{name} {address}\0display\x1f<span weight='500'>{}</span>&#10;<span weight='400' size='small' alpha='78%'>{}</span>", escape(name), escape(&address))
         })
         .collect::<Vec<_>>();
-    if let Some(i) = menu("SSH", &rows, "config.rasi")? {
+    if let Some(i) = menu("SSH", &rows, "config-ssh.rasi")? {
         let host = &names[i];
         if host.starts_with('-') {
             return fail("SSH host names must not start with a hyphen");

@@ -49,6 +49,8 @@ local startup_commands = {
   "$HOME/.local/bin/arch portalhyprland",
   'qs --log-rules "qt.qpa.wayland.textinput.warning=false" -c overview',
   'qs --log-rules "qt.qpa.wayland.textinput.warning=false" -p $HOME/.config/quickshell/qs_hyprview',
+  -- Keep the launcher ready so its first keypress avoids starting Qt and loading icons.
+  'env ARCH_LAUNCHER_PRELOAD=1 qs -d -n -p $HOME/.config/quickshell/app_launcher/shell.qml',
   -- Starts hypridle once (preferring the systemd user unit) and removes any
   -- stray duplicate daemons - each of which holds its own logind sleep delay
   -- inhibitor and would otherwise add to the suspend path.

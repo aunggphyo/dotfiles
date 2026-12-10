@@ -81,6 +81,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("weather") if rest.is_empty() => waybar::weather::main(),
         Some("audio-visualizer") if rest.is_empty() => waybar::audio::main(),
         Some("swaync-service") => workflows::system::swaync_service(rest),
+        Some("__screenshot-notify") => workflows::screenshot_notification(rest),
         Some("install-binary") => toolkit::install_binary(rest),
         Some("doctor") if rest.is_empty() => toolkit::doctor(),
         Some("run") => toolkit::workflow(rest),

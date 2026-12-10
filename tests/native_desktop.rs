@@ -440,8 +440,9 @@ exit 1"#,
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .collect();
         let theme = &args[args.iter().position(|a| a == "-theme-str").unwrap() + 1];
-        assert!(theme.contains("inputbar { padding: 8px 16px; }"));
-        assert!(theme.contains("footer { padding: 4px 16px;"));
+        assert!(
+            theme.ends_with("inputbar { padding: 16px 20px; }\nfooter { padding: 12px 20px; }")
+        );
         assert!(theme.contains("element selected.normal"));
         assert!(theme.contains(if accent == "#f02468" {
             "rgba(240, 36, 104"
@@ -450,4 +451,199 @@ exit 1"#,
         }));
         assert!(!home.join("wallpaper-changed").exists());
     }
+}
+
+#[test]
+fn screenshot_feedback_does_not_wait_for_clipboard_owner_sound_or_notification_actions() {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    save(home, "expected", "PNG-test-bytes");
+    save(home, "config/hypr/sounds/screenshot.ogg", "sound fixture");
+    tool(home, "grim", "printf 'PNG-test-bytes'");
+    tool(
+        home,
+        "paplay",
+        r#": > "$HOME/sound-started"
+while [ ! -f "$HOME/release-background" ]; do /bin/sleep 0.01; done
+: > "$HOME/sound-finished""#,
+    );
+    tool(
+        home,
+        "notify-send",
+        r#"for last do :; done
+/bin/cmp "$HOME/expected" "$last" || exit 9
+printf '42\n'
+: > "$HOME/notification-ready"
+while [ ! -f "$HOME/release-background" ]; do /bin/sleep 0.01; done
+printf 'action1\n'"#,
+    );
+    tool(
+        home,
+        "xdg-open",
+        r#"printf '%s' "$1" > "$HOME/opened-path""#,
+    );
+    tool(
+        home,
+        "wl-copy",
+        r#"/bin/cat > "$HOME/clipboard"
+: > "$HOME/clipboard-started"
+while [ ! -f "$HOME/release-copy" ]; do /bin/sleep 0.01; done
+(while [ ! -f "$HOME/release-background" ]; do /bin/sleep 0.01; done
+: > "$HOME/clipboard-owner-finished") &
+exit 0"#,
+    );
+    let log = fs::File::create(home.join("capture-stderr")).unwrap();
+    let mut capture = command(home)
+        .args(["screenshot", "--now"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::from(log))
+        .spawn()
+        .unwrap();
+    let mut output_reader = None;
+    let result = || {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if ["clipboard-started", "sound-started", "notification-ready"]
+                .iter()
+                .all(|name| home.join(name).exists())
+            {
+                assert!(capture.try_wait().unwrap().is_none());
+                fs::write(home.join("release-copy"), "").unwrap();
+                // The wl-copy owner, audio player and action listener stay alive.
+                // They must not keep the capture command or its output pipe open.
+                while Instant::now() < deadline {
+                    if let Some(status) = capture.try_wait().unwrap() {
+                        assert!(status.success());
+                        let mut stdout = capture.stdout.take().unwrap();
+                        let (sender, receiver) = std::sync::mpsc::channel();
+                        output_reader = Some(std::thread::spawn(move || {
+                            use std::io::Read;
+                            let mut bytes = vec![];
+                            stdout.read_to_end(&mut bytes).unwrap();
+                            let _ = sender.send(bytes);
+                        }));
+                        let bytes = receiver
+                            .recv_timeout(Duration::from_secs(1))
+                            .expect("A background child inherited the screenshot output pipe");
+                        assert!(bytes.is_empty());
+                        assert_eq!(fs::read(home.join("clipboard")).unwrap(), b"PNG-test-bytes");
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                panic!("Screenshot waited for a background feedback/clipboard process");
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("Feedback did not start while clipboard copying was blocked");
+    };
+    let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(result));
+    fs::write(home.join("release-copy"), "").unwrap();
+    fs::write(home.join("release-background"), "").unwrap();
+    if capture.try_wait().unwrap().is_none() {
+        let _ = capture.kill();
+    }
+    let _ = capture.wait();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let finished = || {
+        ["opened-path", "sound-finished", "clipboard-owner-finished"]
+            .iter()
+            .all(|name| home.join(name).exists())
+    };
+    while !finished() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    if let Some(reader) = output_reader {
+        reader.join().unwrap();
+    }
+    assert!(home.join("opened-path").exists(), "Open action was lost");
+    assert!(finished(), "Background test processes did not finish");
+    if let Err(panic) = checked {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+#[test]
+fn screenshot_notification_worker_preserves_open_and_delete_actions() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(home, "notify-send", "printf '77\\naction1\\n'");
+    tool(home, "xdg-open", r#"printf '%s' "$1" > "$HOME/opened""#);
+    let path = home.join("literal $name ; image.png");
+    fs::write(&path, b"saved-image").unwrap();
+    success(run(home, &["__screenshot-notify", path.to_str().unwrap()]));
+    assert_eq!(
+        fs::read_to_string(home.join("opened")).unwrap(),
+        path.to_str().unwrap()
+    );
+    tool(home, "notify-send", "printf '78\\naction2\\n'");
+    success(run(home, &["__screenshot-notify", path.to_str().unwrap()]));
+    assert!(!path.exists());
+}
+
+#[test]
+fn screenshot_failure_and_empty_capture_never_emit_success_feedback() {
+    for grim in ["printf 'capture failed' >&2; exit 2", "exit 0"] {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        tool(home, "grim", grim);
+        for name in ["wl-copy", "notify-send", "paplay"] {
+            tool(home, name, r#": > "$HOME/unsafe-feedback""#);
+        }
+        assert!(!run(home, &["screenshot", "--now"]).status.success());
+        assert!(!home.join("unsafe-feedback").exists());
+        assert!(!home.join("Pictures").exists());
+    }
+}
+
+#[test]
+fn screenshot_raw_clipboard_only_and_annotation_keep_their_output_contracts() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(home, "slurp", "printf '0,0 100x80\\n'");
+    tool(home, "grim", "printf 'PNG-test-bytes'");
+    tool(home, "wl-copy", r#"/bin/cat > "$HOME/clipboard""#);
+    tool(home, "swappy", r#"/bin/cat "$2" > "$HOME/annotated-input""#);
+    let raw = run(home, &["hyprshot", "-m", "region", "--raw"]);
+    assert!(raw.status.success());
+    assert_eq!(raw.stdout, b"PNG-test-bytes");
+    assert!(!home.join("clipboard").exists());
+    success(run(
+        home,
+        &["hyprshot", "-m", "region", "--clipboard-only", "--silent"],
+    ));
+    assert_eq!(fs::read(home.join("clipboard")).unwrap(), b"PNG-test-bytes");
+    assert!(!home.join("Pictures").exists());
+    success(run(home, &["screenshot", "--swappy"]));
+    assert_eq!(
+        fs::read(home.join("annotated-input")).unwrap(),
+        b"PNG-test-bytes"
+    );
+    assert!(!home.join("Pictures").exists());
+}
+
+#[test]
+fn screenshot_save_failure_never_starts_clipboard_or_success_feedback() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(home, "slurp", "printf '0,0 100x80\\n'");
+    tool(home, "grim", "printf 'PNG-test-bytes'");
+    save(home, "config/hypr/sounds/screenshot.ogg", "sound fixture");
+    for name in ["wl-copy", "notify-send", "paplay"] {
+        tool(home, name, r#": > "$HOME/unsafe-feedback""#);
+    }
+    let dir = home.join("a-file-not-a-directory");
+    fs::write(&dir, "preserve me").unwrap();
+    assert!(
+        !run(
+            home,
+            &["hyprshot", "-m", "region", "-o", dir.to_str().unwrap()]
+        )
+        .status
+        .success()
+    );
+    assert!(!home.join("unsafe-feedback").exists());
+    assert_eq!(fs::read_to_string(dir).unwrap(), "preserve me");
 }

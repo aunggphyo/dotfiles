@@ -133,6 +133,30 @@ or all registrations for your user with `arch fingerprint --delete --all`.
 subject to fprintd authorization. Requires `fprintd` and a supported reader.
 These commands do not change PAM authentication settings.
 
+## Screenshot feedback
+
+The screenshot and hyprshot commands save the complete PNG atomically before
+starting saved-file feedback or clipboard copying. Sound playback starts without
+waiting for the player to finish. Saved-file notifications keep their Open/Delete
+actions in a small native worker, so waiting for a click or notification expiry
+does not hold up capture or sound. Clipboard copying waits only for wl-copy's
+initial transfer; its background owner has no inherited output pipes to keep the
+capture command open. Clipboard-only, raw output, annotation, delayed capture,
+and silent-notification modes retain their existing behavior.
+
+To inspect timings without changing normal output:
+
+```sh
+ARCH_SCREENSHOT_TRACE=1 ARCH_SCREENSHOT_TRACE_FILE=/tmp/arch-shot.log arch screenshot --now
+```
+
+Trace lines contain the process ID, stage duration, and elapsed microseconds
+measured with Rust's `Instant`. The optional trace file includes the notification
+worker's delivery acknowledgement and action-listener lifetime. The worker has
+its own elapsed-time origin; compare per-stage durations within each process.
+No trace file is written unless explicitly requested. Interactive selection and
+requested 5/10-second delays are recorded separately from capture and feedback.
+
 ## Development
 
 ```sh

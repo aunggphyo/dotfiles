@@ -565,3 +565,35 @@ fn fingerprint_rejects_ambiguous_or_unscoped_actions_before_touching_the_reader(
     assert!(!missing.status.success());
     assert!(String::from_utf8_lossy(&missing.stderr).contains("install fprintd"));
 }
+
+#[test]
+fn application_launcher_reuses_ready_instance_instead_of_restarting_quickshell() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    script(
+        home,
+        "qs",
+        r#"printf '%s\n' "$*" >> "$HOME/launcher-calls"
+case "$1" in
+    ipc) [ -f "$HOME/launcher-ready" ];;
+    kill) exit 1;;
+    -d) : > "$HOME/launcher-ready";;
+    *) exit 2;;
+esac"#,
+    );
+    script(home, "pgrep", "exit 1");
+    success(run(home, &["rofilauncher"]));
+    success(run(home, &["rofilauncher"]));
+    let calls = fs::read_to_string(home.join("launcher-calls")).unwrap();
+    let path = home.join(".config/quickshell/app_launcher/shell.qml");
+    let path = path.display();
+    assert_eq!(
+        calls.lines().collect::<Vec<_>>(),
+        [
+            format!("ipc -p {path} call launcher toggle"),
+            format!("kill -p {path}"),
+            format!("-d -n -p {path}"),
+            format!("ipc -p {path} call launcher toggle"),
+        ]
+    );
+}

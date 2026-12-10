@@ -223,7 +223,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "44398fec31eafbeaa66cbd83e2ce1c5985d6fb76e902724fd8b7ce8450993444",
+      "sha256": "f0cf758cb9aae3890b2777609899bb374b89b6a5118f9701e0c22873b1ff4b21",
       "mode": 420
     },
     {
@@ -384,13 +384,18 @@
       "mode": 420
     },
     {
+      "path": ".config/hypr/rofi/config-ssh.rasi",
+      "sha256": "e25c942d1a0ca22fd797118d3be88fa112b7ac60281a8a63bac6742a463c1d31",
+      "mode": 420
+    },
+    {
       "path": ".config/hypr/rofi/config-wallpaper-effect.rasi",
       "sha256": "423444430803bf7d9a4cdf67367cdd3afd4983f442470cc23d3efdb8df1ff8e5",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "dcb38fbf0200d2c4d9cb2e07db99267975525dee116ed2b3e501dcd4b99a8cbe",
+      "sha256": "55e37ba2be5649856a7c2b526807e60449dfd906701f765bc2677da312174eaf",
       "mode": 420
     },
     {
@@ -660,7 +665,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "cd4a40e739e6e930112a360df984d60232c8f11555840c0fdee2e8e8f52ddefc",
+      "sha256": "c9a6f00a88e33ffc49bc3caa2c01d6e537843a7f79abca8e5c89c4cedd6af1f9",
       "mode": 420
     },
     {
