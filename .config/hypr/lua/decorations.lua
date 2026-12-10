@@ -5,7 +5,7 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later
 -- ==================================================
 
--- Converted from config/hypr/UserConfigs/UserDecorations.conf.
+-- Converted from config/hypr/user_configs/UserDecorations.conf.
 -- Dynamically loads Wallust generated colors from wallust-hyprland.conf.
 
 local home = os.getenv("HOME") or ""

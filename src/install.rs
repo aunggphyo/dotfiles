@@ -209,7 +209,7 @@ fn install_snapshot(
                 symlink(link, &dest)?;
             } else {
                 let data = fs::read(source)?;
-                let content = if portable && item.path == ".config/hypr/UserConfigs/monitors.lua" {
+                let content = if portable && item.path == ".config/hypr/user_configs/monitors.lua" {
                     b"-- Portable monitor fallback; saved configuration remains in the repository.\nhl.monitor({ output = \"\", mode = \"preferred\", position = \"auto\", scale = \"1\" })\n".to_vec()
                 } else if Path::new(&item.path).starts_with("assets/wallpapers") {
                     data
@@ -390,7 +390,7 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     }
     sys.run(
         "sudo",
-        &strings(&["./.config/pacman/UpdateMirrors.sh", "--install"]),
+        &strings(&["./.config/pacman/updatemirrors.sh", "--install"]),
         Some(&repo()),
     )?;
     let mut args = strings(&["pacman", "-Syu", "--needed"]);
@@ -623,7 +623,7 @@ pub fn main(args: &[String]) -> Result<()> {
             if apply {
                 RealSystem.run(
                     "sudo",
-                    &strings(&["./.config/pacman/UpdateMirrors.sh"]),
+                    &strings(&["./.config/pacman/updatemirrors.sh"]),
                     Some(&repo),
                 )?;
             }

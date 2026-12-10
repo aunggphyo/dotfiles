@@ -7,7 +7,7 @@
 
 -- Converted from:
 -- - config/hypr/configs/SystemSettings.conf
--- - config/hypr/UserConfigs/UserSettings.conf (currently empty)
+-- - config/hypr/user_configs/UserSettings.conf (currently empty)
 
 local scriptsDir = "$HOME/.config/hypr/scripts"
 
@@ -184,7 +184,7 @@ safe_gesture({
   fingers = 4,
   direction = "up",
   action = function()
-    hl.dispatch(hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/OverviewToggle.sh"))
+    hl.dispatch(hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/overviewtoggle.sh"))
   end,
 })
 

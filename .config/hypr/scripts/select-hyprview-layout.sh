@@ -8,7 +8,7 @@
 # Select and persist Hyprview layout for quickshell toggle
 
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-layout_config="$config_home/hypr/UserConfigs/hyprview-layout.conf"
+layout_config="$config_home/hypr/user_configs/hyprview-layout.conf"
 rofi_theme="$config_home/hypr/rofi/config-edit.rasi"
 default_layout="smartgrid"
 
@@ -53,7 +53,7 @@ if pidof rofi >/dev/null; then
   pkill rofi
 fi
 
-"$config_home/hypr/scripts/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
+"$config_home/hypr/scripts/rofifocusedwallpaperlink.sh" >/dev/null 2>&1 || true
 choice="$(
   printf '%s\n' "${menu_layouts[@]}" | rofi -i -dmenu -config "$rofi_theme" \
     -p "Hyprview Layout" \

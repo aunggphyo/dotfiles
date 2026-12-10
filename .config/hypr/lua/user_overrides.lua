@@ -6,11 +6,11 @@
 -- ==================================================
 
 -- Loads split system/user-editable Lua override files.
--- System files are loaded from ~/.config/hypr/configs (with UserConfigs fallback for legacy setups).
+-- System files are loaded from ~/.config/hypr/configs (with user_configs fallback for legacy setups).
 local configHome = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
 local hyprDir = configHome .. "/hypr"
 local systemDir = hyprDir .. "/configs"
-local userDir = configHome .. "/hypr/UserConfigs"
+local userDir = configHome .. "/hypr/user_configs"
 local function qml_module_exists(subpath)
   local candidate_roots = {
     "/usr/lib/qt6/qml",

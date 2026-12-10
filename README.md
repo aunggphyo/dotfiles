@@ -29,14 +29,14 @@ The full install runs a Pacman system upgrade, configures parallel downloads, in
 | Preview optional developer tools | `cargo run -- --install --development --dry-run` |
 | See all installer options | `cargo run -- --install --help` |
 
-For a different display, add `--portable-monitor` to use its preferred mode at scale 1. The saved laptop config uses `eDP-1` at scale 1.2 and sets NVIDIA environment variables. Review the [monitor settings](.config/hypr/UserConfigs/monitors.lua) and [GPU environment](.config/hypr/lua/env.lua).
+For a different display, add `--portable-monitor` to use its preferred mode at scale 1. The saved laptop config uses `eDP-1` at scale 1.2 and sets NVIDIA environment variables. Review the [monitor settings](.config/hypr/user_configs/monitors.lua) and [GPU environment](.config/hypr/lua/env.lua).
 
 Use `--aur-helper paru` for an existing Paru installation. For optional NVM, Bun, Docker and Zed setup, replace `--dry-run` with `--apply` on the development command. This enables Docker and adds your user to the Docker group.
 
 ## Desktop controls
 
 - Click the Waybar clock for the calendar. Run `cargo run --release -- --install-calendar` to update it separately, then reload Hyprland and Waybar.
-- Use the [workspace overview](.config/quickshell/overview/README.md) to move windows between workspaces or the [window switcher](.config/quickshell/qs-hyprview/README.md) to find a window by title.
+- Use the [workspace overview](.config/quickshell/overview/README.md) to move windows between workspaces or the [window switcher](.config/quickshell/qs_hyprview/README.md) to find a window by title.
 - Run `zsh` to try the bundled shell configuration. The full installer sets up Oh My Zsh and deploys the [managed shell config](.config/zsh/.zshrc) to `~/.zshrc`.
 
 ## Update and verify

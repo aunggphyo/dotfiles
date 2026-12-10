@@ -1,6 +1,6 @@
 {
     "label" : "lock",
-    "action" : "$HOME/.config/hypr/scripts/LockScreen.sh",
+    "action" : "$HOME/.config/hypr/scripts/lockscreen.sh",
     "text" : "Lock",
     "keybind" : "l"
 }
@@ -18,7 +18,7 @@
 }
 {
     "label" : "logout",
-    "action" : "$HOME/.config/hypr/scripts/Logout.sh",
+    "action" : "$HOME/.config/hypr/scripts/logout.sh",
     "text" : "Logout",
     "keybind" : "e"
 }

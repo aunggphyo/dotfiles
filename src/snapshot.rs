@@ -150,7 +150,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     ] {
         add(home, &format!(".config/hypr/{name}"), &mut selected)?;
     }
-    for folder in ["configs", "UserConfigs"] {
+    for folder in ["configs", "user_configs"] {
         if hypr.join(folder).is_dir() {
             for entry in fs::read_dir(hypr.join(folder))? {
                 let p = entry?.path();
@@ -167,7 +167,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     ] {
         add(
             home,
-            &format!(".config/hypr/UserConfigs/{name}"),
+            &format!(".config/hypr/user_configs/{name}"),
             &mut selected,
         )?;
     }
@@ -175,8 +175,8 @@ pub fn collect(home: &Path) -> Result<Selection> {
     add(home, ".config/hypr/lock-assets", &mut selected)?;
     for root in [
         "quickshell/overview",
-        "quickshell/waybar-calendar",
-        "quickshell/qs-hyprview",
+        "quickshell/waybar_calendar",
+        "quickshell/qs_hyprview",
         "quickshell/qml_color.json",
         "quickshell/config.json",
         "swaync/config.json",
@@ -299,10 +299,10 @@ pub fn collect(home: &Path) -> Result<Selection> {
     for folder in [
         "lua",
         "scripts",
-        "UserScripts",
+        "user_scripts",
         "rofi",
         "wallust",
-        "Monitor_Profiles",
+        "monitor_profiles",
     ] {
         for p in walk(&hypr.join(folder))? {
             if p.is_file()

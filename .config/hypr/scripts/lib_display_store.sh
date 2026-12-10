@@ -13,8 +13,8 @@
 #   Everything here takes JSON in and prints JSON out, which is what lets the
 #   whole model be tested from fixtures with no monitors attached.
 #
-#   Sourced by DisplayProfile.sh, DisplayProfileMenu.sh and
-#   DisplayProfileSetup.sh. Not executable on its own.
+#   Sourced by displayprofile.sh, displayprofilemenu.sh and
+#   displayprofilesetup.sh. Not executable on its own.
 
 DS_JQ="${DS_JQ:-jq}"
 
@@ -548,7 +548,7 @@ ds_store_label() {
 # What it cannot do on this fork is make that arrangement stick, because the
 # reload re-runs the Lua config and nwg's own output is not what the Lua config
 # reads. So this bridge turns a drag into one of our layouts, which is then both
-# applied and written to UserConfigs/monitors.lua where the Lua config WILL read
+# applied and written to user_configs/monitors.lua where the Lua config WILL read
 # it. Callers point nwg at a discard path on purpose: nothing should depend on
 # nwg's file beyond this parse.
 #

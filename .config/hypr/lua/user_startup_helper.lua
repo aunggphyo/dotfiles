@@ -7,9 +7,9 @@
 
 -- Shared startup helper. Loaded by both startup lists:
 --   * config/hypr/configs/system_startup.lua -> lua/startup.lua
---   * UserConfigs/user_startup.lua
+--   * user_configs/user_startup.lua
 -- Both call the exec_once() below, so the two lists cannot drift apart.
--- The name is kept for compatibility: UserConfigs/user_startup.lua resolves it
+-- The name is kept for compatibility: user_configs/user_startup.lua resolves it
 -- by path, so renaming it would break existing installs.
 
 local function shell_quote(value)
@@ -26,7 +26,7 @@ end
 --      as the compositor creates its display, well before it has finished
 --      coming up, so "the socket exists" is not a usable readiness signal.
 --      Clients launched in that window initialise against a compositor with no
---      outputs yet, which is why scripts/WallpaperDaemon.sh polls for monitors
+--      outputs yet, which is why scripts/wallpaperdaemon.sh polls for monitors
 --      for up to 12s before it touches anything. Waiting on `hyprctl -j
 --      monitors` until it reports a monitor replaces the ad-hoc `sleep N` that
 --      startup commands needed to work around this.

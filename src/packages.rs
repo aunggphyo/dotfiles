@@ -10,7 +10,7 @@ pub const OFFICIAL: &[&str] = &[
     "hyprland",
     "hyprland-qt-support",
     "hyprland-guiutils",
-    "lua", // luac syntax checks in LuaConfigWatch.sh and quick settings
+    "lua", // luac syntax checks in luaconfigwatch.sh and quick settings
     "hypridle",
     "hyprlock",
     "hyprpolkitagent",
@@ -79,7 +79,7 @@ pub const OFFICIAL: &[&str] = &[
     "pamixer",
     "pavucontrol",
     "playerctl",
-    "mpv",       // SUPER SHIFT M: RofiBeats.sh
+    "mpv",       // SUPER SHIFT M: rofibeats.sh
     "mpv-mpris", // expose MPV playback to playerctl and SwayNC
     "yt-dlp",    // MPV playback of online music URLs
     "zathura",
@@ -89,7 +89,7 @@ pub const OFFICIAL: &[&str] = &[
     "brightnessctl",
     "qalculate-gtk",
     "nwg-displays",
-    "nwg-dock-hyprland", // CTRL ALT D: Dock.sh
+    "nwg-dock-hyprland", // CTRL ALT D: dock.sh
     // Clipboard, screenshots, menus, watcher scripts
     "wl-clipboard",
     "cliphist",

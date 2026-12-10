@@ -7,9 +7,9 @@
 #
 
 default_layout="smartgrid"
-layout_config="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/UserConfigs/hyprview-layout.conf"
+layout_config="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/user_configs/hyprview-layout.conf"
 layout="${1:-}"
-config_name="qs-hyprview"
+config_name="qs_hyprview"
 config_path="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/${config_name}"
 
 if [[ -z "$layout" ]]; then

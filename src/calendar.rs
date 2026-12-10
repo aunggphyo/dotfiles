@@ -131,9 +131,9 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     let exe = env::current_exe()?;
     let shell = if exe.starts_with(repo().join("target")) {
-        repo().join(".config/quickshell/waybar-calendar")
+        repo().join(".config/quickshell/waybar_calendar")
     } else {
-        config()?.join("quickshell/waybar-calendar")
+        config()?.join("quickshell/waybar_calendar")
     };
     if !shell.join("shell.qml").is_file() {
         return fail("Calendar QML is missing; run --install-calendar");
@@ -215,20 +215,20 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         let b = css[a..].find(end).ok_or("Unterminated calendar palette")? + a + end.len();
         css.replace_range(
             a..b,
-            include_str!("../.config/waybar-calendar/calendar_palette.css").trim_end(),
+            include_str!("../.config/waybar_calendar/calendar_palette.css").trim_end(),
         );
     } else {
         css.push('\n');
         css.push_str(include_str!(
-            "../.config/waybar-calendar/calendar_palette.css"
+            "../.config/waybar_calendar/calendar_palette.css"
         ));
     }
-    let mut rules = fs::read_to_string(config.join("hypr/UserConfigs/user_layer_rules.lua"))?;
+    let mut rules = fs::read_to_string(config.join("hypr/user_configs/user_layer_rules.lua"))?;
     if !rules.contains("local apply_layer_rule =") {
         return fail("Expected existing Lua layer-rule helper");
     }
     if !rules.contains("name = \"waybar-calendar\"") {
-        rules.push_str(include_str!("../.config/waybar-calendar/calendar_rule.lua"));
+        rules.push_str(include_str!("../.config/waybar_calendar/calendar_rule.lua"));
     }
     let edits = vec![
         (
@@ -237,12 +237,12 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         ),
         (config.join("hypr/waybar/style.css"), css.into_bytes()),
         (
-            config.join("hypr/UserConfigs/user_layer_rules.lua"),
+            config.join("hypr/user_configs/user_layer_rules.lua"),
             rules.into_bytes(),
         ),
         (
-            config.join("quickshell/waybar-calendar/shell.qml"),
-            fs::read(repo().join(".config/quickshell/waybar-calendar/shell.qml"))?,
+            config.join("quickshell/waybar_calendar/shell.qml"),
+            fs::read(repo().join(".config/quickshell/waybar_calendar/shell.qml"))?,
         ),
         (executable.to_path_buf(), fs::read(env::current_exe()?)?),
     ];
@@ -333,7 +333,7 @@ mod tests {
         for name in [
             "hypr/waybar/Modules",
             "hypr/waybar/style.css",
-            "hypr/UserConfigs/user_layer_rules.lua",
+            "hypr/user_configs/user_layer_rules.lua",
         ] {
             let target = config.join(name);
             fs::create_dir_all(target.parent().unwrap()).unwrap();
@@ -356,7 +356,7 @@ mod tests {
             1
         );
         assert_eq!(
-            fs::read_to_string(config.join("hypr/UserConfigs/user_layer_rules.lua"))
+            fs::read_to_string(config.join("hypr/user_configs/user_layer_rules.lua"))
                 .unwrap()
                 .matches("name = \"waybar-calendar\"")
                 .count(),

@@ -8,11 +8,11 @@ use std::{
 
 fn fixture() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    mkdir(&dir.path().join(".config/hypr/UserConfigs")).unwrap();
-    let p = dir.path().join(".config/hypr/UserConfigs/monitors.lua");
+    mkdir(&dir.path().join(".config/hypr/user_configs")).unwrap();
+    let p = dir.path().join(".config/hypr/user_configs/monitors.lua");
     fs::write(&p, "home=@@DOTFILES_HOME@@\n").unwrap();
     let link = dir.path().join(".config/selected");
-    symlink("hypr/UserConfigs/monitors.lua", &link).unwrap();
+    symlink("hypr/user_configs/monitors.lua", &link).unwrap();
     write_json(
         &dir.path().join("snapshot.json"),
         &Manifest {
@@ -39,7 +39,7 @@ fn install_backup_repeat_and_rollback() {
     let repo = fixture();
     let temp = tempfile::tempdir().unwrap();
     let target = temp.path().join("home with spaces");
-    let config = target.join(".config/hypr/UserConfigs/monitors.lua");
+    let config = target.join(".config/hypr/user_configs/monitors.lua");
     mkdir(config.parent().unwrap()).unwrap();
     fs::write(&config, "original").unwrap();
     fs::write(target.join(".config/unrelated"), "keep").unwrap();
@@ -49,7 +49,7 @@ fn install_backup_repeat_and_rollback() {
         format!("home={}\n", target.display())
     );
     assert_eq!(
-        fs::read_to_string(backup.join(".config/hypr/UserConfigs/monitors.lua")).unwrap(),
+        fs::read_to_string(backup.join(".config/hypr/user_configs/monitors.lua")).unwrap(),
         "original"
     );
     assert!(
@@ -93,7 +93,7 @@ fn rejects_parent_and_backup_symlinks() {
 fn detects_tampering_and_seals_intentional_edit() {
     let repo = fixture();
     fs::write(
-        repo.path().join(".config/hypr/UserConfigs/monitors.lua"),
+        repo.path().join(".config/hypr/user_configs/monitors.lua"),
         "changed",
     )
     .unwrap();
@@ -269,7 +269,7 @@ fn existing_yay_skips_bootstrap() {
     );
     assert_eq!(
         sys.commands[0].1,
-        ["./.config/pacman/UpdateMirrors.sh", "--install"]
+        ["./.config/pacman/updatemirrors.sh", "--install"]
     );
     assert_eq!(sys.commands[0].2, Some(repo()));
     assert!(sys.commands[1].1.contains(&"reflector".into()));
@@ -354,7 +354,7 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read(target.join(".config/zed/settings.json")).unwrap(),
         fs::read(repo().join(".config/zed/settings.json")).unwrap()
     );
-    let language_helper = ".config/hypr/scripts/FcitxLanguage.sh";
+    let language_helper = ".config/hypr/scripts/fcitxlanguage.sh";
     assert_eq!(
         fs::read(target.join(language_helper)).unwrap(),
         fs::read(repo().join(language_helper)).unwrap()
@@ -414,7 +414,7 @@ fn normal_installer_includes_calendar() {
         temp.path().to_str().unwrap().into(),
     ])
     .unwrap();
-    let popup = ".config/quickshell/waybar-calendar/shell.qml";
+    let popup = ".config/quickshell/waybar_calendar/shell.qml";
     assert_eq!(
         fs::read(temp.path().join(popup)).unwrap(),
         fs::read(repo().join(popup)).unwrap()
@@ -430,7 +430,7 @@ fn normal_installer_includes_calendar() {
     assert!(css.contains("BEGIN waybar-calendar palette"));
     let rules = fs::read_to_string(
         temp.path()
-            .join(".config/hypr/UserConfigs/user_layer_rules.lua"),
+            .join(".config/hypr/user_configs/user_layer_rules.lua"),
     )
     .unwrap();
     assert!(rules.contains("name = \"waybar-calendar\""));
@@ -676,14 +676,33 @@ fn apply_thunar_preserves_nested_arrays_and_reads_saved_icon_size() {
 
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("thunar.xml");
-    fs::write(&file, r#"<channel name="thunar"><property name="view" type="empty">
+    fs::write(
+        &file,
+        r#"<channel name="thunar"><property name="view" type="empty">
         <property name="columns" type="array"><value type="string" value="A &amp; B"/>
-        <value type="int" value="2"/></property></property></channel>"#).unwrap();
+        <value type="int" value="2"/></property></property></channel>"#,
+    )
+    .unwrap();
     sys.commands.clear();
     crate::thunar::apply(&file, &mut sys).unwrap();
     assert_eq!(sys.commands.len(), 1);
-    assert_eq!(sys.commands[0].1, [
-        "-c", "thunar", "-p", "/view/columns", "-n", "--force-array",
-        "-t", "string", "-s", "A & B", "-t", "int", "-s", "2",
-    ]);
+    assert_eq!(
+        sys.commands[0].1,
+        [
+            "-c",
+            "thunar",
+            "-p",
+            "/view/columns",
+            "-n",
+            "--force-array",
+            "-t",
+            "string",
+            "-s",
+            "A & B",
+            "-t",
+            "int",
+            "-s",
+            "2",
+        ]
+    );
 }

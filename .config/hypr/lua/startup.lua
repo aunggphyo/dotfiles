@@ -7,15 +7,15 @@
 
 -- Converted from:
 -- - config/hypr/configs/Startup_Apps.conf
--- - config/hypr/UserConfigs/Startup_Apps.conf
+-- - config/hypr/user_configs/Startup_Apps.conf
 
 local scriptsDir = "$HOME/.config/hypr/scripts"
-local userScripts = "$HOME/.config/hypr/UserScripts"
+local userScripts = "$HOME/.config/hypr/user_scripts"
 local wallDir = "$HOME/Pictures/wallpapers"
 
 -- exec_once (once-per-session marker + session readiness gate + per-command log)
 -- lives in lua/user_startup_helper.lua and is shared with
--- UserConfigs/user_startup.lua, so the system and user startup lists cannot
+-- user_configs/user_startup.lua, so the system and user startup lists cannot
 -- drift apart again. Only the marker/log prefixes differ here, which keeps the
 -- two lists separately debuggable.
 local configHome = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
@@ -38,44 +38,44 @@ local startup_commands = {
   -- Keep GTK/Chromium window close buttons hidden across logins.
   "gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:'",
   -- Fix an unresolvable Ghostty theme before the terminal is ever opened.
-  scriptsDir .. "/GhosttyThemeGuard.sh",
-  scriptsDir .. "/WallpaperDaemon.sh",
-  scriptsDir .. "/WaybarStartup.sh",
+  scriptsDir .. "/ghosttythemeguard.sh",
+  scriptsDir .. "/wallpaperdaemon.sh",
+  scriptsDir .. "/waybarstartup.sh",
   -- "$HOME/.config/hypr/initial-boot.sh", -- Stock theme reset excluded from this snapshot.
   "fcitx5 -d", -- Start the saved English/Burmese input configuration.
   "dbus-update-activation-environment --systemd WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP WEATHER_UNITS TERMINAL",
   "systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP WEATHER_UNITS TERMINAL",
-  scriptsDir .. "/Polkit.sh",
+  scriptsDir .. "/polkit.sh",
   "nm-applet",
   -- nm-tray now optional for ubuntu
   -- "nm-tray",
   "systemctl --user start swaync.service || swaync",
-  scriptsDir .. "/PortalHyprland.sh",
+  scriptsDir .. "/portalhyprland.sh",
   'qs --log-rules "qt.qpa.wayland.textinput.warning=false" -c overview',
-  'qs --log-rules "qt.qpa.wayland.textinput.warning=false" -p $HOME/.config/quickshell/qs-hyprview',
+  'qs --log-rules "qt.qpa.wayland.textinput.warning=false" -p $HOME/.config/quickshell/qs_hyprview',
   -- Starts hypridle once (preferring the systemd user unit) and removes any
   -- stray duplicate daemons - each of which holds its own logind sleep delay
   -- inhibitor and would otherwise add to the suspend path.
-  scriptsDir .. "/HypridleStartup.sh",
+  scriptsDir .. "/hypridlestartup.sh",
   -- Re-read the config when a file it loads is saved.
   --
   -- LuaAutoReload.sh was retired on the assumption that Hyprland's built-in
   -- autoreload covered the whole tree. It does not: Hyprland watches only the
   -- entrypoint it parsed (hyprland.lua), and every other file this config loads
   -- arrives through `dofile`, which Hyprland never sees. So saving a
-  -- UserConfigs file applied nothing until the user ran `hyprctl reload`.
-  -- LuaConfigWatch.sh watches the loaded directories and pokes the entrypoint.
-  scriptsDir .. "/LuaConfigWatch.sh",
-  scriptsDir .. "/Hyprsunset.sh init",
-  scriptsDir .. "/Dropterminal.sh --startup ghostty",
+  -- user_configs file applied nothing until the user ran `hyprctl reload`.
+  -- luaconfigwatch.sh watches the loaded directories and pokes the entrypoint.
+  scriptsDir .. "/luaconfigwatch.sh",
+  scriptsDir .. "/hyprsunset.sh init",
+  scriptsDir .. "/dropterminal.sh --startup ghostty",
   -- Clipboard history: one supervised watcher handles every offered type
   -- (text, images, uri-lists) and is restarted if wl-paste dies.
-  scriptsDir .. "/ClipboardWatcher.sh",
+  scriptsDir .. "/clipboardwatcher.sh",
   -- Re-apply the selected Rainbow Borders mode. The wallpaper pass
-  -- (WallustSwww.sh) re-applies it too, right after it rewrites
+  -- (wallustswww.sh) re-applies it too, right after it rewrites
   -- general:col.active_border, so this entry only matters for a login where no
   -- wallpaper resolves and the wallpaper pass never runs.
-  scriptsDir .. "/RainbowBordersStartup.sh",
+  scriptsDir .. "/rainbowbordersstartup.sh",
 }
 
 local function run_startup_commands()

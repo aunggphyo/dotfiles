@@ -31,7 +31,7 @@
 --    metamethod, so a build that protects that table cannot turn the hook into
 --    a crash: it either takes effect or leaves hl.bind exactly as it was.
 --
--- The file this writes is a transport, not a source of truth. KeyBinds.sh asks
+-- The file this writes is a transport, not a source of truth. keybinds.sh asks
 -- the live VM to rewrite it before every run, so a bind added with
 -- `hyprctl eval` after the last reload still reaches the menu.
 
@@ -157,7 +157,7 @@ local function cache_path()
 end
 
 -- Renders the list rofi shows. Called at the end of hyprland.lua, so the file
--- exists without asking the compositor, and by KeyBinds.sh through
+-- exists without asking the compositor, and by keybinds.sh through
 -- `hyprctl eval` before every run, so the list is never a reload behind.
 function M.write_cache()
   local lines = {}

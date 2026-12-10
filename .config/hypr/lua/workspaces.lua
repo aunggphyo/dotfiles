@@ -6,7 +6,7 @@
 -- ==================================================
 
 -- Base workspace configuration for Lua mode.
--- User/persisted workspace rules are loaded from UserConfigs/workspaces.lua.
+-- User/persisted workspace rules are loaded from user_configs/workspaces.lua.
 
 -- Inset the special workspace so it reads as an overlay over the current
 -- workspace, instead of covering it. This replaces the deprecated
@@ -14,7 +14,7 @@
 -- `hyprctl deprecated-config`.
 --
 -- A system default, so it lives here and every install gets it on update. It
--- is emitted before UserConfigs/workspaces.lua is loaded, so a user rule for
+-- is emitted before user_configs/workspaces.lua is loaded, so a user rule for
 -- `special:special` there is registered after this one.
 --
 -- `special:scratchpad` needs no rule: the dropdown terminal there is floating.
@@ -26,10 +26,10 @@ hl.workspace_rule({
   gaps_out = 80,
 })
 
--- Load user workspace rules from UserConfigs when present.
+-- Load user workspace rules from user_configs when present.
 do
     local configHome = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
-    local userWorkspaces = configHome .. "/hypr/UserConfigs/workspaces.lua"
+    local userWorkspaces = configHome .. "/hypr/user_configs/workspaces.lua"
     local ok, err = pcall(dofile, userWorkspaces)
     if not ok and err and tostring(err):find("No such file or directory", 1, true) == nil then
         print("[WARN] Unable to load user workspace rules from " .. userWorkspaces .. ": " .. tostring(err))

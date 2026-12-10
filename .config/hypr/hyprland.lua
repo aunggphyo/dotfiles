@@ -16,7 +16,7 @@ end
 
 -- In Lua workflow, runtime config is loaded from split files under:
 --   ~/.config/hypr/configs/system_*.lua
---   ~/.config/hypr/UserConfigs/user_*.lua
+--   ~/.config/hypr/user_configs/user_*.lua
 -- via lua/user_overrides.lua. Base lua/*.lua modules are templates and should
 -- not also be loaded directly here, or bindings/settings can be duplicated.
 load_module("user_defaults")
@@ -33,7 +33,7 @@ load_module("monitors")
 load_module("workspaces")
 
 -- Every keybind file has been loaded by now, so render the list the rofi menu
--- reads. KeyBinds.sh re-renders through `hyprctl eval` before it runs, so a
+-- reads. keybinds.sh re-renders through `hyprctl eval` before it runs, so a
 -- failure here costs the bootstrap file, not the menu.
 local keybind_index = rawget(_G, "KOOLDOTS_KEYBIND_INDEX")
 if keybind_index and keybind_index.write_cache then

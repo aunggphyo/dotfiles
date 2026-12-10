@@ -5,10 +5,10 @@
 --  SPDX-License-Identifier: GPL-3.0-or-later
 -- ==================================================
 
--- Converted from config/hypr/UserConfigs/UserAnimations.conf.
+-- Converted from config/hypr/user_configs/UserAnimations.conf.
 
 local configHome = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
-local user_anim = configHome .. "/hypr/UserConfigs/user_animations.lua"
+local user_anim = configHome .. "/hypr/user_configs/user_animations.lua"
 
 local function has_active_lua_content(path)
   local handle = io.open(path, "r")

@@ -22,7 +22,7 @@ iDIRi="${XDG_CONFIG_HOME:-$HOME/.config}/swaync/icons"
 video_preview_cache="$HOME/.cache/video_preview"
 sddm_video_cache="$HOME/.cache/sddm_preview"
 # shellcheck source=/dev/null
-. "$SCRIPTSDIR/WallpaperCmd.sh" 2>/dev/null || true
+. "$SCRIPTSDIR/wallpapercmd.sh" 2>/dev/null || true
 
 find_notify_send() {
     local candidate=""
@@ -474,7 +474,7 @@ rofi_cmd=(rofi -i -dmenu -mesg "$menu_message")
 if [[ -f "$rofi_theme" ]]; then
     rofi_cmd+=(-config "$rofi_theme")
 fi
-"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/RofiFocusedWallpaperLink.sh" >/dev/null 2>&1 || true
+"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/rofifocusedwallpaperlink.sh" >/dev/null 2>&1 || true
 
 choice="$(menu | "${rofi_cmd[@]}")"
 choice="${choice#"${choice%%[![:space:]]*}"}"

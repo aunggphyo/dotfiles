@@ -7,7 +7,7 @@
 
 -- Converted from:
 -- - config/hypr/configs/ENVariables.conf
--- - config/hypr/UserConfigs/ENVariables.conf (active values only)
+-- - config/hypr/user_configs/ENVariables.conf (active values only)
 
 hl.env("DOTS_VERSION", "2.3.28.3")
 hl.env("GDK_BACKEND", "wayland,x11,*")

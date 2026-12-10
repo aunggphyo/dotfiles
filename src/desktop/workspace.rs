@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Based on PersistWorkspaceLayout.sh by KoolDots / LinuxBeginnings.
+// Based on persistworkspacelayout.sh by KoolDots / LinuxBeginnings.
 use crate::common::{Result, fail};
 use regex_lite::Regex;
 use std::{fs, io, path::Path};
 
 const HEADER: &str = "-- User workspace rules for Lua workflow.\n\
-    -- PersistWorkspaceLayout.sh writes workspace layout rules into this file.\n\
+    -- persistworkspacelayout.sh writes workspace layout rules into this file.\n\
     -- Keep custom hl.workspace_rule(...) entries here so upgrades preserve them.\n\n";
 
 pub fn update(path: &Path, workspace: &str, monitor: &str, layout: &str) -> Result<()> {

@@ -7,7 +7,7 @@
 --
 -- Submap helper: creates and wires up Hyprland keybind submaps.
 --
--- Public API (exposed as `submap` by UserConfigs/user_keybinds.lua):
+-- Public API (exposed as `submap` by user_configs/user_keybinds.lua):
 --   submap.auto.release(name, keybind, fn)    -- hold the key to stay in the submap
 --   submap.auto.toggle(name, keybind, fn)     -- press to enter, press again to leave
 --   submap.man(name, entry, exit, fn)         -- enter with `entry`, leave with `exit`
