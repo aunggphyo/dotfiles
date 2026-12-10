@@ -1,0 +1,24 @@
+# Eclipse Mountain for SDDM
+
+A native Qt 6 greeter for Arch Linux. It uses SDDM’s account and session lists and starts with the last successful account and session when available. Select Hyprland from the session menu if another session is selected. The bottom-right keyboard layout control appears when SDDM exposes multiple layouts.
+
+The theme reuses the original [Eclipse Mountain wallpaper](../assets/hyprlock/eclipse-mountains.png) and [profile avatar](../assets/hyprlock/profile-avatar.png) through relative asset symlinks. The installer materializes those same files in the installed theme. It scales the image proportionally to fill each display, with a centered crop only when needed for the aspect ratio. The password and session controls blur their small background areas on supported renderers. The software renderer uses translucent controls. The circular avatar uses the existing Hyprlock profile image on every renderer.
+
+## Preview and install
+
+From the repository root, with Arch’s `sddm`, `qt6-declarative` and `qt6-svg` packages installed:
+
+```sh
+sddm-greeter-qt6 --test-mode --theme "$PWD/sddm/theme"
+sudo ./sddm/install.sh
+```
+
+Use Alt+F4 to exit the fullscreen test greeter. In test mode the greeter runs without a live SDDM daemon, so authentication and power actions are inactive.
+
+The installer copies the theme and its assets into `/usr/share/sddm/themes/eclipse-mountain`, backs up an existing `/etc/sddm.conf` when changing it, and selects the theme for the next SDDM start. Use `sudo ./sddm/install.sh --install-only` to copy the theme without selecting it. Restore the previous `Current` setting under `[Theme]` to switch back. Local display preferences such as `FontFamily` can be set in the installed `theme.conf.user`.
+
+Press Tab and Shift+Tab to move between controls. Enter submits from the password field. Use the arrow keys in the account and session selectors, and Escape to close their menus.
+
+The controls share the Hyprlock theme’s pill outline, graphite fill, text colors, original power icons and separators. The default font is JetBrainsMono Nerd Font, matching the lock screen.
+
+The Arch Linux logo is supplied by Arch Linux’s `filesystem` package.

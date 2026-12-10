@@ -203,7 +203,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "6969e73d6ad66ab3415f4a072ad07a9b4a1db6cd69fb736b695556d793f4122c",
+      "sha256": "e81dc1aaa5f8e0c521b5f30524ec62c8e4a79fbb6297e97d5c38c03128f8a690",
       "mode": 420
     },
     {
@@ -465,7 +465,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-search.rasi",
-      "sha256": "c94dc1cfc7ec6219fa6a3aeb61b3f34f58f2a1c167a8eb849b238afb05985f5a",
+      "sha256": "930fc767dbb915e8bc316048bcd8013fbb61aaa7a682831f1ed53fd58d931219",
       "mode": 420
     },
     {
@@ -765,7 +765,7 @@
     },
     {
       "path": ".config/hypr/scripts/rofisearch.sh",
-      "sha256": "299ba133da1038029df422adc36d52bbbda2f072fa4623ac702870005c6b7871",
+      "sha256": "8dd1215d2a1f4a3aeaa5bc2863a79bd8f0f37addeb022d1787135d085bc4342b",
       "mode": 493
     },
     {
@@ -1410,7 +1410,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "1a85f222bbd172dc0263a55262062e47fbb67c91c49a707162be27e93e28896a",
+      "sha256": "56c2d96993dd03633ba0f50ca8f28101974b0f6015c9ef0e0c7ee3da924124cf",
       "mode": 420
     },
     {

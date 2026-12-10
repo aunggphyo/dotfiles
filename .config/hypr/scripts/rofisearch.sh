@@ -37,7 +37,7 @@ fi
 
 # Rofi theme and message
 rofi_theme="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/rofi/config-search.rasi"
-msg='‼️ **note** ‼️ search via default web browser'
+msg='Search via default browser'
 
 # Kill Rofi if already running before execution
 if pgrep -x "rofi" >/dev/null; then
@@ -58,4 +58,50 @@ if [[ "$Search_Engine" == *"{}"* ]]; then
 else
     search_url="${Search_Engine}${encoded_query}"
 fi
+# Focus the default HTTPS handler before opening the URL so the browser can
+# reuse its active window, including when that window is on another workspace.
+focus_browser() {
+    local browser_desktop browser_id wm_class="" data_dir desktop_file address
+    local -a data_dirs
+
+    command -v hyprctl >/dev/null 2>&1 || return 0
+    browser_desktop="$(xdg-mime query default x-scheme-handler/https 2>/dev/null)"
+    if [[ -z "$browser_desktop" ]]; then
+        browser_desktop="$(xdg-settings get default-web-browser 2>/dev/null)"
+    fi
+    [[ -n "$browser_desktop" ]] || return 0
+    browser_id="${browser_desktop%.desktop}"
+
+    IFS=: read -r -a data_dirs <<< "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for data_dir in "${data_dirs[@]}"; do
+        desktop_file="$data_dir/applications/$browser_desktop"
+        [[ -f "$desktop_file" ]] || continue
+        wm_class="$(awk '
+            /^\[Desktop Entry\][[:space:]]*$/ { in_entry = 1; next }
+            /^\[/ { in_entry = 0 }
+            in_entry && /^StartupWMClass=/ {
+                sub(/^StartupWMClass=/, "")
+                sub(/\r$/, "")
+                print
+                exit
+            }
+        ' "$desktop_file")"
+        break
+    done
+
+    address="$(hyprctl clients -j 2>/dev/null | jq -r \
+        --arg desktop "$browser_id" --arg wm_class "$wm_class" '
+        ([$desktop, $wm_class] | map(ascii_downcase) | map(select(length > 0))) as $classes
+        | map(select(.mapped != false)
+            | select(([.class, .initialClass] | map((. // "") | ascii_downcase))
+                | any(. as $class | $classes | index($class))))
+        | sort_by(if (.focusHistoryID // -1) < 0 then 2147483647 else .focusHistoryID end)
+        | .[0].address // empty
+    ')"
+    if [[ "$address" =~ ^0x[[:xdigit:]]+$ ]]; then
+        hyprctl dispatch "hl.dsp.focus({window = \"address:$address\"})" >/dev/null 2>&1 || true
+    fi
+}
+
+focus_browser
 xdg-open "$search_url" >/dev/null 2>&1 &

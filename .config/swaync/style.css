@@ -163,9 +163,10 @@
   text-shadow: none;
 }
 
-.control-center {
+scrolledwindow.control-center {
   background: @noti-bg;
-  border: 1px solid @noti-border-color;
+  /* Match the 1px outline of the Waybar modules. */
+  border: 1px solid #2C2C2E;
   color: @text-color;
   border-radius: 6px;
 }
@@ -531,7 +532,6 @@
 .widget-mpris .widget-mpris-player {
   margin: 0;
   padding: 0;
-  overflow: hidden;
   border: 1px solid @noti-border-color;
   border-radius: 8px;
 }

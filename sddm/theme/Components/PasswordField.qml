@@ -1,0 +1,86 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+FocusScope {
+    id: field
+
+    property string fontFamily
+    property alias text: input.text
+    property Item wallpaper
+    property point sampleOrigin
+    property bool busy: false
+    property bool canSubmit: true
+    signal submitted()
+
+    implicitHeight: 54
+
+    function reset() {
+        input.clear();
+        reveal.checked = false;
+    }
+
+    function focusInput() {
+        input.forceActiveFocus();
+    }
+
+    GlassSurface {
+        anchors.fill: parent
+        wallpaper: field.wallpaper
+        sampleOrigin: field.sampleOrigin
+    }
+
+    Icon {
+        anchors.left: parent.left
+        anchors.leftMargin: 15
+        anchors.verticalCenter: parent.verticalCenter
+        name: "lock"
+    }
+
+    TextField {
+        id: input
+        anchors.left: parent.left
+        anchors.leftMargin: 45
+        anchors.right: reveal.left
+        anchors.verticalCenter: parent.verticalCenter
+        height: parent.height - 2
+        focus: true
+        activeFocusOnTab: true
+        readOnly: field.busy
+        echoMode: reveal.checked ? TextInput.Normal : TextInput.Password
+        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhHiddenText
+            | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+        placeholderText: field.busy ? qsTr("Signing in…") : qsTr("Password")
+        Accessible.name: qsTr("Password")
+        color: EclipseColors.text
+        placeholderTextColor: EclipseColors.muted
+        selectionColor: EclipseColors.accent
+        selectedTextColor: "#101b28"
+        font.family: field.fontFamily
+        font.pixelSize: 15
+        padding: 0
+        background: null
+        onAccepted: field.submitted()
+    }
+
+    IconButton {
+        id: reveal
+        anchors.right: submit.left
+        anchors.rightMargin: 3
+        anchors.verticalCenter: parent.verticalCenter
+        checkable: true
+        enabled: !field.busy
+        glyph: checked ? "eyeOff" : "eye"
+        text: checked ? qsTr("Hide password") : qsTr("Show password")
+    }
+
+    IconButton {
+        id: submit
+        anchors.right: parent.right
+        anchors.rightMargin: 7
+        anchors.verticalCenter: parent.verticalCenter
+        enabled: field.canSubmit && !field.busy
+        glyph: "arrow"
+        text: qsTr("Sign in")
+        onClicked: field.submitted()
+    }
+}

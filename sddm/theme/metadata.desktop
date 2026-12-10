@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Eclipse Mountain
+Description=Graphite blue login theme for Arch Linux
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=eclipse-mountain
+Theme-API=2.0
+QtVersion=6

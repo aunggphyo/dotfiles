@@ -1,25 +1,78 @@
-/* ---- 💫 https://github.com/LinuxBeginnings 💫 ---- */
-/* Rofi Config for Google Search) */
+/* Google Search — compact layout using the shared launcher styling. */
+@import "~/.config/hypr/rofi/config.rasi"
 
-@import "~/.config/hypr/rofi/config.rasi"  
-
-/* ---- Window ---- */
 window {
-	width: 40%;
-	//orientation: horizontal;
-	height: inherit;
+    width: 40%;
     y-offset: 10px;
     location: north;
-    children: [ "entry", "message" ];
-    border: 2px;
-    border-color: white/25%;
+    anchor: north;
+    children: [ mainbox ];
+    padding: 0;
+    margin: 0;
+    border: 1px;
+    border-color: #2C2C2E;
 }
 
-/* ---- Entry ---- */ 
+mainbox {
+    children: [ inputbar, message ];
+    padding: 0;
+    margin: 0;
+    spacing: 0;
+    expand: false;
+}
+
+inputbar {
+    children: [ textbox-google, entry, textbox-escape ];
+    orientation: horizontal;
+    padding: 8px 16px;
+    margin: 0;
+    spacing: 0;
+    border: 0;
+    expand: false;
+}
+
+textbox-google {
+    str: "";
+    font: "JetBrainsMono Nerd Font 16";
+    text-color: #A1A7B3;
+    width: 34px;
+    padding: 0;
+    margin: 0;
+    vertical-align: 0.5;
+    expand: false;
+}
+
 entry {
-	expand: true;
-	placeholder: " 🔎 Google Search";
-	horizontal-align: 0.5;
-	padding: 15px;
-	border-radius: inherit;
+    placeholder: "Google Search";
+    padding: 0;
+    margin: 0;
+    border: 0;
+    vertical-align: 0.5;
+    expand: true;
+}
+
+textbox-escape {
+    str: "ESC";
+    font: "JetBrainsMono Nerd Font 9";
+    text-color: #A1A7B3;
+    padding: 0;
+    margin: 0;
+    vertical-align: 0.5;
+    expand: false;
+}
+
+message {
+    padding: 4px 16px;
+    margin: 0;
+    spacing: 0;
+    border: 1px 0 0;
+    border-color: #383A40;
+    expand: false;
+}
+
+message textbox {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    vertical-align: 0.5;
 }

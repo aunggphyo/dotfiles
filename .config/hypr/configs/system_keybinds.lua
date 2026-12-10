@@ -389,6 +389,18 @@ local function dispatch(name, args)
   return raw_dispatch_cmd(name)
 end
 
+-- Layout-specific messages must be checked at keypress time because each
+-- workspace can use a different layout.
+local function layout_dispatch(layout, message)
+  return function()
+    local workspace = (hl.get_active_special_workspace and hl.get_active_special_workspace())
+      or (hl.get_active_workspace and hl.get_active_workspace())
+    if workspace and workspace.tiled_layout == layout then
+      hl.dispatch(dsp.layout(message))
+    end
+  end
+end
+
 -- In-process replacements for scripts/LayoutKeybindDispatch.sh and
 -- scripts/LuaCycleWindow.sh. They resolve KOOLDOTS_WINDOW_ACTIONS at keypress
 -- time so load order does not matter. See lua/window_actions.lua.
@@ -650,15 +662,15 @@ bind(
   exec_cmd("$HOME/.config/hypr/scripts/kool_quick_settings.sh"),
   { description = "Quick settings menu" }
 )
-bind("SUPER CTRL", "D", dispatch("layoutmsg", "removemaster"), { description = "remove master" })
-bind("SUPER", "I", dispatch("layoutmsg", "addmaster"), { description = "add master" })
+bind("SUPER CTRL", "D", layout_dispatch("master", "removemaster"), { description = "remove master" })
+bind("SUPER", "I", layout_dispatch("master", "addmaster"), { description = "add master" })
 bind("SUPER", "j", function()
   layout_cycle("next")
 end, { description = "cycle next (layout-aware)" })
 bind("SUPER", "k", function()
   layout_cycle("previous")
 end, { description = "cycle previous (layout-aware)" })
-bind("SUPER CTRL", "Return", dispatch("layoutmsg", "swapwithmaster"), { description = "swap with master" })
+bind("SUPER CTRL", "Return", layout_dispatch("master", "swapwithmaster"), { description = "swap with master" })
 bind("SUPER SHIFT", "I", dispatch("layoutmsg", "togglesplit"), { description = "toggle split (dwindle)" })
 bind("SUPER", "P", dispatch("pseudo", ""), { description = "toggle pseudo (dwindle)" })
 bind("SUPER", "M", hl.dsp.layout("splitratio 0.3"), { description = "set split ratio 0.3" })
