@@ -42,8 +42,8 @@
 --    "megasync",
 --
 -- 4. CUSTOM SCRIPTS & WALLPAPER ENHANCEMENTS:
---    "$HOME/.config/hypr/user_scripts/RainbowBorders.sh",
---    "$HOME/.config/hypr/user_scripts/WallpaperAutoChange.sh $HOME/Pictures/wallpapers",
+--    "$HOME/.local/bin/arch rainbowbordersstartup",
+--    "$HOME/.local/bin/arch wallpaperrandom",
 --    "sleep 3; notify-send 'Welcome' 'Hyprland session started successfully!'",
 --
 -- 5. IDLE / NIGHT LIGHT / RGB:
@@ -91,13 +91,13 @@ local exec_once = user_startup_helper.exec_once
 local startup_commands = {
   -- "kdeconnect-app",
   -- "blueman-applet",
-  -- "$HOME/.config/hypr/user_scripts/RainbowBorders.sh",
+  -- "$HOME/.local/bin/arch rainbowbordersstartup",
 
   -- Monitor management: one watcher per session. It reconciles the saved layout
   -- on startup and after every monitor event, and it is the only thing that
-  -- calls displayprofile.sh - so do NOT add displayprofile.sh here as well, or
+  -- calls arch displayprofile - so do NOT add that command here as well, or
   -- two controllers would apply layouts at the same time.
-  "$HOME/.config/hypr/scripts/monitorwatcher.sh",
+  "$HOME/.local/bin/arch monitorwatcher",
 }
 
 local function run_startup_commands()
@@ -117,6 +117,6 @@ end
 -- nothing is bound here: a second handler for one switch means whichever runs
 -- last wins, and which that is is not defined.
 --
--- displayprofile.sh still honours the lid when it applies a layout (it switches
+-- arch displayprofile still honours the lid when it applies a layout (it switches
 -- the internal panel off only while an external monitor is on), so a layout
 -- applied with the lid shut does not light the panel back up.

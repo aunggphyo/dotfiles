@@ -269,7 +269,11 @@ fn existing_yay_skips_bootstrap() {
     );
     assert_eq!(
         sys.commands[0].1,
-        ["./.config/pacman/updatemirrors.sh", "--install"]
+        [
+            std::env::current_exe().unwrap().to_str().unwrap(),
+            "updatemirrors",
+            "--install"
+        ]
     );
     assert_eq!(sys.commands[0].2, Some(repo()));
     assert!(sys.commands[1].1.contains(&"reflector".into()));
@@ -364,10 +368,11 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read(target.join(".config/zed/settings.json")).unwrap(),
         fs::read(repo().join(".config/zed/settings.json")).unwrap()
     );
-    let language_helper = ".config/hypr/scripts/fcitxlanguage.sh";
-    assert_eq!(
-        fs::read(target.join(language_helper)).unwrap(),
-        fs::read(repo().join(language_helper)).unwrap()
+    assert!(crate::workflows::lookup("fcitxlanguage").is_some());
+    assert!(
+        !target
+            .join(".config/hypr/scripts/fcitxlanguage.sh")
+            .exists()
     );
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(&target, captured.path()).unwrap();
@@ -402,7 +407,7 @@ fn current_snapshot_deploys_to_temporary_home() {
         entries(captured.path())
             .unwrap()
             .iter()
-            .any(|e| e.path == language_helper)
+            .all(|e| !e.path.ends_with(".sh"))
     );
     for entry in entries(&repo()).unwrap() {
         assert!(
@@ -434,7 +439,7 @@ fn normal_installer_includes_calendar() {
         read_json(&temp.path().join(".config/hypr/waybar/Modules")).unwrap();
     assert_eq!(
         modules["clock"]["on-click"],
-        "$HOME/.local/bin/dotfiles-desktop --calendar"
+        "$HOME/.local/bin/arch calendar"
     );
     let css = fs::read_to_string(temp.path().join(".config/hypr/waybar/style.css")).unwrap();
     assert!(css.contains("BEGIN waybar-calendar palette"));
@@ -490,13 +495,19 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     )
     .unwrap();
     fs::write(hypr.join("waybar/layouts/selected.jsonc"), "{\"include\":[\"$HOME/.config/hypr/waybar/modules\"],\"modules-left\":[\"group/active\"],}").unwrap();
-    fs::write(hypr.join("waybar/modules"), "{\"group/active\":{\"modules\":[\"custom/used\"]},\"custom/used\":{\"exec\":\"used.sh\"},\"custom/unused\":{\"exec\":\"unused.sh\"}}").unwrap();
+    fs::write(hypr.join("waybar/modules"), "{\"group/active\":{\"modules\":[\"custom/used\"]},\"custom/used\":{\"exec\":\"used.lua\"},\"custom/unused\":{\"exec\":\"unused.lua\"}}").unwrap();
     fs::write(
-        hypr.join("scripts/used.sh"),
-        "#!/bin/sh\nrofi -config \"$HOME/.config/hypr/rofi/config.rasi\"\n",
+        hypr.join("scripts/used.lua"),
+        "local rofi_config = \"$HOME/.config/hypr/rofi/config.rasi\"\n",
     )
     .unwrap();
-    fs::write(hypr.join("scripts/unused.sh"), "#!/bin/sh\necho unused\n").unwrap();
+    fs::write(hypr.join("scripts/unused.lua"), "return {}\n").unwrap();
+    // Obsolete shell backends must not be captured by the native snapshot.
+    fs::write(
+        hypr.join("scripts/airplanemode.sh"),
+        "#!/bin/sh\necho mock\n",
+    )
+    .unwrap();
     fs::write(
         hypr.join("rofi/config.rasi"),
         "@theme \"themes/active.rasi\"\n",
@@ -544,8 +555,8 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     assert!(!output.join(".config/wlogout/icons/unused.png").exists());
     assert!(output.join(".config/hypr/rofi/themes/active.rasi").exists());
     assert!(!output.join(".config/hypr/rofi/themes/unused.rasi").exists());
-    assert!(files.iter().any(|e| e.path.ends_with("scripts/used.sh")));
-    assert!(!files.iter().any(|e| e.path.ends_with("unused.sh")));
+    assert!(files.iter().any(|e| e.path.ends_with("scripts/used.lua")));
+    assert!(!files.iter().any(|e| e.path.ends_with("unused.lua")));
     let bank: serde_json::Value = read_json(&output.join(".config/hypr/waybar/modules")).unwrap();
     assert!(bank.get("custom/unused").is_none());
     assert_eq!(
@@ -571,7 +582,8 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
             .join(".config/hypr/waybar/layouts/selected.jsonc")
             .exists()
     );
-    assert!(!output.join(".config/hypr/scripts/used.sh").exists());
+    assert!(!output.join(".config/hypr/scripts/used.lua").exists());
+    assert!(!output.join(".config/hypr/scripts/airplanemode.sh").exists());
     assert_eq!(
         fs::read_to_string(output.join("unrelated.txt")).unwrap(),
         "keep me"

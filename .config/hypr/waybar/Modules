@@ -1,17 +1,17 @@
 {
   "custom/battery": {
-    "exec": "\"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/waybar-battery.sh\"",
+    "exec": "\"$HOME/.local/bin/arch\" waybar-battery",
     "return-type": "json",
     "interval": 3,
     "exec-on-event": true,
-    "on-click": "\"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/cycle-power-profile.sh\""
+    "on-click": "\"$HOME/.local/bin/arch\" cycle-power-profile"
   },
   "clock": {
     "interval": 60,
     "format": "\uf017 {:%I:%M %p}",
     "format-alt": "\uf017 {:L%H:%M  \uf073 %Y, %d %B, %A}",
     "tooltip": false,
-    "on-click": "$HOME/.local/bin/dotfiles-desktop --calendar",
+    "on-click": "$HOME/.local/bin/arch calendar",
     "format-alt-click": "click-right"
   },
   "hyprland/window": {

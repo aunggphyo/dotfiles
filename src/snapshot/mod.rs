@@ -149,6 +149,18 @@ pub fn collect(home: &Path) -> Result<Selection> {
     let mut selected = BTreeSet::new();
     let mut generated = HashMap::new();
     let hypr = home.join(".config/hypr");
+    add(home, ".config/pacman/mirrorlist", &mut selected)?;
+    // Native menus use these assets directly; filenames no longer appear in shell callers.
+    if let Ok(files) = fs::read_dir(home.join(".config/hypr/rofi")) {
+        for file in files {
+            let path = file?.path();
+            if path.extension().is_some_and(|s| s == "rasi") {
+                selected.insert(path);
+            }
+        }
+    }
+    add(home, ".config/swaync/icons", &mut selected)?;
+
     for name in [
         "hyprland.lua",
         "hypridle.conf",
@@ -188,9 +200,9 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/app_launcher",
         "quickshell/qml_color.json",
         "quickshell/config.json",
+        "sddm",
         "swaync/config.json",
         "swaync/style.css",
-        "swaync/build-media-progress.sh",
         "swaync/patches",
         "systemd/user/swaync.service.d",
         "wlogout/layout",
@@ -204,7 +216,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "fcitx5/profile",
         "fcitx5/conf/classicui.conf",
         "Thunar/accels.scm",
-        "Thunar/apply-whitesur.sh",
         "Thunar/uca.xml",
         "gtk-3.0/bookmarks",
         "xfce4/xfconf/xfce-perchannel-xml/thunar.xml",
@@ -318,11 +329,9 @@ pub fn collect(home: &Path) -> Result<Selection> {
                 && !is_link(&p)
                 && !excluded(&p)
                 && p.extension().is_some_and(|s| {
-                    [
-                        "lua", "sh", "py", "rasi", "conf", "toml", "json", "css", "png", "svg",
-                    ]
-                    .iter()
-                    .any(|ext| s == *ext)
+                    ["lua", "rasi", "conf", "toml", "json", "css", "png", "svg"]
+                        .iter()
+                        .any(|ext| s == *ext)
                 })
             {
                 candidates.push(p);
@@ -334,7 +343,8 @@ pub fn collect(home: &Path) -> Result<Selection> {
             candidates.push(p);
         }
     }
-    for name in ["rofi-emacs-keybinds", "rofi-ssh-menu.sh"] {
+    {
+        let name = "rofi-emacs-keybinds";
         let p = hypr.join("scripts").join(name);
         if p.is_file() {
             candidates.push(p);
@@ -509,7 +519,11 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
             } else if let Some(text) = text {
                 fs::write(
                     &target,
-                    text.replace(home.to_str().ok_or("Non-UTF8 home")?, "@@DOTFILES_HOME@@"),
+                    crate::workflows::migrate_config(
+                        text,
+                        target.extension().is_some_and(|s| s == "lua"),
+                    )
+                    .replace(home.to_str().ok_or("Non-UTF8 home")?, "@@DOTFILES_HOME@@"),
                 )?;
             } else {
                 fs::write(&target, bytes)?;
@@ -539,7 +553,7 @@ pub fn main(args: &[String]) -> Result<()> {
     while let Some(flag) = it.next() {
         if ["--help", "-h"].contains(&flag.as_str()) {
             println!(
-                "Usage: cargo run -- --update [--source-home PATH] [--output PATH]\nBack up active configuration into this repository; does not upgrade packages or push Git changes."
+                "Usage: arch update [--source-home PATH] [--output PATH]\nBack up active configuration into this repository; does not upgrade packages or push Git changes."
             );
             return Ok(());
         }

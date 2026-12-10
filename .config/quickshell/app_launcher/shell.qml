@@ -13,7 +13,7 @@ ShellRoot {
     id: root
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
-    readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/dotfiles-desktop"
+    readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
     readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
     property var theme: ({})
     property bool themeReady: false
@@ -42,7 +42,7 @@ ShellRoot {
     Process {
         id: themeProcess
         running: true
-        command: [root.desktopHelper, "--desktop", "popup-theme", "--style", root.waybarStylePath]
+        command: [root.desktopHelper, "desktop", "popup-theme", "--style", root.waybarStylePath]
         stdout: StdioCollector {
             id: themeOutput
         }
@@ -124,7 +124,7 @@ ShellRoot {
     function openApp(index: int) {
         const app = results[index];
         if (app) {
-            Quickshell.execDetached([desktopHelper, "--desktop", "launch-app", app.id]);
+            Quickshell.execDetached([desktopHelper, "desktop", "launch-app", app.id]);
             Qt.quit();
         }
     }
@@ -143,7 +143,7 @@ ShellRoot {
 
     Process {
         running: true
-        command: [root.desktopHelper, "--desktop", "launcher-apps"]
+        command: [root.desktopHelper, "desktop", "launcher-apps"]
         stdout: StdioCollector {
             id: appData
         }

@@ -117,6 +117,10 @@ fn query(name: &str) -> Result<Value> {
     Ok(serde_json::from_slice(&out.stdout)?)
 }
 pub fn main(args: &[String]) -> Result<()> {
+    if matches!(args, [flag] if flag == "--help" || flag == "-h") {
+        println!("Usage: arch calendar [grid YEAR ZERO_BASED_MONTH]");
+        return Ok(());
+    }
     if args.first().is_some_and(|a| a == "grid") && args.len() == 3 {
         let year: i32 = args[1].parse()?;
         let month: i32 = args[2].parse()?;
@@ -127,7 +131,7 @@ pub fn main(args: &[String]) -> Result<()> {
         return Ok(());
     }
     if !args.is_empty() {
-        return fail("Usage: --calendar [grid YEAR ZERO_BASED_MONTH]");
+        return fail("Usage: arch calendar [grid YEAR ZERO_BASED_MONTH]");
     }
     let exe = env::current_exe()?;
     let shell = if exe.starts_with(repo().join("target")) {
@@ -136,7 +140,7 @@ pub fn main(args: &[String]) -> Result<()> {
         config()?.join("quickshell/waybar_calendar")
     };
     if !shell.join("shell.qml").is_file() {
-        return fail("Calendar QML is missing; run --install-calendar");
+        return fail("Calendar QML is missing; run arch install-calendar");
     }
     let lock = fs::File::options()
         .create(true)
@@ -187,7 +191,7 @@ pub fn install(args: &[String]) -> Result<()> {
     let config = match args {
         [] => config()?,
         [flag, path] if flag == "--config-dir" => PathBuf::from(path),
-        _ => return fail("Usage: --install-calendar [--config-dir PATH]"),
+        _ => return fail("Usage: arch install-calendar [--config-dir PATH]"),
     }
     .canonicalize()?;
     let executable = home()?.join(crate::desktop::INSTALL_PATH);
@@ -203,7 +207,7 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     // Single quotes protect spaces and shell metacharacters in home/config paths.
     let quote = |p: &std::path::Path| format!("'{}'", p.to_string_lossy().replace('\'', "'\\''"));
     modules["clock"]["on-click"] = json!(format!(
-        "XDG_CONFIG_HOME={} {} --calendar",
+        "XDG_CONFIG_HOME={} {} calendar",
         quote(config),
         quote(executable)
     ));
@@ -258,7 +262,7 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     for (path, _) in &edits {
         if path.exists() {
             let saved = backup.join(if path == executable {
-                PathBuf::from("dotfiles-desktop")
+                PathBuf::from("arch")
             } else {
                 path.strip_prefix(config)?.to_path_buf()
             });

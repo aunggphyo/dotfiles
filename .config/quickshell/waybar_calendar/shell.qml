@@ -24,7 +24,7 @@ ShellRoot {
     Component.onCompleted: requestMonth(requestedYear, requestedMonth)
     Process {
         id: grid
-        command: [Quickshell.env("CALENDAR_EXECUTABLE"), "--calendar", "grid", String(root.requestedYear), String(root.requestedMonth)]
+        command: [Quickshell.env("CALENDAR_EXECUTABLE"), "calendar", "grid", String(root.requestedYear), String(root.requestedMonth)]
         stdout: StdioCollector {
             onStreamFinished: {
                 const result = JSON.parse(text);

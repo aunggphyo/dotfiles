@@ -194,7 +194,7 @@ pub fn rofi() -> Result<()> {
     Ok(())
 }
 
-pub fn by_category(category: &str, terminal: &str) -> Result<()> {
+pub fn category_commands(category: &str, terminal: &str) -> Result<BTreeSet<String>> {
     let home = home()?;
     let mut dirs = vec![
         home.join(".local/share/applications"),
@@ -219,8 +219,12 @@ pub fn by_category(category: &str, terminal: &str) -> Result<()> {
             }
         }
     }
+    Ok(apps)
+}
+
+pub fn by_category(category: &str, terminal: &str) -> Result<()> {
     let mut out = io::BufWriter::new(io::stdout().lock());
-    for app in apps {
+    for app in category_commands(category, terminal)? {
         writeln!(out, "{app}")?;
     }
     out.flush()?;

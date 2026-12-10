@@ -454,63 +454,63 @@ bind(
   "SUPER",
   "D",
   exec_cmd(
-    "$HOME/.config/hypr/scripts/rofilauncher.sh"
+    "$HOME/.local/bin/arch rofilauncher"
   ),
   { description = "app launcher" }
 )
 bind("SUPER", "B", exec_cmd('xdg-open "https://"'), { description = "open default browser" })
-bind("SUPER", "A", exec_cmd("$HOME/.config/hypr/scripts/overviewtoggle.sh"), { description = "desktop overview" })
+bind("SUPER", "A", exec_cmd("$HOME/.local/bin/arch overviewtoggle"), { description = "desktop overview" })
 bind("SUPER CTRL", "A", exec_cmd("pkill rofi || true && ags -t 'overview'"), { description = "Ags overview" })
 bind(
   "SUPER",
   "Return",
-  exec_cmd("$HOME/.config/hypr/scripts/launchterminal.sh '$term'"),
+  exec_cmd("$HOME/.local/bin/arch launchterminal '$term'"),
   { description = "Open terminal" }
 )
 bind(
   "SUPER",
   "E",
-  exec_cmd("$HOME/.config/hypr/scripts/launchfilemanager.sh '$files' '$term'"),
+  exec_cmd("$HOME/.local/bin/arch launchfilemanager '$files' '$term'"),
   { description = "file manager" }
 )
-bind("SUPER", "C", exec_cmd("$HOME/.config/hypr/scripts/rofi-ssh-menu.sh"), { description = "SSH session manager" })
-bind("SUPER", "H", exec_cmd("$HOME/.config/hypr/scripts/keyhints.sh"), { description = "help / cheat sheet" })
-bind("SUPER ALT", "R", exec_cmd("$HOME/.config/hypr/scripts/refresh.sh"), { description = "refresh waybar and menus" })
-bind("SUPER ALT", "E", exec_cmd("$HOME/.config/hypr/scripts/rofiemoji.sh"), { description = "emoji menu" })
-bind("SUPER", "S", exec_cmd("$HOME/.config/hypr/scripts/rofisearch.sh"), { description = "web search" })
+bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch rofi-ssh-menu"), { description = "SSH session manager" })
+bind("SUPER", "H", exec_cmd("$HOME/.local/bin/arch keyhints"), { description = "help / cheat sheet" })
+bind("SUPER ALT", "R", exec_cmd("$HOME/.local/bin/arch refresh"), { description = "refresh waybar and menus" })
+bind("SUPER ALT", "E", exec_cmd("$HOME/.local/bin/arch rofiemoji"), { description = "emoji menu" })
+bind("SUPER", "S", exec_cmd("$HOME/.local/bin/arch rofisearch"), { description = "web search" })
 bind(
   "SUPER CTRL",
   "S",
   exec_cmd(
-    "$HOME/.config/hypr/scripts/rofifocusedwallpaperlink.sh >/dev/null 2>&1 || true; rofi -show window -config $HOME/.config/hypr/rofi/config.rasi"
+    "$HOME/.local/bin/arch rofifocusedwallpaperlink >/dev/null 2>&1 || true; rofi -show window -config $HOME/.config/hypr/rofi/config.rasi"
   ),
   { description = "window switcher" }
 )
-bind("SUPER ALT", "O", exec_cmd("$HOME/.config/hypr/scripts/changeblur.sh"), { description = "toggle blur" })
-bind("SUPER SHIFT", "G", exec_cmd("$HOME/.config/hypr/scripts/gamemode.sh"), { description = "toggle game mode" })
+bind("SUPER ALT", "O", exec_cmd("$HOME/.local/bin/arch changeblur"), { description = "toggle blur" })
+bind("SUPER SHIFT", "G", exec_cmd("$HOME/.local/bin/arch gamemode"), { description = "toggle game mode" })
 bind(
   "SUPER ALT",
   "L",
-  exec_cmd("$HOME/.config/hypr/scripts/changelayout.sh toggle"),
+  exec_cmd("$HOME/.local/bin/arch changelayout toggle"),
   { description = "toggle layouts" }
 )
-bind("SUPER ALT", "V", exec_cmd("$HOME/.config/hypr/scripts/clipmanager.sh"), { description = "clipboard manager" })
+bind("SUPER ALT", "V", exec_cmd("$HOME/.local/bin/arch clipmanager"), { description = "clipboard manager" })
 bind(
   "SUPER SHIFT",
   "B",
-  exec_cmd("$HOME/.config/hypr/user_scripts/rainbowborders-low-cpu.sh  --run-once"),
+  exec_cmd("$HOME/.local/bin/arch rainbowborders-low-cpu  --run-once"),
   { description = "Set static Rainbow Border" }
 )
 bind(
   "SUPER SHIFT",
   "H",
-  exec_cmd("$HOME/.config/hypr/scripts/toggle-active-window-audio.sh"),
+  exec_cmd("$HOME/.local/bin/arch toggle-active-window-audio"),
   { description = "Toggle Mute/Unmute for Active-Window" }
 )
 bind(
   "ALT SHIFT",
   "S",
-  exec_cmd("$HOME/.config/hypr/scripts/hyprshot.sh -m region -o $HOME/Pictures/Screenshots"),
+  exec_cmd("$HOME/.local/bin/arch hyprshot -m region -o $HOME/Pictures/Screenshots"),
   { description = "Hyprshot Screen Capture" }
 )
 bind("SUPER SHIFT", "F", dispatch("fullscreen", ""), { description = "fullscreen" })
@@ -519,7 +519,7 @@ bind("SUPER", "SPACE", dispatch("togglefloating", ""), { description = "Float cu
 bind(
   "SUPER ALT",
   "SPACE",
-  exec_cmd("$HOME/.config/hypr/scripts/float-all-windows.sh"),
+  exec_cmd("$HOME/.local/bin/arch float-all-windows"),
   { description = "Float all windows" }
 )
 -- In-process replacement for scripts/float.all.samesize.lua: no hyprctl, no
@@ -533,7 +533,7 @@ end, { description = "Float all windows same size" })
 bind(
   "SUPER SHIFT",
   "Return",
-  exec_cmd("$HOME/.config/hypr/scripts/dropterminal.sh ghostty"),
+  exec_cmd("$HOME/.local/bin/arch dropterminal ghostty"),
   { description = "DropDown terminal" }
 )
 bind("SUPER ALT", "mouse_down", function()
@@ -565,61 +565,61 @@ bind("SUPER CTRL ALT", "B", exec_cmd("pkill -SIGUSR1 waybar"), { description = "
 bind(
   "SUPER",
   "N",
-  exec_cmd("$HOME/.config/hypr/scripts/hyprsunset.sh toggle"),
+  exec_cmd("$HOME/.local/bin/arch hyprsunset toggle"),
   { description = "Toggle Hyprsunset - night light" }
 )
-bind("SUPER SHIFT", "M", exec_cmd("$HOME/.config/hypr/user_scripts/rofibeats.sh"), { description = "online music" })
-bind("SUPER", "W", exec_cmd("$HOME/.config/hypr/scripts/wallpaperselect.sh"), { description = "select wallpaper" })
+bind("SUPER SHIFT", "M", exec_cmd("$HOME/.local/bin/arch rofibeats"), { description = "online music" })
+bind("SUPER", "W", exec_cmd("$HOME/.local/bin/arch wallpaperselect"), { description = "select wallpaper" })
 bind(
   "SUPER SHIFT",
   "W",
-  exec_cmd("$HOME/.config/hypr/scripts/wallpapereffects.sh"),
+  exec_cmd("$HOME/.local/bin/arch wallpapereffects"),
   { description = "wallpaper effects" }
 )
 bind(
   "CTRL ALT",
   "W",
-  exec_cmd("$HOME/.config/hypr/scripts/wallpaperrandom.sh"),
+  exec_cmd("$HOME/.local/bin/arch wallpaperrandom"),
   { description = "random wallpaper" }
 )
 bind(
   "SUPER CTRL",
   "O",
-  exec_cmd("$HOME/.config/hypr/scripts/toggleopacity.sh"),
+  exec_cmd("$HOME/.local/bin/arch toggleopacity"),
   { description = "toggle active window opacity" }
 )
-bind("SUPER SHIFT", "K", exec_cmd("$HOME/.config/hypr/scripts/keybinds.sh"), { description = "search keybinds" })
+bind("SUPER SHIFT", "K", exec_cmd("$HOME/.local/bin/arch keybinds"), { description = "search keybinds" })
 bind(
   "SUPER SHIFT",
   "O",
-  exec_cmd("$HOME/.config/hypr/scripts/zshchangetheme.sh"),
+  exec_cmd("$HOME/.local/bin/arch zshchangetheme"),
   { description = "change oh-my-zsh theme" }
 )
 bind(
   "ALT",
   "Shift_L",
-  exec_cmd("$HOME/.config/hypr/scripts/keyboardlayout.sh switch"),
+  exec_cmd("$HOME/.local/bin/arch keyboardlayout switch"),
   { description = "switch keyboard layout globally", locked = true }
 )
 bind(
   "ALT",
   "Shift_R",
-  exec_cmd("$HOME/.config/hypr/scripts/keyboardlayout.sh switch"),
+  exec_cmd("$HOME/.local/bin/arch keyboardlayout switch"),
   { description = "switch keyboard layout globally", locked = true }
 )
 bind(
   "SHIFT",
   "Alt_L",
-  exec_cmd("$HOME/.config/hypr/scripts/tak0-per-window-switch.sh"),
+  exec_cmd("$HOME/.local/bin/arch tak0-per-window-switch"),
   { description = "switch keyboard layout per-window", locked = true }
 )
 bind(
   "SHIFT",
   "Alt_R",
-  exec_cmd("$HOME/.config/hypr/scripts/tak0-per-window-switch.sh"),
+  exec_cmd("$HOME/.local/bin/arch tak0-per-window-switch"),
   { description = "switch keyboard layout per-window", locked = true }
 )
-bind("SUPER ALT", "C", exec_cmd("$HOME/.config/hypr/user_scripts/roficalc.sh"), { description = "calculator" })
+bind("SUPER ALT", "C", exec_cmd("$HOME/.local/bin/arch roficalc"), { description = "calculator" })
 bind(
   "SUPER CTRL",
   "F9",
@@ -644,22 +644,22 @@ bind(
   dispatch("movecurrentworkspacetomonitor", "d"),
   { description = "move workspace to down monitor" }
 )
-bind("CTRL ALT", "Delete", exec_cmd("$HOME/.config/hypr/scripts/logout.sh"), { description = "exit Hyprland" })
+bind("CTRL ALT", "Delete", exec_cmd("$HOME/.local/bin/arch logout"), { description = "exit Hyprland" })
 bind("SUPER", "Q", dispatch("killactive", ""), { description = "close active window" })
 bind(
   "SUPER SHIFT",
   "Q",
-  exec_cmd("$HOME/.config/hypr/scripts/killactiveprocess.sh"),
+  exec_cmd("$HOME/.local/bin/arch killactiveprocess"),
   { description = "Terminate active process" }
 )
-bind("SUPER", "L", exec_cmd("$HOME/.config/hypr/scripts/lockscreen.sh"), { description = "lock screen" })
-bind("CTRL ALT", "P", exec_cmd("$HOME/.config/hypr/scripts/wlogout.sh"), { description = "powermenu" })
-bind("CTRL ALT", "D", exec_cmd("$HOME/.config/hypr/scripts/dock.sh"), { description = "toggle dock" })
+bind("SUPER", "L", exec_cmd("$HOME/.local/bin/arch lockscreen"), { description = "lock screen" })
+bind("CTRL ALT", "P", exec_cmd("$HOME/.local/bin/arch wlogout"), { description = "powermenu" })
+bind("CTRL ALT", "D", exec_cmd("$HOME/.local/bin/arch dock"), { description = "toggle dock" })
 bind("SUPER SHIFT", "N", exec_cmd("swaync-client -t -sw"), { description = "notification panel" })
 bind(
   "SUPER SHIFT",
   "E",
-  exec_cmd("$HOME/.config/hypr/scripts/kool_quick_settings.sh"),
+  exec_cmd("$HOME/.local/bin/arch kool-quick-settings"),
   { description = "Quick settings menu" }
 )
 bind("SUPER CTRL", "D", layout_dispatch("master", "removemaster"), { description = "remove master" })
@@ -677,20 +677,20 @@ bind("SUPER", "M", hl.dsp.layout("splitratio 0.3"), { description = "set split r
 bind(
   "SUPER ALT",
   "1",
-  exec_cmd("$HOME/.config/hypr/scripts/changelayout.sh dwindle"),
+  exec_cmd("$HOME/.local/bin/arch changelayout dwindle"),
   { description = "layout dwindle" }
 )
-bind("SUPER ALT", "2", exec_cmd("$HOME/.config/hypr/scripts/changelayout.sh master"), { description = "layout master" })
+bind("SUPER ALT", "2", exec_cmd("$HOME/.local/bin/arch changelayout master"), { description = "layout master" })
 bind(
   "SUPER ALT",
   "3",
-  exec_cmd("$HOME/.config/hypr/scripts/changelayout.sh scrolling"),
+  exec_cmd("$HOME/.local/bin/arch changelayout scrolling"),
   { description = "layout scrolling" }
 )
 bind(
   "SUPER ALT",
   "4",
-  exec_cmd("$HOME/.config/hypr/scripts/changelayout.sh monocle"),
+  exec_cmd("$HOME/.local/bin/arch changelayout monocle"),
   { description = "layout monocle" }
 )
 bind("SUPER SHIFT", "period", dispatch("layoutmsg", "move +col"), { description = "move to right column" })
@@ -730,189 +730,189 @@ bind("ALT", "Tab", dispatch("bringactivetotop", ""), { description = "bring acti
 bind(
   "",
   "xf86audioraisevolume",
-  exec_cmd("$HOME/.config/hypr/scripts/volume.sh --inc"),
+  exec_cmd("$HOME/.local/bin/arch volume --inc"),
   { description = "volume up", locked = true, repeating = true }
 )
 bind(
   "",
   "xf86audiolowervolume",
-  exec_cmd("$HOME/.config/hypr/scripts/volume.sh --dec"),
+  exec_cmd("$HOME/.local/bin/arch volume --dec"),
   { description = "volume down", locked = true, repeating = true }
 )
 bind(
   "ALT",
   "xf86audioraisevolume",
-  exec_cmd("$HOME/.config/hypr/scripts/volume.sh --inc-precise"),
+  exec_cmd("$HOME/.local/bin/arch volume --inc-precise"),
   { description = "volume up precise", locked = true, repeating = true }
 )
 bind(
   "ALT",
   "xf86audiolowervolume",
-  exec_cmd("$HOME/.config/hypr/scripts/volume.sh --dec-precise"),
+  exec_cmd("$HOME/.local/bin/arch volume --dec-precise"),
   { description = "volume down precise", locked = true, repeating = true }
 )
 bind(
   "",
   "xf86AudioMicMute",
-  exec_cmd("$HOME/.config/hypr/scripts/volume.sh --toggle-mic"),
+  exec_cmd("$HOME/.local/bin/arch volume --toggle-mic"),
   { description = "toggle mic mute", locked = true }
 )
 bind(
   "",
   "xf86audiomute",
-  exec_cmd("$HOME/.config/hypr/scripts/volume.sh --toggle"),
+  exec_cmd("$HOME/.local/bin/arch volume --toggle"),
   { description = "toggle mute", locked = true }
 )
 bind("", "xf86Sleep", exec_cmd("systemctl suspend"), { description = "sleep", locked = true })
 bind(
   "",
   "xf86Rfkill",
-  exec_cmd("$HOME/.config/hypr/scripts/airplanemode.sh"),
+  exec_cmd("$HOME/.local/bin/arch airplanemode"),
   { description = "airplane mode", locked = true }
 )
 bind(
   "",
   "XF86AudioPlay",
-  exec_cmd("$HOME/.config/hypr/scripts/mediactrl.sh --pause"),
+  exec_cmd("$HOME/.local/bin/arch mediactrl --pause"),
   { description = "play/pause", locked = true }
 )
 bind(
   "",
   "XF86AudioPause",
-  exec_cmd("$HOME/.config/hypr/scripts/mediactrl.sh --pause"),
+  exec_cmd("$HOME/.local/bin/arch mediactrl --pause"),
   { description = "pause", locked = true }
 )
 bind(
   "",
   "XF86AudioNext",
-  exec_cmd("$HOME/.config/hypr/scripts/mediactrl.sh --nxt"),
+  exec_cmd("$HOME/.local/bin/arch mediactrl --nxt"),
   { description = "next track", locked = true }
 )
 bind(
   "",
   "XF86AudioPrev",
-  exec_cmd("$HOME/.config/hypr/scripts/mediactrl.sh --prv"),
+  exec_cmd("$HOME/.local/bin/arch mediactrl --prv"),
   { description = "previous track", locked = true }
 )
 bind(
   "",
   "XF86AudioStop",
-  exec_cmd("$HOME/.config/hypr/scripts/mediactrl.sh --stop"),
+  exec_cmd("$HOME/.local/bin/arch mediactrl --stop"),
   { description = "stop", locked = true }
 )
 bind(
   "",
   "xf86MonBrightnessDown",
-  exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --dec"),
+  exec_cmd("$HOME/.local/bin/arch brightness --dec"),
   { description = "decrease monitor brightness", locked = true, repeating = true }
 )
 bind(
   "",
   "xf86MonBrightnessUp",
-  exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --inc"),
+  exec_cmd("$HOME/.local/bin/arch brightness --inc"),
   { description = "increase monitor brightness", locked = true, repeating = true }
 )
 bind(
   "CTRL ALT",
   "equal",
-  exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --inc"),
+  exec_cmd("$HOME/.local/bin/arch brightness --inc"),
   { description = "increase brightness", locked = true, repeating = true }
 )
 bind(
   "CTRL ALT",
   "minus",
-  exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --dec"),
+  exec_cmd("$HOME/.local/bin/arch brightness --dec"),
   { description = "decrease brightness", locked = true, repeating = true }
 )
 bind(
   "CTRL ALT",
   "KP_Add",
-  exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --inc"),
+  exec_cmd("$HOME/.local/bin/arch brightness --inc"),
   { description = "increase brightness (numpad)", locked = true, repeating = true }
 )
 bind(
   "CTRL ALT",
   "KP_Subtract",
-  exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --dec"),
+  exec_cmd("$HOME/.local/bin/arch brightness --dec"),
   { description = "decrease brightness (numpad)", locked = true, repeating = true }
 )
 bind(
   "",
   "xf86KbdBrightnessDown",
-  exec_cmd("$HOME/.config/hypr/scripts/brightnesskbd.sh --dec"),
+  exec_cmd("$HOME/.local/bin/arch brightnesskbd --dec"),
   { description = "decrease keyboard brightness", locked = true, repeating = true }
 )
 bind(
   "",
   "xf86KbdBrightnessUp",
-  exec_cmd("$HOME/.config/hypr/scripts/brightnesskbd.sh --inc"),
+  exec_cmd("$HOME/.local/bin/arch brightnesskbd --inc"),
   { description = "increase keyboard brightness", locked = true, repeating = true }
 )
 bind(
   "",
   "xf86KbdLightOnOff",
-  exec_cmd("$HOME/.config/hypr/scripts/brightnesskbd.sh --cycle"),
+  exec_cmd("$HOME/.local/bin/arch brightnesskbd --cycle"),
   { description = "cycle keyboard brightness", locked = true }
 )
-bind("", "xf86TouchpadToggle", exec_cmd("$HOME/.config/hypr/scripts/touchpad.sh"), { description = "disable touchpad" })
+bind("", "xf86TouchpadToggle", exec_cmd("$HOME/.local/bin/arch touchpad"), { description = "disable touchpad" })
 bind("", "xf86Launch1", exec_cmd("rog-control-center"), { description = "ASUS Armory crate button" })
 bind("", "xf86Launch3", exec_cmd("asusctl led-mode -n"), { description = "FN+F4 Switch keyboard RGB profile" })
 bind("", "xf86Launch4", exec_cmd("asusctl profile -n"), { description = "FN+F5 change of fan profiles" })
-bind("SUPER", "Print", exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --now"), { description = "screenshot now" })
+bind("SUPER", "Print", exec_cmd("$HOME/.local/bin/arch screenshot --now"), { description = "screenshot now" })
 bind(
   "SUPER SHIFT",
   "Print",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --area"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --area"),
   { description = "screenshot (area)" }
 )
 bind(
   "SUPER CTRL",
   "Print",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --in5"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --in5"),
   { description = "screenshot in 5s" }
 )
 bind(
   "SUPER CTRL SHIFT",
   "Print",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --in10"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --in10"),
   { description = "screenshot in 10s" }
 )
 bind(
   "ALT",
   "Print",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --active"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --active"),
   { description = "screenshot active window" }
 )
 bind(
   "SUPER SHIFT",
   "S",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --swappy"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --swappy"),
   { description = "screenshot (swappy)" }
 )
 -- Screenshot keybindings using F6 (no PrintSrc button)
-bind("SUPER", "F6", exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --now"), { description = "screenshot" })
+bind("SUPER", "F6", exec_cmd("$HOME/.local/bin/arch screenshot --now"), { description = "screenshot" })
 bind(
   "SUPER SHIFT",
   "F6",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --area"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --area"),
   { description = "screenshot (area)" }
 )
 bind(
   "SUPER CTRL",
   "F6",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --in5"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --in5"),
   { description = "screenshot (5 secs delay)" }
 )
 bind(
   "SUPER ALT",
   "F6",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --in10"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --in10"),
   { description = "screenshot (10 secs delay)" }
 )
 bind(
   "ALT",
   "F6",
-  exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh --active"),
+  exec_cmd("$HOME/.local/bin/arch screenshot --active"),
   { description = "screenshot (active window only)" }
 )
 -- Bind the resize dispatcher objects directly (tier 1): no Lua closure runs at
@@ -957,7 +957,7 @@ local qs_hyprview_layout = "smartgrid"
 bind(
   "SUPER CTRL",
   "tab",
-  exec_cmd("$HOME/.config/hypr/scripts/toggle-qs-hyprview.sh " .. qs_hyprview_layout),
+  exec_cmd("$HOME/.local/bin/arch toggle-qs-hyprview " .. qs_hyprview_layout),
   { description = "Hyprview overview Toggle" }
 )
 bind("SUPER SHIFT", "U", dispatch("movetoworkspace", "special"), { description = "move to special workspace" })

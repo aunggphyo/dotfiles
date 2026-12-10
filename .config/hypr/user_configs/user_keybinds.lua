@@ -37,7 +37,7 @@
 --    -- Example: Move File Manager from SUPER+E to SUPER+F, and use SUPER+E for Emacs:
 --    unbind("SUPER", "E")       -- unbind default file manager from SUPER+E
 --    unbind("SUPER", "F")       -- unbind whatever SUPER+F was doing (default: fake fullscreen)
---    bind("SUPER", "F", exec_cmd("$HOME/.config/hypr/scripts/launchfilemanager.sh '$files' '$term'"), { description = "File manager" })
+--    bind("SUPER", "F", exec_cmd("$HOME/.local/bin/arch launchfilemanager '$files' '$term'"), { description = "File manager" })
 --    bind("SUPER", "E", exec_cmd("emacsclient -c -a 'emacs'"), { description = "Launch Emacs" })
 --
 -- 4. REBINDING COMPOSITOR DISPATCHERS (e.g. workspace, fullscreen, floating):
@@ -50,8 +50,8 @@
 -- 5. BIND OPTIONS (locked, repeating):
 --    -- locked = true     -> runs even when lockscreen is active (e.g. media keys)
 --    -- repeating = true  -> repeats when key is held down (e.g. volume / brightness)
---    bind("CTRL ALT", "bracketright", exec_cmd("$HOME/.config/hypr/scripts/brightness.sh --inc"), { description = "Brightness up", repeating = true })
---    bind("", "XF86AudioMute", exec_cmd("$HOME/.config/hypr/scripts/volume.sh --toggle"), { description = "Mute audio", locked = true })
+--    bind("CTRL ALT", "bracketright", exec_cmd("$HOME/.local/bin/arch brightness --inc"), { description = "Brightness up", repeating = true })
+--    bind("", "XF86AudioMute", exec_cmd("$HOME/.local/bin/arch volume --toggle"), { description = "Mute audio", locked = true })
 --
 -- =============================================================================
 local user_keybinds_helper = nil
@@ -126,7 +126,7 @@ end
 bind(
   "SUPER ALT",
   "D",
-  exec_cmd("$HOME/.config/hypr/scripts/displayprofilemenu.sh"),
+  exec_cmd("$HOME/.local/bin/arch displayprofilemenu"),
   { description = "Display layouts: menu for this monitor set" }
 )
 bind(
@@ -135,7 +135,7 @@ bind(
   -- A bare layout name is the controller's "apply this layout" verb, passed
   -- after -- so a name that looks like an option stays data. Create a layout
   -- called Work (menu -> Edit parameters) and this key applies it.
-  exec_cmd("$HOME/.config/hypr/scripts/displayprofile.sh -- Work"),
+  exec_cmd("$HOME/.local/bin/arch displayprofile -- Work"),
   { description = "Display layouts: apply the layout named Work" }
 )
 

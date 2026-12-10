@@ -272,7 +272,7 @@ pub fn main(args: &[String]) -> Result<()> {
         match arg.as_str() {
             "--rofi" => rofi = true,
             "--style" => style = Some(PathBuf::from(args.next().ok_or("Missing --style path")?)),
-            _ => return fail("Usage: --desktop popup-theme [--rofi] [--style PATH]"),
+            _ => return fail("Usage: arch desktop popup-theme [--rofi] [--style PATH]"),
         }
     }
     let config = match env::var_os("XDG_CONFIG_HOME").filter(|s| !s.is_empty()) {

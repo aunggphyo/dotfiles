@@ -1,6 +1,6 @@
 {
   "custom/fcitx_language": {
-    "exec": "bash $HOME/.config/hypr/scripts/fcitxlanguage.sh",
+    "exec": "$HOME/.local/bin/arch fcitxlanguage",
     "return-type": "json",
     "interval": 1,
     "format": "{}",
@@ -8,17 +8,17 @@
     "on-click-right": "fcitx5-configtool"
   },
   "custom/hypr_layout": {
-    "exec": "$HOME/.config/hypr/scripts/hypreventwatch.sh layout",
+    "exec": "$HOME/.local/bin/arch hypreventwatch layout",
     "return-type": "json",
     "restart-interval": 10,
     "format": "{}",
-    "on-click": "$HOME/.config/hypr/scripts/hyprlayoutmodule.sh menu",
-    "on-click-right": "$HOME/.config/hypr/scripts/hyprlayoutmodule.sh next",
+    "on-click": "$HOME/.local/bin/arch hyprlayoutmodule menu",
+    "on-click-right": "$HOME/.local/bin/arch hyprlayoutmodule next",
     "tooltip": true,
     "escape": false
   },
   "custom/cava_mviz": {
-    "exec": "$HOME/.config/hypr/scripts/waybarcava.sh",
+    "exec": "$HOME/.local/bin/arch waybarcava",
     "format": "{}",
     "return-type": "json",
     "restart-interval": 3,
@@ -27,7 +27,7 @@
   },
   "custom/power": {
     "format": " \u23fb ",
-    "on-click": "$HOME/.config/hypr/scripts/wlogout.sh",
+    "on-click": "$HOME/.local/bin/arch wlogout",
     "tooltip": true,
     "tooltip-format": "Left Click: Logout Menu"
   },

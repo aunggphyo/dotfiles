@@ -12,7 +12,10 @@ pub fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(message.into().into())
 }
 pub fn repo() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    std::env::var_os("ARCH_REPO")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")))
 }
 pub fn home() -> Result<PathBuf> {
     Ok(PathBuf::from(std::env::var("HOME")?))

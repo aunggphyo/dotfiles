@@ -1,0 +1,420 @@
+//! Shared process, path, IPC and menu primitives. No shell interpreter is used.
+use crate::common::{Result, fail, home, write_atomic};
+use serde_json::Value;
+use std::{
+    env, fs,
+    io::{Read, Write},
+    os::unix::net::UnixStream,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    time::Duration,
+};
+
+pub fn config() -> Result<PathBuf> {
+    Ok(env_path("XDG_CONFIG_HOME").unwrap_or(home()?.join(".config")))
+}
+pub fn cache() -> Result<PathBuf> {
+    Ok(env_path("XDG_CACHE_HOME").unwrap_or(home()?.join(".cache")))
+}
+pub fn state() -> Result<PathBuf> {
+    Ok(env_path("XDG_STATE_HOME").unwrap_or(home()?.join(".local/state"))).map(|p| p.join("arch"))
+}
+pub fn env_path(key: &str) -> Option<PathBuf> {
+    env::var_os(key)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+}
+pub fn runtime() -> Result<PathBuf> {
+    if let Some(path) = env_path("XDG_RUNTIME_DIR") {
+        Ok(path)
+    } else {
+        let path = state()?.join("runtime");
+        Ok(path)
+    }
+}
+pub fn text(path: impl AsRef<Path>) -> String {
+    fs::read_to_string(path).unwrap_or_default()
+}
+pub fn save(path: impl AsRef<Path>, text: impl AsRef<[u8]>) -> Result<()> {
+    write_atomic(path.as_ref(), text.as_ref())
+}
+pub fn strv<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap_or("")
+}
+pub fn array(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+pub fn output(tool: &str, args: &[&str]) -> Result<String> {
+    let out = Command::new(tool)
+        .args(args)
+        .output()
+        .map_err(|e| format!("Cannot run {tool}: {e}"))?;
+    if !out.status.success() {
+        return fail(format!(
+            "{tool} failed ({}): {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8(out.stdout)?.trim_end().to_owned())
+}
+pub fn run(tool: &str, args: &[&str]) -> Result<()> {
+    output(tool, args).map(|_| ())
+}
+pub fn status(tool: &str, args: &[&str]) -> bool {
+    Command::new(tool)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+pub fn spawn(tool: &str, args: &[&str]) -> Result<Child> {
+    Ok(Command::new(tool)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?)
+}
+pub fn launch(tool: &str, args: &[&str]) -> Result<()> {
+    let mut child = spawn(tool, args)?;
+    std::thread::sleep(Duration::from_millis(100));
+    if let Some(exit) = child.try_wait()?
+        && !exit.success()
+    {
+        return fail(format!("{tool} exited with {exit}"));
+    }
+    Ok(())
+}
+pub fn own(args: &[&str]) -> Result<()> {
+    crate::dispatch(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+}
+pub fn background(args: &[&str]) -> Result<Child> {
+    spawn(
+        env::current_exe()?
+            .to_str()
+            .ok_or("Invalid executable path")?,
+        args,
+    )
+}
+pub fn notify(title: &str, body: &str) {
+    let _ = run(
+        "notify-send",
+        &["-e", "-u", "low", "-a", "Arch", title, body],
+    );
+}
+pub fn exists(tool: &str) -> bool {
+    crate::install::which(tool)
+}
+pub fn sleep(ms: u64) {
+    std::thread::sleep(Duration::from_millis(ms));
+}
+pub fn lock(name: &str) -> Result<fs::File> {
+    fs::create_dir_all(runtime()?)?;
+    let file = fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(runtime()?.join(format!("arch-{name}.lock")))?;
+    file.lock()?;
+    Ok(file)
+}
+pub fn lua(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            c if c.is_control() => out.push_str(&format!("\\{:03}", c as u32)),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+pub fn eval(code: &str) -> Result<()> {
+    let out = output("hyprctl", &["eval", code])?;
+    if !out.is_empty() && out.trim() != "ok" {
+        return fail(format!("Hyprland rejected the operation: {out}"));
+    }
+    Ok(())
+}
+pub fn hypr(args: &[&str]) -> Result<Value> {
+    Ok(serde_json::from_str(&output(
+        "hyprctl",
+        &[["-j"].as_slice(), args].concat(),
+    )?)?)
+}
+
+pub fn socket(event: bool) -> Result<PathBuf> {
+    let root = runtime()?.join("hypr");
+    let filename = if event {
+        ".socket2.sock"
+    } else {
+        ".socket.sock"
+    };
+    if let Ok(sig) = env::var("HYPRLAND_INSTANCE_SIGNATURE") {
+        let path = root.join(sig).join(filename);
+        if path.exists() {
+            return Ok(path);
+        }
+    }
+    if let Ok(entries) = fs::read_dir(root) {
+        for e in entries {
+            let path = e?.path().join(filename);
+            if path.exists() {
+                return Ok(path);
+            }
+        }
+    }
+    fail("No live Hyprland IPC socket")
+}
+pub fn request(command: &str) -> Result<Value> {
+    let mut stream = UnixStream::connect(socket(false)?)?;
+    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(3)))?;
+    stream.write_all(command.as_bytes())?;
+    stream.shutdown(std::net::Shutdown::Write)?;
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply)?;
+    Ok(serde_json::from_str(&reply)?)
+}
+static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+extern "C" fn stop(_signal: i32) {
+    RUNNING.store(false, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn handle_signals() {
+    unsafe extern "C" {
+        fn signal(signal: i32, handler: usize) -> usize;
+    }
+    // SAFETY: Linux/POSIX signal(), using a process-lifetime C ABI handler that
+    // performs only a lock-free atomic store. No allocation or I/O in the handler.
+    unsafe {
+        signal(2, stop as *const () as usize);
+        signal(15, stop as *const () as usize);
+    }
+}
+pub fn running() -> bool {
+    RUNNING.load(std::sync::atomic::Ordering::Relaxed)
+}
+pub struct ChildGuard(pub Option<Child>);
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        if let Some(child) = self.0.as_mut() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// Keep partial socket lines across read timeouts, reconnect after a compositor
+/// restart, and deliver idle ticks for debouncing/import checks.
+pub fn event_loop(mut event: impl FnMut(Option<&str>) -> Result<()>) -> Result<()> {
+    handle_signals();
+    while running() {
+        let mut stream = match socket(true).and_then(|path| Ok(UnixStream::connect(path)?)) {
+            Ok(stream) => stream,
+            Err(error) => {
+                eprintln!("arch: Hyprland event socket: {error}");
+                event(None)?;
+                sleep(500);
+                continue;
+            }
+        };
+        stream.set_read_timeout(Some(Duration::from_millis(500)))?;
+        let mut buffered = Vec::new();
+        let mut chunk = [0_u8; 4096];
+        while running() {
+            match stream.read(&mut chunk) {
+                Ok(0) => {
+                    if !buffered.is_empty() {
+                        event(Some(&String::from_utf8_lossy(&buffered)))?;
+                    }
+                    event(None)?;
+                    break;
+                }
+                Ok(n) => {
+                    buffered.extend_from_slice(&chunk[..n]);
+                    while let Some(index) = buffered.iter().position(|b| *b == b'\n') {
+                        let line = String::from_utf8_lossy(&buffered[..index]);
+                        event(Some(line.trim_end_matches('\r')))?;
+                        buffered.drain(..=index);
+                    }
+                    if buffered.len() > 1024 * 1024 {
+                        return fail("Hyprland event exceeds 1 MiB");
+                    }
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    event(None)?
+                }
+                Err(error) => {
+                    eprintln!("arch: event connection closed: {error}");
+                    break;
+                }
+            }
+        }
+        if running() {
+            sleep(500)
+        }
+    }
+    Ok(())
+}
+pub fn events(mut event: impl FnMut(&str) -> Result<()>) -> Result<()> {
+    event_loop(|line| {
+        if let Some(line) = line {
+            event(line)
+        } else {
+            Ok(())
+        }
+    })
+}
+pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> {
+    let mut command = Command::new("rofi");
+    command.args(["-i", "-dmenu", "-no-custom", "-format", "i", "-p", title]);
+    let theme_path = config()?.join("hypr/rofi").join(theme);
+    if theme_path.is_file() {
+        command.arg("-config").arg(theme_path);
+    }
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut input = child.stdin.take().ok_or("No Rofi stdin")?;
+    let row_data = rows.join("\n") + "\n";
+    let writer = std::thread::spawn(move || input.write_all(row_data.as_bytes()));
+    let out = child.wait_with_output()?;
+    let written = writer.join().map_err(|_| "Menu input writer failed")?;
+    if out.status.success() {
+        written?;
+    }
+    if out.status.code() == Some(1) {
+        return Ok(None);
+    }
+    if !out.status.success() {
+        return fail(format!("Rofi failed: {}", out.status));
+    }
+    let index = String::from_utf8(out.stdout)?.trim().parse::<usize>()?;
+    if index >= rows.len() {
+        return fail("Invalid menu selection");
+    }
+    Ok(Some(index))
+}
+pub fn input(title: &str, initial: &str) -> Result<Option<String>> {
+    let out = Command::new("rofi")
+        .args(["-dmenu", "-p", title, "-filter", initial])
+        .stdin(Stdio::null())
+        .output()?;
+    if !out.status.success() {
+        return Ok(None);
+    }
+    let value = String::from_utf8(out.stdout)?.trim().to_owned();
+    Ok((!value.is_empty()).then_some(value))
+}
+pub fn action<'a>(args: &'a [String], default: &'a str, allowed: &[&str]) -> Result<&'a str> {
+    let result = match args {
+        [] => default,
+        [arg] => arg.strip_prefix("--").unwrap_or(arg),
+        _ => return fail("Only one action is allowed"),
+    };
+    if !allowed.contains(&result) {
+        return fail(format!(
+            "Invalid action {result:?}; choose {}",
+            allowed.join(", ")
+        ));
+    }
+    Ok(result)
+}
+// Parse configured application command words, without eval, substitutions or a shell.
+pub fn words(value: &str) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut quote = None;
+    let mut escape = false;
+    let mut started = false;
+    for c in value.chars() {
+        if escape {
+            word.push(c);
+            escape = false;
+            started = true;
+            continue;
+        }
+        if c == '\\' && quote != Some('\'') {
+            escape = true;
+            started = true;
+            continue;
+        }
+        if matches!(c, '\'' | '"') {
+            if quote == Some(c) {
+                quote = None
+            } else if quote.is_none() {
+                quote = Some(c)
+            } else {
+                word.push(c)
+            }
+            started = true;
+            continue;
+        }
+        if c.is_whitespace() && quote.is_none() {
+            if started {
+                out.push(std::mem::take(&mut word));
+                started = false
+            }
+        } else {
+            word.push(c);
+            started = true
+        }
+    }
+    if quote.is_some() || escape {
+        return fail("Unclosed quote or escape in application command");
+    }
+    if started {
+        out.push(word)
+    }
+    Ok(out)
+}
+
+pub fn pipe(tool: &str, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
+    let mut child = Command::new(tool)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut stdin = child.stdin.take().ok_or("No child input pipe")?;
+    let bytes = input.to_vec();
+    let writer = std::thread::spawn(move || stdin.write_all(&bytes));
+    let out = child.wait_with_output()?;
+    let write = writer.join().map_err(|_| "Input writer failed")?;
+    if !out.status.success() {
+        return fail(format!(
+            "{tool} failed ({}): {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    write?;
+    Ok(out.stdout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn configured_words_are_data() {
+        assert_eq!(
+            words("ghostty --title 'a b; $HOME'").unwrap(),
+            ["ghostty", "--title", "a b; $HOME"]
+        );
+        assert!(words("'unfinished").is_err());
+        assert_eq!(lua("a\"]]\\\n"), "\"a\\\"]]\\\\\\n\"");
+    }
+}

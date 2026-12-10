@@ -31,7 +31,10 @@ source <(fzf --zsh)
 
 # Executable search path: user-installed tools take precedence over Bun and system tools.
 export BUN_INSTALL="$HOME/.bun"
-export PATH="$HOME/.local/bin:$BUN_INSTALL/bin:$PATH"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# Make the installed Arch toolkit available from every directory.
+export PATH="$HOME/.local/bin:$PATH"
 
 # Bun: load tab completion if installed. The installer expands @@DOTFILES_HOME@@.
 [ -s "@@DOTFILES_HOME@@/.bun/_bun" ] && source "@@DOTFILES_HOME@@/.bun/_bun"

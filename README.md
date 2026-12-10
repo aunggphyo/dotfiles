@@ -1,40 +1,67 @@
-# Arch / Hyprland dotfiles
+# Arch
 
-Personal Arch Linux desktop with Hyprland, Waybar, Quickshell, SwayNC, Thunar, Ghostty and Zsh. Tested with Hyprland 0.57.2.
+**Minimal. Native. Fast.**
 
-## Prerequisites
-
-Start with Arch Linux, working graphics drivers, Git, curl and `base-devel`. If Cargo is missing, install Rust as your normal user and load Cargo into the current shell.
-
-```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-. "$HOME/.cargo/env"
-```
+A Rust CLI for this Arch Linux / Hyprland desktop. Desktop workflows run through
+one `arch` binary, with configuration in `.config/`.
 
 ## Install
 
-Run as your normal user. The full install uses `sudo` to upgrade the system, install packages, and enable NetworkManager and Bluetooth. Docker, Compose, Buildx, NVM, Bun, and Zed are included in the standard package list.
+Requires Rust 1.89+, a system linker, GLib/GIO development libraries
+(`base-devel`, `glib2`, `glib2-devel` on Arch), and the Qt 6 SDDM greeter.
+Run as your normal user:
 
 ```sh
-git clone https://github.com/aunggphyo/dotfiles.git
-cd dotfiles
-cargo run -- --install --dry-run
-cargo run -- --install --apply
+./install.sh --online
 ```
 
-On another display, add `--portable-monitor` to use its preferred mode at scale 1. The saved laptop profile uses `eDP-1` at scale 1.2 and includes NVIDIA settings. [Monitor configuration](.config/hypr/user_configs/monitors.lua) · [GPU environment](.config/hypr/lua/env.lua)
+Builds the release binary, installs `~/.local/bin/arch`, configures Zsh/Bash PATH,
+and installs/selects the SDDM theme with sudo. Existing files are backed up;
+SDDM is not restarted. Open a new terminal to use `arch` from any directory.
 
-Run `cargo run -- --install --help` for config-only and packages-only options. Replaced configuration files are backed up under `~/.local/state/dotfiles/backups/`. [Package list](src/install/packages.rs)
+- Omit `--online` to build using cached dependencies.
+- Add `--no-sddm` to skip the theme, or `--no-path` to skip shell configuration.
+- Desktop configuration and package installation are separate actions.
 
-## Maintain
+## Use
 
-| Task                                                | Command                                  |
-| --------------------------------------------------- | ---------------------------------------- |
-| Capture the active desktop, then review the changes | `cargo run -- --update`, then `git diff` |
-| Refresh checksums after editing snapshot files      | `cargo run -- --seal`                    |
-| Validate configs and scripts                        | `cargo run -- --check`                   |
-| Run tests                                           | `cargo test --locked`                    |
+```sh
+arch --help
+arch commands
+arch airplanemode --toggle       # Wi-Fi only
+arch touchpad --toggle
+arch brightness --inc
+arch volume --toggle
+arch wallpaperselect
+arch screenshot --area
+arch install sddm --dry-run
+arch install --config-only --dry-run
+arch install --config-only --apply
+```
 
-## Attribution
+Use `arch COMMAND --help` for options. Desktop tools such as `hyprctl`, `rofi`,
+`rfkill`, `brightnessctl`, and `pamixer` are still required for their actions.
+See [SDDM instructions](.config/sddm/README.md) and [package list](src/install/packages.rs).
+Repository commands use the build-time checkout; set `ARCH_REPO` if it moves.
 
-Desktop scripts and configuration derive from LinuxBeginnings’ Hyprland projects. Wallpapers belong to their respective authors. [Hyprland-Dots](https://github.com/LinuxBeginnings/Hyprland-Dots) · [Arch-Hyprland](https://github.com/LinuxBeginnings/Arch-Hyprland) · [License](LICENSE)
+## Development
+
+```sh
+cargo build --release --offline --locked
+cargo fmt --check
+cargo clippy --offline --locked --all-targets -- -D warnings
+cargo test --offline --locked
+cargo run --offline --locked -- check
+```
+
+After editing managed configs, run `arch seal` then `arch check`.
+`arch update` imports the active desktop and replaces the managed snapshot;
+review the diff afterward. Runtime workflows live in `src/workflows/`.
+
+## License and credits
+
+[GPL-3.0-or-later](LICENSE) · [Full license](LICENSES/GPL-3.0-or-later.txt).
+Desktop configurations derive from LinuxBeginnings’
+[Hyprland-Dots](https://github.com/LinuxBeginnings/Hyprland-Dots) and
+[Arch-Hyprland](https://github.com/LinuxBeginnings/Arch-Hyprland).
+Wallpapers belong to their respective authors.

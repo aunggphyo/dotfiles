@@ -1,4 +1,5 @@
 mod packages;
+mod sddm;
 pub(crate) mod thunar;
 
 use crate::common::*;
@@ -12,7 +13,7 @@ use std::{
     process::Command,
 };
 
-const STATE_DIR: &str = ".local/state/dotfiles";
+const STATE_DIR: &str = ".local/state/arch";
 
 pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
     let data: Manifest = read_json(&repo.join("snapshot.json"))?;
@@ -44,7 +45,7 @@ pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
             || item.mode.is_none_or(|m| m > 0o777)
         {
             return fail(format!(
-                "File changed or invalid: {}; run cargo run -- --seal after intentional edits",
+                "File changed or invalid: {}; run arch seal after intentional edits",
                 item.path
             ));
         }
@@ -322,7 +323,7 @@ pub fn oh_my_zsh(target: &Path, apply: bool, sys: &mut impl System) -> Result<()
     }
     mkdir(target)?;
     let staging = tempfile::Builder::new()
-        .prefix(".dotfiles-oh-my-zsh-")
+        .prefix(".arch-oh-my-zsh-")
         .tempdir_in(target)?;
     let checkout = staging.path().join("checkout");
     sys.run(
@@ -393,7 +394,13 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     }
     sys.run(
         "sudo",
-        &strings(&["./.config/pacman/updatemirrors.sh", "--install"]),
+        &strings(&[
+            std::env::current_exe()?
+                .to_str()
+                .ok_or("Non-UTF8 executable path")?,
+            "updatemirrors",
+            "--install",
+        ]),
         Some(&repo()),
     )?;
     let mut args = strings(&["pacman", "-Syu", "--needed"]);
@@ -402,7 +409,7 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     if bootstrap {
         {
             let folder = tempfile::Builder::new()
-                .prefix(".dotfiles-yay-")
+                .prefix(".arch-yay-")
                 .tempdir_in(build_home)?;
             let checkout = folder.path().join("yay");
             sys.run(
@@ -441,17 +448,16 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     Ok(())
 }
 
-fn install_swaync_media(target: &Path) -> Result<()> {
-    let helper = target.join(".config/swaync/build-media-progress.sh");
-    if !helper.is_file() {
-        return Ok(());
-    }
-    println!("Building and activating the configured SwayNC media timeline.");
-    let status = Command::new("bash").arg(&helper).status()?;
-    if !status.success() {
-        return fail(format!(
-            "SwayNC media timeline setup failed ({status}); see the build output above"
-        ));
+fn install_swaync_media(_target: &Path) -> Result<()> {
+    if let Some(source) = std::env::var_os("ARCH_SWAYNC_SOURCE") {
+        crate::workflows::system::media_build(&[
+            "--source".into(),
+            source.to_string_lossy().into_owned(),
+        ])?;
+    } else {
+        println!(
+            "Using the installed SwayNC package. To build the optional media patch, run arch build-media-progress --source LOCAL_CHECKOUT."
+        );
     }
     Ok(())
 }
@@ -525,7 +531,7 @@ pub fn ask(prompt: &str) -> Result<String> {
 }
 pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String>) -> Result<bool> {
     println!(
-        "\nPersonal Arch / Hyprland installer\n  1. Preview required packages and configuration (default)\n  2. Install the full desktop (packages, icons and configuration)\n  3. Install required packages only\n  4. Install configuration only\n  q. Quit"
+        "\nArch — Arch / Hyprland installer\n  1. Preview required packages and configuration (default)\n  2. Install the full desktop (packages, icons and configuration)\n  3. Install required packages only\n  4. Install configuration only\n  q. Quit"
     );
     let choice = ask("Choose [1]: ")?.to_lowercase();
     let choice = if choice.is_empty() {
@@ -574,10 +580,13 @@ pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String
     Ok(true)
 }
 pub fn main(args: &[String]) -> Result<()> {
+    if args.first().is_some_and(|arg| arg == "sddm") {
+        return sddm::main(&args[1..]);
+    }
     let mut opt = parse(args)?;
     if opt.help {
         println!(
-            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--config-only | --packages | --packages-only]\n                             [--aur-helper yay|paru] [--target-home PATH] [--portable-monitor]"
+            "Usage: arch install sddm [--dry-run] [--install-only]\n       arch install [--interactive] [--dry-run | --apply]\n                             [--config-only | --packages | --packages-only]\n                             [--aur-helper yay|paru] [--target-home PATH] [--portable-monitor]"
         );
         return Ok(());
     }
@@ -616,7 +625,12 @@ pub fn main(args: &[String]) -> Result<()> {
             if apply {
                 RealSystem.run(
                     "sudo",
-                    &strings(&["./.config/pacman/updatemirrors.sh"]),
+                    &strings(&[
+                        std::env::current_exe()?
+                            .to_str()
+                            .ok_or("Non-UTF8 executable path")?,
+                        "updatemirrors",
+                    ]),
                     Some(&repo),
                 )?;
             }
@@ -634,7 +648,7 @@ pub fn main(args: &[String]) -> Result<()> {
         if !opt.config_only && apply {
             oh_my_zsh(&target, true, &mut RealSystem)?;
         }
-        let mut theme_args = strings(&[".config/Thunar/apply-whitesur.sh"]);
+        let mut theme_args = Vec::new();
         if !current_home {
             check_parents(
                 &target,
@@ -649,7 +663,7 @@ pub fn main(args: &[String]) -> Result<()> {
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
         println!("Install WhiteSur color icons for {}.", target.display());
         if apply {
-            RealSystem.run("sh", &theme_args, Some(&repo))?;
+            crate::workflows::system::whitesur(&theme_args)?;
         }
         if apply && current_home {
             let thunar = ".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml";

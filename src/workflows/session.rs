@@ -1,0 +1,754 @@
+//! Session lifecycle and launchers. Commands are spawned with argv, never eval.
+use super::runtime::*;
+use crate::common::{Result, fail};
+use std::{
+    env, fs,
+    path::Path,
+    process::{Command, Stdio},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+pub fn terminal(args: &[String]) -> Result<()> {
+    let requested = args.first().map(String::as_str).unwrap_or("");
+    let requested = if requested.starts_with('$') {
+        env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into())
+    } else {
+        requested.into()
+    };
+    let payload = if args.len() > 1 {
+        words(&args[1])?
+    } else {
+        vec![]
+    };
+    for candidate in [
+        requested.as_str(),
+        "ghostty",
+        "alacritty",
+        "wezterm",
+        "konsole",
+        "gnome-terminal",
+        "foot",
+    ] {
+        let mut argv = words(candidate)?;
+        if argv.is_empty() || !exists(&argv[0]) {
+            continue;
+        }
+        if !payload.is_empty() {
+            match Path::new(&argv[0])
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+            {
+                "wezterm" => {
+                    argv.extend(["start".into(), "--".into()]);
+                }
+                "gnome-terminal" => argv.push("--".into()),
+                "foot" => {}
+                _ => argv.push("-e".into()),
+            }
+            argv.extend(payload.clone())
+        }
+        if launch(
+            &argv[0],
+            &argv[1..].iter().map(String::as_str).collect::<Vec<_>>(),
+        )
+        .is_ok()
+        {
+            return Ok(());
+        }
+    }
+    fail("No configured terminal could be launched")
+}
+pub fn files(args: &[String]) -> Result<()> {
+    let requested = args.first().map(String::as_str).unwrap_or("");
+    let requested = if requested.starts_with('$') {
+        env::var("FILE_MANAGER").unwrap_or_else(|_| "thunar".into())
+    } else {
+        requested.into()
+    };
+    for candidate in [requested.as_str(), "thunar", "nautilus"] {
+        let argv = words(candidate)?;
+        if !argv.is_empty()
+            && exists(&argv[0])
+            && launch(
+                &argv[0],
+                &argv[1..].iter().map(String::as_str).collect::<Vec<_>>(),
+            )
+            .is_ok()
+        {
+            return Ok(());
+        }
+    }
+    fail("No configured file manager could be launched")
+}
+pub fn launcher() -> Result<()> {
+    let path = config()?.join("quickshell/app_launcher/shell.qml");
+    if status("qs", &["kill", "-p", &path.to_string_lossy()]) {
+        return Ok(());
+    }
+    if status("pgrep", &["-x", "rofi"]) {
+        run("pkill", &["-x", "rofi"])?;
+        return Ok(());
+    }
+    launch("qs", &["-n", "-p", &path.to_string_lossy()])
+}
+pub fn overview() -> Result<()> {
+    if status(
+        "qs",
+        &["ipc", "-c", "overview", "call", "overview", "toggle"],
+    ) {
+        return Ok(());
+    }
+    if exists("qs") {
+        launch(
+            "qs",
+            &[
+                "--log-rules",
+                "qt.qpa.wayland.textinput.warning=false",
+                "-c",
+                "overview",
+            ],
+        )?;
+        sleep(600);
+        if status(
+            "qs",
+            &["ipc", "-c", "overview", "call", "overview", "toggle"],
+        ) {
+            return Ok(());
+        }
+    }
+    if exists("ags") {
+        if !status("ags", &["-t", "overview"]) {
+            launch("ags", &[])?;
+            sleep(600);
+            run("ags", &["-t", "overview"])?
+        }
+        return Ok(());
+    }
+    fail("Neither Quickshell overview nor AGS is available")
+}
+pub fn hyprview(args: &[String], select: bool) -> Result<()> {
+    let choices = [
+        "smartgrid",
+        "justified",
+        "masonry",
+        "bands",
+        "hero",
+        "spiral",
+        "satellite",
+        "staggered",
+        "columnar",
+        "vortex",
+        "random",
+    ];
+    let path = config()?.join("hypr/user_configs/hyprview-layout.conf");
+    let saved = text(&path);
+    let mut value = args.first().map(String::as_str).unwrap_or(saved.trim());
+    if !choices.contains(&value) {
+        value = "smartgrid"
+    }
+    if select {
+        if let Some(i) = menu(
+            "Hyprview layout",
+            &choices.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            "config-edit.rasi",
+        )? {
+            save(path, format!("{}\n", choices[i]))?;
+            notify("Hyprview layout", choices[i])
+        }
+        return Ok(());
+    }
+    if !status(
+        "qs",
+        &[
+            "-c",
+            "qs_hyprview",
+            "ipc",
+            "call",
+            "expose",
+            "toggle",
+            value,
+        ],
+    ) {
+        let qs = config()?.join("quickshell/qs_hyprview");
+        launch(
+            "qs",
+            &[
+                "--log-rules",
+                "qt.qpa.wayland.textinput.warning=false",
+                "-p",
+                &qs.to_string_lossy(),
+            ],
+        )?;
+        sleep(500);
+        run(
+            "qs",
+            &[
+                "-c",
+                "qs_hyprview",
+                "ipc",
+                "call",
+                "expose",
+                "toggle",
+                value,
+            ],
+        )?
+    }
+    Ok(())
+}
+pub fn dock(args: &[String]) -> Result<()> {
+    let a = action(
+        args,
+        "toggle",
+        &[
+            "toggle",
+            "restart",
+            "start",
+            "activate",
+            "stop",
+            "deactivate",
+            "on",
+            "off",
+        ],
+    )?;
+    let _lock = lock("dock")?;
+    let running = status("pgrep", &["-f", "nwg-dock-hyprland"]);
+    let stop = matches!(a, "restart" | "stop" | "deactivate" | "off") || (a == "toggle" && running);
+    if stop {
+        let _ = run("pkill", &["-f", "nwg-dock-hyprland"]);
+    }
+    if matches!(a, "stop" | "deactivate" | "off") || (a == "toggle" && running) {
+        return Ok(());
+    }
+    if !running || a == "restart" {
+        let cmd = format!("'{}' rofilauncher", env::current_exe()?.display());
+        launch(
+            "nwg-dock-hyprland",
+            &[
+                "-p",
+                "bottom",
+                "-x",
+                "-i",
+                "32",
+                "-g",
+                "ghostty-dropterm",
+                "-mb",
+                "7",
+                "-mt",
+                "7",
+                "-c",
+                &cmd,
+            ],
+        )?
+    }
+    Ok(())
+}
+pub fn idle(args: &[String]) -> Result<()> {
+    let a = action(args, "start", &["start", "dedupe-only", "d"])?;
+    let _lock = lock("idle")?;
+    if a == "start" && !status("pgrep", &["-x", "hypridle"]) {
+        if status("systemctl", &["--user", "cat", "hypridle.service"]) {
+            run("systemctl", &["--user", "start", "hypridle.service"])?
+        } else {
+            launch("hypridle", &[])?
+        }
+        sleep(150)
+    }
+    let pids = output("pgrep", &["-x", "hypridle"]).unwrap_or_default();
+    let mut pids: Vec<_> = pids
+        .split_whitespace()
+        .filter_map(|s| s.parse::<u32>().ok())
+        .collect();
+    pids.sort_unstable();
+    let keep = pids
+        .iter()
+        .copied()
+        .find(|pid| text(format!("/proc/{pid}/cgroup")).contains("hypridle.service"))
+        .or_else(|| pids.first().copied());
+    for pid in pids {
+        if Some(pid) != keep {
+            let _ = run("kill", &["-TERM", &pid.to_string()]);
+        }
+    }
+    Ok(())
+}
+pub fn lockscreen() -> Result<()> {
+    let _ = run("pkill", &["-x", "wlogout"]);
+    if status("pgrep", &["-x", "hypridle"]) {
+        run("loginctl", &["lock-session"])?
+    } else {
+        if !status("pgrep", &["-x", "hyprlock"]) {
+            launch("hyprlock", &["-q"])?
+        }
+        let _ = run("loginctl", &["lock-session"]);
+    }
+    let _ = background(&["weather"]);
+    Ok(())
+}
+pub fn logout() -> Result<()> {
+    let _ = run("pkill", &["-x", "wlogout"]);
+    for args in [
+        &["dispatch", "hl.dsp.exit()"][..],
+        &["dispatch", "exit"][..],
+    ] {
+        if status("hyprctl", args) {
+            for _ in 0..20 {
+                if !status("pgrep", &["-x", "Hyprland"]) {
+                    return Ok(());
+                }
+                sleep(100)
+            }
+        }
+    }
+    if exists("hyprshutdown") && status("timeout", &["-k", "1", "2", "hyprshutdown", "--no-fork"]) {
+        return Ok(());
+    }
+    if let Ok(id) = env::var("XDG_SESSION_ID") {
+        let service = output(
+            "loginctl",
+            &["show-session", &id, "-p", "Service", "--value"],
+        )
+        .unwrap_or_default();
+        if !service.starts_with("sddm") && status("loginctl", &["terminate-session", &id]) {
+            return Ok(());
+        }
+    }
+    let uid = output("id", &["-u"])?;
+    if status("pkill", &["-u", &uid, "-x", "-TERM", "Hyprland"]) {
+        return Ok(());
+    }
+    fail("Could not end the Hyprland session")
+}
+pub fn power_menu() -> Result<()> {
+    if status("pgrep", &["-x", "wlogout"]) {
+        return run("pkill", &["-x", "wlogout"]);
+    }
+    let monitors = hypr(&["monitors"])?;
+    let (index, m) = array(&monitors)
+        .iter()
+        .enumerate()
+        .find(|(_, m)| m["focused"] == true)
+        .ok_or("No focused monitor")?;
+    let scale = m["scale"].as_f64().filter(|v| *v > 0.).unwrap_or(1.);
+    let w = (m["width"].as_f64().unwrap_or(1280.) / scale) as i64;
+    let h = (m["height"].as_f64().unwrap_or(720.) / scale) as i64;
+    let x = ((w - 640) / 2).max(16).to_string();
+    let y = ((h - 360) / 2).max(16).to_string();
+    let config = config()?.join("wlogout");
+    launch(
+        "wlogout",
+        &[
+            "--protocol",
+            "layer-shell",
+            "--no-span",
+            "--primary-monitor",
+            &index.to_string(),
+            "-b",
+            "3",
+            "-c",
+            "10",
+            "-r",
+            "10",
+            "-L",
+            &x,
+            "-R",
+            &x,
+            "-T",
+            &y,
+            "-B",
+            &y,
+            "-l",
+            &config.join("layout").to_string_lossy(),
+            "-C",
+            &config.join("style.css").to_string_lossy(),
+        ],
+    )
+}
+
+pub fn waybar(args: &[String]) -> Result<()> {
+    let a = action(args, "start", &["start", "restart", "r"])?;
+    let _lock = lock("waybar")?;
+    let bar_config = super::displays::waybar_config()?;
+    let standard = config()?.join("hypr/waybar/config");
+    let service = bar_config == standard
+        && status(
+            "systemctl",
+            &["--user", "is-enabled", "--quiet", "waybar.service"],
+        );
+    if service {
+        return run(
+            "systemctl",
+            &[
+                "--user",
+                if a == "start" { "start" } else { "restart" },
+                "waybar.service",
+            ],
+        );
+    }
+    let running = status("pgrep", &["-x", "waybar"]) || status("pgrep", &["-x", ".waybar-wrapped"]);
+    if a == "start" && running {
+        return Ok(());
+    }
+    for name in ["waybar", ".waybar-wrapped"] {
+        if status("pgrep", &["-x", name]) {
+            let _ = run("pkill", &["-INT", "-x", name]);
+            for _ in 0..10 {
+                if !status("pgrep", &["-x", name]) {
+                    break;
+                }
+                sleep(50)
+            }
+            if status("pgrep", &["-x", name]) {
+                run("pkill", &["-KILL", "-x", name])?
+            }
+        }
+    }
+    let style = config()?.join("hypr/waybar/style.css");
+    let binary = if exists(".waybar-wrapped") {
+        ".waybar-wrapped"
+    } else {
+        "waybar"
+    };
+    launch(
+        binary,
+        &[
+            "-c",
+            &bar_config.to_string_lossy(),
+            "-s",
+            &style.to_string_lossy(),
+        ],
+    )
+}
+pub fn refresh(bar: bool) -> Result<()> {
+    let _ = run("pkill", &["-x", "rofi"]);
+    if bar {
+        restart_bar_detached()?;
+    }
+    if status("systemctl", &["--user", "cat", "swaync.service"]) {
+        run("systemctl", &["--user", "start", "swaync.service"])?
+    } else if !status("pgrep", &["-x", "swaync"]) {
+        launch("swaync", &[])?
+    }
+    let _ = spawn("swaync-client", &["-R", "-rs", "--skip-wait"]);
+    if status("pgrep", &["-f", "nwg-dock-hyprland"]) {
+        dock(&["restart".into()])?
+    }
+    let _ = super::menus::rainbow_startup();
+    Ok(())
+}
+pub fn polkit() -> Result<()> {
+    let _lock = lock("polkit")?;
+    if status(
+        "pgrep",
+        &[
+            "-f",
+            "hyprpolkitagent|polkit-gnome-authentication-agent-1|polkit-kde-authentication-agent-1|xfce-polkit|mate-polkit",
+        ],
+    ) {
+        return Ok(());
+    }
+    if status("systemctl", &["--user", "cat", "hyprpolkitagent.service"]) {
+        return run("systemctl", &["--user", "start", "hyprpolkitagent.service"]);
+    }
+    let mut candidates = vec![
+        "/usr/libexec/hyprpolkitagent".into(),
+        "/usr/lib/hyprpolkitagent".into(),
+        "/usr/lib/hyprpolkitagent/hyprpolkitagent".into(),
+        "/usr/bin/xfce-polkit".into(),
+        "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1".into(),
+        "/usr/lib/polkit-kde-authentication-agent-1".into(),
+    ];
+    if Path::new("/nix/store").is_dir() {
+        for dir in fs::read_dir("/nix/store")? {
+            let dir = dir?.path();
+            for file in [
+                "bin/xfce4-polkit",
+                "libexec/polkit-gnome-authentication-agent-1",
+            ] {
+                let path = dir.join(file);
+                if path.is_file() {
+                    candidates.push(path.to_string_lossy().into_owned())
+                }
+            }
+        }
+    }
+    for candidate in candidates {
+        if Path::new(&candidate).is_file() {
+            Command::new(candidate)
+                .env("QT_QUICK_CONTROLS_STYLE", "Basic")
+                .env("QT_STYLE_OVERRIDE", "Fusion")
+                .env("QT_QPA_PLATFORM", "wayland")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()?;
+            return Ok(());
+        }
+    }
+    fail("No Polkit authentication agent is installed")
+}
+pub fn portals() -> Result<()> {
+    let _lock = lock("portals")?;
+    let units = [
+        "xdg-desktop-portal-hyprland.service",
+        "xdg-desktop-portal-gtk.service",
+        "xdg-desktop-portal.service",
+    ];
+    if exists("systemctl") {
+        let _ = run(
+            "dbus-update-activation-environment",
+            &[
+                "--systemd",
+                "WAYLAND_DISPLAY",
+                "XDG_CURRENT_DESKTOP",
+                "XDG_SESSION_TYPE",
+                "XDG_DATA_DIRS",
+                "WEATHER_UNITS",
+            ],
+        );
+        run(
+            "systemctl",
+            &[
+                "--user",
+                "import-environment",
+                "WAYLAND_DISPLAY",
+                "XDG_CURRENT_DESKTOP",
+                "XDG_SESSION_TYPE",
+                "XDG_DATA_DIRS",
+                "WEATHER_UNITS",
+            ],
+        )?;
+        for unit in units {
+            run("systemctl", &["--user", "restart", unit])?
+        }
+        return Ok(());
+    }
+    for name in [
+        "xdg-desktop-portal-hyprland",
+        "xdg-desktop-portal-gtk",
+        "xdg-desktop-portal",
+    ] {
+        let _ = run("killall", &["-q", name]);
+        if let Some(path) = [format!("/usr/lib/{name}"), format!("/usr/libexec/{name}")]
+            .iter()
+            .find(|p| Path::new(p).is_file())
+        {
+            launch(path, &[])?
+        }
+    }
+    Ok(())
+}
+
+pub fn dropdown(args: &[String]) -> Result<()> {
+    let _lock = lock("dropdown")?;
+    let startup = args
+        .iter()
+        .any(|a| matches!(a.as_str(), "--startup" | "--init"));
+    let mut argv = vec![];
+    for arg in args
+        .iter()
+        .filter(|a| !matches!(a.as_str(), "--startup" | "--init" | "--debug" | "-d"))
+    {
+        argv.extend(words(arg)?)
+    }
+    if argv.is_empty() {
+        return fail("Specify a terminal command");
+    }
+    let class = if argv[0] == "ghostty" {
+        if !argv.iter().any(|a| a.starts_with("--class")) {
+            argv.push("--class=ghostty-dropterm".into())
+        }
+        "ghostty-dropterm".to_owned()
+    } else {
+        Path::new(&argv[0])
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let stamp = runtime()?.join("arch-dropdown-last");
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+    if !startup {
+        if let Ok(last) = text(&stamp).trim().parse::<u128>()
+            && now.saturating_sub(last) < 250
+        {
+            return Ok(());
+        }
+        save(&stamp, now.to_string())?
+    }
+    let stored = runtime()?.join("arch-dropdown-address");
+    let mut clients = hypr(&["clients"])?;
+    let old = text(&stored);
+    let find = |list: &serde_json::Value| {
+        array(list)
+            .iter()
+            .find(|c| {
+                strv(c, "address") == old.trim()
+                    || strv(c, "class").eq_ignore_ascii_case(&class)
+                    || strv(c, "initialClass").eq_ignore_ascii_case(&class)
+            })
+            .cloned()
+    };
+    let mut client = find(&clients);
+    if client.is_none() {
+        let before: std::collections::HashSet<_> = array(&clients)
+            .iter()
+            .map(|c| strv(c, "address").to_owned())
+            .collect();
+        launch(
+            &argv[0],
+            &argv[1..].iter().map(String::as_str).collect::<Vec<_>>(),
+        )?;
+        for _ in 0..30 {
+            clients = hypr(&["clients"])?;
+            client = array(&clients)
+                .iter()
+                .find(|c| {
+                    !before.contains(strv(c, "address"))
+                        && (strv(c, "class").eq_ignore_ascii_case(&class)
+                            || strv(c, "initialClass").eq_ignore_ascii_case(&class))
+                })
+                .cloned();
+            if client.is_some() {
+                break;
+            }
+            sleep(100)
+        }
+    }
+    let c = client.ok_or("Could not identify the dropdown terminal window")?;
+    let address = strv(&c, "address");
+    save(&stored, address)?;
+    let window = lua(&format!("address:{address}"));
+    let ws = super::compositor::workspace()?;
+    let visible =
+        c["workspace"]["id"] == ws["id"] && !strv(&c["workspace"], "name").starts_with("special:");
+    if startup || visible {
+        eval(&format!(
+            "hl.dispatch(hl.dsp.window.move({{ window = {window}, workspace = 'special:scratchpad', follow = false }}))"
+        ))?;
+        return Ok(());
+    }
+    let monitors = hypr(&["monitors"])?;
+    let mon = array(&monitors)
+        .iter()
+        .find(|m| m["focused"] == true)
+        .ok_or("No focused monitor")?;
+    let scale = mon["scale"].as_f64().filter(|s| *s > 0.).unwrap_or(1.);
+    let mut width = mon["width"].as_f64().unwrap_or(1920.);
+    let mut height = mon["height"].as_f64().unwrap_or(1080.);
+    if mon["transform"].as_u64().unwrap_or(0) % 2 == 1 {
+        std::mem::swap(&mut width, &mut height)
+    }
+    width /= scale;
+    height /= scale;
+    let w = (width * 0.65) as i64;
+    let h = (height * 0.65) as i64;
+    let x = mon["x"].as_i64().unwrap_or(0) + (width * 0.175) as i64;
+    let y = mon["y"].as_i64().unwrap_or(0) + (height * 0.1) as i64;
+    eval(&format!(
+        "hl.dispatch(hl.dsp.window.float({{ window = {window}, action = 'on' }}))"
+    ))?;
+    eval(&format!(
+        "hl.dispatch(hl.dsp.window.move({{ window = {window}, workspace = {}, follow = false }}))",
+        ws["id"]
+    ))?;
+    eval(&format!(
+        "hl.dispatch(hl.dsp.window.resize({{ window = {window}, x = {w}, y = {h}, exact = true }}))"
+    ))?;
+    eval(&format!(
+        "hl.dispatch(hl.dsp.window.move({{ window = {window}, x = {x}, y = {y}, exact = true }}))"
+    ))?;
+    eval(&format!(
+        "hl.dispatch(hl.dsp.focus({{ window = {window} }}))"
+    ))
+}
+pub fn ghostty_guard(args: &[String]) -> Result<()> {
+    let notify_changes = action(args, "silent", &["silent", "notify"])? == "notify";
+    let config = config()?;
+    let listed = output("ghostty", &["+list-themes"]).unwrap_or_default();
+    let mut changed = false;
+    for path in [
+        config.join("hypr/user_configs/ghostty.conf"),
+        config.join("ghostty/config"),
+    ] {
+        if !path.is_file() {
+            continue;
+        }
+        let original = text(&path);
+        let theme = original.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix("theme")
+                .and_then(|s| s.trim().strip_prefix('='))
+                .map(|s| s.trim().trim_matches('"'))
+        });
+        if let Some(theme) = theme {
+            let valid = theme.split(',').all(|t| {
+                let t = t
+                    .trim()
+                    .trim_start_matches("light:")
+                    .trim_start_matches("dark:");
+                Path::new(t).is_absolute() && Path::new(t).is_file()
+                    || config.join("ghostty/themes").join(t).is_file()
+                    || env_path("GHOSTTY_RESOURCES_DIR")
+                        .is_some_and(|p| p.join("themes").join(t).is_file())
+                    || listed
+                        .lines()
+                        .any(|l| l.trim_end_matches(" (user)").trim_end_matches(" (builtin)") == t)
+            });
+            if !valid {
+                let rewritten = original
+                    .lines()
+                    .map(|l| {
+                        if l.trim_start().starts_with("theme") && l.contains('=')
+                            || l.trim_start().starts_with("config-file")
+                                && l.contains("wallust.conf")
+                        {
+                            format!("#{l}")
+                        } else {
+                            l.into()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    + "\n";
+                save(path, rewritten)?;
+                changed = true
+            }
+        }
+    }
+    if changed {
+        let _ = run("pkill", &["-SIGUSR2", "-x", "ghostty"]);
+        if notify_changes {
+            notify(
+                "Ghostty colors restored",
+                "Configured theme was not installed",
+            )
+        }
+    }
+    Ok(())
+}
+
+pub fn restart_bar_detached() -> Result<()> {
+    let exe = env::current_exe()?;
+    let unit = format!("arch-waybar-refresh-{}", std::process::id());
+    let cfg = format!("--setenv=XDG_CONFIG_HOME={}", config()?.display());
+    if !status(
+        "systemd-run",
+        &[
+            "--user",
+            "--collect",
+            "--quiet",
+            "--no-block",
+            "--property=KillMode=none",
+            "--unit",
+            &unit,
+            &cfg,
+            &exe.to_string_lossy(),
+            "waybarstartup",
+            "--restart",
+        ],
+    ) {
+        background(&["waybarstartup", "--restart"])?;
+    }
+    Ok(())
+}

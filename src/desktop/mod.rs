@@ -10,10 +10,17 @@ use std::{
     path::Path,
 };
 
-pub const INSTALL_PATH: &str = ".local/bin/dotfiles-desktop";
+pub const INSTALL_PATH: &str = ".local/bin/arch";
 
 pub fn main(args: &[String]) -> Result<()> {
     match args {
+        [] => {
+            println!(
+                "Usage: arch desktop <command> [arguments]\nCommands: popup-theme, rofi-apps, launcher-apps, launch-app ID, desktop-apps CATEGORY TERMINAL, workspace-layout PATH WORKSPACE MONITOR LAYOUT, render-background SOURCE DEST RADIUS THEME OVERLAY, wallpaper-list DIR MAP, url-encode VALUE, weather, audio-visualizer"
+            );
+            Ok(())
+        }
+        [flag] if flag == "--help" || flag == "-h" => main(&[]),
         [command, rest @ ..] if command == "popup-theme" => popup_theme::main(rest),
         [command] if command == "rofi-apps" => apps::rofi(),
         [command] if command == "launcher-apps" => apps::launcher_list(),
@@ -116,4 +123,11 @@ fn wallpaper_list(dir: &Path, map: &Path) -> Result<()> {
     map.flush()?;
     out.flush()?;
     Ok(())
+}
+
+pub fn category_commands(
+    category: &str,
+    terminal: &str,
+) -> Result<std::collections::BTreeSet<String>> {
+    apps::category_commands(category, terminal)
 }

@@ -1,9 +1,11 @@
 [package]
-name = "dotfiles"
+name = "arch"
 version = "0.1.0"
 edition = "2024"
+description = "Minimal. Native. Fast. — Hyprland desktop toolkit"
+license = "GPL-3.0-or-later"
 publish = false
-default-run = "dotfiles"
+default-run = "arch"
 
 [dependencies]
 regex-lite = "0.1.9"
@@ -14,3 +16,7 @@ tempfile = "3.27.0"
 toml = "1.2.3"
 urlencoding = "2.1"
 xml-rs = "0.8"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

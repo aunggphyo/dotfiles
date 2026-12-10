@@ -1,6 +1,6 @@
 {
     "label" : "lock",
-    "action" : "$HOME/.config/hypr/scripts/lockscreen.sh",
+    "action" : "$HOME/.local/bin/arch lockscreen",
     "text" : "Lock",
     "keybind" : "l"
 }
@@ -18,7 +18,7 @@
 }
 {
     "label" : "logout",
-    "action" : "$HOME/.config/hypr/scripts/logout.sh",
+    "action" : "$HOME/.local/bin/arch logout",
     "text" : "Logout",
     "keybind" : "e"
 }

@@ -3,6 +3,20 @@
 version = 4
 
 [[package]]
+name = "arch"
+version = "0.1.0"
+dependencies = [
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "toml",
+ "urlencoding",
+ "xml-rs",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -56,20 +70,6 @@ dependencies = [
  "block-buffer",
  "const-oid",
  "crypto-common",
-]
-
-[[package]]
-name = "dotfiles"
-version = "0.1.0"
-dependencies = [
- "regex-lite",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "toml",
- "urlencoding",
- "xml-rs",
 ]
 
 [[package]]

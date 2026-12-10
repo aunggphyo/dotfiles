@@ -218,8 +218,7 @@ local function post_layout_refresh()
     stamp:close()
   end
 
-  local configHome = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
-  local script = configHome .. "/hypr/scripts/lidswitch.sh refresh"
+  local script = "$HOME/.local/bin/arch lidswitch --refresh"
   if hl and hl.exec_cmd then
     hl.exec_cmd(script)
   else

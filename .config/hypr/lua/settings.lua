@@ -9,7 +9,6 @@
 -- - config/hypr/configs/SystemSettings.conf
 -- - config/hypr/user_configs/UserSettings.conf (currently empty)
 
-local scriptsDir = "$HOME/.config/hypr/scripts"
 
 hl.config({
   dwindle = {
@@ -184,7 +183,7 @@ safe_gesture({
   fingers = 4,
   direction = "up",
   action = function()
-    hl.dispatch(hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/overviewtoggle.sh"))
+    hl.dispatch(hl.dsp.exec_cmd("$HOME/.local/bin/arch overviewtoggle"))
   end,
 })
 
