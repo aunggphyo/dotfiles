@@ -14,4 +14,4 @@
 --   },
 -- })
 --
--- hl.animation({ leaf = "windows", enabled = true, speed = 5, bezier = "wind", style = "slide" })
+-- hl.animation({ leaf = "windows", enabled = true, speed = 5, bezier = "default", style = "slide" })

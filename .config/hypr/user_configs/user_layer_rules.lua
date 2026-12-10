@@ -44,10 +44,10 @@ local apply_layer_rule = user_layer_rules_helper.apply_layer_rule
 -- Fast, non-overshooting motion for transient menus.
 hl.curve("menuEnter", { type = "bezier", points = { { 0.16, 1 }, { 0.3, 1 } } })
 hl.curve("menuExit", { type = "bezier", points = { { 0.4, 0 }, { 1, 1 } } })
-hl.animation({ leaf = "layersIn", enabled = true, speed = 1.2, bezier = "menuEnter", style = "fade" })
-hl.animation({ leaf = "layersOut", enabled = true, speed = 0.9, bezier = "menuExit", style = "fade" })
-hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.2, bezier = "menuEnter" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 0.9, bezier = "menuExit" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 1.5, bezier = "menuEnter", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.1, bezier = "menuExit", style = "fade" })
+hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.5, bezier = "menuEnter" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.1, bezier = "menuExit" })
 
 for _, namespace in ipairs({ "rofi", "logout_dialog" }) do
   apply_layer_rule({
