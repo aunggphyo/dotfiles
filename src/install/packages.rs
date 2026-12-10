@@ -4,12 +4,10 @@
 #[rustfmt::skip]
 pub const OFFICIAL: &[&str] = &[
     /*** Arch package management ***/
-
     "reflector",      // Arch mirror updates
     "pacman-contrib", // checkupdates and paccache
 
     /*** Wayland session and desktop portals ***/
-
     "hyprland",                    // Wayland compositor for the desktop session
     "hyprland-qt-support",         // Qt integration for Hyprland utilities
     "hyprland-guiutils",           // Hyprland graphical prompts and dialogs
@@ -20,7 +18,6 @@ pub const OFFICIAL: &[&str] = &[
     "xdg-desktop-portal-gtk",      // GTK file picker and desktop portal fallback
 
     /*** Authentication and lock screen ***/
-
     "sddm",             // Graphical login screen and session selection
     "hyprlock",         // Lock the Hyprland session
     "polkit",           // Authorize privileged desktop actions
@@ -29,7 +26,6 @@ pub const OFFICIAL: &[&str] = &[
     "fprintd",          // Enroll and verify fingerprints through D-Bus
 
     /*** Launchers, menus, and panels ***/
-
     "waybar",            // Status bar for Hyprland workspaces and tray controls
     "quickshell",        // QML shell for Spotlight, desktop overview, and calendar
     "rofi",              // Quick Settings, clipboard history, SSH menus, and window switching
@@ -39,13 +35,11 @@ pub const OFFICIAL: &[&str] = &[
     "libnewt",           // Terminal dialogs through whiptail
 
     /*** Notifications ***/
-
     "swaync",    // Desktop notifications and notification center
     "dunst",     // Lightweight alternative notification daemon
     "libnotify", // Send desktop notifications with notify-send
 
     /*** Wallpaper, displays, and power ***/
-
     "awww",                  // Wayland wallpaper daemon with transitions
     "hyprsunset",            // Adjust screen color temperature for night light
     "brightnessctl",         // Adjust display and keyboard backlight brightness
@@ -54,7 +48,6 @@ pub const OFFICIAL: &[&str] = &[
     "nwg-displays",          // Arrange Hyprland monitors from Quick Settings
 
     /*** SwayNC build tools and libraries ***/
-
     "git",                // Clone upstream sources and track changes
     "base-devel",         // Compiler and packaging tools for Arch builds
     "meson",              // Configure the SwayNC build
@@ -67,7 +60,6 @@ pub const OFFICIAL: &[&str] = &[
     "gtk4-layer-shell",   // Wayland overlay surface, no reserved screen space
 
     /*** Desktop integration and libraries ***/
-
     "webkit2gtk-4.1",     // Embedded web rendering for GTK desktop apps
     "openssl",            // TLS and cryptography for desktop apps and tools
     "appmenu-gtk-module", // Export GTK app menus for global menu integration
@@ -79,7 +71,6 @@ pub const OFFICIAL: &[&str] = &[
     "xdotool",            // Automate keyboard, pointer, and windows in X11 sessions
 
     /*** Qt and GTK appearance ***/
-
     "nwg-look",            // GTK Settings in Hyprland Quick Settings
     "qt5-quickcontrols2",  // UI controls for Qt 5 QML apps
     "qt5-wayland",         // Run Qt 5 apps on Wayland
@@ -92,7 +83,6 @@ pub const OFFICIAL: &[&str] = &[
     "kvantum-qt5",         // qt5ct selects the Kvantum style too
 
     /*** Terminal and shell ***/
-
     "ghostty",                 // Default terminal emulator
     "zsh",                     // Interactive shell configured by the dotfiles
     "starship",                // Render the customized shell prompt
@@ -106,7 +96,6 @@ pub const OFFICIAL: &[&str] = &[
     "less",                    // Page through text, command output, and Git diffs
 
     /*** File management and archives ***/
-
     "thunar",                // Default graphical file manager
     "thunar-volman",         // Handle removable media in Thunar
     "tumbler",               // Generate file thumbnails for Thunar
@@ -121,7 +110,6 @@ pub const OFFICIAL: &[&str] = &[
     "rsync",                 // Copy and synchronize directories and files
 
     /*** Editors and command-line utilities ***/
-
     "neovim",        // Default text opener when EDITOR is unset
     "nano",          // Simple terminal editor available to desktop scripts
     "git",           // Version control for dotfile maintenance
@@ -143,7 +131,6 @@ pub const OFFICIAL: &[&str] = &[
     "which",         // Waybar's swaync exec-if check
 
     /*** Networking and firewall ***/
-
     "networkmanager",         // Manage Wi-Fi, Ethernet, and network connections
     "network-manager-applet", // Select and manage networks from the tray
     "iproute2",               // Inspect interfaces, addresses, and routes with ip
@@ -153,13 +140,11 @@ pub const OFFICIAL: &[&str] = &[
     "wget",                   // Download files from script URLs
 
     /*** Bluetooth ***/
-
     "bluez",       // Provide the Bluetooth service
     "bluez-utils", // Manage Bluetooth devices with bluetoothctl
     "blueman",     // Manage Bluetooth devices from a graphical tray app
 
     /*** Audio and media playback ***/
-
     "pipewire",            // Route audio, video, and screen capture streams
     "pipewire-audio",      // Provide PipeWire audio devices and plugins
     "pipewire-alsa",       // Route ALSA application audio through PipeWire
@@ -179,7 +164,6 @@ pub const OFFICIAL: &[&str] = &[
     "vlc-plugins-all",     // Install the full VLC plugin set for formats and features
 
     /*** Documents, messaging, and calculator ***/
-
     "zathura",           // View documents with keyboard-driven navigation
     "zathura-pdf-mupdf", // PDF and EPUB support for Zathura
     "telegram-desktop",  // Telegram desktop messaging client
@@ -187,7 +171,6 @@ pub const OFFICIAL: &[&str] = &[
     "qalculate-gtk",     // Graphical calculator with the qalc command used by the calculator menu
 
     /*** Graphics and hardware diagnostics ***/
-
     "intel-media-driver", // Provide VA-API video acceleration on supported Intel GPUs
     "libva-intel-driver", // Provide VA-API video acceleration on older Intel GPUs
     "vulkan-intel",       // Provide Vulkan graphics support for Intel GPUs
@@ -195,13 +178,11 @@ pub const OFFICIAL: &[&str] = &[
     "usbutils",           // Inspect USB devices with lsusb
 
     /*** Printing ***/
-
     "cups",                  // Manage printers and print jobs
     "cups-pk-helper",        // Authorize printer configuration changes through Polkit
     "system-config-printer", // Configure and manage printers from a GUI
 
     /*** Clipboard and screenshots ***/
-
     "wl-clipboard", // Read and write the Wayland clipboard from scripts
     "cliphist",     // Record and retrieve Wayland clipboard history
     "grim",         // Capture Wayland screenshots
@@ -211,7 +192,6 @@ pub const OFFICIAL: &[&str] = &[
     "libspng",      // PNG decoding and encoding library
 
     /*** Fonts and icons ***/
-
     "adwaita-fonts",               // GNOME's default interface font family
     "adobe-source-code-pro-fonts", // Source Code Pro monospace font
     "otf-font-awesome",            // Font Awesome symbols for icon glyphs
@@ -226,7 +206,6 @@ pub const OFFICIAL: &[&str] = &[
     "papirus-icon-theme",          // Papirus desktop application and file icons
 
     /*** Development tools ***/
-
     "docker",         // Run and manage application containers
     "docker-compose", // Run multi-container apps from a Compose file
     "docker-buildx",  // Build container images with BuildKit
@@ -235,7 +214,6 @@ pub const OFFICIAL: &[&str] = &[
     "zed",            // Graphical code editor
 
     /*** Input methods ***/
-
     "fcitx5",            // Input method framework for English and Burmese input
     "fcitx5-gtk",        // Fcitx5 integration for GTK applications
     "fcitx5-qt",         // Fcitx5 integration for Qt applications
@@ -247,13 +225,11 @@ pub const OFFICIAL: &[&str] = &[
 #[rustfmt::skip]
 pub const AUR: &[&str] = &[
     /*** Browsing, messaging, and remote access ***/
-
     "brave-bin",   // Brave desktop web browser
     "viber",       // Viber desktop messaging and calls
     "anydesk-bin", // AnyDesk remote desktop access client
 
     /*** Appearance and terminal customization ***/
-
     "whitesur-icon-theme",      // WhiteSur icons used by the desktop theme
     "gtk-engine-murrine",       // GTK 2 theme engine
     "ttf-victor-mono",          // Victor Mono coding font
@@ -262,11 +238,9 @@ pub const AUR: &[&str] = &[
     "bibata-cursor-theme",      // Bibata mouse pointer theme
 
     /*** Fingerprint authentication ***/
-
     "libfprint-2-tod1-goodix-v2", // Driver for supported Goodix fingerprint readers
 
     /*** Session controls ***/
-
     "wlogout", // Display the graphical logout and power menu
 ];
 

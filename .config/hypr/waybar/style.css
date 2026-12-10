@@ -130,27 +130,49 @@ window#waybar.empty {
 }
 
 
-@keyframes blink {
-    to {
-        background-color: @waybar_surface;
-        color: @waybar_border;
-    }
-
+@keyframes battery-warning-pulse {
+    from { border-color: @waybar_border; }
+    to { border-color: #78653F; }
 }
 
-#custom-battery.warning:not(.charging),
-#custom-battery.critical:not(.charging) {
+@keyframes battery-critical-pulse {
+    from { border-color: @waybar_border; }
+    to { border-color: #9C5555; }
+}
+
+#custom-battery {
+    transition: background-color 150ms ease-out, border-color 170ms ease-out, color 150ms ease-out;
+}
+
+widget:hover > #custom-battery,
+#custom-battery:hover {
+    background-color: @waybar_hover;
+    border-color: @waybar_hover_border;
+}
+
+widget:active > #custom-battery,
+#custom-battery:active {
     background-color: @waybar_surface;
+    border-color: @waybar_active_border;
+    transition-duration: 70ms;
+}
+
+#custom-battery.warning.discharging {
+    color: #B5A078;
+}
+
+#custom-battery.critical.discharging,
+#custom-battery.critical.empty {
     color: #B87C7C;
 }
 
-#custom-battery.warning:not(.charging) {
-    color: #B5A078;
-    animation: blink 1s linear infinite alternate;
+#custom-battery.warning.discharging:not(:hover) {
+    animation: battery-warning-pulse 1.4s ease-in-out infinite alternate;
 }
 
-#custom-battery.critical:not(.charging) {
-    animation: blink 0.5s linear infinite alternate;
+#custom-battery.critical.discharging:not(:hover),
+#custom-battery.critical.empty:not(:hover) {
+    animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
 /* Focused Label Background */
