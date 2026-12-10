@@ -62,14 +62,23 @@ are migrated too. Keep these packages when those consumers are needed. Yad remai
 in Thunar checksum actions; DDC/CI control from ddcutil
 is separate from sysfs brightness.
 
-For local cleanup, inspect `pacman -Qi PACKAGE`, package-owned scripts, running
-services, and active user configuration. Preview the dependency-resolved removal
-set with `pacman -Rs --print --print-format '%n %v' PACKAGE...` before approving
-`sudo pacman -Rns PACKAGE...`. Pacman rejects `--print` combined with `-n`;
-omitting `-n` for this read-only preview leaves the package set unchanged.
-`-n` affects configuration backup handling during the actual removal. Review
-every recursively selected dependency, preserve any configuration you need, and
-do not add unrelated orphans. The installer never removes system packages.
+For local cleanup, inspect `/var/log/pacman.log`, installation manifests,
+`pacman -Qi PACKAGE`, package-owned scripts, running services, and active user
+configuration. Only consider packages reliably shown to have been introduced by
+this dotfiles repository and fully replaced by verified native implementations.
+Keep packages from the original OS installation, core utilities, kernels, drivers,
+firmware, essential services, and anything with uncertain provenance. A package
+appearing in this repository's manifest does not establish its original source.
+
+Preview the exact removal set with
+`pacman -R --print --print-format '%n %v' PACKAGE...`. Obtain explicit approval
+before `sudo pacman -R PACKAGE...`; never remove dependencies recursively or
+automatically clean up orphans. Abort if any unrelated or protected package
+appears. The installer never removes system packages.
+
+On the audited local machine, `wofi` was installed in the original `/mnt` OS
+installation transaction on 2026-10-20, alongside Hyprland and UWSM. It remains
+installed and protected, even though this toolkit no longer installs or calls it.
 
 ## Display brightness
 
