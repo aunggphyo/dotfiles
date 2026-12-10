@@ -1,12 +1,7 @@
 //! Native Rofi menus, preferences and small media integrations.
 use super::runtime::*;
 use crate::common::{Result, fail};
-use std::{
-    collections::BTreeMap,
-    env, fs,
-    path::Path,
-    process::{Command, Stdio},
-};
+use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
 
 pub fn media(args: &[String]) -> Result<()> {
     if args.is_empty() {
@@ -309,29 +304,27 @@ pub fn defaults() -> Result<()> {
         }
     }
 }
-pub fn search() -> Result<()> {
-    let config = config()?;
-    let theme = crate::desktop::rofi_theme(&config.join("hypr/waybar/style.css"))?;
-    let _ = super::wallpaper::focused_link();
-    let out = Command::new("rofi")
-        .arg("-dmenu")
-        .arg("-config")
-        .arg(config.join("hypr/rofi/config-search.rasi"))
-        .args(["-theme-str", &theme, "-mesg", "Search via default browser"])
-        .stdin(Stdio::null())
-        .output()?;
-    if out.status.code() == Some(1) {
-        return Ok(());
-    }
-    if !out.status.success() {
-        return fail(format!("Rofi search failed: {}", out.status));
-    }
-    let query = String::from_utf8(out.stdout)?.trim().to_owned();
+pub fn search(args: &[String]) -> Result<()> {
+    let query = match args {
+        [] => {
+            let _lock = lock("web-search")?;
+            let path = config()?.join("quickshell/web_search/shell.qml");
+            let path = path.to_string_lossy();
+            if status("qs", &["kill", "-p", &path]) {
+                return Ok(());
+            }
+            // An exclusive Rofi keyboard grab would prevent the search from taking focus.
+            let _ = status("pkill", &["-x", "rofi"]);
+            return launch("qs", &["-n", "-p", &path]);
+        }
+        [flag, query] if flag == "--query" => query.trim(),
+        _ => return fail("Usage: arch rofisearch [--query QUERY]"),
+    };
     if query.is_empty() {
         return Ok(());
     }
     let engine = default_value("search_engine")?;
-    let encoded = urlencoding::encode(&query);
+    let encoded = urlencoding::encode(query);
     let url = if engine.contains("{}") {
         engine.replace("{}", &encoded)
     } else {

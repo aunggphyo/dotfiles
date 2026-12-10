@@ -413,9 +413,9 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "rofisearch",
         former_path: "hypr/scripts/rofisearch.sh",
-        usage: "",
-        summary: "Open the web search popup",
-        handler: |_args| menus::search(),
+        usage: "[--query QUERY]",
+        summary: "Toggle the web search popup",
+        handler: menus::search,
     },
     Workflow {
         name: "rofiuserdefaults",

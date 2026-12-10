@@ -929,6 +929,11 @@
       "mode": 420
     },
     {
+      "path": ".config/quickshell/web_search/shell.qml",
+      "sha256": "18224050c024b62abc96cc9256698d56c6160e4c4cbff20230caf128a3f901da",
+      "mode": 420
+    },
+    {
       "path": ".config/sddm/README.md",
       "sha256": "607e2fbdc7d51a8bdc99e15cb88e4fe6b82f6977a2f76358d6255ec2f6907629",
       "mode": 420
