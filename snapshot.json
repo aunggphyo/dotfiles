@@ -38,7 +38,7 @@
     },
     {
       "path": ".config/fastfetch/config-pokemon.jsonc",
-      "sha256": "5faef7ca25f73b206246a6a31d666f1335e0e0e8818ff1c63a59167d7dacf928",
+      "sha256": "4395f4d6c0ca704da0d441d2cb09d94af69b8b620398265e266814e811124051",
       "mode": 420
     },
     {
@@ -78,7 +78,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "d04e2b167ff88cd34c5908102dd9ee4841aceb064ee70aabb40787fce3b68ef3",
+      "sha256": "cf0b3b0c2ffc2ae79e8248917316958b98280a8b0d3a08ac589d23a03c05634c",
       "mode": 420
     },
     {
@@ -93,7 +93,7 @@
     },
     {
       "path": ".config/hypr/user_configs/display-layouts.json",
-      "sha256": "5f715096f1679b26e6538253284038f665c8350efc22d9910746d473ef263f27",
+      "sha256": "a48b05f93d2830ff34dedae0a4b621e970fb97a067f00b1a3b0a57d18e5ae257",
       "mode": 420
     },
     {
@@ -955,7 +955,7 @@
     },
     {
       "path": ".config/hypr/wallust/templates/qml_color.json",
-      "sha256": "26eac08f75185010f4c47a187413e3ad02fccde1ed9a24fb3586ec75b1f2edb7",
+      "sha256": "d373afce6cd8d66c72acd4ad47e61a1ae120a5309331847ff0b77ddefa5b5e8f",
       "mode": 420
     },
     {
@@ -1005,12 +1005,12 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "14a02b311aa44d29926846f34930a593a640a4f4dc80395a56c334cf8047c645",
+      "sha256": "5c4fd584a21e29edd3483bb92b6d9a188e1bfd796cc4e3f8f691b2011b8064f0",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/wallust/colors-waybar.css",
-      "sha256": "24199c3e59a1731508c3503aeb6e2c7a5a1a02832b5dd31988ecdee2bd5c8751",
+      "sha256": "ca3637d6f9656f5989bb73b63fb62f2af00ec7c18e29094af75b10926632d62d",
       "mode": 420
     },
     {
@@ -1045,7 +1045,7 @@
     },
     {
       "path": ".config/quickshell/config.json",
-      "sha256": "0c1b58c2b9e0e74c58fa1bf044c6401a7f4bffc652a7143df12f79be1f00b681",
+      "sha256": "76d7ba88e3585a3d94a44f448227efaad250c56af3b06d5568ece7cd57f46645",
       "mode": 420
     },
     {
@@ -1150,7 +1150,7 @@
     },
     {
       "path": ".config/quickshell/qml_color.json",
-      "sha256": "f1e2251087847bb574d48f1b57dd88792c4d56721b02b8ebafa27de976d571c0",
+      "sha256": "a5a07df2ba9c7257d409f257b9e55e0276ae02d7cff7e1ee2b32939f2eae6266",
       "mode": 420
     },
     {
@@ -1295,7 +1295,7 @@
     },
     {
       "path": ".config/quickshell/waybar_calendar/Calendar.js",
-      "sha256": "4610264c40a17f76bb070b840d9a77c8dfc2a1bd6631e0fbee0d34cb90d7a4f1",
+      "sha256": "419077fef4a1cdbc2b33b2dcc350fd918ef401b9fd17641402a14fca4688dc97",
       "mode": 420
     },
     {
@@ -1455,7 +1455,7 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "db4d3e6fb6a8e5cee8957c1851cc7f2b1eeab99baca892a0118da9072e4087fe",
+      "sha256": "a8f418ca0cbc3ea04a238ed7ae4eabf60a6eeab3b324b8820c6c95db7afb6d6d",
       "mode": 420
     },
     {
@@ -1465,12 +1465,12 @@
     },
     {
       "path": ".config/zed/keymap.json",
-      "sha256": "48eb051b5800482605e267ea9dbc1d53e4fe874f3c9feaecbf71373cb64a4e5e",
+      "sha256": "9f0c4b613402f4ce71254d91ec67839587c5d5bc1f94badba34ab2e577cf67c5",
       "mode": 420
     },
     {
       "path": ".config/zed/settings.json",
-      "sha256": "e744e4a89351a2a9fc0cd4792e0afab2aa6b8949c0d3e6f1c3c1d82e4bfccb79",
+      "sha256": "9aa02996019c8f83b834fecd973fcba36732a48de637074c24800479278a5ca5",
       "mode": 420
     },
     {
@@ -1480,7 +1480,7 @@
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "91ced7f3049fa9948a688720f450ac8c86062ec143992a88f0a39c4bc0666fb5a84bfea19ed03fe89b9ceceeca5",
+      "sha256": "91ced7f3049fa9948a688720f450ac1e0d2786aabb33032b81205bae5b892e58",
       "mode": 420
     },
     {

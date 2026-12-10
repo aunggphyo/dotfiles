@@ -46,7 +46,11 @@ fi
 
 # Open Rofi and pass the selected query to xdg-open for the configured search engine
 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/rofifocusedwallpaperlink.sh" >/dev/null 2>&1 || true
-query=$(printf '' | rofi -dmenu -config "$rofi_theme" -mesg "$msg")
+popup_theme="$(python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/popup-theme.py" --rofi)" || {
+    notify-send -u low "Google Search" "Could not read the active Waybar theme."
+    exit 1
+}
+query=$(printf '' | rofi -dmenu -config "$rofi_theme" -theme-str "$popup_theme" -mesg "$msg")
 
 if [[ -z "$query" ]]; then
     exit 0

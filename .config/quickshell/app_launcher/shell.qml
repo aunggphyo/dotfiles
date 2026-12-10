@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -13,48 +14,64 @@ ShellRoot {
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/dotfiles-desktop"
-    readonly property var waybarColors: readWaybarColors(waybarStyle.text())
-    // Match the Waybar clock's calendar popup card.
-    readonly property color popupSurface: "#202124"
-    readonly property color foreground: waybarColors.text
-    readonly property color secondary: waybarColors.muted
-    readonly property int borderWidth: 1
-    readonly property color borderColor: waybarColors.border
-    readonly property color panelBorderColor: waybarColors.active_border
-    readonly property color highlight: waybarColors.hover
-    readonly property color highlightText: waybarColors.hover_text
-    readonly property color highlightBorder: waybarColors.hover_border
-    readonly property string fontFamily: "JetBrainsMono Nerd Font"
+    readonly property string themeHelper: configHome + "/hypr/scripts/popup-theme.py"
+    readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
+    property var theme: ({})
+    property bool themeReady: false
+    readonly property color popupSurface: theme.surface || "transparent"
+    readonly property color foreground: theme.text || "transparent"
+    readonly property color secondary: theme.muted || "transparent"
+    readonly property int borderWidth: theme.borderWidth || 0
+    readonly property color borderColor: theme.border || "transparent"
+    readonly property color highlight: theme.hover || "transparent"
+    readonly property color highlightText: theme.hoverText || "transparent"
+    readonly property color accent: theme.accent || "transparent"
+    readonly property string fontFamily: theme.fontFamily || Qt.application.font.family
+    readonly property int fontWeight: theme.fontBold ? Font.Bold : Font.Normal
     property var apps: []
     readonly property var results: searchApps(search.text)
     property int selectedIndex: 0
     property string loadError: ""
 
-    function readWaybarColors(css: string): var {
-        const colors = {
-            text: "#D1D1D6",
-            muted: "#98989D",
-            border: "#2C2C2E",
-            active_border: "#48484A",
-            hover: "#252527",
-            hover_text: "#F0F0F2",
-            hover_border: "#38383A"
-        };
-        const definitions = /^\s*@define-color\s+waybar_(\w+)\s+(#[\da-f]{6})\s*;/gim;
-        let match;
-        while ((match = definitions.exec(css)) !== null) {
-            if (Object.prototype.hasOwnProperty.call(colors, match[1]))
-                colors[match[1]] = match[2];
+    Process {
+        id: themeProcess
+        running: true
+        command: ["python3", root.themeHelper, "--style", root.waybarStylePath]
+        stdout: StdioCollector {
+            id: themeOutput
         }
-        return colors;
+        onExited: (code, status) => {
+            if (code === 0 && status === 0 && themeOutput.text) {
+                root.theme = JSON.parse(themeOutput.text);
+                root.themeReady = true;
+            } else {
+                console.warn("Could not read the Waybar popup theme.");
+            }
+        }
     }
 
-    FileView {
-        id: waybarStyle
-        path: root.configHome + "/hypr/waybar/style.css"
-        blockLoading: true
-        watchChanges: true
-        onFileChanged: reload()
+    Timer {
+        id: themeRefresh
+        interval: 80
+        onTriggered: {
+            if (themeProcess.running)
+                restart();
+            else
+                themeProcess.running = true;
+        }
+    }
+
+    Instantiator {
+        model: root.theme.sources || [root.waybarStylePath]
+        delegate: FileView {
+            required property string modelData
+            path: modelData
+            watchChanges: true
+            onFileChanged: {
+                reload();
+                themeRefresh.restart();
+            }
+        }
     }
 
     function searchApps(query: string): var {
@@ -83,7 +100,10 @@ ShellRoot {
                 }
             }
             if (rank >= 0)
-                matches.push({ app, rank });
+                matches.push({
+                    app,
+                    rank
+                });
         }
         return matches.sort((a, b) => a.rank - b.rank).map(match => match.app);
     }
@@ -105,9 +125,7 @@ ShellRoot {
 
     function openRofi(mode: string) {
         panel.visible = false;
-        Quickshell.execDetached(["rofi", "-show", mode, "-modi", "filebrowser,run,window",
-            "-sort", "-sorting-method", "fzf", "-matching", "normal", "-config",
-            configHome + "/hypr/rofi/config.rasi"]);
+        Quickshell.execDetached(["rofi", "-show", mode, "-modi", "filebrowser,run,window", "-sort", "-sorting-method", "fzf", "-matching", "normal", "-config", configHome + "/hypr/rofi/config.rasi"]);
         Qt.quit();
     }
 
@@ -135,6 +153,7 @@ ShellRoot {
         id: panel
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
+        visible: root.themeReady
         implicitWidth: 560
         implicitHeight: card.implicitHeight
         exclusionMode: ExclusionMode.Ignore
@@ -151,30 +170,35 @@ ShellRoot {
 
         Rectangle {
             id: card
-            readonly property int contentInset: 24
             anchors.fill: parent
-            implicitHeight: layout.implicitHeight + 2 * border.width
-            radius: 18
+            implicitHeight: layout.implicitHeight
+            radius: root.theme.radius || 0
             color: root.popupSurface
             border.width: root.borderWidth
-            border.color: root.panelBorderColor
+            border.color: root.borderColor
+
+            opacity: root.theme.opacity ?? 1
 
             ColumnLayout {
                 id: layout
                 anchors.fill: parent
-                anchors.margins: card.border.width
                 spacing: 0
 
                 RowLayout {
-                    Layout.leftMargin: card.contentInset
-                    Layout.rightMargin: card.contentInset
-                    Layout.preferredHeight: 60
-                    spacing: 12
+                    Layout.fillWidth: true
+                    Layout.leftMargin: root.theme.sectionPaddingX || 0
+                    Layout.rightMargin: root.theme.sectionPaddingX || 0
+                    Layout.topMargin: root.theme.searchPaddingY || 0
+                    Layout.bottomMargin: root.theme.searchPaddingY || 0
+                    spacing: root.theme.iconGap || 0
 
                     Text {
+                        Layout.alignment: Qt.AlignVCenter
+                        verticalAlignment: Text.AlignVCenter
                         text: ""
                         color: root.secondary
                         font.family: root.fontFamily
+                        font.weight: root.fontWeight
                         font.pixelSize: 22
                     }
 
@@ -185,11 +209,18 @@ ShellRoot {
                         placeholderText: "Search applications…"
                         placeholderTextColor: root.secondary
                         color: root.foreground
-                        selectionColor: root.highlightBorder
-                        selectedTextColor: root.highlightText
+                        selectionColor: root.accent
+                        selectedTextColor: root.popupSurface
                         font.family: root.fontFamily
+                        font.weight: root.fontWeight
                         font.pixelSize: 19
                         padding: 0
+                        leftInset: 0
+                        rightInset: 0
+                        topInset: 0
+                        bottomInset: 0
+                        Layout.minimumHeight: 0
+                        Layout.alignment: Qt.AlignVCenter
                         background: null
 
                         Keys.onUpPressed: root.moveSelection(-1)
@@ -215,26 +246,27 @@ ShellRoot {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: root.borderWidth
-                    color: root.highlightBorder
+                    color: root.borderColor
                 }
 
                 ListView {
                     id: resultList
-                    readonly property int rowHeight: 40
+                    readonly property int iconSize: 36
+                    readonly property int rowHeight: Math.max(iconSize, 22) + 2 * (root.theme.rowPaddingY || 0)
                     readonly property int visibleRows: 8
-                    readonly property int rowInset: 12
+
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visibleRows * rowHeight + (visibleRows - 1) * spacing
-                    Layout.leftMargin: card.contentInset - rowInset
-                    Layout.rightMargin: Layout.leftMargin
-                    Layout.topMargin: 8
-                    Layout.bottomMargin: 8
+                    Layout.preferredHeight: visibleRows * rowHeight
+                    Layout.leftMargin: root.theme.listPaddingX || 0
+                    Layout.rightMargin: root.theme.listPaddingX || 0
+                    Layout.topMargin: root.theme.listPaddingY || 0
+                    Layout.bottomMargin: root.theme.listPaddingY || 0
                     clip: true
                     model: root.results
                     currentIndex: -1
                     keyNavigationEnabled: false
                     boundsBehavior: Flickable.StopAtBounds
-                    spacing: 4
+                    spacing: 0
 
                     Text {
                         anchors.centerIn: parent
@@ -242,6 +274,7 @@ ShellRoot {
                         text: root.loadError || "No matching applications"
                         color: root.secondary
                         font.family: root.fontFamily
+                        font.weight: root.fontWeight
                         font.pixelSize: 13
                     }
 
@@ -252,72 +285,104 @@ ShellRoot {
                         readonly property bool selected: index === root.selectedIndex
                         width: ListView.view.width
                         height: resultList.rowHeight
-                        radius: 8
+                        radius: root.theme.radius || 0
                         color: selected ? root.highlight : "transparent"
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: resultList.rowInset
-                            anchors.rightMargin: resultList.rowInset
-                            spacing: 12
+                            anchors.leftMargin: root.theme.rowPaddingX || 0
+                            anchors.rightMargin: root.theme.rowPaddingX || 0
+                            anchors.topMargin: root.theme.rowPaddingY || 0
+                            anchors.bottomMargin: root.theme.rowPaddingY || 0
+                            spacing: root.theme.iconGap || 0
 
                             Image {
-                                readonly property int iconSize: 32
-                                Layout.preferredWidth: iconSize
-                                Layout.preferredHeight: iconSize
-                                source: row.modelData.icon.startsWith("/") ? "file://" + row.modelData.icon
-                                    : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
-                                sourceSize: Qt.size(iconSize, iconSize)
+                                Layout.preferredWidth: resultList.iconSize
+                                Layout.preferredHeight: resultList.iconSize
+                                Layout.alignment: Qt.AlignVCenter
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                asynchronous: true
+                                source: row.modelData.icon.startsWith("/") ? "file://" + row.modelData.icon : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+                                sourceSize: Qt.size(resultList.iconSize * 2, resultList.iconSize * 2)
                             }
 
                             Text {
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                verticalAlignment: Text.AlignVCenter
                                 text: row.modelData.name
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.family: root.fontFamily
+                                font.weight: root.fontWeight
                                 font.pixelSize: 15
                                 color: row.selected ? root.highlightText : root.foreground
                             }
 
                             Text {
+                                Layout.alignment: Qt.AlignVCenter
+                                verticalAlignment: Text.AlignVCenter
                                 text: "Application"
                                 color: row.selected ? root.foreground : root.secondary
                                 font.family: root.fontFamily
+                                font.weight: root.fontWeight
                                 font.pixelSize: 12
                             }
                         }
 
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: root.openApp(row.index) }
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: root.openApp(row.index)
+                        }
                     }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: root.borderWidth
-                    color: root.highlightBorder
+                    color: root.borderColor
                 }
 
                 RowLayout {
-                    Layout.leftMargin: card.contentInset
-                    Layout.rightMargin: card.contentInset
-                    Layout.preferredHeight: 50
+                    Layout.fillWidth: true
+                    Layout.leftMargin: root.theme.sectionPaddingX || 0
+                    Layout.rightMargin: root.theme.sectionPaddingX || 0
+                    Layout.topMargin: root.theme.footerPaddingY || 0
+                    Layout.bottomMargin: root.theme.footerPaddingY || 0
+                    spacing: 0
 
                     Text {
                         Layout.fillWidth: true
-                        text: "↑ ↓  Navigate    ·    Esc  Close"
+                        Layout.alignment: Qt.AlignVCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: "↑ ↓ Navigate · Esc Close"
                         color: root.secondary
                         font.family: root.fontFamily
+                        font.weight: root.fontWeight
                         font.pixelSize: 12
                     }
 
                     Button {
                         id: openButton
-                        text: "Open  ↵"
+                        text: "Open ↵"
                         focusPolicy: Qt.NoFocus
+                        padding: 0
+                        leftPadding: 8
+                        rightPadding: 8
+                        topPadding: 2
+                        bottomPadding: 2
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        Layout.minimumHeight: 0
+                        Layout.alignment: Qt.AlignVCenter
                         enabled: root.results.length > 0
                         font.family: root.fontFamily
+                        font.weight: root.fontWeight
                         font.pixelSize: 12
                         onClicked: root.openApp(root.selectedIndex)
                         contentItem: Text {
@@ -329,9 +394,11 @@ ShellRoot {
                         }
                         background: Rectangle {
                             color: openButton.hovered ? root.highlight : root.popupSurface
-                            radius: 8
+                            implicitWidth: 0
+                            implicitHeight: 0
+                            radius: root.theme.radius || 0
                             border.width: root.borderWidth
-                            border.color: openButton.hovered ? root.highlightBorder : root.borderColor
+                            border.color: root.borderColor
                         }
                     }
                 }

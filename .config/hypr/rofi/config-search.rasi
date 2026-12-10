@@ -10,7 +10,6 @@ window {
     padding: 0;
     margin: 0;
     border: 1px;
-    border-color: #2C2C2E;
 }
 
 mainbox {
@@ -34,7 +33,6 @@ inputbar {
 textbox-google {
     str: "";
     font: "JetBrainsMono Nerd Font 16";
-    text-color: #A1A7B3;
     width: 34px;
     padding: 0;
     margin: 0;
@@ -54,7 +52,6 @@ entry {
 textbox-escape {
     str: "ESC";
     font: "JetBrainsMono Nerd Font 9";
-    text-color: #A1A7B3;
     padding: 0;
     margin: 0;
     vertical-align: 0.5;
@@ -66,7 +63,6 @@ message {
     margin: 0;
     spacing: 0;
     border: 1px 0 0;
-    border-color: #383A40;
     expand: false;
 }
 

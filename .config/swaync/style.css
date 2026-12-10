@@ -166,7 +166,7 @@
 scrolledwindow.control-center {
   background: @noti-bg;
   /* Match the 1px outline of the Waybar modules. */
-  border: 1px solid #2C2C2E;
+  border: 1px solid #2c2c2e;
   color: @text-color;
   border-radius: 6px;
 }
