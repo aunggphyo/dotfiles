@@ -5,18 +5,7 @@ edition = "2024"
 publish = false
 default-run = "dotfiles"
 
-[[bin]]
-name = "outline-vpn"
-path = "src/vpn/outline/helper/main.rs"
-
 [dependencies]
-base64 = "0.22"
-ipnet = "2"
-signal-hook = "0.3"
-gio = "0.21"
-libc = "0.2"
-gtk4 = { version = "0.10", features = ["v4_10"] }
-gtk4-layer-shell = "0.7"
 regex-lite = "0.1.9"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }

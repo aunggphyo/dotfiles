@@ -8,11 +8,8 @@ mod snapshot;
 mod tests;
 mod thunar;
 mod validation;
-mod vpn;
-mod zen;
 fn dispatch(args: &[String]) -> common::Result<()> {
     match args.first().map(String::as_str) {
-        Some("--outline") => vpn::outline::main(&args[1..]),
         Some("--calendar") => calendar::main(&args[1..]),
         Some("--install-calendar") => calendar::install(&args[1..]),
         Some("--desktop") => desktop::main(&args[1..]),
@@ -27,7 +24,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("--check" | "check") if args.len() == 1 => validation::check(&common::repo()),
         Some("--help" | "-h") | None => {
             println!(
-                "Usage: cargo run -- <command> [options]\n\nCommands:\n  --outline   Outline VPN controls\n  --calendar  Toggle the Waybar calendar\n  --install-calendar  Install only the calendar\n  --install   Preview or install packages and configuration; opens a menu in a terminal\n  --check     Validate bundled config and script syntax\n  --update    Back up active desktop configuration into this repository\n  --clean-backups [--apply]  Clean the entire ~/.local/state/dotfiles directory and Cargo build artifacts (preview by default)\n  --seal      Refresh checksums after intentional snapshot edits\n  --help      Show this help\n\nExamples:\n  cargo run -- --check\n  cargo run -- --install --dry-run --packages\n  cargo run -- --install --apply --packages\n  cargo run -- --update\n\nUse --install --help or --update --help for command options.\nThe separator -- passes arguments through Cargo to this tool."
+                "Usage: cargo run -- <command> [options]\n\nCommands:\n  --calendar  Toggle the Waybar calendar\n  --install-calendar  Install only the calendar\n  --install   Preview or install packages and configuration; opens a menu in a terminal\n  --check     Validate bundled config and script syntax\n  --update    Back up active desktop configuration into this repository\n  --clean-backups [--apply]  Clean the entire ~/.local/state/dotfiles directory and Cargo build artifacts (preview by default)\n  --seal      Refresh checksums after intentional snapshot edits\n  --help      Show this help\n\nExamples:\n  cargo run -- --check\n  cargo run -- --install --dry-run --packages\n  cargo run -- --install --apply --packages\n  cargo run -- --update\n\nUse --install --help or --update --help for command options.\nThe separator -- passes arguments through Cargo to this tool."
             );
             Ok(())
         }

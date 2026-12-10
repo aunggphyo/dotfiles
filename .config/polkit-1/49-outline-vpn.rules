@@ -1,9 +1,0 @@
-polkit.addRule(function(action, subject) {
-    if ((action.id === "io.github.aunggphyo.outline.connect" ||
-         action.id === "io.github.aunggphyo.outline.disconnect") &&
-        action.lookup("program") === "/usr/local/lib/outline-vpn/outline-vpn" &&
-        action.lookup("user") === "root" &&
-        subject.user === "aungphyo" && subject.local && subject.active) {
-        return polkit.Result.YES;
-    }
-});

@@ -1,10 +1,4 @@
 {
-  "group/vpn": {
-    "orientation": "horizontal",
-    "modules": [
-      "custom/vpn"
-    ]
-  },
   "group/connectivity": {
     "orientation": "horizontal",
     "modules": [

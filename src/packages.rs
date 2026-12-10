@@ -32,8 +32,7 @@ pub const OFFICIAL: &[&str] = &[
     "blueprint-compiler",
     "sassc",
     "glib2-devel",      // GLib code/resource generation tools used by Meson
-    "iso-codes",        // Country metadata for the Outline network details
-    "gtk4",             // Native Rust VPN control center
+    "gtk4",             // SwayNC build dependency
     "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
     // WebKit desktop application dependencies
     "webkit2gtk-4.1",
@@ -63,12 +62,9 @@ pub const OFFICIAL: &[&str] = &[
     "gvfs-mtp",
     // Network/audio/Bluetooth controls used by startup, tray and keybindings
     "networkmanager",
-    // Outline VPN helper and Waybar controls
-    "shadowsocks-rust", // sslocal TUN client used by the Outline helper
-    "iproute2",         // policy routes and TUN configuration
-    "nftables",         // temporary VPN leak protection and DNS routing
-    "python",           // key parsing, route snapshots and pidfd cleanup
-    "systemd",          // resolvectl, systemd-resolved integration
+    "iproute2",
+    "python",
+    "systemd",
     "network-manager-applet",
     "bluez",
     "bluez-utils",
@@ -154,7 +150,6 @@ pub const OFFICIAL: &[&str] = &[
 
 pub const AUR: &[&str] = &[
     "brave-bin",
-    "zen-browser-bin",
     "whitesur-icon-theme",
     "viber",
     "anydesk-bin",

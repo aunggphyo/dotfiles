@@ -147,7 +147,6 @@ fn install_snapshot(
         }
     );
     if !apply {
-        crate::zen::preview(repo, target)?;
         println!(
             "No files changed. Add --apply to install; --portable-monitor for another machine."
         );
@@ -227,7 +226,6 @@ fn install_snapshot(
                 fs::set_permissions(dest, fs::Permissions::from_mode(item.mode.unwrap()))?;
             }
         }
-        crate::zen::apply(repo, target, &backup, &mut journal)?;
         write_json(&backup.join("restore.json"), &journal)
     })();
     if let Err(error) = outcome {
@@ -239,153 +237,6 @@ fn install_snapshot(
         backup.display()
     );
     Ok(Some(backup))
-}
-
-const OUTLINE_HELPER: &str = "/usr/local/lib/outline-vpn/outline-vpn";
-
-fn install_outline_helper(repo: &Path) -> Result<()> {
-    let build = Command::new("cargo")
-        .current_dir(repo)
-        .args([
-            "build",
-            "--release",
-            "--locked",
-            "--bin",
-            "outline-vpn",
-            "--message-format=json-render-diagnostics",
-        ])
-        .stderr(std::process::Stdio::inherit())
-        .output()?;
-    if !build.status.success() {
-        return fail("Could not build the Outline helper.");
-    }
-    let mut executable = None;
-    for line in build
-        .stdout
-        .split(|&c| c == b'\n')
-        .filter(|s| !s.is_empty())
-    {
-        let message: serde_json::Value = serde_json::from_slice(line)?;
-        if message["reason"] == "compiler-artifact" && message["target"]["name"] == "outline-vpn" {
-            executable = message["executable"].as_str().map(String::from);
-        }
-    }
-    let binary = executable.ok_or("Cargo did not report the Outline executable.")?;
-    RealSystem.run(
-        "sudo",
-        &strings(&[
-            "install",
-            "-D",
-            "-T",
-            "-o",
-            "root",
-            "-g",
-            "root",
-            "-m",
-            "0755",
-            &binary,
-            OUTLINE_HELPER,
-        ]),
-        None,
-    )
-}
-
-fn remove_legacy_outline_helpers() -> Result<()> {
-    let dir = Path::new(OUTLINE_HELPER).parent().unwrap();
-    let mut args = strings(&["rm", "-f", "--"]);
-    for name in ["up.sh", "down.sh", "vpn-up.sh", "vpn-down.sh"] {
-        let path = dir.join(name);
-        if fs::symlink_metadata(&path).is_ok() {
-            args.push(path.to_string_lossy().into_owned());
-        }
-    }
-    if args.len() > 3 {
-        RealSystem.run("sudo", &args, None)?;
-    }
-    Ok(())
-}
-
-fn install_outline_polkit(repo: &Path) -> Result<()> {
-    let source = repo.join(".config/polkit-1");
-    for (name, directory) in [
-        (
-            "io.github.aunggphyo.outline.policy",
-            "/usr/share/polkit-1/actions",
-        ),
-        ("49-outline-vpn.rules", "/etc/polkit-1/rules.d"),
-    ] {
-        RealSystem.run(
-            "sudo",
-            &strings(&[
-                "install",
-                "--compare",
-                "--backup=numbered",
-                "-T",
-                "-o",
-                "root",
-                "-g",
-                "root",
-                "-m",
-                "0644",
-                name,
-                &format!("{directory}/{name}"),
-            ]),
-            Some(&source),
-        )?;
-    }
-    Ok(())
-}
-
-fn install_outline_env(repo: &Path, target: &Path) -> Result<()> {
-    let destination = target.join(".env.vpn");
-    if exists(&destination) {
-        println!("Keeping existing {}", destination.display());
-        return Ok(());
-    }
-    let mut source = fs::File::open(repo.join(".env.vpn.example"))?;
-    let mut staged = tempfile::NamedTempFile::new_in(target)?;
-    io::copy(&mut source, staged.as_file_mut())?;
-    staged
-        .as_file()
-        .set_permissions(fs::Permissions::from_mode(0o600))?;
-    staged.as_file().sync_all()?;
-    match staged.persist_noclobber(&destination) {
-        Ok(_) => println!("Created {} (mode 600).", destination.display()),
-        Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => {
-            println!("Keeping existing {}", destination.display())
-        }
-        Err(e) => return Err(e.error.into()),
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod outline_env_tests {
-    use super::install_outline_env;
-    use std::{fs, os::unix::fs::PermissionsExt};
-
-    #[test]
-    fn outline_env_is_created_restrictively_and_existing_file_is_preserved() {
-        let repo = tempfile::tempdir().unwrap();
-        let home = tempfile::tempdir().unwrap();
-        let example = include_str!("../.env.vpn.example");
-        fs::write(repo.path().join(".env.vpn.example"), example).unwrap();
-
-        install_outline_env(repo.path(), home.path()).unwrap();
-        let env_file = home.path().join(".env.vpn");
-        assert_eq!(fs::read_to_string(&env_file).unwrap(), example);
-        assert_eq!(
-            fs::metadata(&env_file).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-
-        fs::write(&env_file, "private existing credentials\n").unwrap();
-        install_outline_env(repo.path(), home.path()).unwrap();
-        assert_eq!(
-            fs::read(&env_file).unwrap(),
-            b"private existing credentials\n"
-        );
-    }
 }
 
 pub fn which(name: &str) -> bool {
@@ -790,16 +641,6 @@ pub fn main(args: &[String]) -> Result<()> {
         if !opt.config_only && apply {
             oh_my_zsh(&target, true, &mut RealSystem)?;
         }
-        if current_home {
-            println!(
-                "Outline: install {OUTLINE_HELPER}, sync the Polkit policy and rule for aungphyo, and initialize ~/.env.vpn if absent."
-            );
-            if apply {
-                install_outline_helper(&repo)?;
-                install_outline_polkit(&repo)?;
-                install_outline_env(&repo, &target)?;
-            }
-        }
         let mut theme_args = strings(&[".config/Thunar/apply-whitesur.sh"]);
         if !current_home {
             check_parents(
@@ -822,7 +663,6 @@ pub fn main(args: &[String]) -> Result<()> {
             if repo.join(thunar).is_file() {
                 crate::thunar::apply(&target.join(thunar), &mut RealSystem)?;
             }
-            remove_legacy_outline_helpers()?;
             install_swaync_media(&target)?;
             if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|id| !id.is_empty()) {
                 RealSystem.run("hyprctl", &strings(&["reload"]), None)?;

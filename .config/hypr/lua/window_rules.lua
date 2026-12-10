@@ -72,14 +72,6 @@ apply_window_rule({
 })
 
 apply_window_rule({
-  name = "tag-browser-zen",
-  match = {
-    class = "^(zen-alpha|zen)$",
-  },
-  tag = "+browser",
-})
-
-apply_window_rule({
   name = "tag-notifications-swaync",
   match = {
     class = "^(swaync-control-center|swaync-notification-window|swaync-client|class)$",

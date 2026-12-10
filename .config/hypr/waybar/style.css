@@ -353,24 +353,6 @@ window#waybar.empty #window:active,
     color: #8FA88B;
 }
 
-#custom-vpn.connecting { color: @waybar_muted; }
-#custom-vpn.error { color: @waybar_hover_text; }
-#custom-vpn.connected {
-    color: #8FA88B;
-}
-
-#custom-vpn {
-    border: 1px solid @waybar_border;
-    border-radius: 5px;
-    padding: 0 8px;
-}
-
-#custom-vpn.connected:hover,
-#custom-vpn.connected:hover label,
-#custom-vpn.connected:hover image {
-    color: #8FA88B;
-}
-
 #custom-fcitx_language.mm,
 #custom-fcitx_language.mm:hover,
 #custom-fcitx_language.mm:hover label {
