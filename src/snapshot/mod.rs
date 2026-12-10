@@ -185,6 +185,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/overview",
         "quickshell/waybar_calendar",
         "quickshell/qs_hyprview",
+        "quickshell/app_launcher",
         "quickshell/qml_color.json",
         "quickshell/config.json",
         "swaync/config.json",

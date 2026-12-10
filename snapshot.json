@@ -755,7 +755,7 @@
     },
     {
       "path": ".config/hypr/scripts/rofilauncher.sh",
-      "sha256": "03d1f111952aca6b11d518bed8e73f1b885186213bdd36c60c7afe9bb205f9a3",
+      "sha256": "60df9d18048ee6ecdf293acb1a100e76044473fbe296939fe4527e2654f22c9b",
       "mode": 493
     },
     {
@@ -1026,6 +1026,11 @@
     {
       "path": ".config/qt6ct/qt6ct.conf",
       "sha256": "84ea11bea4351c81b809daea61af1db2e9853f4c11b00c58bb4edf5b7301b746",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/app_launcher/shell.qml",
+      "sha256": "f15addb057424d85ad781b6353e2fb3de5b53104501de26a47737836568215f5",
       "mode": 420
     },
     {

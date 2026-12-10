@@ -128,33 +128,57 @@ fn clean(value: &str) -> String {
     value.replace(['\0', '\x1f', '\r', '\n'], "")
 }
 
-pub fn rofi() -> Result<()> {
+fn sorted_applications() -> Vec<Application> {
     let mut apps = applications();
+    apps.sort_by_cached_key(|app| (sort_key(&app.name), app.id.clone()));
+    apps
+}
+
+pub fn launch(id: &str) -> Result<()> {
+    if let Some(filename) = applications()
+        .into_iter()
+        .find(|app| app.id == id)
+        .and_then(|app| app.filename)
+    {
+        Command::new("setsid")
+            .args(["gio", "launch"])
+            .arg(filename)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+    }
+    Ok(())
+}
+
+pub fn launcher_list() -> Result<()> {
+    let rows: Vec<_> = sorted_applications()
+        .into_iter()
+        .filter(|app| app.filename.is_some())
+        .map(|app| {
+            serde_json::json!({
+                "id": app.id,
+                "name": app.name,
+                "icon": app.icon,
+                "categories": app.categories,
+            })
+        })
+        .collect();
+    serde_json::to_writer(io::stdout().lock(), &rows)?;
+    Ok(())
+}
+
+pub fn rofi() -> Result<()> {
     if env::var("ROFI_RETV").as_deref() == Ok("1") {
-        let selected = env::var("ROFI_INFO").unwrap_or_default();
-        if let Some(filename) = apps
-            .into_iter()
-            .find(|app| app.id == selected)
-            .and_then(|app| app.filename)
-        {
-            Command::new("setsid")
-                .args(["gio", "launch"])
-                .arg(filename)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()?;
-        }
-        return Ok(());
+        return launch(&env::var("ROFI_INFO").unwrap_or_default());
     }
 
-    apps.sort_by_cached_key(|app| (sort_key(&app.name), app.id.clone()));
     let mut out = io::BufWriter::new(io::stdout().lock());
     write!(
         out,
         "\0prompt\x1fApplications\n\0markup-rows\x1ftrue\n\0no-custom\x1ftrue\n"
     )?;
-    for app in apps {
+    for app in sorted_applications() {
         let name = crate::common::escape_markup(&clean(&app.name))
             .replace('"', "&quot;")
             .replace('\'', "&#x27;");

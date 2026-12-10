@@ -14,6 +14,8 @@ pub const INSTALL_PATH: &str = ".local/bin/dotfiles-desktop";
 pub fn main(args: &[String]) -> Result<()> {
     match args {
         [command] if command == "rofi-apps" => apps::rofi(),
+        [command] if command == "launcher-apps" => apps::launcher_list(),
+        [command, id] if command == "launch-app" => apps::launch(id),
         [command, category, terminal] if command == "desktop-apps" => {
             apps::by_category(category, terminal)
         }
