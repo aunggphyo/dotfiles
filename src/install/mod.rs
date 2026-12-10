@@ -179,7 +179,7 @@ fn install_snapshot(
         if portable {
             "automatic, preferred resolution, scale 1"
         } else {
-            "saved eDP-1 settings (scale 1.2)"
+            "saved per-output monitor settings"
         }
     );
     if !apply {
