@@ -518,10 +518,6 @@ fn install_swaync_media(_target: &Path) -> Result<()> {
             "--source".into(),
             source.to_string_lossy().into_owned(),
         ])?;
-    } else {
-        println!(
-            "Using the installed SwayNC package. To build the optional media patch, run arch build-media-progress --source LOCAL_CHECKOUT."
-        );
     }
     Ok(())
 }

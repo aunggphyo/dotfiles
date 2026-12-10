@@ -52,7 +52,7 @@
     },
     "mpris": {
       "image-size": 48,
-      "image-radius": 8
+      "image-radius": 4
     },
     "volume": {
       "label": "󰕾"
