@@ -460,7 +460,7 @@ bind(
 )
 bind("SUPER", "B", exec_cmd('xdg-open "https://"'), { description = "open default browser" })
 bind("SUPER", "A", exec_cmd("$HOME/.local/bin/arch overviewtoggle"), { description = "desktop overview" })
-bind("SUPER CTRL", "A", exec_cmd("pkill rofi || true && ags -t 'overview'"), { description = "Ags overview" })
+bind("SUPER CTRL", "A", exec_cmd("$HOME/.local/bin/arch overviewtoggle"), { description = "desktop overview" })
 bind(
   "SUPER",
   "Return",

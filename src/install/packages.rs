@@ -27,12 +27,11 @@ pub const OFFICIAL: &[&str] = &[
 
     /*** Launchers, menus, and panels ***/
     "waybar",            // Status bar for Hyprland workspaces and tray controls
-    "quickshell",        // QML shell for Spotlight, desktop overview, and calendar
+    "quickshell",        // QML shell for Spotlight, search, desktop overview, and calendar
     "rofi",              // Quick Settings, clipboard history, SSH menus, and window switching
-    "wofi",              // Alternate Wayland launcher and interactive menu
-    "nwg-dock-hyprland", // CTRL ALT D: dock.sh
+    "nwg-dock-hyprland", // arch dock: optional desktop dock
     "yad",               // GTK dialogs and forms for desktop scripts
-    "libnewt",           // Terminal dialogs through whiptail
+    "libnewt",           // NetworkManager nmtui and UWSM's session selection menu
 
     /*** Notifications ***/
     "swaync",    // Desktop notifications and notification center
@@ -112,12 +111,8 @@ pub const OFFICIAL: &[&str] = &[
     "neovim",        // Default text opener when EDITOR is unset
     "nano",          // Simple terminal editor available to desktop scripts
     "git",           // Version control for dotfile maintenance
-    "lua",           // luac syntax checks in luaconfigwatch.sh and quick settings
-    "python",        // Run Python desktop utilities and helper scripts
-    "jq",            // Filter JSON output from desktop commands and scripts
-    "bc",            // Evaluate arithmetic in shell scripts
-    "socat",         // Connect shell scripts to Unix and network sockets
-    "inotify-tools", // Watch for file changes and trigger config reloads
+    "lua",           // luac syntax checks in arch luaconfigwatch and quick settings
+    "python",        // UWSM, nwg-displays, Reflector, and other Python applications
     "util-linux",    // System utilities such as flock and lsblk
     "procps-ng",     // Inspect and signal processes with ps, pgrep, and pkill
     "psmisc",        // Find and signal processes with pidof, fuser, and killall
@@ -134,7 +129,7 @@ pub const OFFICIAL: &[&str] = &[
     "network-manager-applet", // Select and manage networks from the tray
     "iproute2",               // Inspect interfaces, addresses, and routes with ip
     "ufw",                    // Manage host firewall rules
-    "openssh",                // SUPER C: rofi-ssh-menu.sh
+    "openssh",                // arch rofi-ssh-menu: SSH sessions
     "curl",                   // Fetch HTTP data and installer downloads
     "wget",                   // Download files from script URLs
 
@@ -152,11 +147,11 @@ pub const OFFICIAL: &[&str] = &[
     "libpulse",            // pactl/paplay used by audio controls and system sounds
     "sof-firmware",        // Load Sound Open Firmware for supported audio hardware
     "wireplumber",         // Manage PipeWire devices and routing policy
-    "pamixer",             // Adjust audio volume and mute state from scripts
+    "pamixer",             // Audio backend called by arch volume
     "pavucontrol",         // Adjust audio streams and devices from a GUI
     "playerctl",           // Control MPRIS media players from the bar and keybinds
     "cava",                // Generate the spectrum data used by the Waybar audio visualizer
-    "mpv",                 // SUPER SHIFT M: rofibeats.sh
+    "mpv",                 // arch rofibeats: online music playback
     "mpv-mpris",           // expose MPV playback to playerctl and SwayNC
     "yt-dlp",              // MPV playback of online music URLs
     "vlc",                 // Play local and streaming audio and video
@@ -283,12 +278,9 @@ pub const AUR: &[&str] = &[
 // slurp 1.5.0-2
 // swappy 1.8.0-1
 // cava 1.0.0-2
-// jq 1.8.2-1
 // curl 8.23.0-2
 // wget 1.25.0-6
-// bc 1.08.2-1
 // imagemagick 7.1.2.36-2
-// socat 1.8.1.3-2
 // libnotify 0.8.9-1
 // xdg-utils 1.2.1-2
 // xdg-user-dirs 0.20-1
@@ -327,7 +319,6 @@ pub const AUR: &[&str] = &[
 //
 // # Not currently installed (required on the target):
 // # ghostty
-// # inotify-tools
 // # ttf-nerd-fonts-symbols-mono
 // # papirus-icon-theme
 // # bibata-cursor-theme

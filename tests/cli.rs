@@ -283,6 +283,17 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     assert!(fs::read_dir(home).unwrap().next().is_none());
 }
 
+#[test]
+fn unavailable_overview_reports_failure_without_launching_a_legacy_shell() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    script(home, "qs", "exit 1");
+    script(home, "ags", ": > \"$HOME/legacy-overview-started\"");
+    let result = run(home, &["overviewtoggle"]);
+    assert!(!result.status.success());
+    assert!(!home.join("legacy-overview-started").exists());
+}
+
 fn rfkill_mock(home: &Path) {
     script(
         home,

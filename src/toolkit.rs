@@ -1,4 +1,4 @@
-//! Local installation, diagnostics and access to retained shell workflows.
+//! Local installation, diagnostics and compatibility names for native workflows.
 use crate::common::*;
 use std::{env, fs};
 
@@ -66,7 +66,7 @@ pub fn doctor() -> Result<()> {
     for (tool, purpose) in [
         ("hyprctl", "Hyprland session"),
         ("waybar", "panel"),
-        ("quickshell", "launcher, overview and calendar"),
+        ("quickshell", "launcher, search, overview and calendar"),
         ("rofi", "menus"),
         ("pamixer", "volume"),
         ("notify-send", "notifications"),

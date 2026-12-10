@@ -93,7 +93,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "504e0e0529f070e17505990a604340e92aad961f1e8bd4352cea6eabcdf51708",
+      "sha256": "75cf416c4854a8767002328a07f42270d33742feb1754a396cd040a85fdcfad5",
       "mode": 420
     },
     {
@@ -371,11 +371,6 @@
     {
       "path": ".config/hypr/rofi/config-rofi-theme.rasi",
       "sha256": "ef1e56c8bdee5fb1243bdff672f42ab4cc1a04b9096b45e830b67a5ab325e92a",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/rofi/config-search.rasi",
-      "sha256": "1b2abd52c9b6f19468251790cff5de7a6de14bbc4f75fbd9baf1fbd468efd98f",
       "mode": 420
     },
     {

@@ -117,15 +117,7 @@ pub fn overview() -> Result<()> {
             return Ok(());
         }
     }
-    if exists("ags") {
-        if !status("ags", &["-t", "overview"]) {
-            launch("ags", &[])?;
-            sleep(600);
-            run("ags", &["-t", "overview"])?
-        }
-        return Ok(());
-    }
-    fail("Neither Quickshell overview nor AGS is available")
+    fail("Quickshell overview is unavailable; check qs and the overview configuration")
 }
 pub fn hyprview(args: &[String], select: bool) -> Result<()> {
     let choices = [

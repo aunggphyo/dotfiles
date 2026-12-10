@@ -29,6 +29,48 @@ installations into another home do not reload the current desktop.
 See [SDDM instructions](.config/sddm/README.md) and [package list](src/install/packages.rs).
 Desktop actions require their supporting tools. Set `ARCH_REPO` if the checkout moves.
 
+## Runtime dependencies
+
+Rust handles JSON, arithmetic, file traversal, configuration edits, URL encoding,
+file locking, and Hyprland socket connections in-process. The package installer
+no longer explicitly installs `jq`, `bc`, `socat`, `inotify-tools`, or `wofi` for
+those workflows. Application search uses Rust/GIO with a Quickshell interface;
+both overview shortcuts call `arch overviewtoggle`. No AGS fallback is used.
+Display and keyboard brightness use sysfs without `brightnessctl` or `asusctl`.
+The separate ASUS RGB/fan shortcuts still require `asusctl` on supported machines.
+
+An `arch` command implemented in Rust can still need an external backend:
+
+| Feature | Required backend |
+| --- | --- |
+| Launcher, search, overview, calendar | Quickshell / Qt; GLib/GIO for application discovery |
+| Other interactive menus | Rofi |
+| Volume, media, spectrum | pamixer, PulseAudio tools, playerctl, Cava, PipeWire |
+| Network, Bluetooth, fingerprints | NetworkManager, BlueZ, fprintd and their clients |
+| Wallpaper, colors, image processing | awww, Wallust, ImageMagick; mpvpaper for optional video wallpapers |
+| Display arrangement, GTK settings | nwg-displays, nwg-look |
+| Screenshots and clipboard | grim, slurp, swappy, wl-clipboard, cliphist |
+| Weather and mirror updates | curl, Reflector |
+| Configuration validation | Lua (`luac`), Zsh |
+
+Do not uninstall a package just because Arch no longer calls it. For example,
+UWSM uses `inotifywait` when available, NetworkManager and UWSM use libnewt,
+`fzf-tmux` has a `bc` fallback, and `dunstctl` has a `jq` command. Python supports
+multiple installed desktop applications. Legacy custom scripts outside the managed
+snapshot can still use `socat` through `hypripc.sh`; keep it until those callers
+are migrated too. Keep these packages when those consumers are needed. Yad remains
+in Thunar checksum actions; DDC/CI control from ddcutil
+is separate from sysfs brightness.
+
+For local cleanup, inspect `pacman -Qi PACKAGE`, package-owned scripts, running
+services, and active user configuration. Preview the dependency-resolved removal
+set with `pacman -Rs --print --print-format '%n %v' PACKAGE...` before approving
+`sudo pacman -Rns PACKAGE...`. Pacman rejects `--print` combined with `-n`;
+omitting `-n` for this read-only preview leaves the package set unchanged.
+`-n` affects configuration backup handling during the actual removal. Review
+every recursively selected dependency, preserve any configuration you need, and
+do not add unrelated orphans. The installer never removes system packages.
+
 ## Display brightness
 
 `arch brightness --get` (or no arguments) prints the current integer percentage.
