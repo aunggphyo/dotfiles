@@ -1,53 +1,67 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Solid power menu matched to Waybar and SwayNC. */
 * {
-    font-family: "JetBrainsMono Nerd Font";
-    font-size: 15px;
-    font-weight: bold;
-    box-shadow: none;
-    text-shadow: none;
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 15px;
+  font-weight: bold;
+  box-shadow: none;
+  text-shadow: none;
 }
 window {
-    background-color: #202124;
-    color: #E8EAED;
+  background-color: #202124;
+  color: #e8eaed;
 }
 button {
-    color: #E8EAED;
-    background-color: #202124;
-    background-repeat: no-repeat;
-    background-position: center 38%;
-    background-size: 42px;
-    border: 1px solid #383A40;
-    border-radius: 6px;
-    padding: 16px;
-    margin: 0;
-    outline-style: none;
-    transition: background-color 150ms ease, border-color 150ms ease;
+  color: #e8eaed;
+  background-color: #202124;
+  background-repeat: no-repeat;
+  background-position: center 38%;
+  background-size: 42px;
+  border: 1px solid #383a40;
+  border-radius: 6px;
+  padding: 16px;
+  margin: 0;
+  outline-style: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 button:hover {
-    border-color: #89B4FA;
+  border-color: #89b4fa;
 }
 button:hover label {
-    color: #89B4FA;
+  color: #89b4fa;
 }
 #lock:hover {
-    border-color: #89B4FA;
+  border-color: #89b4fa;
 }
 #lock:hover label {
-    color: #89B4FA;
+  color: #89b4fa;
 }
 button:focus {
-    color: #E8EAED;
-    background-color: #202124;
-    border-color: #383A40;
-    background-size: 42px;
+  color: #e8eaed;
+  background-color: #202124;
+  border-color: #383a40;
+  background-size: 42px;
 }
 button:active {
-    background-color: #2C2E33;
+  background-color: #2c2e33;
 }
-#lock { background-image: url("icons/solid-lock.png"); }
-#shutdown { background-image: url("icons/solid-shutdown.png"); }
-#suspend { background-image: url("icons/solid-suspend.png"); }
-#reboot { background-image: url("icons/solid-reboot.png"); }
-#logout { background-image: url("icons/solid-logout.png"); }
-#hibernate { background-image: url("icons/solid-hibernate.png"); }
+#lock {
+  background-image: url("icons/solid-lock.png");
+}
+#shutdown {
+  background-image: url("icons/solid-shutdown.png");
+}
+#suspend {
+  background-image: url("icons/solid-suspend.png");
+}
+#reboot {
+  background-image: url("icons/solid-reboot.png");
+}
+#logout {
+  background-image: url("icons/solid-logout.png");
+}
+#hibernate {
+  background-image: url("icons/solid-hibernate.png");
+}

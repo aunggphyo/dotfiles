@@ -12,29 +12,29 @@
 @define-color waybar_muted #98989D;
 
 * {
-    font-family: "JetBrainsMono Nerd Font";
-    font-weight: bold;
-	min-height: 0;
-    /* set font-size to 100% if font scaling is set to 1.00 using nwg-look */
-    /* NOTE: Waybar v14+ ignores % font-size values */
-    font-size: 99%;
-    font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
+  font-family: "JetBrainsMono Nerd Font";
+  font-weight: bold;
+  min-height: 0;
+  /* set font-size to 100% if font scaling is set to 1.00 using nwg-look */
+  /* NOTE: Waybar v14+ ignores % font-size values */
+  font-size: 99%;
+  font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 
-    border: none;
-    /* border-radius: 10px; */
-    border-radius: 5px;
-    /* NOTE: Waybar v14+ ignores % font-size values */
-    font-size: 99%;
-    min-height: 20px;
-    margin: 0px;
+  border: none;
+  /* border-radius: 10px; */
+  border-radius: 5px;
+  /* NOTE: Waybar v14+ ignores % font-size values */
+  font-size: 99%;
+  min-height: 20px;
+  margin: 0px;
 }
 
 /* Module Styles */
 .module {
-    padding: 2px 4px;
-    margin: 1px 1px;
-    /* Waybar scaling: adjust font-size to scale the bar */
-    font-size: 14px;
+  padding: 2px 4px;
+  margin: 1px 1px;
+  /* Waybar scaling: adjust font-size to scale the bar */
+  font-size: 14px;
 }
 
 /* Keep bordered modules uniform inside the 35px Waybar (29px after bar margins).
@@ -43,66 +43,65 @@
 .module:not(#custom-separator),
 #connectivity,
 #tray > * {
-    min-height: 21px;
+  min-height: 21px;
 }
 
-.modules-left>widget:first-child .module {
-    /* margin-left: 2px; */
-    margin-left: 0;
+.modules-left > widget:first-child .module {
+  /* margin-left: 2px; */
+  margin-left: 0;
 }
 
 /* Special Case: Right Margin for Last Module in Right Section */
-.modules-right>widget:last-child .module {
-    /* margin-right: 2px; */
-    margin-right: 0;
+.modules-right > widget:last-child .module {
+  /* margin-right: 2px; */
+  margin-right: 0;
 }
 
 /* Window Styling */
 window#waybar {
-    background-color: transparent;
-    color: @waybar_text;
-    /* Waybar scaling: adjust font-size to scale the bar */
-    font-size: 14px;
-    transition: background-color 0.5s;
+  background-color: transparent;
+  color: @waybar_text;
+  /* Waybar scaling: adjust font-size to scale the bar */
+  font-size: 14px;
+  transition: background-color 0.5s;
 }
 
 /* Keep the window surface consistent when no windows are present. */
 window#waybar.empty #window {
-    background-color: @waybar_surface;
-    background: @waybar_surface;
-    /* Waybar scaling: adjust font-size to scale the bar */
-    font-size: 14px;
+  background-color: @waybar_surface;
+  background: @waybar_surface;
+  /* Waybar scaling: adjust font-size to scale the bar */
+  font-size: 14px;
 }
 
 window#waybar.hidden {
-    opacity: 0.2;
-    /* Waybar scaling: adjust font-size to scale the bar */
-    font-size: 14px;
+  opacity: 0.2;
+  /* Waybar scaling: adjust font-size to scale the bar */
+  font-size: 14px;
 }
 
 /* Tooltip styling */
 tooltip {
-    background: @waybar_surface;
-    border-radius: 5px;
-    border: 2px transparent;
-    border-image: none;
-    padding: 5px;
-    box-shadow: 0 0 0 1px;
+  background: @waybar_surface;
+  border-radius: 5px;
+  border: 2px transparent;
+  border-image: none;
+  padding: 5px;
+  box-shadow: 0 0 0 1px;
 }
 
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
 tooltip label {
-    color: @waybar_text;
-    /* Waybar scaling: adjust tooltip label font-size to scale the bar */
-    font-size: 14px;
+  color: @waybar_text;
+  /* Waybar scaling: adjust tooltip label font-size to scale the bar */
+  font-size: 14px;
 }
-
 
 /* Transparent Modules When Empty */
 window#waybar.empty {
-    background-color: transparent;
-    /* Waybar scaling: adjust font-size to scale the bar */
-    font-size: 14px;
+  background-color: transparent;
+  /* Waybar scaling: adjust font-size to scale the bar */
+  font-size: 14px;
 }
 
 /* Specific Module Styles */
@@ -114,106 +113,113 @@ window#waybar.empty {
 #custom-hypr_layout,
 #custom-power,
 #custom-swaync {
-    background-color: @waybar_surface;
-    color: @waybar_text;
+  background-color: @waybar_surface;
+  color: @waybar_text;
 }
 
-
 #network.disconnected {
-    color: #B87C7C;
+  color: #b87c7c;
 }
 
 #custom-battery.charging,
 #custom-battery.plugged {
-    color: #8FA88B;
-    background: @waybar_surface;
+  color: #8fa88b;
+  background: @waybar_surface;
 }
 
-
 @keyframes battery-warning-pulse {
-    from { border-color: @waybar_border; }
-    to { border-color: #78653F; }
+  from {
+    border-color: @waybar_border;
+  }
+  to {
+    border-color: #78653f;
+  }
 }
 
 @keyframes battery-critical-pulse {
-    from { border-color: @waybar_border; }
-    to { border-color: #9C5555; }
+  from {
+    border-color: @waybar_border;
+  }
+  to {
+    border-color: #9c5555;
+  }
 }
 
 #custom-battery {
-    transition: background-color 150ms ease-out, border-color 170ms ease-out, color 150ms ease-out;
+  transition:
+    background-color 150ms ease-out,
+    border-color 170ms ease-out,
+    color 150ms ease-out;
 }
 
 widget:hover > #custom-battery,
 #custom-battery:hover {
-    background-color: @waybar_hover;
-    border-color: @waybar_hover_border;
+  background-color: @waybar_hover;
+  border-color: @waybar_hover_border;
 }
 
 widget:active > #custom-battery,
 #custom-battery:active {
-    background-color: @waybar_surface;
-    border-color: @waybar_active_border;
-    transition-duration: 70ms;
+  background-color: @waybar_surface;
+  border-color: @waybar_active_border;
+  transition-duration: 70ms;
 }
 
 #custom-battery.warning.discharging {
-    color: #B5A078;
+  color: #b5a078;
 }
 
 #custom-battery.critical.discharging,
 #custom-battery.critical.empty {
-    color: #B87C7C;
+  color: #b87c7c;
 }
 
 #custom-battery.warning.discharging:not(:hover) {
-    animation: battery-warning-pulse 1.4s ease-in-out infinite alternate;
+  animation: battery-warning-pulse 1.4s ease-in-out infinite alternate;
 }
 
 #custom-battery.critical.discharging:not(:hover),
 #custom-battery.critical.empty:not(:hover) {
-    animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
+  animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
 /* Focused Label Background */
 label:focus {
-    background-color: @waybar_surface;
+  background-color: @waybar_surface;
 }
-
 
 /* Tray Styles */
 #tray {
-    background-color: @waybar_surface;
+  background-color: @waybar_surface;
 }
 
-#tray>.passive {
-    -gtk-icon-effect: dim;
+#tray > .passive {
+  -gtk-icon-effect: dim;
 }
 
-#tray>.needs-attention {
-    -gtk-icon-effect: highlight;
-    padding: 0 5px;
-    background-color: @waybar_surface;
+#tray > .needs-attention {
+  -gtk-icon-effect: highlight;
+  padding: 0 5px;
+  background-color: @waybar_surface;
 }
 
 /* Window surface */
 #window {
-    background: @waybar_surface;
+  background: @waybar_surface;
 }
-
 
 /* Connectivity contains the tray as a single themed group. */
 #connectivity {
-    background: @waybar_surface;
-    border-radius: 5px;
-    margin: 1px;
-    padding: 2px 4px;
+  background: @waybar_surface;
+  border-radius: 5px;
+  margin: 1px;
+  padding: 2px 4px;
 }
 
 #connectivity #tray {
-    background: @waybar_surface;
-    margin: 0;
-    padding: 0;
+  background: @waybar_surface;
+  margin: 0;
+  padding: 0;
 }
 
 /* --- tray readability override (global) --- */
@@ -244,65 +250,64 @@ label:focus {
 
 /* The group owns the shared module surface; its child paints only the SVG. */
 #custom-fcitx_language {
-    /* Both SVGs share this fixed allocation so changing input never shifts the bar. */
-    font-size: 1px;
-    color: transparent;
-    min-width: 20px;
-    min-height: 27px;
-    margin: 0 0 0 4px;
-    padding: 0;
-    background-color: transparent;
-    border: none;
-    border-radius: 0;
-    background-repeat: no-repeat;
-    background-position: center;
-    text-shadow: none;
+  /* Both SVGs share this fixed allocation so changing input never shifts the bar. */
+  font-size: 1px;
+  color: transparent;
+  min-width: 20px;
+  min-height: 27px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  text-shadow: none;
 }
 
 #custom-fcitx_language.en {
-    background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-us.svg");
+  background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-us.svg");
 }
 
 #custom-fcitx_language.mm {
-    background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-mm.svg");
+  background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-mm.svg");
 }
 
 /* Shared module shape. */
 .module {
-    border-radius: 5px;
+  border-radius: 5px;
 }
 
-
 tooltip {
-    border: 1px solid @waybar_border;
-    box-shadow: none;
+  border: 1px solid @waybar_border;
+  box-shadow: none;
 }
 
 /* Leave the 35px bar's vertical space to tall Burmese fallback glyphs.
  * fit-height in hyprland/window handles fitting; GTK CSS has no overflow:hidden.
  */
 #window {
-    color: @waybar_text;
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
+  color: @waybar_text;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 /* Keep the visualizer baseline aligned to the bottom of the bar. */
 #custom-cava_mviz {
-    color: @waybar_muted;
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
+  color: @waybar_muted;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 /* Restrained accents for the layout indicator and interactive foregrounds. */
 #custom-hypr_layout {
-    color: #8E9BAE;
+  color: #8e9bae;
 }
 
 #custom-hypr_layout:hover {
-    color: @waybar_text;
+  color: @waybar_text;
 }
 
 #clock:hover,
@@ -311,22 +316,35 @@ tooltip {
 #custom-fcitx_language:hover,
 #tray > *:hover,
 #tray > *:hover image {
-    color: #8E9BAE;
+  color: #8e9bae;
 }
 
 /* BEGIN waybar-calendar palette */
 window#waybar,
 window#waybar.empty {
-    background-color: transparent;
-    color: @waybar_text;
+  background-color: transparent;
+  color: @waybar_text;
 }
-#custom-battery, #clock, #network, #tray, #custom-cava_mviz,
-#custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
-    background-color: @waybar_surface;
+#custom-battery,
+#clock,
+#network,
+#tray,
+#custom-cava_mviz,
+#custom-hypr_layout,
+#custom-power,
+#custom-swaync,
+#connectivity {
+  background-color: @waybar_surface;
 }
-#connectivity #tray { background: @waybar_surface; }
-#clock { color: @waybar_text; }
-#clock:hover { color: #8E9BAE; }
+#connectivity #tray {
+  background: @waybar_surface;
+}
+#clock {
+  color: @waybar_text;
+}
+#clock:hover {
+  color: #8e9bae;
+}
 /* END waybar-calendar palette */
 
 /* Graphite interaction states change only colors and corner radii.
@@ -336,9 +354,9 @@ window#waybar.empty {
 .module:not(#custom-separator),
 #connectivity,
 #tray > * {
-    background-color: @waybar_surface;
-    border: 1px solid @waybar_border;
-    border-radius: 5px;
+  background-color: @waybar_surface;
+  border: 1px solid @waybar_border;
+  border-radius: 5px;
 }
 
 .module:not(#custom-separator):hover,
@@ -351,9 +369,9 @@ window#waybar.empty {
 #tray > *:hover,
 #tray > *:hover label,
 #tray > *:hover image {
-    background-color: @waybar_hover;
-    color: @waybar_hover_text;
-    border-color: @waybar_hover_border;
+  background-color: @waybar_hover;
+  color: @waybar_hover_text;
+  border-color: @waybar_hover_border;
 }
 
 .module:not(#custom-separator):active,
@@ -361,24 +379,24 @@ window#waybar.empty #window:active,
 #connectivity:active,
 #connectivity #tray:active,
 #tray > *:active {
-    background-color: @waybar_surface;
-    border-color: @waybar_active_border;
+  background-color: @waybar_surface;
+  border-color: @waybar_active_border;
 }
 
 #tray > .needs-attention {
-    color: #B5A078;
-    border-color: @waybar_border;
+  color: #b5a078;
+  border-color: @waybar_border;
 }
 
 #custom-battery.charging,
 #custom-battery.plugged {
-    color: #8FA88B;
+  color: #8fa88b;
 }
 
 #custom-fcitx_language.mm,
 #custom-fcitx_language.mm:hover,
 #custom-fcitx_language.mm:hover label {
-    color: #8FA88B;
+  color: #8fa88b;
 }
 
 /* Tray popup menus rendered by Waybar via libdbusmenu-gtk3 (nm-applet,
@@ -410,12 +428,12 @@ window.csd.popup:backdrop,
 #connectivity #tray window.csd.popup:focus,
 #connectivity #tray window.csd.popup:focus-within,
 #connectivity #tray window.csd.popup:backdrop {
-    background: transparent;
-    background-image: none;
-    border: none;
-    box-shadow: none;
-    opacity: 1;
-    transition: none;
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  opacity: 1;
+  transition: none;
 }
 
 window.popup > decoration,
@@ -438,15 +456,15 @@ window.popup > decoration:backdrop,
 #connectivity #tray .csd.popup decoration:active,
 #connectivity #tray .csd.popup decoration:focus,
 #connectivity #tray .csd.popup decoration:backdrop {
-    background: transparent;
-    background-image: none;
-    border: none;
-    border-radius: 5px;
-    box-shadow: none;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
-    transition: none;
+  background: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 5px;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  transition: none;
 }
 
 menu,
@@ -492,22 +510,22 @@ menu:backdrop,
 #connectivity #tray menu:focus-within,
 #connectivity #tray menu:checked,
 #connectivity #tray menu:backdrop {
-    background: @waybar_surface;
-    background-image: none;
-    background-clip: padding-box;
-    color: @waybar_text;
-    border: 1px solid @waybar_border;
-    border-radius: 5px;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
-    box-shadow: none;
-    text-shadow: none;
-    transition: none;
-    font-family: "JetBrainsMono Nerd Font";
-    font-size: 14px;
-    font-weight: bold;
-    font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
+  background: @waybar_surface;
+  background-image: none;
+  background-clip: padding-box;
+  color: @waybar_text;
+  border: 1px solid @waybar_border;
+  border-radius: 5px;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  box-shadow: none;
+  text-shadow: none;
+  transition: none;
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 14px;
+  font-weight: bold;
+  font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 }
 
 /* Inset menu items by 1px so GtkMenu (which allocates children without
@@ -522,22 +540,22 @@ menu menuitem:backdrop,
 .context-menu menuitem:backdrop,
 #connectivity #tray menu menuitem,
 #connectivity #tray menu menuitem:backdrop {
-    background: transparent;
-    background-image: none;
-    background-clip: padding-box;
-    color: @waybar_text;
-    border: none;
-    outline: none;
-    outline-style: none;
-    outline-width: 0;
-    border-radius: 5px;
-    min-height: 20px;
-    min-width: 40px;
-    margin: 1px;
-    padding: 5px 12px;
-    box-shadow: none;
-    text-shadow: none;
-    transition: none;
+  background: transparent;
+  background-image: none;
+  background-clip: padding-box;
+  color: @waybar_text;
+  border: none;
+  outline: none;
+  outline-style: none;
+  outline-width: 0;
+  border-radius: 5px;
+  min-height: 20px;
+  min-width: 40px;
+  margin: 1px;
+  padding: 5px 12px;
+  box-shadow: none;
+  text-shadow: none;
+  transition: none;
 }
 
 /* Reset Waybar's global wildcard sizing/margins inside menu rows and keep
@@ -571,62 +589,62 @@ menu menuitem radio,
 #connectivity #tray menu menuitem arrow,
 #connectivity #tray menu menuitem check,
 #connectivity #tray menu menuitem radio {
-    background: transparent;
-    background-image: none;
-    color: inherit;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    text-shadow: none;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
+  background: transparent;
+  background-image: none;
+  color: inherit;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  text-shadow: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
 }
 
 menu menuitem accelerator,
 .menu menuitem accelerator,
 .context-menu menuitem accelerator,
 #connectivity #tray menu menuitem accelerator {
-    color: @waybar_muted;
+  color: @waybar_muted;
 }
 
 menu menuitem accelerator:dir(ltr),
 .menu menuitem accelerator:dir(ltr),
 .context-menu menuitem accelerator:dir(ltr),
 #connectivity #tray menu menuitem accelerator:dir(ltr) {
-    margin-left: 16px;
+  margin-left: 16px;
 }
 
 menu menuitem accelerator:dir(rtl),
 .menu menuitem accelerator:dir(rtl),
 .context-menu menuitem accelerator:dir(rtl),
 #connectivity #tray menu menuitem accelerator:dir(rtl) {
-    margin-right: 16px;
+  margin-right: 16px;
 }
 
 menu menuitem image,
 .menu menuitem image,
 .context-menu menuitem image,
 #connectivity #tray menu menuitem image {
-    min-width: 16px;
-    min-height: 16px;
-    -gtk-icon-style: symbolic;
-    -gtk-icon-effect: none;
+  min-width: 16px;
+  min-height: 16px;
+  -gtk-icon-style: symbolic;
+  -gtk-icon-effect: none;
 }
 
 menu menuitem box image:dir(ltr),
 .menu menuitem box image:dir(ltr),
 .context-menu menuitem box image:dir(ltr),
 #connectivity #tray menu menuitem box image:dir(ltr) {
-    margin-right: 3px;
+  margin-right: 3px;
 }
 
 menu menuitem box image:dir(rtl),
 .menu menuitem box image:dir(rtl),
 .context-menu menuitem box image:dir(rtl),
 #connectivity #tray menu menuitem box image:dir(rtl) {
-    margin-left: 3px;
+  margin-left: 3px;
 }
 
 menu menuitem > image:dir(ltr),
@@ -641,7 +659,7 @@ menu menuitem radio:dir(ltr),
 #connectivity #tray menu menuitem > image:dir(ltr),
 #connectivity #tray menu menuitem check:dir(ltr),
 #connectivity #tray menu menuitem radio:dir(ltr) {
-    margin-right: 8px;
+  margin-right: 8px;
 }
 
 menu menuitem > image:dir(rtl),
@@ -656,7 +674,7 @@ menu menuitem radio:dir(rtl),
 #connectivity #tray menu menuitem > image:dir(rtl),
 #connectivity #tray menu menuitem check:dir(rtl),
 #connectivity #tray menu menuitem radio:dir(rtl) {
-    margin-left: 8px;
+  margin-left: 8px;
 }
 
 menu menuitem check,
@@ -667,45 +685,45 @@ menu menuitem radio,
 .context-menu menuitem radio,
 #connectivity #tray menu menuitem check,
 #connectivity #tray menu menuitem radio {
-    min-width: 14px;
-    min-height: 14px;
-    -gtk-icon-shadow: none;
+  min-width: 14px;
+  min-height: 14px;
+  -gtk-icon-shadow: none;
 }
 
 menu menuitem check,
 .menu menuitem check,
 .context-menu menuitem check,
 #connectivity #tray menu menuitem check {
-    border-radius: 3px;
+  border-radius: 3px;
 }
 
 menu menuitem radio,
 .menu menuitem radio,
 .context-menu menuitem radio,
 #connectivity #tray menu menuitem radio {
-    border-radius: 100%;
+  border-radius: 100%;
 }
 
 menu menuitem arrow,
 .menu menuitem arrow,
 .context-menu menuitem arrow,
 #connectivity #tray menu menuitem arrow {
-    min-width: 16px;
-    min-height: 16px;
+  min-width: 16px;
+  min-height: 16px;
 }
 
 menu menuitem arrow:dir(ltr),
 .menu menuitem arrow:dir(ltr),
 .context-menu menuitem arrow:dir(ltr),
 #connectivity #tray menu menuitem arrow:dir(ltr) {
-    margin-left: 12px;
+  margin-left: 12px;
 }
 
 menu menuitem arrow:dir(rtl),
 .menu menuitem arrow:dir(rtl),
 .context-menu menuitem arrow:dir(rtl),
 #connectivity #tray menu menuitem arrow:dir(rtl) {
-    margin-right: 12px;
+  margin-right: 12px;
 }
 
 menu menuitem:hover,
@@ -724,24 +742,24 @@ menu menuitem:selected:backdrop,
 #connectivity #tray menu menuitem:selected,
 #connectivity #tray menu menuitem:hover:backdrop,
 #connectivity #tray menu menuitem:selected:backdrop {
-    background: @waybar_hover;
-    background-image: none;
-    color: @waybar_hover_text;
-    border: none;
-    outline: none;
-    box-shadow: none;
+  background: @waybar_hover;
+  background-image: none;
+  color: @waybar_hover_text;
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
 menu menuitem:active,
 .menu menuitem:active,
 .context-menu menuitem:active,
 #connectivity #tray menu menuitem:active {
-    background: @waybar_active_border;
-    background-image: none;
-    color: @waybar_hover_text;
-    border: none;
-    outline: none;
-    box-shadow: none;
+  background: @waybar_active_border;
+  background-image: none;
+  color: @waybar_hover_text;
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
 menu menuitem:hover accelerator,
@@ -764,7 +782,7 @@ menu menuitem:active accelerator,
 #connectivity #tray menu menuitem:hover:backdrop accelerator,
 #connectivity #tray menu menuitem:selected:backdrop accelerator,
 #connectivity #tray menu menuitem:active accelerator {
-    color: @waybar_text;
+  color: @waybar_text;
 }
 
 menu menuitem:disabled,
@@ -791,41 +809,41 @@ menu menuitem:disabled:hover:backdrop,
 #connectivity #tray menu menuitem:disabled:active,
 #connectivity #tray menu menuitem:disabled:backdrop,
 #connectivity #tray menu menuitem:disabled:hover:backdrop {
-    background: transparent;
-    background-image: none;
-    color: @waybar_muted;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    opacity: 1;
+  background: transparent;
+  background-image: none;
+  color: @waybar_muted;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  opacity: 1;
 }
 
 menu menuitem:disabled image,
 .menu menuitem:disabled image,
 .context-menu menuitem:disabled image,
 #connectivity #tray menu menuitem:disabled image {
-    color: @waybar_muted;
-    -gtk-icon-effect: dim;
-    opacity: 0.6;
+  color: @waybar_muted;
+  -gtk-icon-effect: dim;
+  opacity: 0.6;
 }
 
 menu separator,
 .menu separator,
 .context-menu separator,
 #connectivity #tray menu separator {
-    background: @waybar_hover_border;
-    background-image: none;
-    border-top: none;
-    border-bottom: none;
-    border-left: 1px solid @waybar_border;
-    border-right: 1px solid @waybar_border;
-    border-radius: 0;
-    min-height: 1px;
-    min-width: 1px;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
-    transition: none;
+  background: @waybar_hover_border;
+  background-image: none;
+  border-top: none;
+  border-bottom: none;
+  border-left: 1px solid @waybar_border;
+  border-right: 1px solid @waybar_border;
+  border-radius: 0;
+  min-height: 1px;
+  min-width: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  transition: none;
 }
 
 /* Long menus retain their GTK scroll arrows and monochrome feedback. */
@@ -833,46 +851,46 @@ menu > arrow,
 .menu > arrow,
 .context-menu > arrow,
 #connectivity #tray menu > arrow {
-    background: @waybar_surface;
-    background-image: none;
-    background-clip: padding-box;
-    color: @waybar_muted;
-    border: none;
-    border-radius: 0;
-    min-height: 16px;
-    min-width: 16px;
-    margin: 1px;
-    padding: 4px;
-    box-shadow: none;
-    transition: none;
+  background: @waybar_surface;
+  background-image: none;
+  background-clip: padding-box;
+  color: @waybar_muted;
+  border: none;
+  border-radius: 0;
+  min-height: 16px;
+  min-width: 16px;
+  margin: 1px;
+  padding: 4px;
+  box-shadow: none;
+  transition: none;
 }
 
 menu > arrow.top,
 .menu > arrow.top,
 .context-menu > arrow.top,
 #connectivity #tray menu > arrow.top {
-    border-radius: 5px 5px 0 0;
+  border-radius: 5px 5px 0 0;
 }
 
 menu > arrow.bottom,
 .menu > arrow.bottom,
 .context-menu > arrow.bottom,
 #connectivity #tray menu > arrow.bottom {
-    border-radius: 0 0 5px 5px;
+  border-radius: 0 0 5px 5px;
 }
 
 menu > arrow:hover,
 .menu > arrow:hover,
 .context-menu > arrow:hover,
 #connectivity #tray menu > arrow:hover {
-    background: @waybar_hover;
-    color: @waybar_hover_text;
+  background: @waybar_hover;
+  color: @waybar_hover_text;
 }
 
 menu > arrow:disabled,
 .menu > arrow:disabled,
 .context-menu > arrow:disabled,
 #connectivity #tray menu > arrow:disabled {
-    background: transparent;
-    color: transparent;
+  background: transparent;
+  color: transparent;
 }

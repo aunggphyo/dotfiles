@@ -28,12 +28,12 @@ Run `cargo run -- --install --help` for config-only and packages-only options. R
 
 ## Maintain
 
-| Task | Command |
-| --- | --- |
+| Task                                                | Command                                  |
+| --------------------------------------------------- | ---------------------------------------- |
 | Capture the active desktop, then review the changes | `cargo run -- --update`, then `git diff` |
-| Refresh checksums after editing snapshot files | `cargo run -- --seal` |
-| Validate configs and scripts | `cargo run -- --check` |
-| Run tests | `cargo test --locked` |
+| Refresh checksums after editing snapshot files      | `cargo run -- --seal`                    |
+| Validate configs and scripts                        | `cargo run -- --check`                   |
+| Run tests                                           | `cargo test --locked`                    |
 
 ## Attribution
 

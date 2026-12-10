@@ -1,45 +1,43 @@
-# If you come from bash you might have to change your $PATH.
-# export PATH=$HOME/bin:/usr/local/bin:$PATH
-
+# Oh My Zsh: set the theme and plugins before loading the framework.
+# Starship takes over the prompt later in this file.
 export ZSH="$HOME/.oh-my-zsh"
 
 ZSH_THEME="agnosterzak"
 
+# git adds Git shortcuts; archlinux adds package-management shortcuts.
+# https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/archlinux
 plugins=(
     git
     archlinux
 )
 
-source $ZSH/oh-my-zsh.sh
+source "$ZSH/oh-my-zsh.sh"
 
-# Check archlinux plugin commands here
-# https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/archlinux
+# History: override Oh My Zsh defaults and append rather than replace saved history.
+HISTFILE=~/.zsh_history
+HISTSIZE=10000  # In-memory entries.
+SAVEHIST=10000  # Entries saved to disk.
+setopt appendhistory
 
-# Set-up icons for files/directories in terminal using lsd
+# File listings: use lsd for icons, with shortcuts for long, hidden, and tree views.
 alias ls='lsd'
 alias l='ls -l'
 alias la='ls -a'
 alias lla='ls -la'
 alias lt='ls --tree'
 
-# Set-up FZF key bindings (CTRL R for fuzzy history finder)
+# fzf: load fuzzy completions and key bindings, including Ctrl+R for history.
 source <(fzf --zsh)
 
-HISTFILE=~/.zsh_history
-HISTSIZE=10000
-SAVEHIST=10000
-setopt appendhistory
+# Executable search path: user-installed tools take precedence over Bun and system tools.
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$HOME/.local/bin:$BUN_INSTALL/bin:$PATH"
 
-# bun completions
+# Bun: load tab completion if installed. The installer expands @@DOTFILES_HOME@@.
 [ -s "@@DOTFILES_HOME@@/.bun/_bun" ] && source "@@DOTFILES_HOME@@/.bun/_bun"
 
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-export PATH=$HOME/.local/bin:$PATH
-
-eval "$(starship init zsh)"
-
+# Node.js: load a standalone NVM install and its completions if present.
+# Otherwise, use Arch's init script if available (including for a symlink to system NVM).
 export NVM_DIR="$HOME/.config/nvm"
 if [ -s "$NVM_DIR/nvm.sh" ] && ! [ "$NVM_DIR/nvm.sh" -ef /usr/share/nvm/nvm.sh ]; then
     . "$NVM_DIR/nvm.sh"
@@ -48,4 +46,9 @@ elif [ -r /usr/share/nvm/init-nvm.sh ]; then
     . /usr/share/nvm/init-nvm.sh
 fi
 
+# Interactive extras: load autosuggestions, syntax highlighting, and Pokémon Fastfetch.
+# Load these last so syntax highlighting can see widgets registered above.
 source "$HOME/.config/zsh/setup.zsh"
+
+# Prompt: initialize Starship after Oh My Zsh so it controls the prompt.
+eval "$(starship init zsh)"

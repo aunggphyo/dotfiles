@@ -23,12 +23,12 @@ window.csd.popup:active,
 window.csd.popup:focus,
 window.csd.popup:focus-within,
 window.csd.popup:backdrop {
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    box-shadow: none;
-    opacity: 1;
-    transition: none;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  opacity: 1;
+  transition: none;
 }
 
 window.popup > decoration,
@@ -41,15 +41,15 @@ window.popup > decoration:backdrop,
 .csd.popup decoration:active,
 .csd.popup decoration:focus,
 .csd.popup decoration:backdrop {
-    background-color: transparent;
-    background-image: none;
-    border: none;
-    border-radius: 5px;
-    box-shadow: none;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
-    transition: none;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 5px;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  transition: none;
 }
 
 menu,
@@ -88,22 +88,22 @@ menu:backdrop,
 .csd .context-menu:active,
 .csd .context-menu:focus,
 .csd .context-menu:backdrop {
-    background-color: @waybar_surface;
-    background-image: none;
-    background-clip: padding-box;
-    color: @waybar_text;
-    border: 1px solid @waybar_border;
-    border-radius: 5px;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
-    box-shadow: none;
-    text-shadow: none;
-    transition: none;
-    font-family: "JetBrainsMono Nerd Font";
-    font-size: 14px;
-    font-weight: bold;
-    font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
+  background-color: @waybar_surface;
+  background-image: none;
+  background-clip: padding-box;
+  color: @waybar_text;
+  border: 1px solid @waybar_border;
+  border-radius: 5px;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  box-shadow: none;
+  text-shadow: none;
+  transition: none;
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 14px;
+  font-weight: bold;
+  font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 }
 
 /* Inset menu items by 1px so GtkMenu (which allocates children without
@@ -116,22 +116,22 @@ menu menuitem,
 menu menuitem:backdrop,
 .menu menuitem:backdrop,
 .context-menu menuitem:backdrop {
-    background-color: transparent;
-    background-image: none;
-    background-clip: padding-box;
-    color: @waybar_text;
-    border: none;
-    outline: none;
-    outline-style: none;
-    outline-width: 0;
-    border-radius: 5px;
-    min-height: 20px;
-    min-width: 40px;
-    margin: 1px;
-    padding: 5px 12px;
-    box-shadow: none;
-    text-shadow: none;
-    transition: none;
+  background-color: transparent;
+  background-image: none;
+  background-clip: padding-box;
+  color: @waybar_text;
+  border: none;
+  outline: none;
+  outline-style: none;
+  outline-width: 0;
+  border-radius: 5px;
+  min-height: 20px;
+  min-width: 40px;
+  margin: 1px;
+  padding: 5px 12px;
+  box-shadow: none;
+  text-shadow: none;
+  transition: none;
 }
 
 menu menuitem box,
@@ -155,55 +155,55 @@ menu menuitem radio,
 .context-menu menuitem arrow,
 .context-menu menuitem check,
 .context-menu menuitem radio {
-    background-color: transparent;
-    background-image: none;
-    color: inherit;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    text-shadow: none;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
+  background-color: transparent;
+  background-image: none;
+  color: inherit;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  text-shadow: none;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
 }
 
 menu menuitem accelerator,
 .menu menuitem accelerator,
 .context-menu menuitem accelerator {
-    color: @waybar_muted;
+  color: @waybar_muted;
 }
 
 menu menuitem accelerator:dir(ltr),
 .menu menuitem accelerator:dir(ltr),
 .context-menu menuitem accelerator:dir(ltr) {
-    margin-left: 16px;
+  margin-left: 16px;
 }
 
 menu menuitem accelerator:dir(rtl),
 .menu menuitem accelerator:dir(rtl),
 .context-menu menuitem accelerator:dir(rtl) {
-    margin-right: 16px;
+  margin-right: 16px;
 }
 
 menu menuitem image,
 .menu menuitem image,
 .context-menu menuitem image {
-    min-width: 16px;
-    min-height: 16px;
-    -gtk-icon-style: symbolic;
-    -gtk-icon-effect: none;
+  min-width: 16px;
+  min-height: 16px;
+  -gtk-icon-style: symbolic;
+  -gtk-icon-effect: none;
 }
 
 menu menuitem box image:dir(ltr),
 .menu menuitem box image:dir(ltr),
 .context-menu menuitem box image:dir(ltr) {
-    margin-right: 3px;
+  margin-right: 3px;
 }
 
 menu menuitem box image:dir(rtl),
 .menu menuitem box image:dir(rtl),
 .context-menu menuitem box image:dir(rtl) {
-    margin-left: 3px;
+  margin-left: 3px;
 }
 
 menu menuitem > image:dir(ltr),
@@ -215,7 +215,7 @@ menu menuitem radio:dir(ltr),
 .context-menu menuitem > image:dir(ltr),
 .context-menu menuitem check:dir(ltr),
 .context-menu menuitem radio:dir(ltr) {
-    margin-right: 8px;
+  margin-right: 8px;
 }
 
 menu menuitem > image:dir(rtl),
@@ -227,7 +227,7 @@ menu menuitem radio:dir(rtl),
 .context-menu menuitem > image:dir(rtl),
 .context-menu menuitem check:dir(rtl),
 .context-menu menuitem radio:dir(rtl) {
-    margin-left: 8px;
+  margin-left: 8px;
 }
 
 menu menuitem check,
@@ -236,40 +236,40 @@ menu menuitem radio,
 .menu menuitem radio,
 .context-menu menuitem check,
 .context-menu menuitem radio {
-    min-width: 14px;
-    min-height: 14px;
-    -gtk-icon-shadow: none;
+  min-width: 14px;
+  min-height: 14px;
+  -gtk-icon-shadow: none;
 }
 
 menu menuitem check,
 .menu menuitem check,
 .context-menu menuitem check {
-    border-radius: 3px;
+  border-radius: 3px;
 }
 
 menu menuitem radio,
 .menu menuitem radio,
 .context-menu menuitem radio {
-    border-radius: 100%;
+  border-radius: 100%;
 }
 
 menu menuitem arrow,
 .menu menuitem arrow,
 .context-menu menuitem arrow {
-    min-width: 16px;
-    min-height: 16px;
+  min-width: 16px;
+  min-height: 16px;
 }
 
 menu menuitem arrow:dir(ltr),
 .menu menuitem arrow:dir(ltr),
 .context-menu menuitem arrow:dir(ltr) {
-    margin-left: 12px;
+  margin-left: 12px;
 }
 
 menu menuitem arrow:dir(rtl),
 .menu menuitem arrow:dir(rtl),
 .context-menu menuitem arrow:dir(rtl) {
-    margin-right: 12px;
+  margin-right: 12px;
 }
 
 menu menuitem:hover,
@@ -284,23 +284,23 @@ menu menuitem:selected:backdrop,
 .context-menu menuitem:selected,
 .context-menu menuitem:hover:backdrop,
 .context-menu menuitem:selected:backdrop {
-    background-color: @waybar_hover;
-    background-image: none;
-    color: @waybar_hover_text;
-    border: none;
-    outline: none;
-    box-shadow: none;
+  background-color: @waybar_hover;
+  background-image: none;
+  color: @waybar_hover_text;
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
 menu menuitem:active,
 .menu menuitem:active,
 .context-menu menuitem:active {
-    background-color: @waybar_active_border;
-    background-image: none;
-    color: @waybar_hover_text;
-    border: none;
-    outline: none;
-    box-shadow: none;
+  background-color: @waybar_active_border;
+  background-image: none;
+  color: @waybar_hover_text;
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
 menu menuitem:hover accelerator,
@@ -318,7 +318,7 @@ menu menuitem:active accelerator,
 .context-menu menuitem:hover:backdrop accelerator,
 .context-menu menuitem:selected:backdrop accelerator,
 .context-menu menuitem:active accelerator {
-    color: @waybar_text;
+  color: @waybar_text;
 }
 
 menu menuitem:disabled,
@@ -339,80 +339,80 @@ menu menuitem:disabled:hover:backdrop,
 .context-menu menuitem:disabled:active,
 .context-menu menuitem:disabled:backdrop,
 .context-menu menuitem:disabled:hover:backdrop {
-    background-color: transparent;
-    background-image: none;
-    color: @waybar_muted;
-    border: none;
-    outline: none;
-    box-shadow: none;
-    opacity: 1;
+  background-color: transparent;
+  background-image: none;
+  color: @waybar_muted;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  opacity: 1;
 }
 
 menu menuitem:disabled image,
 .menu menuitem:disabled image,
 .context-menu menuitem:disabled image {
-    color: @waybar_muted;
-    -gtk-icon-effect: dim;
-    opacity: 0.6;
+  color: @waybar_muted;
+  -gtk-icon-effect: dim;
+  opacity: 0.6;
 }
 
 menu separator,
 .menu separator,
 .context-menu separator {
-    background-color: @waybar_hover_border;
-    background-image: none;
-    border-top: none;
-    border-bottom: none;
-    border-left: 1px solid @waybar_border;
-    border-right: 1px solid @waybar_border;
-    border-radius: 0;
-    min-height: 1px;
-    min-width: 1px;
-    margin: 0;
-    padding: 0;
-    opacity: 1;
-    transition: none;
+  background-color: @waybar_hover_border;
+  background-image: none;
+  border-top: none;
+  border-bottom: none;
+  border-left: 1px solid @waybar_border;
+  border-right: 1px solid @waybar_border;
+  border-radius: 0;
+  min-height: 1px;
+  min-width: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  transition: none;
 }
 
 menu > arrow,
 .menu > arrow,
 .context-menu > arrow {
-    background-color: @waybar_surface;
-    background-image: none;
-    background-clip: padding-box;
-    color: @waybar_muted;
-    border: none;
-    border-radius: 0;
-    min-height: 16px;
-    min-width: 16px;
-    margin: 1px;
-    padding: 4px;
-    box-shadow: none;
-    transition: none;
+  background-color: @waybar_surface;
+  background-image: none;
+  background-clip: padding-box;
+  color: @waybar_muted;
+  border: none;
+  border-radius: 0;
+  min-height: 16px;
+  min-width: 16px;
+  margin: 1px;
+  padding: 4px;
+  box-shadow: none;
+  transition: none;
 }
 
 menu > arrow.top,
 .menu > arrow.top,
 .context-menu > arrow.top {
-    border-radius: 5px 5px 0 0;
+  border-radius: 5px 5px 0 0;
 }
 
 menu > arrow.bottom,
 .menu > arrow.bottom,
 .context-menu > arrow.bottom {
-    border-radius: 0 0 5px 5px;
+  border-radius: 0 0 5px 5px;
 }
 
 menu > arrow:hover,
 .menu > arrow:hover,
 .context-menu > arrow:hover {
-    background-color: @waybar_hover;
-    color: @waybar_hover_text;
+  background-color: @waybar_hover;
+  color: @waybar_hover_text;
 }
 
 menu > arrow:disabled,
 .menu > arrow:disabled,
 .context-menu > arrow:disabled {
-    background-color: transparent;
-    color: transparent;
+  background-color: transparent;
+  color: transparent;
 }
