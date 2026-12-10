@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Effects
 import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
@@ -20,7 +21,7 @@ ShellRoot {
     readonly property color popupSurface: theme.surface || "transparent"
     readonly property color foreground: theme.text || "transparent"
     readonly property color secondary: theme.muted || "transparent"
-    readonly property int borderWidth: theme.borderWidth || 0
+    readonly property int borderWidth: 1
     readonly property color borderColor: theme.border || "transparent"
     readonly property color highlight: theme.hover || "transparent"
     readonly property color highlightText: theme.hoverText || "transparent"
@@ -35,7 +36,7 @@ ShellRoot {
     FontMetrics {
         id: applicationFontMetrics
         font.family: root.fontFamily
-        font.weight: Font.Medium
+        font.weight: root.fontWeight
         font.pixelSize: 15
     }
 
@@ -160,13 +161,15 @@ ShellRoot {
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
         visible: root.themeReady
-        implicitWidth: 560
-        implicitHeight: card.implicitHeight
+        // The card is 640px; the surrounding transparent area holds its shadow.
+        implicitWidth: 640 + 32
+        implicitHeight: card.implicitHeight + 32
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "spotlight"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        mask: Region { item: card }
 
         HyprlandFocusGrab {
             windows: [panel]
@@ -174,16 +177,41 @@ ShellRoot {
             onCleared: Qt.quit()
         }
 
+        RectangularShadow {
+            anchors.fill: card
+            radius: card.radius
+            blur: 14
+            offset: Qt.vector2d(0, 4)
+            color: "#40000000"
+        }
+
+        Rectangle {
+            id: roundedMask
+            width: card.width
+            height: card.height
+            radius: card.radius
+            color: "white"
+            layer.enabled: true
+            visible: false
+        }
+
         Rectangle {
             id: card
-            anchors.fill: parent
+            anchors.centerIn: parent
+            width: 640
+            height: implicitHeight
             implicitHeight: layout.implicitHeight
-            radius: root.theme.radius || 0
+            radius: 16
             color: root.popupSurface
             border.width: root.borderWidth
             border.color: root.borderColor
 
             opacity: root.theme.opacity ?? 1
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: roundedMask
+            }
 
             ColumnLayout {
                 id: layout
@@ -257,16 +285,16 @@ ShellRoot {
 
                 ListView {
                     id: resultList
-                    readonly property int iconSize: 32
+                    readonly property int iconSize: 40
                     readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * (root.theme.rowPaddingY || 0)
-                    readonly property int visibleRows: 8
+                    readonly property int visibleRows: Math.min(8, Math.max(1, count))
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: visibleRows * rowHeight + (visibleRows - 1) * spacing
                     Layout.leftMargin: root.theme.listPaddingX || 0
                     Layout.rightMargin: root.theme.listPaddingX || 0
-                    Layout.topMargin: 6
-                    Layout.bottomMargin: 6
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 8
                     clip: true
                     model: root.results
                     currentIndex: -1
@@ -291,8 +319,8 @@ ShellRoot {
                         readonly property bool selected: index === root.selectedIndex
                         width: ListView.view.width
                         height: resultList.rowHeight
-                        radius: root.theme.radius || 0
-                        color: selected ? root.highlight : "transparent"
+                        radius: 8
+                        color: selected || hover.hovered ? root.highlight : "transparent"
 
                         RowLayout {
                             anchors.fill: parent
@@ -305,6 +333,10 @@ ShellRoot {
                             Image {
                                 Layout.preferredWidth: resultList.iconSize
                                 Layout.preferredHeight: resultList.iconSize
+                                Layout.minimumWidth: resultList.iconSize
+                                Layout.maximumWidth: resultList.iconSize
+                                Layout.minimumHeight: resultList.iconSize
+                                Layout.maximumHeight: resultList.iconSize
                                 Layout.alignment: Qt.AlignVCenter
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
@@ -321,7 +353,7 @@ ShellRoot {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.family: root.fontFamily
-                                font.weight: row.selected ? Font.Medium : root.fontWeight
+                                font.weight: root.fontWeight
                                 font.pixelSize: 15
                                 color: row.selected ? root.highlightText : root.foreground
                             }
@@ -338,6 +370,7 @@ ShellRoot {
                         }
 
                         HoverHandler {
+                            id: hover
                             cursorShape: Qt.PointingHandCursor
                         }
                         TapHandler {
@@ -402,7 +435,7 @@ ShellRoot {
                             color: openButton.hovered ? root.highlight : root.popupSurface
                             implicitWidth: 0
                             implicitHeight: 0
-                            radius: root.theme.radius || 0
+                            radius: 6
                             border.width: root.borderWidth
                             border.color: root.borderColor
                         }
