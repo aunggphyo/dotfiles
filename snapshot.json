@@ -1039,11 +1039,6 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/overview/assets/image.png",
-      "sha256": "ba754b2e210a7249a8b155d4ee5383ea4064163dbdd051d61b7d397000d5ec86",
-      "mode": 420
-    },
-    {
       "path": ".config/quickshell/overview/common/Appearance.qml",
       "sha256": "732e9b1087bd1b08e112c43f04fc0f66b56c2d2a79d1608046ef909ae4e918b3",
       "mode": 420
@@ -1236,11 +1231,6 @@
     {
       "path": ".config/quickshell/qs_hyprview/modules/qmldir",
       "sha256": "446d92f7431131e9c057643d8e93df170d4deef33a8526fd8d52071896fdc888",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/qs-hyprview-template.qml",
-      "sha256": "4c7f1ea7674fcbc90f961f8a75a5d94d8707e8599aca1d111215c491992d35bf",
       "mode": 420
     },
     {

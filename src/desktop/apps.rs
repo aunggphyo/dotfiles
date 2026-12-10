@@ -155,7 +155,7 @@ pub fn rofi() -> Result<()> {
         "\0prompt\x1fApplications\n\0markup-rows\x1ftrue\n\0no-custom\x1ftrue\n"
     )?;
     for app in apps {
-        let name = super::escape_markup(&clean(&app.name))
+        let name = crate::common::escape_markup(&clean(&app.name))
             .replace('"', "&quot;")
             .replace('\'', "&#x27;");
         writeln!(

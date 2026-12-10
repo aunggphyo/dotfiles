@@ -81,7 +81,7 @@ pub fn update(path: &Path, workspace: &str, monitor: &str, layout: &str) -> Resu
             lua_string(layout)
         ));
     }
-    super::write_atomic(&path, result.as_bytes())
+    crate::common::write_atomic(&path, result.as_bytes())
 }
 
 fn lua_string(value: &str) -> String {

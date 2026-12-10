@@ -1,3 +1,5 @@
+pub(crate) mod validation;
+
 use crate::common::*;
 use regex_lite::Regex;
 use serde_json::Value;
@@ -94,6 +96,12 @@ fn active_text(p: &Path) -> String {
         .join("\n")
 }
 fn excluded(p: &Path) -> bool {
+    // Upstream extras unused by the bundled Quickshell configurations.
+    if p.ends_with("quickshell/overview/assets/image.png")
+        || p.ends_with("quickshell/qs_hyprview/qs-hyprview-template.qml")
+    {
+        return true;
+    }
     p.components().any(|c| {
         [".git", "__pycache__", "tests"]
             .iter()

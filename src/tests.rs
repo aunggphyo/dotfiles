@@ -665,7 +665,7 @@ fn waybar_integrates_with_existing_desktop() {
 #[test]
 fn apply_thunar_preserves_nested_arrays_and_reads_saved_icon_size() {
     let mut sys = Fake::default();
-    crate::thunar::apply(
+    crate::install::thunar::apply(
         &repo().join(".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml"),
         &mut sys,
     )
@@ -684,7 +684,7 @@ fn apply_thunar_preserves_nested_arrays_and_reads_saved_icon_size() {
     )
     .unwrap();
     sys.commands.clear();
-    crate::thunar::apply(&file, &mut sys).unwrap();
+    crate::install::thunar::apply(&file, &mut sys).unwrap();
     assert_eq!(sys.commands.len(), 1);
     assert_eq!(
         sys.commands[0].1,

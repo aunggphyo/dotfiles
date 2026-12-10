@@ -1,3 +1,6 @@
+mod packages;
+pub(crate) mod thunar;
+
 use crate::common::*;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -348,8 +351,8 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
         return fail("Choose yay or paru");
     }
     println!("Pacman: set ParallelDownloads = 10 and seed the mirrorlist if unconfigured.");
-    let mut official = strings(crate::packages::OFFICIAL);
-    let aur = strings(crate::packages::AUR);
+    let mut official = strings(packages::OFFICIAL);
+    let aur = strings(packages::AUR);
     let bootstrap = !aur.is_empty() && helper == "yay" && !sys.which("yay");
     println!(
         "Official packages: {}\nAUR packages: {}",
@@ -604,7 +607,7 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     let apply = opt.apply && !opt.dry_run;
     if opt.development {
-        return crate::packages::development(apply);
+        return packages::development(apply);
     }
     entries(&repo)?;
     if !opt.packages_only {
@@ -630,7 +633,7 @@ pub fn main(args: &[String]) -> Result<()> {
         }
     }
     if !opt.packages_only {
-        crate::validation::check(&repo)?;
+        crate::snapshot::validation::check(&repo)?;
         let current_home = target == home()?.canonicalize()?;
         if apply
             && current_home
@@ -661,7 +664,7 @@ pub fn main(args: &[String]) -> Result<()> {
         if apply && current_home {
             let thunar = ".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml";
             if repo.join(thunar).is_file() {
-                crate::thunar::apply(&target.join(thunar), &mut RealSystem)?;
+                thunar::apply(&target.join(thunar), &mut RealSystem)?;
             }
             install_swaync_media(&target)?;
             if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|id| !id.is_empty()) {

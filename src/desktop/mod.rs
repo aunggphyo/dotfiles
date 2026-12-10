@@ -1,9 +1,8 @@
 mod apps;
-mod audio;
-mod weather;
 mod workspace;
 
 use crate::common::{Result, fail};
+use crate::waybar::{audio, weather};
 use std::{
     fs,
     io::{self, Write},
@@ -113,26 +112,4 @@ fn wallpaper_list(dir: &Path, map: &Path) -> Result<()> {
     map.flush()?;
     out.flush()?;
     Ok(())
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    fs::create_dir_all(parent)?;
-    let mut file = tempfile::NamedTempFile::new_in(parent)?;
-    if let Ok(meta) = fs::metadata(path) {
-        file.as_file().set_permissions(meta.permissions())?;
-    }
-    file.write_all(bytes)?;
-    file.persist(path)?;
-    Ok(())
-}
-
-fn escape_markup(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }

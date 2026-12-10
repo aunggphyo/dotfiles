@@ -320,7 +320,7 @@ fn render(cache: &Value, coords: Coordinates, place: &str) -> (Value, String) {
     );
     let text = format!("{icon}  {temp}");
     let tooltip = if markup {
-        let escape = super::escape_markup;
+        let escape = crate::common::escape_markup;
         let tag = |name: &str, value: &str| {
             if value.is_empty() {
                 String::new()
@@ -382,7 +382,7 @@ fn spaced(value: &str) -> String {
 }
 
 fn save(path: &Path, bytes: &[u8]) {
-    if let Err(error) = super::write_atomic(path, bytes) {
+    if let Err(error) = crate::common::write_atomic(path, bytes) {
         eprintln!("Could not write {}: {error}", path.display());
     }
 }
