@@ -53,76 +53,7 @@ pub fn touchpad(args: &[String]) -> Result<()> {
 
 pub fn keyboard_light(args: &[String]) -> Result<()> {
     let action = action(args, "get", &["get", "inc", "dec", "cycle", "toggle"])?;
-    let device = env::var("KBD_BACKLIGHT_DEVICE")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            output("brightnessctl", &["--list"]).ok().and_then(|s| {
-                s.lines()
-                    .find(|l| l.starts_with("Device ") && l.contains("kbd_backlight"))
-                    .and_then(|l| l.split('\'').nth(1))
-                    .map(str::to_owned)
-            })
-        })
-        .unwrap_or_else(|| "asus::kbd_backlight".into());
-    let names = ["off", "low", "med", "high"];
-    let asus = || -> Option<usize> {
-        let out = output("asusctl", &["leds", "get"]).ok()?;
-        let value = out
-            .lines()
-            .find(|l| l.contains("Current keyboard led brightness"))?
-            .split_once(':')?
-            .1
-            .trim()
-            .to_lowercase();
-        names.iter().position(|s| *s == value)
-    };
-    let current_asus = if device == "asus::kbd_backlight" {
-        asus()
-    } else {
-        None
-    };
-    let (current, max) = if let Some(level) = current_asus {
-        (level as u64, 3)
-    } else {
-        (
-            output("brightnessctl", &["-d", &device, "get"])?
-                .trim()
-                .parse::<u64>()?,
-            output("brightnessctl", &["-d", &device, "max"])?
-                .trim()
-                .parse::<u64>()?,
-        )
-    };
-    if max == 0 || current > max {
-        return fail("Invalid keyboard backlight levels");
-    }
-    if action == "get" {
-        println!("{}%", (current * 100 + max / 2) / max);
-        return Ok(());
-    }
-    let step = if max <= 10 { 1 } else { max.div_ceil(10) };
-    let next = match action {
-        "inc" => current.saturating_add(step).min(max),
-        "dec" => current.saturating_sub(step),
-        _ => {
-            if current == max {
-                0
-            } else {
-                current.saturating_add(step).min(max)
-            }
-        }
-    };
-    if current_asus.is_some() {
-        run("asusctl", &["leds", "set", names[next as usize]])?
-    } else {
-        run(
-            "brightnessctl",
-            &["-q", "-d", &device, "set", &next.to_string()],
-        )?
-    }
-    notify("Keyboard backlight", &format!("Level {next} of {max}"));
-    Ok(())
+    crate::brightness::keyboard::control(action)
 }
 
 pub fn power_profile(args: &[String]) -> Result<()> {

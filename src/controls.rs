@@ -63,52 +63,6 @@ fn action<'a>(args: &'a [String], help: &str) -> Result<Option<&'a str>> {
     }
 }
 
-fn brightness_level(text: &str) -> Result<u32> {
-    let value: u32 = text
-        .lines()
-        .next()
-        .and_then(|line| line.split(',').nth(3))
-        .and_then(|value| value.strip_suffix('%'))
-        .ok_or("Invalid brightnessctl output")?
-        .parse()?;
-    if value > 100 {
-        return fail("Brightness percentage is out of range");
-    }
-    Ok(value)
-}
-
-pub fn brightness(args: &[String]) -> Result<()> {
-    const HELP: &str = "Usage: arch brightness [get|inc|dec]";
-    let Some(action) = action(args, HELP)? else {
-        return Ok(());
-    };
-    if !matches!(action, "get" | "inc" | "dec") {
-        return fail(HELP);
-    }
-    let current = brightness_level(&output("brightnessctl", &["-m"])?)?;
-    if action == "get" {
-        println!("{current}");
-        return Ok(());
-    }
-    let next = if action == "inc" {
-        current.saturating_add(10)
-    } else {
-        current.saturating_sub(10)
-    }
-    .clamp(5, 100);
-    output("brightnessctl", &["set", &format!("{next}%")])?;
-    let actual = brightness_level(&output("brightnessctl", &["-m"])?)?;
-    let image = format!("brightness-{}", actual.clamp(1, 100).div_ceil(20) * 20);
-    notify(
-        "Screen",
-        &format!("Brightness: {actual}%"),
-        &image,
-        Some(actual),
-        "brightness_notif",
-    );
-    Ok(())
-}
-
 fn mixer(mic: bool, args: &[&str]) -> Result<String> {
     let mut options = Vec::new();
     if mic {
@@ -226,25 +180,6 @@ pub fn volume(args: &[String]) -> Result<()> {
         );
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn brightness_rejects_invalid_hardware_responses() {
-        assert_eq!(
-            brightness_level("intel_backlight,backlight,50,5%,1000").unwrap(),
-            5
-        );
-        for text in [
-            "",
-            "device,backlight,1,101%,100",
-            "device,backlight,1,bad,100",
-        ] {
-            assert!(brightness_level(text).is_err());
-        }
-    }
 }
 
 #[derive(Clone, Copy)]

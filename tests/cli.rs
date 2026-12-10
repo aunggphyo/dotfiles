@@ -209,24 +209,22 @@ fn binary_install_rejects_parent_symlinks() {
 }
 
 #[test]
-fn brightness_clamps_and_stops_on_backend_failure() {
+fn brightness_help_and_validation_need_no_external_tools() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    script(
-        home,
-        "brightnessctl",
-        "if [ \"$1\" = -m ]; then echo 'panel,backlight,1,2%,100'; else printf '%s\\n' \"$*\" > \"$HOME/request\"; fi",
-    );
-    success(run(home, &["brightness", "dec"]));
-    assert_eq!(
-        fs::read_to_string(home.join("request")).unwrap().trim(),
-        "set 5%"
-    );
-    script(home, "brightnessctl", "exit 1");
-    fs::remove_file(home.join("request")).unwrap();
-    assert!(!run(home, &["brightness", "inc"]).status.success());
-    assert!(!home.join("request").exists());
-    assert!(!run(home, &["brightness", "invalid"]).status.success());
+    let help = success(run(home, &["brightness", "--help"]));
+    for flag in ["--set", "--inc [STEP]", "--dec [STEP]", "--list", "--json"] {
+        assert!(help.contains(flag));
+    }
+    assert!(success(run(home, &["run", "brightness", "--help"])).contains("--set"));
+    for args in [
+        vec!["brightness", "invalid"],
+        vec!["brightness", "--set", "101"],
+        vec!["brightness", "--inc", "0"],
+        vec!["brightness", "--dec", "-1"],
+    ] {
+        assert!(!run(home, &args).status.success());
+    }
 }
 
 #[test]

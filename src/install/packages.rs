@@ -42,7 +42,6 @@ pub const OFFICIAL: &[&str] = &[
     /*** Wallpaper, displays, and power ***/
     "awww",                  // Wayland wallpaper daemon with transitions
     "hyprsunset",            // Adjust screen color temperature for night light
-    "brightnessctl",         // Adjust display and keyboard backlight brightness
     "ddcutil",               // Adjust compatible external monitors over DDC/CI
     "power-profiles-daemon", // Switch between power saver, balanced, and performance profiles
     "nwg-displays",          // Arrange Hyprland monitors from Quick Settings
@@ -278,7 +277,6 @@ pub const AUR: &[&str] = &[
 // pamixer 1.6-4
 // pavucontrol 1:6.2-2
 // playerctl 2.4.1-5
-// brightnessctl 0.5.1-3
 // wl-clipboard 1:2.3.0-1
 // cliphist 1:0.7.0-2
 // grim 1.5.0-2

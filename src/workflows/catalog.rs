@@ -28,15 +28,15 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "brightness",
         former_path: "hypr/scripts/brightness.sh",
-        usage: "[--get | --inc | --dec]",
+        usage: "[--get | --set PERCENT | --inc [STEP] | --dec [STEP] | --list | --json]",
         summary: "Read or adjust display brightness",
-        handler: |args| crate::controls::brightness(args),
+        handler: crate::brightness::main,
     },
     Workflow {
         name: "brightnesskbd",
         former_path: "hypr/scripts/brightnesskbd.sh",
         usage: "[--get | --inc | --dec | --cycle | --toggle]",
-        summary: "Control keyboard backlight, including ASUS devices",
+        summary: "Control keyboard backlight through Linux sysfs",
         handler: |args| hardware::keyboard_light(args),
     },
     Workflow {

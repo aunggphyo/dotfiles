@@ -29,6 +29,49 @@ installations into another home do not reload the current desktop.
 See [SDDM instructions](.config/sddm/README.md) and [package list](src/install/packages.rs).
 Desktop actions require their supporting tools. Set `ARCH_REPO` if the checkout moves.
 
+## Display brightness
+
+`arch brightness --get` (or no arguments) prints the current integer percentage.
+Use `--set 50`, `--inc [STEP]`, or `--dec [STEP]` to change it. Steps default to
+5 percentage points. The legacy `get`, `inc`, and `dec` forms still work.
+Percentages accept integers from 0 to 100; steps accept 1 to 100. Writes clamp
+to 5–100%, rounded to hardware units with a minimum of one unit. `--set 0`
+therefore selects the safe minimum, rather than switching the backlight off.
+Coarse hardware may not represent every percentage or small step exactly.
+
+Control uses only `/sys/class/backlight/`, with no external executables,
+notifications, new Cargo dependencies, or additional packages. `--list` shows
+devices in name order and marks the selected first device with `*`. All operations
+use that same device; an invalid or inaccessible selected device produces an
+error rather than silently controlling a different display. Reads require valid
+`brightness`, `actual_brightness`, and nonzero `max_brightness` attributes.
+Displayed percentages use `actual_brightness`, rounded to the nearest percent;
+adjustments use `brightness` because hardware reporting can lag a write.
+
+Existing Hyprland brightness bindings already use the native command. For a
+Waybar custom module, use `"exec": "$HOME/.local/bin/arch brightness --json"`,
+`"return-type": "json"`, `"format": "{}"`, and `"interval": 2`. JSON contains
+`text`, `tooltip`, `percentage`, and `class`; the command emits one snapshot per
+invocation. Changes are silent on success and errors go to stderr with a nonzero
+exit status.
+
+The kernel driver must expose a backlight device. External monitors that only
+support DDC/CI, keyboard LEDs, and unsupported drivers are outside this command's
+scope. The 5% floor prevents requesting zero but cannot guarantee visibility on
+every panel. Writes need user access to the selected device's `brightness` file.
+If access is denied, ask an administrator to configure a narrowly scoped
+udev/logind policy for that device and session; Arch never invokes sudo or changes
+permissions. Do not run the entire CLI as root for brightness control.
+`arch brightnesskbd` also uses native sysfs, through `/sys/class/leds/`.
+Its `--get`, `--inc`, `--dec`, `--cycle`, and `--toggle` commands retain their
+existing behavior, including allowing the keyboard light to turn fully off.
+Devices containing `kbd_backlight` in their name are discovered automatically;
+the first in name order is selected. `KBD_BACKLIGHT_DEVICE` can select a specific
+LED device by name (not a path). Keyboard controls require valid `brightness` and
+`max_brightness` attributes and write permission for changes. ASUS devices work
+when their kernel driver exposes this LED interface; no vendor-tool fallback is
+invoked. Neither display nor keyboard brightness launches external commands.
+
 ## Fingerprints
 
 Use `arch fingerprint --register --finger right-index-finger` to register a finger,

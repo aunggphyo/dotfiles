@@ -68,7 +68,6 @@ pub fn doctor() -> Result<()> {
         ("waybar", "panel"),
         ("quickshell", "launcher, overview and calendar"),
         ("rofi", "menus"),
-        ("brightnessctl", "backlight"),
         ("pamixer", "volume"),
         ("notify-send", "notifications"),
         ("cava", "audio visualization"),

@@ -1,3 +1,4 @@
+mod brightness;
 mod common;
 mod controls;
 mod desktop;
@@ -32,9 +33,12 @@ arch
 │   ├── --off               Unblock Wi-Fi radios
 │   └── --status            Show Wi-Fi radio blocking status
 ├── brightness              Control display brightness
-│   ├── --get               Show brightness
-│   ├── --inc               Increase brightness
-│   └── --dec               Decrease brightness
+│   ├── --get               Show current brightness
+│   ├── --set PERCENT       Set brightness percentage
+│   ├── --inc [STEP]        Increase brightness
+│   ├── --dec [STEP]        Decrease brightness
+│   ├── --list              List backlight devices
+│   └── --json              Output brightness as JSON
 ├── fingerprint             Register, verify and remove fingerprints
 │   ├── --register          Register a finger; --finger NAME selects it
 │   ├── --list              List registered fingerprints
@@ -71,7 +75,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("desktop" | "--desktop") => desktop::main(rest),
         Some("commands") => workflows::list(rest),
         Some("airplanemode") => controls::airplanemode(rest),
-        Some("brightness") => controls::brightness(rest),
+        Some("brightness") => brightness::main(rest),
         Some("volume") => controls::volume(rest),
         Some("fingerprint") => fingerprint::main(rest),
         Some("weather") if rest.is_empty() => waybar::weather::main(),
