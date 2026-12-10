@@ -273,6 +273,16 @@ fn existing_yay_skips_bootstrap() {
     );
     assert_eq!(sys.commands[0].2, Some(repo()));
     assert!(sys.commands[1].1.contains(&"reflector".into()));
+    for package in [
+        "docker",
+        "docker-compose",
+        "docker-buildx",
+        "nvm",
+        "bun",
+        "zed",
+    ] {
+        assert!(sys.commands[1].1.iter().any(|arg| arg == package));
+    }
     assert_eq!(
         sys.commands[3].1,
         [

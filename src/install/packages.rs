@@ -1,225 +1,274 @@
-//! Desktop package lists and optional development-tool installation.
+//! Desktop and development packages installed by pacman and the AUR helper.
 //! Edit these arrays to change what the desktop installer installs.
 
-use crate::common::Result;
-use std::process::Command;
-
+#[rustfmt::skip]
 pub const OFFICIAL: &[&str] = &[
-    "reflector", // Arch mirror updates
-    // Session, authentication, wallpaper, panels and overview
-    "hyprland",
-    "hyprland-qt-support",
-    "hyprland-guiutils",
-    "lua", // luac syntax checks in luaconfigwatch.sh and quick settings
-    "hypridle",
-    "hyprlock",
-    "hyprpolkitagent",
-    "hyprsunset",
-    "xdg-desktop-portal-hyprland",
-    "xdg-desktop-portal-gtk",
-    "awww",
-    "waybar",
-    "rofi",
-    "quickshell",
-    "qt6-5compat", // Qt5Compat.GraphicalEffects imported by the overview QML
-    "swaync",
-    // Build the bundled SwayNC playback timeline patch
-    "git",
-    "base-devel",
-    "meson",
-    "ninja",
-    "vala",
-    "blueprint-compiler",
-    "sassc",
-    "glib2-devel",      // GLib code/resource generation tools used by Meson
-    "gtk4",             // SwayNC build dependency
-    "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
-    // WebKit desktop application dependencies
-    "webkit2gtk-4.1",
-    "openssl",
-    "appmenu-gtk-module",
-    "libappindicator",
-    "librsvg",
-    "xdotool",
-    // Active terminal and file manager
-    "ghostty",
-    "zsh",
-    "starship",
-    "fastfetch",
-    "btop",
-    "lsd",
-    "fzf",
-    "zsh-completions",
-    "zsh-autosuggestions",
-    "zsh-syntax-highlighting",
-    "thunar",
-    "thunar-volman",
-    "tumbler",
-    "ffmpegthumbnailer",
-    "thunar-archive-plugin",
-    "xarchiver",
-    "7zip",   // 7z support for Xarchiver
-    "neovim", // Default text opener when EDITOR is unset
-    "gvfs",
-    "gvfs-mtp",
-    // Network/audio/Bluetooth controls used by startup, tray and keybindings
-    "networkmanager",
-    "iproute2",
-    "python",
-    "systemd",
-    "network-manager-applet",
-    "bluez",
-    "bluez-utils",
-    "blueman",
-    "pipewire",
-    "pipewire-audio",
-    "pipewire-alsa",
-    "pipewire-pulse",
-    "libpulse", // pactl/paplay used by audio controls and system sounds
-    "sof-firmware",
-    "wireplumber",
-    "pamixer",
-    "pavucontrol",
-    "playerctl",
-    "mpv",       // SUPER SHIFT M: rofibeats.sh
-    "mpv-mpris", // expose MPV playback to playerctl and SwayNC
-    "yt-dlp",    // MPV playback of online music URLs
-    "zathura",
-    "zathura-pdf-mupdf", // PDF and EPUB support for Zathura
-    "telegram-desktop",
-    "discord",
-    "brightnessctl",
-    "qalculate-gtk",
-    "nwg-displays",
-    "nwg-look",          // GTK Settings in Hyprland Quick Settings
+    /*** Arch package management ***/
+
+    "reflector",      // Arch mirror updates
+    "pacman-contrib", // checkupdates and paccache
+
+    /*** Wayland session and desktop portals ***/
+
+    "hyprland",                    // Wayland compositor for the desktop session
+    "hyprland-qt-support",         // Qt integration for Hyprland utilities
+    "hyprland-guiutils",           // Hyprland graphical prompts and dialogs
+    "uwsm",                        // Launch and manage Wayland sessions with systemd
+    "systemd",                     // Manage desktop services and sessions with systemctl and loginctl
+    "hypridle",                    // Run idle, display timeout, and lock actions
+    "xdg-desktop-portal-hyprland", // Hyprland screen sharing and screenshot portals
+    "xdg-desktop-portal-gtk",      // GTK file picker and desktop portal fallback
+
+    /*** Authentication and lock screen ***/
+
+    "sddm",             // Graphical login screen and session selection
+    "hyprlock",         // Lock the Hyprland session
+    "polkit",           // Authorize privileged desktop actions
+    "hyprpolkitagent",  // Show Hyprland authentication prompts for privileged actions
+    "polkit-kde-agent", // Fallback graphical Polkit authentication agent
+    "fprintd",          // Enroll and verify fingerprints through D-Bus
+
+    /*** Launchers, menus, and panels ***/
+
+    "waybar",            // Status bar for Hyprland workspaces and tray controls
+    "quickshell",        // QML shell for Spotlight, desktop overview, and calendar
+    "rofi",              // Quick Settings, clipboard history, SSH menus, and window switching
+    "wofi",              // Alternate Wayland launcher and interactive menu
     "nwg-dock-hyprland", // CTRL ALT D: dock.sh
-    // Clipboard, screenshots, menus, watcher scripts
-    "wl-clipboard",
-    "cliphist",
-    "grim",
-    "slurp",
-    "swappy",
-    "cava",
-    "jq",
-    "glib2", // GIO desktop entries for the Rust launcher
-    "curl",
-    "wget",
-    "bc",
-    "imagemagick",
-    "socat",
-    "inotify-tools",
-    "libnotify",
-    "xdg-utils",
-    "xdg-user-dirs",
-    "polkit",
-    "qt5ct",
-    "qt6ct",
-    "kvantum",
-    "kvantum-qt5", // qt5ct selects the Kvantum style too
-    // Fonts and icons actually referenced by this desktop
-    "adwaita-fonts",
-    "ttf-nerd-fonts-symbols-mono",
-    "ttf-jetbrains-mono-nerd",
-    "ttf-fantasque-nerd",
-    "ttf-fira-code",
-    "noto-fonts",
-    "noto-fonts-emoji",
-    "papirus-icon-theme",
-    // English/Burmese input
-    "fcitx5",
-    "fcitx5-gtk",
-    "fcitx5-qt",
-    "fcitx5-configtool",
-    // Utilities directly used by retained menus
-    "yad",
-    "libnewt",
-    "util-linux",
-    "procps-ng",
-    "psmisc",
-    "gawk",
-    "sed",
-    "grep",
-    "findutils",
-    "coreutils",
-    "diffutils",
-    "file",
-    "unzip",
-    "rsync",
-    "git",
-    "openssh", // SUPER C: rofi-ssh-menu.sh
-    "which",   // Waybar's swaync exec-if check
-    "nano",
+    "yad",               // GTK dialogs and forms for desktop scripts
+    "libnewt",           // Terminal dialogs through whiptail
+
+    /*** Notifications ***/
+
+    "swaync",    // Desktop notifications and notification center
+    "dunst",     // Lightweight alternative notification daemon
+    "libnotify", // Send desktop notifications with notify-send
+
+    /*** Wallpaper, displays, and power ***/
+
+    "awww",                  // Wayland wallpaper daemon with transitions
+    "hyprsunset",            // Adjust screen color temperature for night light
+    "brightnessctl",         // Adjust display and keyboard backlight brightness
+    "ddcutil",               // Adjust compatible external monitors over DDC/CI
+    "power-profiles-daemon", // Switch between power saver, balanced, and performance profiles
+    "nwg-displays",          // Arrange Hyprland monitors from Quick Settings
+
+    /*** SwayNC build tools and libraries ***/
+
+    "git",                // Clone upstream sources and track changes
+    "base-devel",         // Compiler and packaging tools for Arch builds
+    "meson",              // Configure the SwayNC build
+    "ninja",              // Run the SwayNC build generated by Meson
+    "vala",               // Compile SwayNC's Vala sources
+    "blueprint-compiler", // Compile Blueprint GTK UI definitions for SwayNC
+    "sassc",              // Compile SwayNC's Sass stylesheets
+    "glib2-devel",        // GLib code/resource generation tools used by Meson
+    "gtk4",               // SwayNC build dependency
+    "gtk4-layer-shell",   // Wayland overlay surface, no reserved screen space
+
+    /*** Desktop integration and libraries ***/
+
+    "webkit2gtk-4.1",     // Embedded web rendering for GTK desktop apps
+    "openssl",            // TLS and cryptography for desktop apps and tools
+    "appmenu-gtk-module", // Export GTK app menus for global menu integration
+    "libappindicator",    // Publish GTK app indicators in the system tray
+    "librsvg",            // Render SVG icons used by desktop apps
+    "glib2",              // GIO desktop entries for the Rust launcher
+    "xdg-utils",          // Open files and URLs using desktop defaults
+    "xdg-user-dirs",      // Manage standard folders such as Downloads and Pictures
+    "xdotool",            // Automate keyboard, pointer, and windows in X11 sessions
+
+    /*** Qt and GTK appearance ***/
+
+    "nwg-look",            // GTK Settings in Hyprland Quick Settings
+    "qt5-quickcontrols2",  // UI controls for Qt 5 QML apps
+    "qt5-wayland",         // Run Qt 5 apps on Wayland
+    "qt5ct",               // Configure Qt 5 themes, icons, and fonts
+    "qt6-5compat",         // Qt5Compat.GraphicalEffects imported by the overview QML
+    "qt6-virtualkeyboard", // On-screen keyboard for Qt 6 apps and SDDM themes
+    "qt6-wayland",         // Run Qt 6 apps on Wayland
+    "qt6ct",               // Configure Qt 6 themes, icons, and fonts
+    "kvantum",             // Apply custom SVG-based themes to Qt apps
+    "kvantum-qt5",         // qt5ct selects the Kvantum style too
+
+    /*** Terminal and shell ***/
+
+    "ghostty",                 // Default terminal emulator
+    "zsh",                     // Interactive shell configured by the dotfiles
+    "starship",                // Render the customized shell prompt
+    "fastfetch",               // Show system information in the terminal
+    "btop",                    // Monitor CPU, memory, disks, network, and processes
+    "lsd",                     // List files with icons and colors
+    "fzf",                     // Fuzzy-select files, history, and command output
+    "zsh-completions",         // Completion definitions for more Zsh commands
+    "zsh-autosuggestions",     // Suggest Zsh commands from history
+    "zsh-syntax-highlighting", // Highlight Zsh commands as they are typed
+    "less",                    // Page through text, command output, and Git diffs
+
+    /*** File management and archives ***/
+
+    "thunar",                // Default graphical file manager
+    "thunar-volman",         // Handle removable media in Thunar
+    "tumbler",               // Generate file thumbnails for Thunar
+    "ffmpegthumbnailer",     // Generate thumbnails for video files
+    "thunar-archive-plugin", // Expose archive actions in Thunar's context menu
+    "xarchiver",             // Open and create archives from Thunar
+    "7zip",                  // 7z support for Xarchiver
+    "gvfs",                  // Mount and browse remote and removable locations in Thunar
+    "gvfs-mtp",              // Browse MTP devices such as Android phones in Thunar
+    "file",                  // Identify file types from their contents
+    "unzip",                 // Extract ZIP archives
+    "rsync",                 // Copy and synchronize directories and files
+
+    /*** Editors and command-line utilities ***/
+
+    "neovim",        // Default text opener when EDITOR is unset
+    "nano",          // Simple terminal editor available to desktop scripts
+    "git",           // Version control for dotfile maintenance
+    "lua",           // luac syntax checks in luaconfigwatch.sh and quick settings
+    "python",        // Run Python desktop utilities and helper scripts
+    "jq",            // Filter JSON output from desktop commands and scripts
+    "bc",            // Evaluate arithmetic in shell scripts
+    "socat",         // Connect shell scripts to Unix and network sockets
+    "inotify-tools", // Watch for file changes and trigger config reloads
+    "util-linux",    // System utilities such as flock and lsblk
+    "procps-ng",     // Inspect and signal processes with ps, pgrep, and pkill
+    "psmisc",        // Find and signal processes with pidof, fuser, and killall
+    "gawk",          // Parse and transform structured text in shell scripts
+    "sed",           // Edit and transform text in shell scripts
+    "grep",          // Search text patterns in shell scripts
+    "findutils",     // Find files and batch commands with find and xargs
+    "coreutils",     // Supply basic shell commands for files, paths, and text
+    "diffutils",     // Compare files with diff and cmp
+    "which",         // Waybar's swaync exec-if check
+
+    /*** Networking and firewall ***/
+
+    "networkmanager",         // Manage Wi-Fi, Ethernet, and network connections
+    "network-manager-applet", // Select and manage networks from the tray
+    "iproute2",               // Inspect interfaces, addresses, and routes with ip
+    "ufw",                    // Manage host firewall rules
+    "openssh",                // SUPER C: rofi-ssh-menu.sh
+    "curl",                   // Fetch HTTP data and installer downloads
+    "wget",                   // Download files from script URLs
+
+    /*** Bluetooth ***/
+
+    "bluez",       // Provide the Bluetooth service
+    "bluez-utils", // Manage Bluetooth devices with bluetoothctl
+    "blueman",     // Manage Bluetooth devices from a graphical tray app
+
+    /*** Audio and media playback ***/
+
+    "pipewire",            // Route audio, video, and screen capture streams
+    "pipewire-audio",      // Provide PipeWire audio devices and plugins
+    "pipewire-alsa",       // Route ALSA application audio through PipeWire
+    "pipewire-pulse",      // Provide PulseAudio compatibility over PipeWire
+    "gst-plugin-pipewire", // Expose PipeWire streams to GStreamer applications
+    "libpulse",            // pactl/paplay used by audio controls and system sounds
+    "sof-firmware",        // Load Sound Open Firmware for supported audio hardware
+    "wireplumber",         // Manage PipeWire devices and routing policy
+    "pamixer",             // Adjust audio volume and mute state from scripts
+    "pavucontrol",         // Adjust audio streams and devices from a GUI
+    "playerctl",           // Control MPRIS media players from the bar and keybinds
+    "cava",                // Generate the spectrum data used by the Waybar audio visualizer
+    "mpv",                 // SUPER SHIFT M: rofibeats.sh
+    "mpv-mpris",           // expose MPV playback to playerctl and SwayNC
+    "yt-dlp",              // MPV playback of online music URLs
+    "vlc",                 // Play local and streaming audio and video
+    "vlc-plugins-all",     // Install the full VLC plugin set for formats and features
+
+    /*** Documents, messaging, and calculator ***/
+
+    "zathura",           // View documents with keyboard-driven navigation
+    "zathura-pdf-mupdf", // PDF and EPUB support for Zathura
+    "telegram-desktop",  // Telegram desktop messaging client
+    "discord",           // Discord chat and voice client
+    "qalculate-gtk",     // Graphical calculator with the qalc command used by the calculator menu
+
+    /*** Graphics and hardware diagnostics ***/
+
+    "intel-media-driver", // Provide VA-API video acceleration on supported Intel GPUs
+    "libva-intel-driver", // Provide VA-API video acceleration on older Intel GPUs
+    "vulkan-intel",       // Provide Vulkan graphics support for Intel GPUs
+    "smartmontools",      // Inspect drive health with smartctl
+    "usbutils",           // Inspect USB devices with lsusb
+
+    /*** Printing ***/
+
+    "cups",                  // Manage printers and print jobs
+    "cups-pk-helper",        // Authorize printer configuration changes through Polkit
+    "system-config-printer", // Configure and manage printers from a GUI
+
+    /*** Clipboard and screenshots ***/
+
+    "wl-clipboard", // Read and write the Wayland clipboard from scripts
+    "cliphist",     // Record and retrieve Wayland clipboard history
+    "grim",         // Capture Wayland screenshots
+    "slurp",        // Select a screen region for a screenshot
+    "swappy",       // Annotate and edit screenshots
+    "imagemagick",  // Resize and compose wallpaper and screenshot images
+    "libspng",      // PNG decoding and encoding library
+
+    /*** Fonts and icons ***/
+
+    "adwaita-fonts",               // GNOME's default interface font family
+    "adobe-source-code-pro-fonts", // Source Code Pro monospace font
+    "otf-font-awesome",            // Font Awesome symbols for icon glyphs
+    "ttf-nerd-fonts-symbols-mono", // Monospace Nerd Font symbols for icon fallback
+    "ttf-jetbrains-mono",          // Standard JetBrains Mono coding font
+    "ttf-jetbrains-mono-nerd",     // JetBrains Mono with Nerd Font icons for the bar and launcher
+    "ttf-fantasque-nerd",          // Fantasque Sans Mono with Nerd Font icons
+    "ttf-fira-code",               // Fira Code monospace font with programming ligatures
+    "noto-fonts",                  // General Unicode font coverage
+    "noto-fonts-cjk",              // Chinese, Japanese, and Korean font coverage
+    "noto-fonts-emoji",            // Color emoji font coverage
+    "papirus-icon-theme",          // Papirus desktop application and file icons
+
+    /*** Development tools ***/
+
+    "docker",         // Run and manage application containers
+    "docker-compose", // Run multi-container apps from a Compose file
+    "docker-buildx",  // Build container images with BuildKit
+    "nvm",            // Install and switch between Node.js versions
+    "bun",            // Run JavaScript and TypeScript and manage their packages
+    "zed",            // Graphical code editor
+
+    /*** Input methods ***/
+
+    "fcitx5",            // Input method framework for English and Burmese input
+    "fcitx5-gtk",        // Fcitx5 integration for GTK applications
+    "fcitx5-qt",         // Fcitx5 integration for Qt applications
+    "fcitx5-configtool", // Graphical settings for Fcitx5 input methods
+    "fcitx5-m17n",       // Load m17n input methods in Fcitx5
+    "m17n-db",           // Language and input method data for m17n
 ];
 
+#[rustfmt::skip]
 pub const AUR: &[&str] = &[
-    "brave-bin",
-    "whitesur-icon-theme",
-    "viber",
-    "anydesk-bin",
-    "pokemon-colorscripts-git",
-    // Required by the saved wallpaper/color generator, power menu, cursor theme
-    "wallust",
-    "wlogout",
-    "bibata-cursor-theme",
+    /*** Browsing, messaging, and remote access ***/
+
+    "brave-bin",   // Brave desktop web browser
+    "viber",       // Viber desktop messaging and calls
+    "anydesk-bin", // AnyDesk remote desktop access client
+
+    /*** Appearance and terminal customization ***/
+
+    "whitesur-icon-theme",      // WhiteSur icons used by the desktop theme
+    "gtk-engine-murrine",       // GTK 2 theme engine
+    "ttf-victor-mono",          // Victor Mono coding font
+    "pokemon-colorscripts-git", // Print colored Pokémon sprites in terminals
+    "wallust",                  // Generate desktop color palettes from wallpapers
+    "bibata-cursor-theme",      // Bibata mouse pointer theme
+
+    /*** Fingerprint authentication ***/
+
+    "libfprint-2-tod1-goodix-v2", // Driver for supported Goodix fingerprint readers
+
+    /*** Session controls ***/
+
+    "wlogout", // Display the graphical logout and power menu
 ];
-
-fn run(program: &str, args: &[&str]) -> Result<()> {
-    let status = Command::new(program).args(args).status()?;
-    if !status.success() {
-        return Err(format!("{program} failed ({status})").into());
-    }
-    Ok(())
-}
-
-pub fn development(apply: bool) -> Result<()> {
-    println!("Development tools: docker docker-compose docker-buildx, NVM 0.41.0, Bun, Zed");
-    println!("Docker: enable and start docker.service; add your user to the docker group.");
-    if !apply {
-        println!("Preview only. Add --apply to install.");
-        return Ok(());
-    }
-    let uid = Command::new("id").arg("-u").output()?;
-    if !uid.status.success() {
-        return Err("Could not determine the current user ID.".into());
-    }
-    if String::from_utf8(uid.stdout)?.trim() == "0" {
-        return Err("Run as your normal user; sudo is used for pacman.".into());
-    }
-    let user = Command::new("id").arg("-un").output()?;
-    if !user.status.success() {
-        return Err("Could not determine the current username.".into());
-    }
-    let user = String::from_utf8(user.stdout)?;
-    let user = user.trim();
-    if user.is_empty() {
-        return Err("Current username is empty.".into());
-    }
-    run(
-        "sudo",
-        &[
-            "pacman",
-            "-Syu",
-            "--needed",
-            "docker",
-            "docker-compose",
-            "docker-buildx",
-        ],
-    )?;
-    run("sudo", &["systemctl", "enable", "--now", "docker.service"])?;
-    run("sudo", &["usermod", "-aG", "docker", "--", user])?;
-    println!("Docker is running. Log out and back in to use Docker without sudo.");
-    run(
-        "bash",
-        &[
-            "-c",
-            "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash",
-        ],
-    )?;
-    run("bash", &["-c", "curl -fsSL https://bun.sh/install | bash"])?;
-    run("sh", &["-c", "curl -f https://zed.dev/install.sh | sh"])?;
-    println!("Setup complete. Restart your shell to load NVM and Bun.");
-    Ok(())
-}
 
 // # Versions at capture time; informational, not an installation lockfile.
 // hyprland 0.57.2-2

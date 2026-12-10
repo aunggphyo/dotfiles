@@ -13,7 +13,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 ## Install
 
-Run as your normal user. The full install uses `sudo` to upgrade the system, install packages and enable NetworkManager and Bluetooth.
+Run as your normal user. The full install uses `sudo` to upgrade the system, install packages, and enable NetworkManager and Bluetooth. Docker, Compose, Buildx, NVM, Bun, and Zed are included in the standard package list.
 
 ```sh
 git clone https://github.com/aunggphyo/dotfiles.git
@@ -24,7 +24,7 @@ cargo run -- --install --apply
 
 On another display, add `--portable-monitor` to use its preferred mode at scale 1. The saved laptop profile uses `eDP-1` at scale 1.2 and includes NVIDIA settings. [Monitor configuration](.config/hypr/user_configs/monitors.lua) · [GPU environment](.config/hypr/lua/env.lua)
 
-Run `cargo run -- --install --help` for config-only, packages-only and development options. Replaced configuration files are backed up under `~/.local/state/dotfiles/backups/`. [Package list](src/install/packages.rs)
+Run `cargo run -- --install --help` for config-only and packages-only options. Replaced configuration files are backed up under `~/.local/state/dotfiles/backups/`. [Package list](src/install/packages.rs)
 
 ## Maintain
 

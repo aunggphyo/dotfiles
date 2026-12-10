@@ -462,7 +462,6 @@ pub struct Options {
     pub dry_run: bool,
     pub packages: bool,
     pub packages_only: bool,
-    pub development: bool,
     pub config_only: bool,
     pub portable: bool,
     pub interactive: bool,
@@ -486,7 +485,6 @@ pub fn parse(args: &[String]) -> Result<Options> {
                 opt.packages = true;
                 opt.packages_only = true;
             }
-            "--development" => opt.development = true,
             "--config-only" => opt.config_only = true,
             "--portable-monitor" => opt.portable = true,
             "--interactive" => opt.interactive = true,
@@ -510,11 +508,6 @@ pub fn parse(args: &[String]) -> Result<Options> {
     }
     if opt.config_only && opt.packages {
         return fail("--config-only cannot be combined with package installation flags");
-    }
-    if opt.development && (opt.packages || opt.packages_only || opt.config_only) {
-        return fail(
-            "--development cannot be combined with desktop package or configuration flags",
-        );
     }
     if opt.interactive && (opt.apply || opt.dry_run || opt.packages || opt.config_only) {
         return fail("--interactive cannot be combined with action flags");
@@ -584,7 +577,7 @@ pub fn main(args: &[String]) -> Result<()> {
     let mut opt = parse(args)?;
     if opt.help {
         println!(
-            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--config-only | --packages | --packages-only | --development]\n                             [--aur-helper yay|paru] [--target-home PATH] [--portable-monitor]\nUse --development to preview or install optional developer tools."
+            "Usage: cargo run -- --install [--interactive] [--dry-run | --apply]\n                             [--config-only | --packages | --packages-only]\n                             [--aur-helper yay|paru] [--target-home PATH] [--portable-monitor]"
         );
         return Ok(());
     }
@@ -606,9 +599,6 @@ pub fn main(args: &[String]) -> Result<()> {
         return fail("Unsafe target home");
     }
     let apply = opt.apply && !opt.dry_run;
-    if opt.development {
-        return packages::development(apply);
-    }
     entries(&repo)?;
     if !opt.packages_only {
         preflight(&repo, &target)?;
