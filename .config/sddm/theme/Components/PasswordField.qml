@@ -13,7 +13,7 @@ FocusScope {
     property bool canSubmit: true
     signal submitted()
 
-    implicitHeight: 54
+    implicitHeight: 48
 
     function reset() {
         input.clear();
@@ -41,9 +41,9 @@ FocusScope {
     TextField {
         id: input
         anchors.left: parent.left
-        anchors.leftMargin: 84
-        anchors.right: parent.right
-        anchors.rightMargin: 84
+        anchors.leftMargin: 44
+        anchors.right: reveal.left
+        anchors.rightMargin: 4
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height - 2
@@ -68,8 +68,11 @@ FocusScope {
 
     IconButton {
         id: reveal
+        width: 30
+        height: 30
+        iconSize: 16
         anchors.right: submit.left
-        anchors.rightMargin: 3
+        anchors.rightMargin: 0
         anchors.verticalCenter: parent.verticalCenter
         checkable: true
         enabled: !field.busy
@@ -79,8 +82,11 @@ FocusScope {
 
     IconButton {
         id: submit
+        width: 30
+        height: 30
+        iconSize: 16
         anchors.right: parent.right
-        anchors.rightMargin: 7
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         enabled: field.canSubmit && !field.busy
         glyph: "arrow"

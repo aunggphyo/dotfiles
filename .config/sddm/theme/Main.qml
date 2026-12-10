@@ -22,7 +22,7 @@ Item {
     readonly property bool ready: username.length > 0 && session.currentIndex >= 0
         && session.currentIndex < session.count
     readonly property real uiScale: Math.max(0.5, Math.min(1.5, height / 1080, width / 800))
-    readonly property int inputHeight: Math.round(58 * Math.max(0.83, uiScale))
+    readonly property int inputHeight: Math.round(48 * Math.max(0.9, uiScale))
     readonly property int margin: Math.round(34 * uiScale)
 
     function startLogin() {
@@ -95,7 +95,7 @@ Item {
         y: root.showVirtualKeyboard
             ? Math.max(root.margin, (root.loginAreaHeight - height) / 2 - 24 * root.uiScale)
             : Math.round(root.loginAreaHeight / 2 - 84 * root.uiScale)
-        spacing: Math.round((root.showVirtualKeyboard ? 10 : 20) * root.uiScale)
+        spacing: Math.round((root.showVirtualKeyboard ? 8 : 14) * root.uiScale)
 
         UserAvatar {
             visible: !root.showVirtualKeyboard
@@ -142,8 +142,10 @@ Item {
             color: EclipseColors.text
             placeholderTextColor: EclipseColors.muted
             font.family: root.fontFamily
-            font.pixelSize: 16
-            padding: 18
+            font.pixelSize: 15
+            padding: 0
+            leftPadding: 14
+            rightPadding: 14
             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
             onActiveFocusChanged: if (activeFocus) screenKeyboard.target = manualUser
             background: GlassSurface {

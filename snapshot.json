@@ -840,7 +840,7 @@
     },
     {
       "path": ".config/sddm/README.md",
-      "sha256": "9093c0727cae0b342b2e11afceff6b5dada8f6e268fffa4f9742fb8950a5fca3",
+      "sha256": "043cf2f902d2eb7f68009991d822d127a83f99bec5a633c0643034ff70a1819f",
       "mode": 420
     },
     {
@@ -860,7 +860,7 @@
     },
     {
       "path": ".config/sddm/theme/Components/GlassSurface.qml",
-      "sha256": "837bf5afff4425a46650d95af7753be683c4b9b3fd6c36a50f208a419da78f58",
+      "sha256": "18dd954af211c9be9211679c47d87055cc040a02f393f2bb731a745e87648b86",
       "mode": 420
     },
     {
@@ -870,12 +870,12 @@
     },
     {
       "path": ".config/sddm/theme/Components/IconButton.qml",
-      "sha256": "ad656dfc4d51f5bc4f6269b0ae495b3e0f1109c737ce5d775e5e1a95f9b78249",
+      "sha256": "80f9caf25ecd03f78ab3b3125eb865c9600ea6ffb89d5272447804d22923eff8",
       "mode": 420
     },
     {
       "path": ".config/sddm/theme/Components/PasswordField.qml",
-      "sha256": "18f98e4ac6c733b0fde62899551dca3a516a7692d4f27b923fcf37757e8eeea8",
+      "sha256": "6737a64e3ec5c722542fb573385c57cf36f696590230270692d3975892b111e7",
       "mode": 420
     },
     {
@@ -885,7 +885,7 @@
     },
     {
       "path": ".config/sddm/theme/Components/Selector.qml",
-      "sha256": "83f0c7e0fd306f4b80b0828575bf1c80387b34154231cc9d7bbbfd4df40f0820",
+      "sha256": "d1d18ea81a5b34954920f6e05d8c05d7877a8f5f4f2c93e5f49035b6d6b7d893",
       "mode": 420
     },
     {
@@ -905,7 +905,7 @@
     },
     {
       "path": ".config/sddm/theme/Main.qml",
-      "sha256": "75574ab95cc8988b3c790382d65b18e83f2256e2ec2b7e178f4400f18a4e50e8",
+      "sha256": "72623913ff9171d415eb6b7958f2617c792c615e8b80eddd8f3d13c74971b603",
       "mode": 420
     },
     {

@@ -19,9 +19,9 @@ Button {
 
     background: Rectangle {
         radius: height / 2
-        color: "transparent"
-        border.width: button.visualFocus ? 1 : 0
-        border.color: EclipseColors.accent
+        color: button.down ? "#24929aa6"
+            : button.hovered || button.visualFocus ? "#14929aa6" : "transparent"
+        Behavior on color { ColorAnimation { duration: 120 } }
     }
 
     contentItem: Item {

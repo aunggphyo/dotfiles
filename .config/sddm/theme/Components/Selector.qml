@@ -16,8 +16,8 @@ ComboBox {
     activeFocusOnTab: true
     implicitHeight: 48
     font.pixelSize: 14
-    leftPadding: glyph ? 44 : 18
-    rightPadding: count > 1 ? 38 : 18
+    leftPadding: glyph ? 36 : 14
+    rightPadding: count > 1 ? 30 : 14
 
     popup: Popup {
         y: control.height + 8
@@ -29,7 +29,7 @@ ComboBox {
         background: Rectangle {
             radius: 18
             color: EclipseColors.popup
-            border.width: 1.5
+            border.width: 1
             border.color: EclipseColors.outline
         }
         contentItem: ListView {
@@ -47,14 +47,14 @@ ComboBox {
         id: option
         required property int index
         width: ListView.view.width
-        height: 44
+        height: 38
         highlighted: control.highlightedIndex === index
         hoverEnabled: true
         text: control.textAt(index)
         Accessible.name: text
         Accessible.selected: index === control.currentIndex
-        leftPadding: 14
-        rightPadding: 36
+        leftPadding: 12
+        rightPadding: 32
 
         contentItem: Text {
             text: option.text
@@ -91,7 +91,7 @@ ComboBox {
     indicator: Icon {
         visible: control.count > 1
         anchors.right: control.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: 12
         anchors.verticalCenter: control.verticalCenter
         width: 14
         height: 14
@@ -103,7 +103,7 @@ ComboBox {
     contentItem: Item {
         Icon {
             visible: control.glyph !== ""
-            x: 18 - control.leftPadding
+            x: 12 - control.leftPadding
             anchors.verticalCenter: parent.verticalCenter
             name: control.glyph
             color: EclipseColors.accent

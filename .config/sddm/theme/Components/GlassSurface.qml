@@ -51,8 +51,9 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         radius: parent.radius
-        color: EclipseColors.glass
-        border.width: 1.5
-        border.color: surface.highlighted ? "#929aa6" : EclipseColors.outline
+        color: surface.highlighted ? "#a0272935" : EclipseColors.glass
+        border.width: 1
+        border.color: EclipseColors.outline
+        Behavior on color { ColorAnimation { duration: 120 } }
     }
 }
