@@ -111,8 +111,10 @@ Item {
             height: root.inputHeight
             visible: !root.namedUserRequired
             enabled: count > 1 && !root.authenticating
-            wallpaper: backgroundImage
-            sampleOrigin: Qt.point(login.x + x, login.y + y)
+            bare: true
+            leftPadding: 30
+            rightPadding: 30
+            background: null
             model: root.users
             textRole: "name"
             currentIndex: count ? Math.max(0, Math.min(root.users.lastIndex, count - 1)) : -1
