@@ -62,6 +62,9 @@ pub fn migrate_config(text: &str, lua: bool) -> String {
     let mut result = text.to_owned();
     for entry in COMMANDS {
         let relative = entry.former_path;
+        if relative.is_empty() {
+            continue;
+        }
         for prefix in [
             "$HOME/.config/",
             "~/.config/",

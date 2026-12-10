@@ -273,7 +273,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 84);
+    assert_eq!(entries.len(), 85);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -462,4 +462,97 @@ fn touchpad_explicit_actions_preserve_state_when_the_backend_fails() {
             .trim(),
         "true"
     );
+}
+
+#[test]
+fn fingerprint_routes_actions_to_fprintd_with_explicit_user_and_finger_scope() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    script(home, "id", "printf 'desktop-user\\n'");
+    for name in [
+        "fprintd-list",
+        "fprintd-enroll",
+        "fprintd-verify",
+        "fprintd-delete",
+    ] {
+        script(
+            home,
+            name,
+            &format!("printf '%s\\n' '{name}' \"$@\" > \"$HOME/fingerprint-request\""),
+        );
+    }
+    for (args, expected) in [
+        (vec![], vec!["fprintd-list", "desktop-user"]),
+        (
+            vec!["--list", "--user", "alice"],
+            vec!["fprintd-list", "alice"],
+        ),
+        (
+            vec!["--register"],
+            vec!["fprintd-enroll", "-f", "right-index-finger", "desktop-user"],
+        ),
+        (
+            vec!["--enroll", "--finger", "left-thumb", "--user", "alice"],
+            vec!["fprintd-enroll", "-f", "left-thumb", "alice"],
+        ),
+        (vec!["--verify"], vec!["fprintd-verify", "desktop-user"]),
+        (
+            vec!["--verify", "--finger", "left-thumb"],
+            vec!["fprintd-verify", "-f", "left-thumb", "desktop-user"],
+        ),
+        (
+            vec!["--delete", "--finger", "left-thumb"],
+            vec!["fprintd-delete", "desktop-user", "-f", "left-thumb"],
+        ),
+        (
+            vec!["--delete", "--all", "--user", "alice"],
+            vec!["fprintd-delete", "alice"],
+        ),
+    ] {
+        let mut command = vec!["fingerprint"];
+        command.extend(args);
+        success(run(home, &command));
+        assert_eq!(
+            fs::read_to_string(home.join("fingerprint-request")).unwrap(),
+            expected.join("\n") + "\n"
+        );
+    }
+    script(home, "fprintd-verify", "exit 7");
+    let failed = run(home, &["fingerprint", "--verify"]);
+    assert!(!failed.status.success());
+    assert!(String::from_utf8_lossy(&failed.stderr).contains("fprintd-verify failed"));
+}
+
+#[test]
+fn fingerprint_rejects_ambiguous_or_unscoped_actions_before_touching_the_reader() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let fingers = success(run(home, &["fingerprint", "--fingers"]));
+    assert_eq!(fingers.lines().count(), 10);
+    assert!(fingers.contains("right-index-finger"));
+    assert!(success(run(home, &["fingerprint", "--help"])).contains("--register"));
+    for args in [
+        vec!["--delete"],
+        vec!["--delete", "--all", "--finger", "left-thumb"],
+        vec!["--register", "--verify"],
+        vec!["--verify", "--all"],
+        vec!["--finger", "left-thumb"],
+        vec!["--register", "--finger", "invalid"],
+        vec!["--register", "--finger"],
+        vec!["--list", "--user"],
+        vec!["--list", "--user", "--delete"],
+        vec!["--list", "--user", "alice;id"],
+        vec!["--list", "--user", "alice", "--user", "bob"],
+        vec!["--fingers", "--user", "alice"],
+        vec!["--unknown"],
+    ] {
+        let mut command = vec!["fingerprint"];
+        command.extend(args);
+        assert!(!run(home, &command).status.success(), "{command:?}");
+    }
+    assert!(fs::read_dir(home).unwrap().next().is_none());
+    script(home, "id", "printf 'desktop-user\\n'");
+    let missing = run(home, &["fingerprint", "--register"]);
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("install fprintd"));
 }

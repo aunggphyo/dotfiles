@@ -1,6 +1,7 @@
 mod common;
 mod controls;
 mod desktop;
+mod fingerprint;
 mod install;
 mod snapshot;
 #[cfg(test)]
@@ -34,6 +35,12 @@ arch
 │   ├── --get               Show brightness
 │   ├── --inc               Increase brightness
 │   └── --dec               Decrease brightness
+├── fingerprint             Register, verify and remove fingerprints
+│   ├── --register          Register a finger; --finger NAME selects it
+│   ├── --list              List registered fingerprints
+│   ├── --verify            Test a fingerprint
+│   ├── --delete            Delete --finger NAME or --all
+│   └── --fingers           List finger names
 ├── volume                  Audio controls; --help lists actions
 ├── weather                 Print cached weather as Waybar JSON
 ├── audio-visualizer        Render Cava input as Waybar JSON
@@ -66,6 +73,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("airplanemode") => controls::airplanemode(rest),
         Some("brightness") => controls::brightness(rest),
         Some("volume") => controls::volume(rest),
+        Some("fingerprint") => fingerprint::main(rest),
         Some("weather") if rest.is_empty() => waybar::weather::main(),
         Some("audio-visualizer") if rest.is_empty() => waybar::audio::main(),
         Some("swaync-service") => workflows::system::swaync_service(rest),

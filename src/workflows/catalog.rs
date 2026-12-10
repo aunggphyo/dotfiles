@@ -5,6 +5,13 @@ use super::{
 
 pub const COMMANDS: &[Workflow] = &[
     Workflow {
+        name: "fingerprint",
+        former_path: "",
+        usage: "[--list | --register | --verify | --delete | --fingers] [--finger NAME | --all] [--user NAME]",
+        summary: "Register, list, verify or delete fingerprints through fprintd",
+        handler: crate::fingerprint::main,
+    },
+    Workflow {
         name: "airplanemode",
         former_path: "hypr/scripts/airplanemode.sh",
         usage: "[--toggle | --on | --off | --status]",

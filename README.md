@@ -29,6 +29,16 @@ installations into another home do not reload the current desktop.
 See [SDDM instructions](.config/sddm/README.md) and [package list](src/install/packages.rs).
 Desktop actions require their supporting tools. Set `ARCH_REPO` if the checkout moves.
 
+## Fingerprints
+
+Use `arch fingerprint --register --finger right-index-finger` to register a finger,
+`arch fingerprint --list` to list registrations, and `arch fingerprint --verify` to
+test the reader. Remove one with `arch fingerprint --delete --finger right-index-finger`,
+or all registrations for your user with `arch fingerprint --delete --all`.
+`arch fingerprint --fingers` lists finger names; `--user NAME` selects another account
+subject to fprintd authorization. Requires `fprintd` and a supported reader.
+These commands do not change PAM authentication settings.
+
 ## Development
 
 ```sh
