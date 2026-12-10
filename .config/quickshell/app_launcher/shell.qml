@@ -14,7 +14,6 @@ ShellRoot {
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/dotfiles-desktop"
-    readonly property string themeHelper: configHome + "/hypr/scripts/popup-theme.py"
     readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
     property var theme: ({})
     property bool themeReady: false
@@ -27,16 +26,23 @@ ShellRoot {
     readonly property color highlightText: theme.hoverText || "transparent"
     readonly property color accent: theme.accent || "transparent"
     readonly property string fontFamily: theme.fontFamily || Qt.application.font.family
-    readonly property int fontWeight: theme.fontBold ? Font.Bold : Font.Normal
+    readonly property int fontWeight: Font.Normal
     property var apps: []
     readonly property var results: searchApps(search.text)
     property int selectedIndex: 0
     property string loadError: ""
 
+    FontMetrics {
+        id: applicationFontMetrics
+        font.family: root.fontFamily
+        font.weight: Font.Medium
+        font.pixelSize: 15
+    }
+
     Process {
         id: themeProcess
         running: true
-        command: ["python3", root.themeHelper, "--style", root.waybarStylePath]
+        command: [root.desktopHelper, "--desktop", "popup-theme", "--style", root.waybarStylePath]
         stdout: StdioCollector {
             id: themeOutput
         }
@@ -206,7 +212,7 @@ ShellRoot {
                         id: search
                         Layout.fillWidth: true
                         focus: true
-                        placeholderText: "Search applications…"
+                        placeholderText: "Search applications..."
                         placeholderTextColor: root.secondary
                         color: root.foreground
                         selectionColor: root.accent
@@ -245,28 +251,28 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.borderWidth
+                    Layout.preferredHeight: 1
                     color: root.borderColor
                 }
 
                 ListView {
                     id: resultList
-                    readonly property int iconSize: 36
-                    readonly property int rowHeight: Math.max(iconSize, 22) + 2 * (root.theme.rowPaddingY || 0)
+                    readonly property int iconSize: 32
+                    readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * (root.theme.rowPaddingY || 0)
                     readonly property int visibleRows: 8
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visibleRows * rowHeight
+                    Layout.preferredHeight: visibleRows * rowHeight + (visibleRows - 1) * spacing
                     Layout.leftMargin: root.theme.listPaddingX || 0
                     Layout.rightMargin: root.theme.listPaddingX || 0
-                    Layout.topMargin: root.theme.listPaddingY || 0
-                    Layout.bottomMargin: root.theme.listPaddingY || 0
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 6
                     clip: true
                     model: root.results
                     currentIndex: -1
                     keyNavigationEnabled: false
                     boundsBehavior: Flickable.StopAtBounds
-                    spacing: 0
+                    spacing: 4
 
                     Text {
                         anchors.centerIn: parent
@@ -304,7 +310,7 @@ ShellRoot {
                                 smooth: true
                                 asynchronous: true
                                 source: row.modelData.icon.startsWith("/") ? "file://" + row.modelData.icon : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
-                                sourceSize: Qt.size(resultList.iconSize * 2, resultList.iconSize * 2)
+                                sourceSize: Qt.size(resultList.iconSize * Math.max(2, panel.screen?.devicePixelRatio ?? 1), resultList.iconSize * Math.max(2, panel.screen?.devicePixelRatio ?? 1))
                             }
 
                             Text {
@@ -315,7 +321,7 @@ ShellRoot {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.family: root.fontFamily
-                                font.weight: root.fontWeight
+                                font.weight: row.selected ? Font.Medium : root.fontWeight
                                 font.pixelSize: 15
                                 color: row.selected ? root.highlightText : root.foreground
                             }
@@ -342,7 +348,7 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.borderWidth
+                    Layout.preferredHeight: 1
                     color: root.borderColor
                 }
 

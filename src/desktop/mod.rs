@@ -1,4 +1,5 @@
 mod apps;
+mod popup_theme;
 mod workspace;
 
 use crate::common::{Result, fail};
@@ -13,6 +14,7 @@ pub const INSTALL_PATH: &str = ".local/bin/dotfiles-desktop";
 
 pub fn main(args: &[String]) -> Result<()> {
     match args {
+        [command, rest @ ..] if command == "popup-theme" => popup_theme::main(rest),
         [command] if command == "rofi-apps" => apps::rofi(),
         [command] if command == "launcher-apps" => apps::launcher_list(),
         [command, id] if command == "launch-app" => apps::launch(id),

@@ -465,7 +465,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-search.rasi",
-      "sha256": "930fc767dbb915e8bc316048bcd8013fbb61aaa7a682831f1ed53fd58d931219",
+      "sha256": "c828046f16bc1ca5dce41219403843ea7b7dcea709a6a646c4a94f070d1aaac6",
       "mode": 420
     },
     {
@@ -765,7 +765,7 @@
     },
     {
       "path": ".config/hypr/scripts/rofisearch.sh",
-      "sha256": "8dd1215d2a1f4a3aeaa5bc2863a79bd8f0f37addeb022d1787135d085bc4342b",
+      "sha256": "64f0004ed2368ce145402b5093947fcc6b6d6442b6eed4ce7a2835e0fa01eb79",
       "mode": 493
     },
     {
@@ -1040,7 +1040,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "01bbd282deb42857f6dc58a2621b47c33e0541d6c9c2d1a4251536754b4a9265",
+      "sha256": "687a92a6e7708165a68ef364d6973a4c3089b4ff3131b69c90e6897add8a7948",
       "mode": 420
     },
     {
@@ -1410,7 +1410,7 @@
     },
     {
       "path": ".config/swaync/style.css",
-      "sha256": "56c2d96993dd03633ba0f50ca8f28101974b0f6015c9ef0e0c7ee3da924124cf",
+      "sha256": "d802d0dd4f9733239a9cb8f5fd55eda51dc1772580f8d3eaa2cd1d8ff30892fe",
       "mode": 420
     },
     {

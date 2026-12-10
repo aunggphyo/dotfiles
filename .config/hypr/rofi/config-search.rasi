@@ -32,7 +32,6 @@ inputbar {
 
 textbox-google {
     str: "";
-    font: "JetBrainsMono Nerd Font 16";
     width: 34px;
     padding: 0;
     margin: 0;
@@ -51,7 +50,6 @@ entry {
 
 textbox-escape {
     str: "ESC";
-    font: "JetBrainsMono Nerd Font 9";
     padding: 0;
     margin: 0;
     vertical-align: 0.5;

@@ -46,7 +46,7 @@ fi
 
 # Open Rofi and pass the selected query to xdg-open for the configured search engine
 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/rofifocusedwallpaperlink.sh" >/dev/null 2>&1 || true
-popup_theme="$(python3 "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/popup-theme.py" --rofi)" || {
+popup_theme="$("$HOME/.local/bin/dotfiles-desktop" --desktop popup-theme --rofi)" || {
     notify-send -u low "Google Search" "Could not read the active Waybar theme."
     exit 1
 }
