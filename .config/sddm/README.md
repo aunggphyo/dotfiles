@@ -1,8 +1,8 @@
 # Eclipse Mountain for SDDM
 
-A native Qt 6 greeter for Arch Linux. It uses SDDM’s account and session lists and starts with the last successful account and session when available. Select Hyprland from the session menu if another session is selected. The bottom-right keyboard layout control appears when SDDM exposes multiple layouts.
+A native Qt 6 greeter for Arch Linux. It uses SDDM’s account and session lists and starts with the last successful account and session when available. Select Hyprland from the session menu if another session is selected. The desktop session selector sits in the bottom-left corner. The keyboard button stays in the bottom-right corner and opens the available keyboard layouts; an on-screen keyboard toggle also appears when supported by the greeter.
 
-The theme reuses the original [Eclipse Mountain wallpaper](../../assets/hyprlock/eclipse-mountains.png) and [profile avatar](../../assets/hyprlock/profile-avatar.png) through relative asset symlinks. The installer materializes those same files in the installed theme. It scales the image proportionally to fill each display, with a centered crop only when needed for the aspect ratio. The password and session controls blur their small background areas on supported renderers. The software renderer uses translucent controls. The circular avatar uses the existing Hyprlock profile image on every renderer.
+The theme reuses the original [Eclipse Mountain wallpaper](../../assets/hyprlock/eclipse-mountains.png) and [profile avatar](../../assets/hyprlock/profile-avatar.png) through relative asset symlinks. The installer materializes those same files in the installed theme. It scales the image proportionally to fill each display, with a centered crop only when needed for the aspect ratio. The password control blurs its small background area on supported renderers. The software renderer uses translucent controls. The circular avatar uses the existing Hyprlock profile image on every renderer.
 
 ## Preview and install
 
@@ -25,6 +25,6 @@ The installer copies the theme and its assets into `/usr/share/sddm/themes/eclip
 
 Press Tab and Shift+Tab to move between controls. Enter submits from the password field. Use the arrow keys in the account and session selectors, and Escape to close their menus.
 
-The controls share the Hyprlock theme’s pill outline, graphite fill, text colors, original power icons and separators. The default font is JetBrainsMono Nerd Font, matching the lock screen.
+The layout matches Hyprlock: a centered 12-hour clock with seconds, an uppercase date between separators, a borderless avatar, account name and password pill, with power controls at the bottom center. The controls share the Hyprlock theme’s pill outline, graphite fill, text colors, original power icons and separators. The default font is JetBrainsMono Nerd Font, matching the lock screen.
 
 The Arch Linux logo is supplied by Arch Linux’s `filesystem` package.

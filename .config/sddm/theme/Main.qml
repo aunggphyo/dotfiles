@@ -22,7 +22,7 @@ Item {
     readonly property string username: namedUserRequired ? manualUser.text.trim() : accounts.currentText
     readonly property bool ready: username.length > 0 && session.currentIndex >= 0
         && session.currentIndex < session.count
-    readonly property real uiScale: Math.max(0.68, Math.min(1.25, height / 900, width / 680))
+    readonly property real uiScale: Math.max(0.5, Math.min(1.5, height / 1080, width / 800))
     readonly property int margin: Math.round(34 * uiScale)
 
     function startLogin() {
@@ -83,34 +83,10 @@ Item {
         fillMode: Image.PreserveAspectCrop
     }
 
-    Row {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.margins: root.margin
-        spacing: 10
-
-        Image {
-            width: Math.round(30 * root.uiScale)
-            height: width
-            sourceSize.width: 64
-            source: "assets/archlinux.svg"
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "Arch Linux"
-            color: EclipseColors.text
-            font.family: root.fontFamily
-            font.pixelSize: Math.round(16 * root.uiScale)
-            font.weight: Font.Medium
-            font.letterSpacing: 0.5
-        }
-    }
-
     Clock {
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: root.margin
+        visible: !root.showVirtualKeyboard
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.loginAreaHeight / 2 - 345 * root.uiScale
         fontFamily: root.fontFamily
         scaleFactor: root.uiScale
     }
@@ -118,11 +94,10 @@ Item {
     Column {
         id: login
 
-        width: Math.min(Math.round(350 * Math.max(0.87, root.uiScale)), root.width - 36)
+        width: Math.min(Math.round(420 * root.uiScale), root.width - 36)
         x: Math.round((root.width - width) / 2)
-        y: Math.round(Math.max(0, Math.min(root.loginAreaHeight - height - 8,
-                                        (root.loginAreaHeight - height) / 2 + root.height * 0.015)))
-        spacing: Math.round(10 * root.uiScale)
+        y: Math.round(root.loginAreaHeight / 2 - 84 * root.uiScale)
+        spacing: Math.round(20 * root.uiScale)
 
         UserAvatar {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -134,7 +109,7 @@ Item {
             id: accounts
 
             width: parent.width
-            height: Math.round(42 * Math.max(0.82, root.uiScale))
+            height: Math.round(42 * root.uiScale)
             visible: !root.namedUserRequired
             enabled: count > 1 && !root.authenticating
             bare: true
@@ -142,8 +117,8 @@ Item {
             textRole: "name"
             currentIndex: count ? Math.max(0, Math.min(root.users.lastIndex, count - 1)) : -1
             font.family: root.fontFamily
-            font.pixelSize: Math.round(23 * Math.max(0.85, root.uiScale))
-            font.weight: Font.Medium
+            font.pixelSize: Math.round(24 * root.uiScale)
+            font.weight: Font.Light
             Accessible.name: qsTr("User account")
             onActivated: {
                 password.reset();
@@ -156,7 +131,7 @@ Item {
         TextField {
             id: manualUser
             width: parent.width
-            height: Math.round(42 * Math.max(0.82, root.uiScale))
+            height: Math.round(42 * root.uiScale)
             visible: root.namedUserRequired
             readOnly: root.authenticating
             activeFocusOnTab: true
@@ -174,7 +149,7 @@ Item {
         PasswordField {
             id: password
             width: parent.width
-            height: Math.round(58 * Math.max(0.88, root.uiScale / 1.2))
+            height: Math.round(58 * root.uiScale)
             wallpaper: backgroundImage
             sampleOrigin: Qt.point(login.x + x, login.y + y)
             fontFamily: root.fontFamily
@@ -189,18 +164,6 @@ Item {
             }
         }
 
-        SessionSelector {
-            id: session
-            width: parent.width
-            height: Math.round(45 * Math.max(0.88, root.uiScale))
-            wallpaper: backgroundImage
-            sampleOrigin: Qt.point(login.x + x, login.y + y)
-            enabled: count > 1 && !root.authenticating
-            model: root.sessions
-            currentIndex: count ? Math.max(0, Math.min(root.sessions.lastIndex, count - 1)) : -1
-            font.family: root.fontFamily
-        }
-
         Text {
             width: parent.width
             height: Math.max(22, implicitHeight)
@@ -213,11 +176,30 @@ Item {
             font.family: root.fontFamily
             font.pixelSize: 12
         }
+    }
 
-        PowerControls {
-            anchors.horizontalCenter: parent.horizontalCenter
-            greeter: root.greeter
-        }
+    PowerControls {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.loginAreaHeight - (78 + height / 2) * root.uiScale
+        scale: root.uiScale
+        greeter: root.greeter
+    }
+
+    SessionSelector {
+        id: session
+        anchors.left: parent.left
+        anchors.leftMargin: root.margin
+        y: root.loginAreaHeight - height - root.margin
+        width: Math.min(Math.round(240 * root.uiScale), root.width * 0.4)
+        height: Math.round(45 * Math.max(0.88, root.uiScale))
+        wallpaper: backgroundImage
+        sampleOrigin: Qt.point(x, y)
+        bare: true
+        enabled: count > 1 && !root.authenticating
+        model: root.sessions
+        currentIndex: count ? Math.max(0, Math.min(root.sessions.lastIndex, count - 1)) : -1
+        font.family: root.fontFamily
+        popup.y: -popup.height - 8
     }
 
     Row {
@@ -248,10 +230,11 @@ Item {
         }
 
         Selector {
-            width: 110
+            id: keyboardLayout
+            width: 44
             height: 38
-            visible: count > 1
-            glyph: "settings"
+            enabled: count > 0 && !root.authenticating
+            glyph: "keyboard"
             bare: true
             textRole: "shortName"
             model: root.keyboardState.layouts
@@ -259,6 +242,20 @@ Item {
             font.family: root.fontFamily
             Accessible.name: qsTr("Keyboard layout")
             onActivated: index => root.keyboardState.currentLayout = index
+            popup.width: 220
+            popup.x: width - popup.width
+            popup.y: -popup.height - 8
+            contentItem: Item {
+                Icon {
+                    anchors.centerIn: parent
+                    name: "keyboard"
+                    color: EclipseColors.text
+                }
+            }
+            indicator: Item {}
+            ToolTip.visible: hovered
+            ToolTip.delay: 650
+            ToolTip.text: qsTr("Keyboard layout: %1").arg(currentText)
         }
     }
 

@@ -9,7 +9,6 @@ Item {
         id: portrait
 
         anchors.fill: parent
-        anchors.margins: 4
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onImageLoaded: requestPaint()
@@ -30,11 +29,4 @@ Item {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: width / 2
-        color: "transparent"
-        border.color: "#b581b4ee"
-        border.width: 1
-    }
 }

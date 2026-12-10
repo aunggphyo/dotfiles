@@ -840,12 +840,12 @@
     },
     {
       "path": ".config/sddm/README.md",
-      "sha256": "a0d82d7cc6f603e5062312cfd7e8558cea5d7ad3de2649a1271abc93156a8f9c",
+      "sha256": "b14a8993be7ac46a98379e053040efc63b79c2ab95a992d870469e7e31cd0dcd",
       "mode": 420
     },
     {
       "path": ".config/sddm/theme/Components/Clock.qml",
-      "sha256": "373b1a72fe56f337477020b9e179282fbddd543853b303d0a63a958fa0ebc67b",
+      "sha256": "e9093845d1fdeba580273a784fa4ae997e7e93b8a5e1e92a1c0fe39e5bc28578",
       "mode": 420
     },
     {
@@ -890,7 +890,7 @@
     },
     {
       "path": ".config/sddm/theme/Components/UserAvatar.qml",
-      "sha256": "7942a512475af9feb8aa52173ad2c47c0e3bad7d541351fad48bd90fe067c192",
+      "sha256": "eb4acd023d17bc335429ba56e6ed3590ae0ba1008bd26b655d28a5a8d22ddaba",
       "mode": 420
     },
     {
@@ -900,7 +900,7 @@
     },
     {
       "path": ".config/sddm/theme/Main.qml",
-      "sha256": "a52127399b7d626bc8e323811f5d952494800868777d719216db9163f281cd75",
+      "sha256": "8bed1935202dcf63afe89916b73ff53638a99aac410672f93e965f3883e9589e",
       "mode": 420
     },
     {
