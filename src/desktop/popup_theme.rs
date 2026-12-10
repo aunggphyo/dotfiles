@@ -233,13 +233,8 @@ fn theme(path: &Path) -> Result<Value> {
             a * opacity * 100.
         )
     };
-    let font = |size| {
-        serde_json::to_string(&format!(
-            "{family}{} {size}",
-            if bold { " Bold" } else { "" }
-        ))
-        .unwrap()
-    };
+    // Search text stays regular even when the bar modules use bold labels.
+    let font = |size| serde_json::to_string(&format!("{family} {size}")).unwrap();
     let text = color("text");
     let border = color("border");
     let muted = color("muted");

@@ -3,7 +3,7 @@
 
 window {
     width: 40%;
-    y-offset: 10px;
+    y-offset: 8px;
     location: north;
     anchor: north;
     children: [ mainbox ];
