@@ -328,3 +328,75 @@ fn native_event_reader_keeps_partial_lines_across_timeouts_and_stops_on_sigterm(
         panic!("native event watcher did not connect");
     }
 }
+
+#[test]
+fn web_search_restores_compact_theme_and_opens_only_accepted_queries() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for file in ["hypr/waybar/style.css", "hypr/rofi/config-search.rasi"] {
+        save(
+            home,
+            &format!("config/{file}"),
+            &fs::read_to_string(repo.join(".config").join(file)).unwrap(),
+        );
+    }
+    tool(
+        home,
+        "rofi",
+        r#"printf '%s\000' "$@" > "$HOME/rofi-args"
+printf '%s\n' "$SEARCH_QUERY"
+exit "${SEARCH_EXIT:-0}""#,
+    );
+    tool(home, "hyprctl", "exit 1");
+    tool(home, "xdg-mime", "printf 'brave-browser.desktop\\n'");
+    tool(home, "xdg-open", r#"printf '%s' "$1" > "$HOME/opened-url""#);
+    success(
+        command(home)
+            .arg("rofisearch")
+            .env("SEARCH_QUERY", "rust & gtk #1")
+            .output()
+            .unwrap(),
+    );
+    let args = fs::read(home.join("rofi-args")).unwrap();
+    let args: Vec<_> = args
+        .split(|b| *b == 0)
+        .map(|b| String::from_utf8_lossy(b).into_owned())
+        .collect();
+    assert_eq!(args[0], "-dmenu");
+    assert_eq!(args[1], "-config");
+    assert_eq!(
+        Path::new(&args[2]),
+        home.join("config/hypr/rofi/config-search.rasi")
+    );
+    assert_eq!(args[3], "-theme-str");
+    assert!(args[4].contains("window { background-color: rgba(28, 28, 30"));
+    assert!(args[4].contains("textbox-google"));
+    assert_eq!(&args[5..7], &["-mesg", "Search via default browser"]);
+    assert_eq!(
+        fs::read_to_string(home.join("opened-url")).unwrap(),
+        "https://www.google.com/search?q=rust%20%26%20gtk%20%231"
+    );
+    fs::remove_file(home.join("opened-url")).unwrap();
+    for (query, exit) in [("", "0"), ("   ", "0"), ("ignored", "1")] {
+        success(
+            command(home)
+                .arg("rofisearch")
+                .env("SEARCH_QUERY", query)
+                .env("SEARCH_EXIT", exit)
+                .output()
+                .unwrap(),
+        );
+        assert!(!home.join("opened-url").exists());
+    }
+    assert!(
+        !command(home)
+            .arg("rofisearch")
+            .env("SEARCH_EXIT", "2")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(!home.join("opened-url").exists());
+}

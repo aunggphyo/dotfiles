@@ -264,6 +264,14 @@ fn theme(path: &Path) -> Result<Value> {
     Ok(result)
 }
 
+pub fn rofi_theme(style: &Path) -> Result<String> {
+    let tokens = theme(style)?;
+    Ok(tokens["rofi"]
+        .as_str()
+        .ok_or("Missing Rofi theme tokens")?
+        .to_owned())
+}
+
 pub fn main(args: &[String]) -> Result<()> {
     let mut rofi = false;
     let mut style = None;

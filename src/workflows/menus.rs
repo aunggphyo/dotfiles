@@ -1,7 +1,12 @@
 //! Native Rofi menus, preferences and small media integrations.
 use super::runtime::*;
 use crate::common::{Result, fail};
-use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 pub fn media(args: &[String]) -> Result<()> {
     if args.is_empty() {
@@ -305,9 +310,26 @@ pub fn defaults() -> Result<()> {
     }
 }
 pub fn search() -> Result<()> {
-    let Some(query) = input("Web search", "")? else {
+    let config = config()?;
+    let theme = crate::desktop::rofi_theme(&config.join("hypr/waybar/style.css"))?;
+    let _ = super::wallpaper::focused_link();
+    let out = Command::new("rofi")
+        .arg("-dmenu")
+        .arg("-config")
+        .arg(config.join("hypr/rofi/config-search.rasi"))
+        .args(["-theme-str", &theme, "-mesg", "Search via default browser"])
+        .stdin(Stdio::null())
+        .output()?;
+    if out.status.code() == Some(1) {
         return Ok(());
-    };
+    }
+    if !out.status.success() {
+        return fail(format!("Rofi search failed: {}", out.status));
+    }
+    let query = String::from_utf8(out.stdout)?.trim().to_owned();
+    if query.is_empty() {
+        return Ok(());
+    }
     let engine = default_value("search_engine")?;
     let encoded = urlencoding::encode(&query);
     let url = if engine.contains("{}") {
