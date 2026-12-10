@@ -1,34 +1,10 @@
 {
-  "battery": {
+  "custom/battery": {
+    "exec": "\"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/waybar-battery.sh\"",
+    "return-type": "json",
     "interval": 3,
-    "align": 0,
-    "rotate": 0,
-    "full-at": 100,
-    "design-capacity": false,
-    "states": {
-      "good": 95,
-      "warning": 30,
-      "critical": 15
-    },
-    "format": "{icon} {capacity}%",
-    "format-charging": "\udb80\udc84 {capacity}%",
-    "format-plugged": "\udb85\ude16 {capacity}%",
-    "format-full": "{icon} {capacity}%",
-    "format-icons": [
-      "\udb80\udc8e",
-      "\udb80\udc7a",
-      "\udb80\udc7b",
-      "\udb80\udc7c",
-      "\udb80\udc7d",
-      "\udb80\udc7e",
-      "\udb80\udc7f",
-      "\udb80\udc80",
-      "\udb80\udc81",
-      "\udb80\udc82",
-      "\udb80\udc79"
-    ],
-    "tooltip": true,
-    "tooltip-format": "{timeTo} {power}w"
+    "exec-on-event": true,
+    "on-click": "\"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/cycle-power-profile.sh\""
   },
   "clock": {
     "interval": 60,

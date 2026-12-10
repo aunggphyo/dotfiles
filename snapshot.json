@@ -554,6 +554,11 @@
       "mode": 493
     },
     {
+      "path": ".config/hypr/scripts/cycle-power-profile.sh",
+      "sha256": "e2611ad13aa19d42fe4cf99eedeecf1fc8243b124602e5a543f6a9eb0b74700b",
+      "mode": 493
+    },
+    {
       "path": ".config/hypr/scripts/displayprofile.sh",
       "sha256": "25a38c7116c580a04649f18f0d05c84e12d791af641b042724a9f79f2dfd8136",
       "mode": 493
@@ -849,6 +854,11 @@
       "mode": 493
     },
     {
+      "path": ".config/hypr/scripts/waybar-battery.sh",
+      "sha256": "ee65c1e8e701e7ead7765ee1ae59160102cc59a7d3382126dbbb4c32c506ffd7",
+      "mode": 493
+    },
+    {
       "path": ".config/hypr/scripts/waybarcava.sh",
       "sha256": "6f135fd6aa850948124fc09314e04f282bc8930465ca40e95c196b45f2a02288",
       "mode": 493
@@ -965,7 +975,7 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "5becedeb1823ba6041f4f09399156500b230350b318dfe1ae281a1757a438d04",
+      "sha256": "2062ed1eee785460d95e6d73616f3381134fe2e24e4fc849cd6f4d4d221b796f",
       "mode": 420
     },
     {
@@ -975,7 +985,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesGroups",
-      "sha256": "e7c3ad4a3d585f4c9e41895bd7dc727cdeec400d9769f0b2b06152b89eed67f9",
+      "sha256": "ad00eb2e6e404d3ffaaa932286f21f623ffd96656ceb1242817cbed142cb5240",
       "mode": 420
     },
     {
@@ -995,7 +1005,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "09e7ba44b7cf2b45ca9f80289abda6bfa3478b0350d2ed2b79c9f0b990385fb9",
+      "sha256": "3c67a69a5c5c1608031724fe17e9edc0efb7122fd3c4e45f5480f6c7ac7ea1a0",
       "mode": 420
     },
     {

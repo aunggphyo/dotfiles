@@ -106,7 +106,7 @@ window#waybar.empty {
 }
 
 /* Specific Module Styles */
-#battery,
+#custom-battery,
 #clock,
 #network,
 #tray,
@@ -123,8 +123,8 @@ window#waybar.empty {
     color: #B87C7C;
 }
 
-#battery.charging,
-#battery.plugged {
+#custom-battery.charging,
+#custom-battery.plugged {
     color: #8FA88B;
     background: @waybar_surface;
 }
@@ -138,18 +138,18 @@ window#waybar.empty {
 
 }
 
-#battery.warning:not(.charging),
-#battery.critical:not(.charging) {
+#custom-battery.warning:not(.charging),
+#custom-battery.critical:not(.charging) {
     background-color: @waybar_surface;
     color: #B87C7C;
 }
 
-#battery.warning:not(.charging) {
+#custom-battery.warning:not(.charging) {
     color: #B5A078;
     animation: blink 1s linear infinite alternate;
 }
 
-#battery.critical:not(.charging) {
+#custom-battery.critical:not(.charging) {
     animation: blink 0.5s linear infinite alternate;
 }
 
@@ -298,7 +298,7 @@ window#waybar.empty {
     background-color: transparent;
     color: @waybar_text;
 }
-#battery, #clock, #network, #tray, #custom-cava_mviz,
+#custom-battery, #clock, #network, #tray, #custom-cava_mviz,
 #custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
     background-color: @waybar_surface;
 }
@@ -348,8 +348,8 @@ window#waybar.empty #window:active,
     border-color: @waybar_border;
 }
 
-#battery.charging,
-#battery.plugged {
+#custom-battery.charging,
+#custom-battery.plugged {
     color: #8FA88B;
 }
 

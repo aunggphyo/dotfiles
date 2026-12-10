@@ -4,7 +4,7 @@ window#waybar.empty {
     background-color: transparent;
     color: #D1D1D6;
 }
-#battery, #clock, #network, #tray, #custom-cava_mviz,
+#custom-battery, #clock, #network, #tray, #custom-cava_mviz,
 #custom-hypr_layout, #custom-power, #custom-swaync, #connectivity {
     background-color: #1C1C1E;
 }
