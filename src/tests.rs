@@ -728,3 +728,23 @@ fn apply_thunar_preserves_nested_arrays_and_reads_saved_icon_size() {
         ]
     );
 }
+
+#[test]
+fn installer_reloads_only_applied_configuration_for_the_current_hyprland_session() {
+    for apply in [false, true] {
+        for current_home in [false, true] {
+            for active_session in [false, true] {
+                let mut system = Fake::default();
+                reload_hyprland(apply, current_home, active_session, &mut system).unwrap();
+                if apply && current_home && active_session {
+                    assert_eq!(
+                        system.commands,
+                        vec![("hyprctl".into(), vec!["reload".into()], None)]
+                    );
+                } else {
+                    assert!(system.commands.is_empty());
+                }
+            }
+        }
+    }
+}

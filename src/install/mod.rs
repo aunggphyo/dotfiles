@@ -493,6 +493,25 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     Ok(())
 }
 
+pub(crate) fn reload_hyprland(
+    apply: bool,
+    current_home: bool,
+    active_session: bool,
+    system: &mut impl System,
+) -> Result<()> {
+    if !apply || !current_home || !active_session {
+        return Ok(());
+    }
+    println!("Reloading Hyprland to apply the installed desktop configuration...");
+    system
+        .run("hyprctl", &strings(&["reload"]), None)
+        .map_err(|error| {
+            format!("Configuration was installed, but Hyprland reload failed: {error}")
+        })?;
+    println!("Hyprland configuration reloaded.");
+    Ok(())
+}
+
 fn install_swaync_media(_target: &Path) -> Result<()> {
     if let Some(source) = std::env::var_os("ARCH_SWAYNC_SOURCE") {
         crate::workflows::system::media_build(&[
@@ -748,6 +767,13 @@ Examples:
         }
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
+        // Apply the desktop immediately; optional integrations below may fail.
+        reload_hyprland(
+            apply,
+            current_home,
+            std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|id| !id.is_empty()),
+            &mut RealSystem,
+        )?;
         println!("Install WhiteSur color icons for {}.", target.display());
         if apply {
             crate::workflows::system::whitesur(&theme_args)?;
@@ -758,9 +784,6 @@ Examples:
                 thunar::apply(&target.join(thunar), &mut RealSystem)?;
             }
             install_swaync_media(&target)?;
-            if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|id| !id.is_empty()) {
-                RealSystem.run("hyprctl", &strings(&["reload"]), None)?;
-            }
         }
     }
     Ok(())
