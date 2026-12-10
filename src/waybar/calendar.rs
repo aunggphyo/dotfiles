@@ -140,7 +140,7 @@ pub fn main(args: &[String]) -> Result<()> {
         config()?.join("quickshell/waybar_calendar")
     };
     if !shell.join("shell.qml").is_file() {
-        return fail("Calendar QML is missing; run arch install-calendar");
+        return fail("Calendar QML is missing; run arch install --calendar");
     }
     let lock = fs::File::options()
         .create(true)
@@ -188,10 +188,14 @@ pub fn main(args: &[String]) -> Result<()> {
         .into())
 }
 pub fn install(args: &[String]) -> Result<()> {
+    if matches!(args, [flag] if flag == "--help" || flag == "-h") {
+        println!("Usage: arch install --calendar [--config-dir PATH]");
+        return Ok(());
+    }
     let config = match args {
         [] => config()?,
         [flag, path] if flag == "--config-dir" => PathBuf::from(path),
-        _ => return fail("Usage: arch install-calendar [--config-dir PATH]"),
+        _ => return fail("Usage: arch install --calendar [--config-dir PATH]"),
     }
     .canonicalize()?;
     let executable = home()?.join(crate::desktop::INSTALL_PATH);

@@ -13,29 +13,48 @@ const HELP: &str = "Arch — Minimal. Native. Fast.
 
 Usage: arch <command> [options]
 
-  install           Preview or install the Arch / Hyprland desktop
-  install sddm      Install and select the bundled SDDM theme
-  install-binary    Install this executable to ~/.local/bin/arch
-  doctor            Report desktop dependencies and session status
-  desktop           App discovery, launchers, themes and workspace helpers
-  commands          List all desktop commands; --json prints the catalog
-  airplanemode      Wi-Fi radio block: --toggle, --on, --off, --status
-  brightness        Display brightness: --get, --inc, --dec
-  volume            Audio controls (use --help for actions)
-  weather           Print cached weather as Waybar JSON
-  audio-visualizer  Render Cava input as Waybar JSON
-  calendar          Toggle the calendar; grid YEAR ZERO_BASED_MONTH
-  install-calendar  Install the calendar integration
-  run               Compatibility spelling for a native desktop command
-  check             Validate snapshot checksums and config/script syntax
-  update            Capture active desktop configuration into this repository
-  seal              Refresh checksums after intentional configuration edits
-  clean-backups     Preview cleanup; --apply removes Arch state and build artifacts
+arch
+├── install                 Install desktop components
+│   ├── --sddm              Install and select the SDDM theme
+│   ├── --binary            Preview CLI installation; --apply installs it
+│   ├── --calendar          Install calendar integration
+│   ├── --config-only       Deploy desktop configuration and CLI
+│   ├── --packages-only     Install desktop packages only
+│   ├── --dry-run           Preview desktop installation
+│   └── --apply             Apply desktop installation with backups
+├── doctor                  Check dependencies and session status
+├── desktop                 App discovery, themes and workspace helpers
+├── commands                List native desktop workflows; --json for JSON
+├── airplanemode            Control Wi-Fi radio blocking
+│   ├── --toggle            Toggle Wi-Fi radio blocking
+│   ├── --on                Block Wi-Fi radios
+│   ├── --off               Unblock Wi-Fi radios
+│   └── --status            Show Wi-Fi radio blocking status
+├── brightness              Control display brightness
+│   ├── --get               Show brightness
+│   ├── --inc               Increase brightness
+│   └── --dec               Decrease brightness
+├── volume                  Audio controls; --help lists actions
+├── weather                 Print cached weather as Waybar JSON
+├── audio-visualizer        Render Cava input as Waybar JSON
+├── calendar                Toggle calendar; grid YEAR ZERO_BASED_MONTH
+├── run NAME                Run a registered native workflow
+├── check                   Validate snapshot and configuration syntax
+├── update                  Capture active desktop into this checkout
+├── seal                    Refresh snapshot checksums after config edits
+└── clean                   Remove backups and Cargo build artifacts
+    ├── --backups           Remove backups only
+    ├── --build             Remove build artifacts only
+    └── --dry-run           Preview cleanup
 
-Use arch install --help or arch update --help for options.
-All desktop workflows are implemented in Rust as arch NAME [arguments].
-Use arch commands to see all names and arch NAME --help for usage.
-Legacy --command forms remain supported. ARCH_REPO overrides the build-time repository path.";
+Examples:
+  arch install --sddm
+  arch install --binary --apply
+  arch airplanemode --toggle
+
+Use arch install --help for the full installation tree.
+Use arch commands and arch COMMAND --help for other workflows.
+ARCH_REPO overrides the build-time repository path.";
 
 fn dispatch(args: &[String]) -> common::Result<()> {
     let rest = args.get(1..).unwrap_or_default();
@@ -54,11 +73,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("doctor") if rest.is_empty() => toolkit::doctor(),
         Some("run") => toolkit::workflow(rest),
         Some("install" | "--install") => install::main(rest),
-        Some("clean-backups" | "--clean-backups") => match rest {
-            [] => install::clean_backups(&common::home()?, false),
-            [flag] if flag == "--apply" => install::clean_backups(&common::home()?, true),
-            _ => common::fail("Usage: arch clean-backups [--apply]"),
-        },
+        Some("clean") => install::clean(rest),
         Some("update" | "--update" | "backup") => snapshot::main(rest),
         Some("seal" | "--seal") if rest.is_empty() => snapshot::seal(&common::repo()),
         Some("check" | "--check") if rest.is_empty() => {

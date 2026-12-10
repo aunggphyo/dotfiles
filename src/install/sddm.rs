@@ -3,7 +3,7 @@ use crate::common::{Result, check_parents, fail, repo, walk};
 use std::{fs, io::Write, os::unix::fs::PermissionsExt, path::Path, process::Command};
 
 const THEME: &str = "eclipse-mountain";
-const HELP: &str = "Usage: arch install sddm [--dry-run] [--install-only] [--source THEME_DIR]
+const HELP: &str = "Usage: arch install --sddm [--dry-run] [--install-only] [--source THEME_DIR]
 Installs the bundled theme and selects it for the next SDDM start.
 Requests sudo when needed. --install-only leaves the selected theme unchanged.
 Existing theme and configuration files are backed up; SDDM is not restarted.";
@@ -45,7 +45,7 @@ pub fn main(args: &[String]) -> Result<()> {
         let mut command = Command::new("sudo");
         command
             .arg(std::env::current_exe()?)
-            .args(["install", "sddm", "--source"])
+            .args(["install", "--sddm", "--source"])
             .arg(&source);
         if !select {
             command.arg("--install-only");

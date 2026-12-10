@@ -840,7 +840,7 @@
     },
     {
       "path": ".config/sddm/README.md",
-      "sha256": "08a8e1c711cefe1178eaa4eb747a47e5234a0aa8dca2516dfa2e1b67ab0e9a87",
+      "sha256": "a0d82d7cc6f603e5062312cfd7e8558cea5d7ad3de2649a1271abc93156a8f9c",
       "mode": 420
     },
     {
@@ -1105,7 +1105,7 @@
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "fba228db9fe59e24e0ffa38ba7ed45063d8613c0ada7e611b4920e3aa9ae6204",
+      "sha256": "b96dfd7b810fe2d077b80298835b9686046bb4d9b0f91e01d562a0601c114cd2",
       "mode": 420
     },
     {

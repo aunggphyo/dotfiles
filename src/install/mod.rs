@@ -78,29 +78,61 @@ pub struct JournalEntry {
     pub path: String,
     pub existed: bool,
 }
-pub fn clean_backups(target: &Path, apply: bool) -> Result<()> {
-    let state = target.join(STATE_DIR);
-    check_parents(target, &state.join(".probe"))?;
-    if apply {
-        match fs::remove_dir_all(&state) {
-            Ok(()) => println!("Deleted {}", state.display()),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => (),
-            Err(err) => return Err(err.into()),
+pub fn clean(args: &[String]) -> Result<()> {
+    const HELP: &str = "Usage: arch clean [--backups | --build] [--dry-run]
+
+clean                      Remove backups and Cargo build artifacts
+├── --backups              Remove only ~/.local/state/arch/backups
+├── --build                Remove only Cargo build artifacts
+└── --dry-run              Preview without deleting anything
+
+Without a scope flag, both are removed. Installed binaries and configuration are kept.";
+    let mut backups = false;
+    let mut build = false;
+    let mut preview = false;
+    for arg in args {
+        match arg.as_str() {
+            "--backups" => backups = true,
+            "--build" => build = true,
+            "--dry-run" => preview = true,
+            "--help" | "-h" => {
+                println!("{HELP}");
+                return Ok(());
+            }
+            _ => return fail(format!("Unknown cleanup option: {arg}\n{HELP}")),
         }
-    } else {
-        println!("Would remove {} if present", state.display());
     }
-    let project = repo();
-    if apply {
-        let status = Command::new("cargo")
-            .arg("clean")
-            .current_dir(&project)
-            .status()?;
-        if !status.success() {
-            return fail(format!("cargo clean failed ({status})"));
+    if !backups && !build {
+        backups = true;
+        build = true;
+    }
+    if backups {
+        let target = home()?;
+        let folder = target.join(STATE_DIR).join("backups");
+        check_parents(&target, &folder.join(".probe"))?;
+        if preview {
+            println!("Would remove {} if present", folder.display());
+        } else {
+            match fs::remove_dir_all(&folder) {
+                Ok(()) => println!("Deleted {}", folder.display()),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => (),
+                Err(err) => return Err(err.into()),
+            }
         }
-    } else {
-        println!("Would run cargo clean in {}", project.display());
+    }
+    if build {
+        let project = repo();
+        if preview {
+            println!("Would run cargo clean in {}", project.display());
+        } else {
+            let status = Command::new("cargo")
+                .arg("clean")
+                .current_dir(&project)
+                .status()?;
+            if !status.success() {
+                return fail(format!("cargo clean failed ({status})"));
+            }
+        }
     }
     Ok(())
 }
@@ -351,15 +383,28 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     if !["yay", "paru"].contains(&helper) {
         return fail("Choose yay or paru");
     }
-    println!("Pacman: set ParallelDownloads = 10 and seed the mirrorlist if unconfigured.");
     let mut official = strings(packages::OFFICIAL);
     let aur = strings(packages::AUR);
     let bootstrap = !aur.is_empty() && helper == "yay" && !sys.which("yay");
     println!(
-        "Official packages: {}\nAUR packages: {}",
-        official.join(" "),
-        aur.join(" ")
+        "Packages\n├── Pacman settings\n│   ├── ParallelDownloads = 10\n│   └── Seed mirrorlist if unconfigured"
     );
+    for (label, items, last_group) in [
+        ("Official packages", &official, false),
+        ("AUR packages", &aur, true),
+    ] {
+        let branch = if last_group { "└──" } else { "├──" };
+        let indent = if last_group { "    " } else { "│   " };
+        println!("{branch} {label} ({})", items.len());
+        for (index, name) in items.iter().enumerate() {
+            let branch = if index + 1 == items.len() {
+                "└──"
+            } else {
+                "├──"
+            };
+            println!("{indent}{branch} {name}");
+        }
+    }
     if !aur.is_empty() {
         println!(
             "AUR helper: {helper} ({})",
@@ -583,10 +628,52 @@ pub fn main(args: &[String]) -> Result<()> {
     if args.first().is_some_and(|arg| arg == "sddm") {
         return sddm::main(&args[1..]);
     }
+    let mut component = None;
+    let mut options = Vec::new();
+    for arg in args {
+        if matches!(arg.as_str(), "--sddm" | "--binary" | "--calendar") {
+            if component.replace(arg.as_str()).is_some() {
+                return fail("Choose one install component: --sddm, --binary, or --calendar");
+            }
+        } else {
+            options.push(arg.clone());
+        }
+    }
+    match component {
+        Some("--sddm") => return sddm::main(&options),
+        Some("--binary") => return crate::toolkit::install_binary(&options),
+        Some("--calendar") => return crate::waybar::calendar::install(&options),
+        _ => (),
+    }
     let mut opt = parse(args)?;
     if opt.help {
         println!(
-            "Usage: arch install sddm [--dry-run] [--install-only]\n       arch install [--interactive] [--dry-run | --apply]\n                             [--config-only | --packages | --packages-only]\n                             [--aur-helper yay|paru] [--target-home PATH] [--portable-monitor]"
+            "Usage: arch install [component] [options]
+
+install
+├── --sddm                  Install and select the SDDM theme (requests sudo)
+│   ├── --dry-run           Preview without changes
+│   ├── --install-only      Copy theme without selecting it
+│   └── --source DIR        Use a local theme directory
+├── --binary                Preview CLI installation to ~/.local/bin/arch
+│   └── --apply             Install the binary with backup
+├── --calendar              Install calendar integration
+│   └── --config-dir DIR    Use a different config directory
+└── Desktop installation (default)
+    ├── --interactive       Open the installer menu
+    ├── --dry-run           Preview packages and configuration
+    ├── --apply             Apply installation with backups
+    ├── --config-only       Deploy configuration and CLI only
+    ├── --packages          Include packages
+    ├── --packages-only     Install packages only
+    ├── --aur-helper NAME   yay or paru
+    ├── --target-home DIR   Deploy into another home
+    └── --portable-monitor Use automatic monitor settings
+
+Examples:
+  arch install --sddm
+  arch install --binary --apply
+  arch install --config-only --dry-run"
         );
         return Ok(());
     }

@@ -35,27 +35,27 @@ fn success(output: Output) -> String {
 fn sddm_subcommand_previews_without_tools_and_escalates_with_exact_source() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    assert!(success(run(home, &["install", "sddm", "--help"])).contains("--install-only"));
-    let preview = success(run(home, &["install", "sddm", "--dry-run"]));
+    assert!(success(run(home, &["install", "--sddm", "--help"])).contains("--install-only"));
+    let preview = success(run(home, &["install", "--sddm", "--dry-run"]));
     assert!(preview.contains("Would install"));
     assert!(preview.contains("Would back up and update /etc/sddm.conf"));
     let preview = success(run(
         home,
-        &["install", "sddm", "--install-only", "--dry-run"],
+        &["install", "--sddm", "--install-only", "--dry-run"],
     ));
     assert!(!preview.contains("update /etc"));
     assert!(
-        !run(home, &["install", "sddm", "--invalid"])
+        !run(home, &["install", "--sddm", "--invalid"])
             .status
             .success()
     );
     script(home, "id", "printf '1000\\n'");
     script(home, "sudo", "printf '%s\\n' \"$@\" > \"$HOME/sudo-args\"");
-    success(run(home, &["install", "sddm", "--install-only"]));
+    success(run(home, &["install", "--sddm", "--install-only"]));
     let args = fs::read_to_string(home.join("sudo-args")).unwrap();
     let args: Vec<_> = args.lines().collect();
     assert_eq!(args[0], env!("CARGO_BIN_EXE_arch"));
-    assert_eq!(&args[1..4], &["install", "sddm", "--source"]);
+    assert_eq!(&args[1..4], &["install", "--sddm", "--source"]);
     assert_eq!(
         args[4],
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -64,6 +64,95 @@ fn sddm_subcommand_previews_without_tools_and_escalates_with_exact_source() {
             .unwrap()
     );
     assert_eq!(args[5], "--install-only");
+}
+
+#[test]
+fn install_flags_route_components_without_tools_and_reject_ambiguous_actions() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let help = success(run(home, &["--help"]));
+    assert!(help.contains("├── install"));
+    assert!(help.contains("│   ├── --sddm"));
+    for component in ["--sddm", "--binary", "--calendar"] {
+        assert!(
+            success(run(home, &["install", component, "--help"])).contains("Usage: arch install")
+        );
+    }
+    assert!(success(run(home, &["install", "--binary"])).contains("Would install"));
+    let preview = success(run(home, &["install", "--dry-run", "--sddm"]));
+    assert_eq!(
+        preview,
+        success(run(home, &["install", "sddm", "--dry-run"]))
+    );
+    for args in [
+        &["install", "--sddm", "--binary"][..],
+        &["install", "--calendar", "--calendar"][..],
+        &["install", "--binary", "--config-only"][..],
+    ] {
+        assert!(!run(home, args).status.success());
+    }
+    assert!(!home.join(".local").exists());
+}
+
+#[test]
+fn clean_scopes_are_independent_and_default_removes_both() {
+    for scope in [None, Some("--backups"), Some("--build")] {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        let state = home.join(".local/state/arch");
+        let backups = state.join("backups/binary-old");
+        fs::create_dir_all(&backups).unwrap();
+        fs::write(backups.join("arch"), "previous binary").unwrap();
+        fs::write(state.join("settings.json"), "user settings").unwrap();
+        script(
+            home,
+            "cargo",
+            "printf '%s\\n' \"$@\" > \"$HOME/cargo-args\"",
+        );
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_arch"));
+        cmd.arg("clean")
+            .env("HOME", home)
+            .env("PATH", home.join("tools"))
+            .env("ARCH_REPO", home);
+        if let Some(scope) = scope {
+            cmd.arg(scope);
+        }
+        success(cmd.output().unwrap());
+        assert_eq!(backups.exists(), scope == Some("--build"));
+        assert_eq!(home.join("cargo-args").exists(), scope != Some("--backups"));
+        if scope != Some("--backups") {
+            assert_eq!(
+                fs::read_to_string(home.join("cargo-args")).unwrap(),
+                "clean\n"
+            );
+        }
+        assert_eq!(
+            fs::read_to_string(state.join("settings.json")).unwrap(),
+            "user settings"
+        );
+    }
+}
+
+#[test]
+fn clean_preview_errors_and_symlink_guard_do_not_delete_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let backups = home.join(".local/state/arch/backups");
+    fs::create_dir_all(&backups).unwrap();
+    fs::write(backups.join("saved"), "keep").unwrap();
+    let preview = success(run(home, &["clean", "--dry-run"]));
+    assert!(preview.contains("Would remove"));
+    assert!(preview.contains("Would run cargo clean"));
+    assert!(!run(home, &["clean", "--invalid"]).status.success());
+    assert!(backups.join("saved").exists());
+    script(home, "cargo", "exit 7");
+    assert!(!run(home, &["clean", "--build"]).status.success());
+    assert!(backups.join("saved").exists());
+    let outside = home.join("outside");
+    fs::rename(&backups, &outside).unwrap();
+    symlink(&outside, &backups).unwrap();
+    assert!(!run(home, &["clean", "--backups"]).status.success());
+    assert!(outside.join("saved").exists());
 }
 
 #[test]

@@ -10,10 +10,10 @@ From the repository root, with Arch’s `sddm`, `qt6-declarative` and `qt6-svg` 
 
 ```sh
 sddm-greeter-qt6 --test-mode --theme "$PWD/.config/sddm/theme"
-./target/release/arch install sddm
+./target/release/arch install --sddm
 ```
 
-`arch install sddm` requests sudo when needed. Use `arch install sddm --dry-run`
+`arch install --sddm` requests sudo when needed. Use `arch install --sddm --dry-run`
 to preview without changing system files. The installer is native Rust and does
 not require a shell script. Existing theme directories are retained in
 `/usr/share/sddm/themes/.eclipse-backup-*`; changed SDDM configuration is saved
@@ -21,7 +21,7 @@ as `/etc/sddm.conf.eclipse-backup.*`. SDDM is not restarted.
 
 Use Alt+F4 to exit the fullscreen test greeter. In test mode the greeter runs without a live SDDM daemon, so authentication and power actions are inactive.
 
-The installer copies the theme and its assets into `/usr/share/sddm/themes/eclipse-mountain`, backs up an existing `/etc/sddm.conf` when changing it, and selects the theme for the next SDDM start. Use `./target/release/arch install sddm --install-only` to copy the theme without selecting it. Restore the previous `Current` setting under `[Theme]` to switch back. Local display preferences such as `FontFamily` can be set in the installed `theme.conf.user`.
+The installer copies the theme and its assets into `/usr/share/sddm/themes/eclipse-mountain`, backs up an existing `/etc/sddm.conf` when changing it, and selects the theme for the next SDDM start. Use `./target/release/arch install --sddm --install-only` to copy the theme without selecting it. Restore the previous `Current` setting under `[Theme]` to switch back. Local display preferences such as `FontFamily` can be set in the installed `theme.conf.user`.
 
 Press Tab and Shift+Tab to move between controls. Enter submits from the password field. Use the arrow keys in the account and session selectors, and Escape to close their menus.
 

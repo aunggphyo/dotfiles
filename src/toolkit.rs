@@ -8,11 +8,11 @@ pub fn install_binary(args: &[String]) -> Result<()> {
         [flag] if flag == "--apply" => true,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "Usage: arch install-binary [--apply]\nPreview by default; atomically replaces ~/.local/bin/arch and backs up an existing file."
+                "Usage: arch install --binary [--apply]\nPreview by default; atomically replaces ~/.local/bin/arch and backs up an existing file."
             );
             return Ok(());
         }
-        _ => return fail("Usage: arch install-binary [--apply]"),
+        _ => return fail("Usage: arch install --binary [--apply]"),
     };
     let home = home()?;
     let dest = home.join(crate::desktop::INSTALL_PATH);

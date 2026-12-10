@@ -46,7 +46,7 @@ if [[ ! -x "$binary" ]]; then
     printf 'Expected native binary at %s; check Cargo target settings.\n' "$binary" >&2
     exit 1
 fi
-"$binary" install-binary --apply
+"$binary" install --binary --apply
 
 rc_file=
 if "$setup_path"; then
@@ -72,9 +72,9 @@ fi
 "$HOME/.local/bin/arch" --version
 if "$install_sddm"; then
     printf '\nInstalling the SDDM theme (sudo may request your password)...\n'
-    if ! "$HOME/.local/bin/arch" install sddm --source "$repo_dir/.config/sddm/theme"; then
+    if ! "$HOME/.local/bin/arch" install --sddm --source "$repo_dir/.config/sddm/theme"; then
         printf 'CLI installed, but SDDM theme installation failed.\n' >&2
-        printf 'Install the Qt 6 SDDM greeter if missing, then retry: ~/.local/bin/arch install sddm\n' >&2
+        printf 'Install the Qt 6 SDDM greeter if missing, then retry: ~/.local/bin/arch install --sddm\n' >&2
         exit 1
     fi
 fi
