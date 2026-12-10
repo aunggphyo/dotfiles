@@ -73,6 +73,16 @@ fn install_flags_route_components_without_tools_and_reject_ambiguous_actions() {
     let help = success(run(home, &["--help"]));
     assert!(help.contains("├── install"));
     assert!(help.contains("│   ├── --sddm"));
+    let install_help = success(run(home, &["install", "--help"]));
+    for output in [&help, &install_help] {
+        assert!(output.contains("--packages"));
+        assert!(output.contains("--config"));
+        assert!(!output.contains("--packages-only"));
+        assert!(!output.contains("--config-only"));
+    }
+    for removed in ["--packages-only", "--config-only"] {
+        assert!(!run(home, &["install", removed]).status.success());
+    }
     for component in ["--sddm", "--binary", "--calendar"] {
         assert!(
             success(run(home, &["install", component, "--help"])).contains("Usage: arch install")
@@ -87,7 +97,7 @@ fn install_flags_route_components_without_tools_and_reject_ambiguous_actions() {
     for args in [
         &["install", "--sddm", "--binary"][..],
         &["install", "--calendar", "--calendar"][..],
-        &["install", "--binary", "--config-only"][..],
+        &["install", "--binary", "--config"][..],
     ] {
         assert!(!run(home, args).status.success());
     }

@@ -127,7 +127,14 @@ fn menu_defaults_to_preview_and_can_cancel() {
 fn invalid_options_fail() {
     assert!(parse(&["--target-home".into()]).is_err());
     assert!(parse(&["--interactive".into(), "--apply".into()]).is_err());
-    assert!(parse(&["--config-only".into(), "--packages-only".into()]).is_err());
+    assert!(parse(&["--config".into(), "--packages".into()]).is_err());
+    let packages = parse(&["--packages".into()]).unwrap();
+    assert!(packages.packages && packages.packages_only && !packages.config_only);
+    let config = parse(&["--config".into()]).unwrap();
+    assert!(config.config_only && !config.packages);
+    for removed in ["--packages-only", "--config-only"] {
+        assert!(parse(&[removed.into()]).is_err());
+    }
     let options = parse(&["--apply".into(), "--dry-run".into()]).unwrap();
     assert!(options.dry_run);
 }
@@ -423,7 +430,7 @@ fn normal_installer_includes_calendar() {
     let temp = tempfile::tempdir().unwrap();
     crate::dispatch(&[
         "--install".into(),
-        "--config-only".into(),
+        "--config".into(),
         "--apply".into(),
         "--target-home".into(),
         temp.path().to_str().unwrap().into(),

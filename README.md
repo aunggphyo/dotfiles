@@ -21,7 +21,7 @@ Open a new terminal, then run `arch --help`.
 Omit `--online` for cached dependencies. Use `--no-sddm` to skip the theme or
 `--no-path` to skip shell configuration. Desktop configs and packages are installed separately.
 
-Apply the saved desktop configuration with `arch install --config-only --apply`.
+Apply the saved desktop configuration with `arch install --config --apply`.
 In an active Hyprland session, this reloads Hyprland automatically after copying
 configuration, before applying icon and file manager integrations. Dry runs and
 installations into another home do not reload the current desktop.

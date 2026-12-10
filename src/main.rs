@@ -18,8 +18,8 @@ arch
 │   ├── --sddm              Install and select the SDDM theme
 │   ├── --binary            Preview CLI installation; --apply installs it
 │   ├── --calendar          Install calendar integration
-│   ├── --config-only       Deploy desktop configuration and CLI
-│   ├── --packages-only     Install desktop packages only
+│   ├── --config            Deploy desktop configuration and CLI
+│   ├── --packages          Install desktop packages only
 │   ├── --dry-run           Preview desktop installation
 │   └── --apply             Apply desktop installation with backups
 ├── doctor                  Check dependencies and session status

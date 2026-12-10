@@ -550,12 +550,11 @@ pub fn parse(args: &[String]) -> Result<Options> {
         match flag.as_str() {
             "--apply" => opt.apply = true,
             "--dry-run" => opt.dry_run = true,
-            "--packages" => opt.packages = true,
-            "--packages-only" => {
+            "--packages" => {
                 opt.packages = true;
                 opt.packages_only = true;
             }
-            "--config-only" => opt.config_only = true,
+            "--config" => opt.config_only = true,
             "--portable-monitor" => opt.portable = true,
             "--interactive" => opt.interactive = true,
             "--help" | "-h" => opt.help = true,
@@ -577,7 +576,7 @@ pub fn parse(args: &[String]) -> Result<Options> {
         return fail("Choose yay or paru.");
     }
     if opt.config_only && opt.packages {
-        return fail("--config-only cannot be combined with package installation flags");
+        return fail("--config cannot be combined with package installation flags");
     }
     if opt.interactive && (opt.apply || opt.dry_run || opt.packages || opt.config_only) {
         return fail("--interactive cannot be combined with action flags");
@@ -682,9 +681,8 @@ install
     ├── --interactive       Open the installer menu
     ├── --dry-run           Preview packages and configuration
     ├── --apply             Apply installation with backups
-    ├── --config-only       Deploy configuration and CLI only
-    ├── --packages          Include packages
-    ├── --packages-only     Install packages only
+    ├── --config            Deploy configuration and CLI only
+    ├── --packages          Install packages only
     ├── --aur-helper NAME   yay or paru
     ├── --target-home DIR   Deploy into another home
     └── --portable-monitor Use automatic monitor settings
@@ -692,7 +690,7 @@ install
 Examples:
   arch install --sddm
   arch install --binary --apply
-  arch install --config-only --dry-run"
+  arch install --config --dry-run"
         );
         return Ok(());
     }
