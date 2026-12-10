@@ -13,14 +13,49 @@ ShellRoot {
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/dotfiles-desktop"
-    readonly property color foreground: "#E8EAED"
-    readonly property color secondary: "#A1A7B3"
-    readonly property color borderColor: "#383A40"
+    readonly property var waybarColors: readWaybarColors(waybarStyle.text())
+    // Match the Waybar clock's calendar popup card.
+    readonly property color popupSurface: "#202124"
+    readonly property color foreground: waybarColors.text
+    readonly property color secondary: waybarColors.muted
+    readonly property int borderWidth: 1
+    readonly property color borderColor: waybarColors.border
+    readonly property color panelBorderColor: waybarColors.active_border
+    readonly property color highlight: waybarColors.hover
+    readonly property color highlightText: waybarColors.hover_text
+    readonly property color highlightBorder: waybarColors.hover_border
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     property var apps: []
     readonly property var results: searchApps(search.text)
     property int selectedIndex: 0
     property string loadError: ""
+
+    function readWaybarColors(css: string): var {
+        const colors = {
+            text: "#D1D1D6",
+            muted: "#98989D",
+            border: "#2C2C2E",
+            active_border: "#48484A",
+            hover: "#252527",
+            hover_text: "#F0F0F2",
+            hover_border: "#38383A"
+        };
+        const definitions = /^\s*@define-color\s+waybar_(\w+)\s+(#[\da-f]{6})\s*;/gim;
+        let match;
+        while ((match = definitions.exec(css)) !== null) {
+            if (Object.prototype.hasOwnProperty.call(colors, match[1]))
+                colors[match[1]] = match[2];
+        }
+        return colors;
+    }
+
+    FileView {
+        id: waybarStyle
+        path: root.configHome + "/hypr/waybar/style.css"
+        blockLoading: true
+        watchChanges: true
+        onFileChanged: reload()
+    }
 
     function searchApps(query: string): var {
         const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -116,22 +151,24 @@ ShellRoot {
 
         Rectangle {
             id: card
+            readonly property int contentInset: 24
             anchors.fill: parent
-            implicitHeight: layout.implicitHeight + 2
-            radius: 6
-            color: "#202124"
-            border.color: root.borderColor
+            implicitHeight: layout.implicitHeight + 2 * border.width
+            radius: 18
+            color: root.popupSurface
+            border.width: root.borderWidth
+            border.color: root.panelBorderColor
 
             ColumnLayout {
                 id: layout
                 anchors.fill: parent
-                anchors.margins: 1
+                anchors.margins: card.border.width
                 spacing: 0
 
                 RowLayout {
-                    Layout.leftMargin: 18
-                    Layout.rightMargin: 18
-                    Layout.preferredHeight: 54
+                    Layout.leftMargin: card.contentInset
+                    Layout.rightMargin: card.contentInset
+                    Layout.preferredHeight: 60
                     spacing: 12
 
                     Text {
@@ -148,6 +185,8 @@ ShellRoot {
                         placeholderText: "Search applications…"
                         placeholderTextColor: root.secondary
                         color: root.foreground
+                        selectionColor: root.highlightBorder
+                        selectedTextColor: root.highlightText
                         font.family: root.fontFamily
                         font.pixelSize: 19
                         padding: 0
@@ -175,21 +214,27 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: root.borderColor
+                    Layout.preferredHeight: root.borderWidth
+                    color: root.highlightBorder
                 }
 
                 ListView {
                     id: resultList
+                    readonly property int rowHeight: 40
+                    readonly property int visibleRows: 8
+                    readonly property int rowInset: 12
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 355
-                    Layout.margins: 5
+                    Layout.preferredHeight: visibleRows * rowHeight + (visibleRows - 1) * spacing
+                    Layout.leftMargin: card.contentInset - rowInset
+                    Layout.rightMargin: Layout.leftMargin
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 8
                     clip: true
                     model: root.results
                     currentIndex: -1
                     keyNavigationEnabled: false
                     boundsBehavior: Flickable.StopAtBounds
-                    spacing: 3
+                    spacing: 4
 
                     Text {
                         anchors.centerIn: parent
@@ -200,26 +245,29 @@ ShellRoot {
                         font.pixelSize: 13
                     }
 
-                    delegate: Item {
+                    delegate: Rectangle {
                         id: row
                         required property int index
                         required property var modelData
+                        readonly property bool selected: index === root.selectedIndex
                         width: ListView.view.width
-                        height: 40
+                        height: resultList.rowHeight
+                        radius: 8
+                        color: selected ? root.highlight : "transparent"
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
+                            anchors.leftMargin: resultList.rowInset
+                            anchors.rightMargin: resultList.rowInset
                             spacing: 12
 
                             Image {
-                                Layout.preferredWidth: 24
-                                Layout.preferredHeight: 24
+                                readonly property int iconSize: 32
+                                Layout.preferredWidth: iconSize
+                                Layout.preferredHeight: iconSize
                                 source: row.modelData.icon.startsWith("/") ? "file://" + row.modelData.icon
                                     : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
-                                sourceSize.width: 24
-                                sourceSize.height: 24
+                                sourceSize: Qt.size(iconSize, iconSize)
                             }
 
                             Text {
@@ -229,12 +277,12 @@ ShellRoot {
                                 elide: Text.ElideRight
                                 font.family: root.fontFamily
                                 font.pixelSize: 15
-                                color: root.selectedIndex === row.index ? "#89B4FA" : root.foreground
+                                color: row.selected ? root.highlightText : root.foreground
                             }
 
                             Text {
                                 text: "Application"
-                                color: root.secondary
+                                color: row.selected ? root.foreground : root.secondary
                                 font.family: root.fontFamily
                                 font.pixelSize: 12
                             }
@@ -247,14 +295,14 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: root.borderColor
+                    Layout.preferredHeight: root.borderWidth
+                    color: root.highlightBorder
                 }
 
                 RowLayout {
-                    Layout.leftMargin: 19
-                    Layout.rightMargin: 19
-                    Layout.preferredHeight: 47
+                    Layout.leftMargin: card.contentInset
+                    Layout.rightMargin: card.contentInset
+                    Layout.preferredHeight: 50
 
                     Text {
                         Layout.fillWidth: true
@@ -275,14 +323,15 @@ ShellRoot {
                         contentItem: Text {
                             text: openButton.text
                             font: openButton.font
-                            color: openButton.enabled ? root.foreground : root.secondary
+                            color: openButton.hovered ? root.highlightText : (openButton.enabled ? root.foreground : root.secondary)
                             verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: Text.AlignHCenter
                         }
                         background: Rectangle {
-                            color: "transparent"
+                            color: openButton.hovered ? root.highlight : root.popupSurface
                             radius: 8
-                            border.color: root.borderColor
+                            border.width: root.borderWidth
+                            border.color: openButton.hovered ? root.highlightBorder : root.borderColor
                         }
                     }
                 }

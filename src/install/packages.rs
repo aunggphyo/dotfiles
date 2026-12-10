@@ -38,7 +38,7 @@ pub const OFFICIAL: &[&str] = &[
     "webkit2gtk-4.1",
     "openssl",
     "appmenu-gtk-module",
-    "libappindicator-gtk3",
+    "libappindicator",
     "librsvg",
     "xdotool",
     // Active terminal and file manager
@@ -46,6 +46,7 @@ pub const OFFICIAL: &[&str] = &[
     "zsh",
     "starship",
     "fastfetch",
+    "btop",
     "lsd",
     "fzf",
     "zsh-completions",
@@ -57,6 +58,7 @@ pub const OFFICIAL: &[&str] = &[
     "ffmpegthumbnailer",
     "thunar-archive-plugin",
     "xarchiver",
+    "7zip",   // 7z support for Xarchiver
     "neovim", // Default text opener when EDITOR is unset
     "gvfs",
     "gvfs-mtp",
@@ -89,6 +91,7 @@ pub const OFFICIAL: &[&str] = &[
     "brightnessctl",
     "qalculate-gtk",
     "nwg-displays",
+    "nwg-look",          // GTK Settings in Hyprland Quick Settings
     "nwg-dock-hyprland", // CTRL ALT D: dock.sh
     // Clipboard, screenshots, menus, watcher scripts
     "wl-clipboard",
