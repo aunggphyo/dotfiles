@@ -1,3 +1,4 @@
+@import url("radius.css");
 @import url("popup.css");
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark: uniform surfaces with restrained foreground accents. */
@@ -22,8 +23,7 @@
   font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 
   border: none;
-  /* border-radius: 10px; */
-  border-radius: 5px;
+
   /* NOTE: Waybar v14+ ignores % font-size values */
   font-size: 99%;
   min-height: 20px;
@@ -97,7 +97,7 @@ tooltip label {
   font-size: 14px;
 }
 
-/* Transparent Modules When Empty */
+/* Transparent modules When Empty */
 window#waybar.empty {
   background-color: transparent;
   /* Waybar scaling: adjust font-size to scale the bar */
@@ -211,7 +211,6 @@ label:focus {
 /* Connectivity contains the tray as a single themed group. */
 #connectivity {
   background: @waybar_surface;
-  border-radius: 5px;
   margin: 1px;
   padding: 2px 4px;
 }
@@ -229,7 +228,6 @@ label:focus {
 #tray > .needs-attention,
 #custom-fcitx_language {
   background: @waybar_surface;
-  border-radius: 5px;
   border: 1px solid @waybar_border;
   margin-left: 1px;
   margin-right: 1px;
@@ -271,11 +269,6 @@ label:focus {
 
 #custom-fcitx_language.mm {
   background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-mm.svg");
-}
-
-/* Shared module shape. */
-.module {
-  border-radius: 5px;
 }
 
 tooltip {
@@ -351,12 +344,17 @@ window#waybar.empty {
  * Blank separator widgets retain their transparent spacing surfaces.
  * Existing border widths are preserved to keep every module's dimensions.
  */
-.module:not(#custom-separator),
-#connectivity,
+.module:not(#custom-separator) {
+  background-color: @waybar_surface;
+  border: 1px solid @waybar_border;
+}
+#connectivity {
+  background-color: @waybar_surface;
+  border: 1px solid @waybar_border;
+}
 #tray > * {
   background-color: @waybar_surface;
   border: 1px solid @waybar_border;
-  border-radius: 5px;
 }
 
 .module:not(#custom-separator):hover,
@@ -687,19 +685,7 @@ menu menuitem radio,
   -gtk-icon-shadow: none;
 }
 
-menu menuitem check,
-.menu menuitem check,
-.context-menu menuitem check,
-#connectivity #tray menu menuitem check {
-  border-radius: 3px;
-}
 
-menu menuitem radio,
-.menu menuitem radio,
-.context-menu menuitem radio,
-#connectivity #tray menu menuitem radio {
-  border-radius: 100%;
-}
 
 menu menuitem arrow,
 .menu menuitem arrow,

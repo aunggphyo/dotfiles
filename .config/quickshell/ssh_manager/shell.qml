@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -532,6 +533,13 @@ ShellRoot {
         ToolTip.visible: hovered && tip !== ""
         ToolTip.delay: 400
         ToolTip.text: tip
+
+        Binding {
+            target: btn.ToolTip.toolTip?.background ?? null
+            property: "radius"
+            value: root.theme.controlRadius
+            when: !!btn.ToolTip.toolTip?.background
+        }
         contentItem: Text {
             text: btn.iconGlyph
             color: btn.active || btn.hovered ? root.highlightText : root.secondary
@@ -563,7 +571,7 @@ ShellRoot {
         topPadding: 7
         bottomPadding: 7
         background: Rectangle {
-            radius: root.theme.controlRadius
+            radius: root.theme.rowRadius
             color: root.highlight
             border.width: 1
             border.color: ff.activeFocus ? root.accent : root.borderColor
@@ -652,7 +660,8 @@ ShellRoot {
             color: "#40000000"
         }
 
-        Rectangle {
+        ClippingRectangle {
+            contentInsideBorder: false
             id: card
             visible: root.opened
             anchors.centerIn: parent
@@ -1137,7 +1146,7 @@ ShellRoot {
                         indicator: Rectangle {
                             implicitWidth: 16
                             implicitHeight: 16
-                            radius: 4
+                            radius: root.theme.badgeRadius
                             y: parent.height / 2 - height / 2
                             color: replaceCredBox.checked ? root.accent : root.highlight
                             border.width: 1
@@ -1364,7 +1373,7 @@ ShellRoot {
                         indicator: Rectangle {
                             implicitWidth: 16
                             implicitHeight: 16
-                            radius: 4
+                            radius: root.theme.badgeRadius
                             y: parent.height / 2 - height / 2
                             color: lockConnectBox.checked ? root.accent : root.highlight
                             border.width: 1
@@ -1633,7 +1642,7 @@ ShellRoot {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 height: 32
-                                radius: root.theme.controlRadius
+                                radius: root.theme.rowRadius
                                 color: root.contextIndex === index || ctxHover.hovered ? root.highlight : "transparent"
 
                                 RowLayout {

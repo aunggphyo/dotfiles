@@ -195,7 +195,7 @@ pub fn install(args: &[String]) -> Result<()> {
 
 fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<()> {
     let mut modules: Value =
-        serde_json::from_slice(&fs::read(config.join("hypr/waybar/Modules"))?)?;
+        serde_json::from_slice(&fs::read(config.join("hypr/waybar/modules"))?)?;
     if !modules["clock"].is_object() {
         return fail("Expected clock module");
     }
@@ -233,7 +233,7 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     }
     let edits = vec![
         (
-            config.join("hypr/waybar/Modules"),
+            config.join("hypr/waybar/modules"),
             serde_json::to_vec_pretty(&modules)?,
         ),
         (config.join("hypr/waybar/style.css"), css.into_bytes()),
@@ -250,8 +250,8 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
             fs::read(repo().join(".config/quickshell/shared/PopupTheme.qml"))?,
         ),
         (
-            config.join("quickshell/waybar_calendar/PopupDefaults.js"),
-            fs::read(repo().join(".config/quickshell/shared/PopupDefaults.js"))?,
+            config.join("quickshell/waybar_calendar/popup_defaults.json"),
+            fs::read(repo().join(".config/quickshell/shared/popup_defaults.json"))?,
         ),
         (executable.to_path_buf(), fs::read(env::current_exe()?)?),
     ];
@@ -340,7 +340,7 @@ mod tests {
         let config = tmp.path().join("config");
         let exe = tmp.path().join("bin/calendar");
         for name in [
-            "hypr/waybar/Modules",
+            "hypr/waybar/modules",
             "hypr/waybar/style.css",
             "hypr/user_configs/user_layer_rules.lua",
         ] {
@@ -348,7 +348,7 @@ mod tests {
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::copy(repo().join(".config").join(name), target).unwrap();
         }
-        let path = config.join("hypr/waybar/Modules");
+        let path = config.join("hypr/waybar/modules");
         let mut modules: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         modules["custom/test"] = json!({"exec":"unchanged"});
         fs::write(&path, serde_json::to_vec(&modules).unwrap()).unwrap();
@@ -378,7 +378,7 @@ mod tests {
         backups.sort();
         assert_eq!(backups.len(), 2);
         assert_eq!(
-            fs::read(backups[0].join("hypr/waybar/Modules")).unwrap(),
+            fs::read(backups[0].join("hypr/waybar/modules")).unwrap(),
             original
         );
         use std::os::unix::fs::PermissionsExt;

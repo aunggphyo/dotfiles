@@ -27,7 +27,7 @@ ComboBox {
         modal: true
         implicitHeight: Math.min(contentItem.implicitHeight + 12, 236)
         background: Rectangle {
-            radius: 18
+            radius: Radius.lg
             color: EclipseColors.popup
             border.width: 1
             border.color: EclipseColors.outline
@@ -75,7 +75,7 @@ ComboBox {
             height: 16
         }
         background: Rectangle {
-            radius: height / 2
+            radius: Radius.md
             color: option.highlighted || option.hovered ? EclipseColors.highlight
                 : option.index === control.currentIndex ? "#182e3542" : "transparent"
         }

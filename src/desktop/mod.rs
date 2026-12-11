@@ -65,6 +65,10 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         [command] if command == "weather" => weather::main(),
         [command] if command == "audio-visualizer" => audio::main(),
+        [command, profile] if command == "notify-power-profile" => {
+            crate::workflows::runtime::notify_transient("Power mode", profile);
+            Ok(())
+        }
         _ => fail("Invalid desktop helper command or arguments"),
     }
 }

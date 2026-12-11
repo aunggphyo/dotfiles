@@ -4,7 +4,7 @@
     "return-type": "json",
     "restart-interval": 3,
     "exec-on-event": false,
-    "on-click": "\"$HOME/.local/bin/arch\" cycle-power-profile"
+    "on-click": "\"$HOME/.local/bin/arch\" battery-menu"
   },
   "clock": {
     "interval": 60,

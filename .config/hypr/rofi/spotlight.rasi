@@ -101,7 +101,7 @@ textbox-enter, textbox-escape {
     font: "Noto Sans 11";
     background-color: @popup-hover;
     text-color: @popup-text;
-    border-radius: @popup-control;
+    border-radius: @popup-radius-xs;
     padding: 3px 8px;
     expand: false;
     vertical-align: 0.5;

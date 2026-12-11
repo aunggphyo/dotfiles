@@ -72,14 +72,14 @@ Singleton {
     }
 
     rounding: QtObject {
-        property int unsharpen: 2
-        property int verysmall: 8
-        property int small: 12
-        property int normal: 17
-        property int large: 23
-        property int full: 9999
+        property int unsharpen: root.popup.radiusXs
+        property int verysmall: root.popup.controlRadius
+        property int small: root.popup.rowRadius
+        property int normal: root.popup.panelRadius
+        property int large: root.popup.radiusXl
+        property int full: root.popup.radiusFull
         property int screenRounding: large
-        property int windowRounding: 18
+        property int windowRounding: root.popup.panelRadius
     }
 
     font: QtObject {

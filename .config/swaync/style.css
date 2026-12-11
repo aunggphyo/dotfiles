@@ -52,7 +52,6 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   min-height: 14px;
   padding: 2px;
   border: none;
-  border-radius: 9px;
   background: @popup_hoverBorder;
   color: transparent;
 }
@@ -62,7 +61,6 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   min-height: 14px;
   margin: 0;
   border: none;
-  border-radius: 50%;
   background: @popup_hoverText;
   box-shadow: none;
 }
@@ -77,7 +75,7 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .percentage, .widget-mpris-timeline label { font-feature-settings: "tnum"; }
 .artwork { background: color-mix(in srgb, @popup_surface 65%, black); color: @popup_accent; }
 .widget-mpris button { -gtk-icon-size: 14px; }
-.widget-mpris .widget-mpris-play { border: 1px solid @popup_text; border-radius: 50%; min-width: 14px; min-height: 14px; -gtk-icon-size: 10px; margin: 2px; }
+.widget-mpris .widget-mpris-play { border: 1px solid @popup_text; min-width: 14px; min-height: 14px; -gtk-icon-size: 10px; margin: 2px; }
 .widget-mpris-timeline { margin-top: 10px; }
 .control-center scale {
   padding: 5px 0;
@@ -89,7 +87,6 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 2px;
   background: @popup_hoverBorder;
   box-shadow: none;
 }
@@ -100,7 +97,6 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   margin: -2px;
   padding: 0;
   border: none;
-  border-radius: 50%;
   background: @popup_text;
   box-shadow: none;
 }
@@ -119,7 +115,7 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .control-center-list-placeholder image,
 .control-center-list-placeholder label:last-child { opacity: 0.75; }
 .notification-row + .notification-row { margin-top: 8px; }
-.body-image { margin-top: 4px; border-radius: 6px; }
+.body-image { margin-top: 4px; }
 
 .notification-background .notification {
   margin: 0;
@@ -152,12 +148,10 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .notification .card-icon.success { color: @success-color; }
 .notification .notification-content .image {
   margin: 0;
-  border-radius: 4px;
   -gtk-icon-size: var(--notification-icon-size);
 }
 .notification .notification-content .app-icon {
   margin: 0;
-  border-radius: 4px;
   -gtk-icon-size: var(--notification-app-icon-size);
 }
 .notification .text-box { margin-right: 20px; }
@@ -179,7 +173,6 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   min-height: 4px;
   padding: 0;
   border: none;
-  border-radius: 2px;
   background: @popup_border;
 }
 .card-track progress { background: @popup_text; }
@@ -209,6 +202,12 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   -gtk-icon-size: 12px;
   margin-right: 10px;
   color: @popup_muted;
+  opacity: 0;
+  transition: none;
+}
+.notification-background:hover .close-button,
+.notification-background .close-button:focus-visible {
+  opacity: 1;
 }
 .notification .card-action:hover, .notification-background .close-button:hover {
   background: @popup_hover;

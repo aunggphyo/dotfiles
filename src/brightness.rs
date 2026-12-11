@@ -14,7 +14,7 @@ const HELP: &str =
 Default action: --get. Default step: 5 percentage points.
 Percentages are integers from 0 to 100; steps are 1 to 100.
 Writes are clamped to 5–100% (at least one hardware unit).
-The first device in name order is selected. Hardware access uses sysfs directly.";
+The first device in name order is selected. Writes use sysfs with a logind session fallback.";
 
 #[derive(Debug, PartialEq)]
 enum Action {
@@ -137,7 +137,29 @@ impl Backlight {
 
     fn set(&self, percent: u32) -> Result<String> {
         let raw = raw_value(percent, self.max);
-        write_value(&self.path.join("brightness"), raw)?;
+        if let Err(write_error) = write_value(&self.path.join("brightness"), raw) {
+            // Use the same session-authorized fallback for keyboard shortcuts
+            // and the notification center, without changing sysfs permissions.
+            if self.path.parent() != Some(Path::new(ROOT)) {
+                return Err(write_error);
+            }
+            use gio::glib::variant::ToVariant;
+            let device_name = self
+                .path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or("Invalid backlight device name")?;
+            let bus = crate::bus::connect(gio::BusType::System)?;
+            crate::bus::call(
+                &bus,
+                "org.freedesktop.login1",
+                "/org/freedesktop/login1/session/auto",
+                "org.freedesktop.login1.Session",
+                "SetBrightness",
+                Some(&("backlight", device_name, raw).to_variant()),
+            )
+            .map_err(|err| format!("{write_error}. logind: {err}"))?;
+        }
         Ok(percentage(raw, self.max).to_string())
     }
 }
@@ -226,26 +248,7 @@ pub(crate) fn set_percent(percent: u32) -> Result<()> {
             .next()
             .ok_or("No backlight devices found")?,
     )?;
-    if let Err(write_error) = device.set(percent) {
-        // The user service can be outside the login session's cgroup. logind's
-        // auto object resolves the active graphical session for this user.
-        use gio::glib::variant::ToVariant;
-        let device_name = device
-            .path
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or("Invalid backlight device name")?;
-        let bus = crate::bus::connect(gio::BusType::System)?;
-        crate::bus::call(
-            &bus,
-            "org.freedesktop.login1",
-            "/org/freedesktop/login1/session/auto",
-            "org.freedesktop.login1.Session",
-            "SetBrightness",
-            Some(&("backlight", device_name, raw_value(percent, device.max)).to_variant()),
-        )
-        .map_err(|err| format!("{write_error}. logind: {err}"))?;
-    }
+    device.set(percent)?;
     Ok(())
 }
 

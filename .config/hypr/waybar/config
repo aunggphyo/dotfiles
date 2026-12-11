@@ -2,9 +2,9 @@
 
 {
 "include": [
-  "$HOME/.config/hypr/waybar/Modules",
-  "$HOME/.config/hypr/waybar/ModulesCustom",
-  "$HOME/.config/hypr/waybar/ModulesGroups",
+  "$HOME/.config/hypr/waybar/modules",
+  "$HOME/.config/hypr/waybar/modulescustom",
+  "$HOME/.config/hypr/waybar/modulesgroups",
   ],
 "layer": "top",
 "exclusive": true,

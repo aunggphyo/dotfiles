@@ -19,7 +19,7 @@ Rectangle {
     signal accepted()
 
     height: 48 + 5 * keyHeight + 4 * gap + 12
-    radius: 20
+    radius: Radius.lg
     color: EclipseColors.popup
     border.width: 1.5
     border.color: EclipseColors.outline
@@ -128,7 +128,7 @@ Rectangle {
                             : modelData === "shift" ? qsTr("Shift") : text
                         onClicked: panel.press(modelData)
                         background: Rectangle {
-                            radius: 8
+                            radius: Radius.sm
                             color: keyButton.down ? "#586171" : keyButton.hovered ? "#3b4250"
                                 : keyButton.modelData === "enter" ? "#454d5c" : "#303440"
                             border.width: 1

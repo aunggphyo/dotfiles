@@ -8,6 +8,8 @@
 -- Dynamically loads Wallust generated colors from wallust-hyprland.conf.
 
 local home = os.getenv("HOME") or ""
+local config_home = os.getenv("XDG_CONFIG_HOME") or (home .. "/.config")
+local radius = dofile(config_home .. "/hypr/radius.lua")
 local helper_path = home .. "/.config/hypr/lua/user_decorations_helper.lua"
 local ok, helper = pcall(dofile, helper_path)
 local wallust = (ok and helper and helper.load_wallust_colors)
@@ -32,7 +34,7 @@ hl.config({
 
 hl.config({
   decoration = {
-    rounding = 6,
+    rounding = radius.lg,
     active_opacity = 1.0,
     -- inactive_opacity = 0.95,
     inactive_opacity = 1.0,

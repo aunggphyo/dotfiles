@@ -7,7 +7,7 @@ mod displays;
 mod file_watch;
 mod hardware;
 mod menus;
-mod runtime;
+pub(crate) mod runtime;
 pub(crate) use runtime::hypr;
 mod services;
 mod session;

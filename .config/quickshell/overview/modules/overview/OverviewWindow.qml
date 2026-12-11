@@ -1,5 +1,6 @@
 import QtQuick.Effects
 import QtQuick
+import Quickshell.Widgets
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
@@ -59,7 +60,8 @@ Item { // Window
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
 
-    Rectangle {
+    ClippingRectangle {
+        contentInsideBorder: false
         id: clipContainer
         anchors.fill: parent
         radius: Appearance.popup.rowRadius

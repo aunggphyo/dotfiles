@@ -12,7 +12,7 @@ Rectangle {
         && GraphicsInfo.api !== GraphicsInfo.Software
         && GraphicsInfo.api !== GraphicsInfo.Unknown
 
-    radius: height / 2
+    radius: Radius.md
     color: "transparent"
 
     Loader {

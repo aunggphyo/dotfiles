@@ -68,13 +68,14 @@ box-thumbnail {
     margin: 0 7px;
     border: 2px;
     border-color: transparent;
-    border-radius: @popup-control;
+    border-radius: @popup-row;
 }
 
 element-icon {
     expand: false;
     size: 186px;
     squared: true;
+    border-radius: @popup-control;
     vertical-align: 0;
     horizontal-align: 0.5;
     /* The icon reserves a square. Trim it to the 186 × 105 preview. */

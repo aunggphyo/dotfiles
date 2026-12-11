@@ -18,7 +18,7 @@ Button {
     Keys.onEnterPressed: button.click()
 
     background: Rectangle {
-        radius: height / 2
+        radius: Radius.sm
         color: button.down ? "#24929aa6"
             : button.hovered || button.visualFocus ? "#14929aa6" : "transparent"
         Behavior on color { ColorAnimation { duration: 120 } }
@@ -50,4 +50,11 @@ Button {
     ToolTip.visible: hovered && enabled
     ToolTip.delay: 650
     ToolTip.text: text
+
+    Binding {
+        target: button.ToolTip.toolTip?.background ?? null
+        property: "radius"
+        value: Radius.sm
+        when: !!button.ToolTip.toolTip?.background
+    }
 }

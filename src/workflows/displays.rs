@@ -793,7 +793,7 @@ pub fn menu_main() -> Result<()> {
         "Reset layout store…",
     ];
     rows.extend(actions.iter().map(|s| s.to_string()));
-    let Some(i) = menu("Display layouts", &rows, "config-Monitors.rasi")? else {
+    let Some(i) = menu("Display layouts", &rows, "config-monitors.rasi")? else {
         return Ok(());
     };
     if i < names.len() {
@@ -810,7 +810,7 @@ pub fn menu_main() -> Result<()> {
         }
         3 => setup(&[]),
         4 | 6 => {
-            if let Some(n) = menu("Select layout", &names, "config-Monitors.rasi")? {
+            if let Some(n) = menu("Select layout", &names, "config-monitors.rasi")? {
                 controller(&[
                     if i - names.len() == 4 {
                         "set-default"
@@ -834,7 +834,7 @@ pub fn menu_main() -> Result<()> {
             if menu(
                 "Reset every saved layout?",
                 &["Keep layouts".into(), "Back up and reset".into()],
-                "config-Monitors.rasi",
+                "config-monitors.rasi",
             )? == Some(1)
             {
                 let _lock = lock("display-profile")?;
@@ -963,7 +963,7 @@ pub fn setup(args: &[String]) -> Result<()> {
             "Save and apply".into(),
             "Cancel".into(),
         ]);
-        let Some(i) = menu("Display parameters", &rows, "config-Monitors.rasi")? else {
+        let Some(i) = menu("Display parameters", &rows, "config-monitors.rasi")? else {
             return Ok(());
         };
         let count = draft.monitors.len();
@@ -982,7 +982,7 @@ pub fn setup(args: &[String]) -> Result<()> {
             let Some(field) = menu(
                 &draft.monitors[i].port,
                 &fields.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-                "config-Monitors.rasi",
+                "config-monitors.rasi",
             )?
             else {
                 continue;
@@ -1026,7 +1026,7 @@ pub fn setup(args: &[String]) -> Result<()> {
                     if let Some(i) = menu(
                         "Vertical alignment",
                         &align.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-                        "config-Monitors.rasi",
+                        "config-monitors.rasi",
                     )? {
                         m.grid["valign"] = json!(align[i])
                     }
@@ -1050,7 +1050,7 @@ pub fn setup(args: &[String]) -> Result<()> {
                         .iter()
                         .map(|m| m.port.clone())
                         .collect::<Vec<_>>(),
-                    "config-Monitors.rasi",
+                    "config-monitors.rasi",
                 )? {
                     draft.primary = draft.monitors[i].identity.clone()
                 }
@@ -1060,7 +1060,7 @@ pub fn setup(args: &[String]) -> Result<()> {
                 if let Some(i) = menu(
                     "Waybar placement",
                     &modes.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-                    "config-Monitors.rasi",
+                    "config-monitors.rasi",
                 )? {
                     draft.waybar["mode"] = json!(modes[i]);
                     if i == 2 {
@@ -1069,7 +1069,7 @@ pub fn setup(args: &[String]) -> Result<()> {
                             .iter()
                             .map(|m| m.port.clone())
                             .collect::<Vec<_>>();
-                        if let Some(j) = menu("Bar on monitor", &rows, "config-Monitors.rasi")? {
+                        if let Some(j) = menu("Bar on monitor", &rows, "config-monitors.rasi")? {
                             draft.waybar["outputs"] = json!([draft.monitors[j].identity]);
                         }
                     }

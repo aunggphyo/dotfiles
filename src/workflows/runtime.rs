@@ -108,6 +108,25 @@ pub fn notify_category(title: &str, body: &str, category: &str) {
         &["-u", "low", "-a", "Arch", "-c", category, "--", title, body],
     );
 }
+pub fn notify_transient(title: &str, body: &str) {
+    let _ = run(
+        "notify-send",
+        &[
+            "--transient",
+            "-u",
+            "low",
+            "-a",
+            "Arch",
+            "-h",
+            "boolean:SWAYNC_BYPASS_DND:true",
+            "-h",
+            "string:x-canonical-private-synchronous:arch-power-mode",
+            "--",
+            title,
+            body,
+        ],
+    );
+}
 pub fn exists(tool: &str) -> bool {
     crate::install::which(tool)
 }

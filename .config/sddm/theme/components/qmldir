@@ -1,1 +1,2 @@
 singleton EclipseColors 1.0 EclipseColors.qml
+singleton Radius 1.0 Radius.qml

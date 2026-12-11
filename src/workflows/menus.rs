@@ -307,7 +307,7 @@ pub fn search(args: &[String]) -> Result<()> {
 pub fn clock() -> Result<()> {
     let _lock = lock("clock-format")?;
     let base = config()?.join("hypr/waybar");
-    for name in ["Modules", "ModulesCustom", "config"] {
+    for name in ["modules", "modulescustom", "config"] {
         let path = base.join(name);
         if !path.is_file() {
             continue;
@@ -430,7 +430,7 @@ pub fn music() -> Result<()> {
     let Some(i) = menu(
         "Music",
         &choices.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-        "config-rofi-Beats-menu.rasi",
+        "config-rofi-beats-menu.rasi",
     )?
     else {
         return Ok(());
@@ -446,7 +446,7 @@ pub fn music() -> Result<()> {
             if let Some(i) = menu(
                 "Stations",
                 &stations.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
-                "config-rofi-Beats.rasi",
+                "config-rofi-beats.rasi",
             )? {
                 launch("mpv", &["--no-video", "--shuffle", "--", &stations[i].1])?
             }
@@ -462,7 +462,7 @@ pub fn music() -> Result<()> {
                     .iter()
                     .map(|p| p.file_name().unwrap_or_default().to_string_lossy().into())
                     .collect::<Vec<_>>(),
-                "config-rofi-Beats.rasi",
+                "config-rofi-beats.rasi",
             )? {
                 launch(
                     "mpv",
@@ -490,7 +490,7 @@ pub fn music() -> Result<()> {
         }
         _ => {
             let options = vec!["Add station".into(), "Remove station".into()];
-            if let Some(i) = menu("Manage stations", &options, "config-rofi-Beats-menu.rasi")? {
+            if let Some(i) = menu("Manage stations", &options, "config-rofi-beats-menu.rasi")? {
                 if i == 0 {
                     if let Some(name) = input("Station name", "")?
                         && let Some(url) = input("Station URL", "")?
@@ -503,7 +503,7 @@ pub fn music() -> Result<()> {
                 } else if let Some(i) = menu(
                     "Remove station",
                     &stations.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
-                    "config-rofi-Beats-menu.rasi",
+                    "config-rofi-beats-menu.rasi",
                 )? {
                     stations.remove(i);
                 }

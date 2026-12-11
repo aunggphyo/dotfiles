@@ -17,8 +17,15 @@
     content-inset-0: 12px 0px;
     content-inset-8: 12px 8px;
     content-inset-12: 12px 12px;
-    popup-panel: 5px;
+    popup-panel: 12px;
     popup-row: 8px;
     popup-control: 6px;
+    popup-radius-xs: 4px;
+    popup-radius-compact: 5px;
+    popup-radius-sm: 6px;
+    popup-radius-md: 8px;
+    popup-radius-lg: 12px;
+    popup-radius-xl: 16px;
+    popup-radius-full: 9999px;
     popup-outline: 1px;
 }

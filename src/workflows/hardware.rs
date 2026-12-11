@@ -67,8 +67,14 @@ fn profiles(bus: &gio::DBusConnection) -> Result<gio::glib::VariantDict> {
 }
 
 pub fn power_profile(args: &[String]) -> Result<()> {
+    let filtered: Vec<String> = args
+        .iter()
+        .filter(|a| a.as_str() != "--quiet")
+        .cloned()
+        .collect();
+    let quiet = filtered.len() != args.len();
     let action = action(
-        args,
+        &filtered,
         "toggle",
         &[
             "toggle",
@@ -90,8 +96,9 @@ pub fn power_profile(args: &[String]) -> Result<()> {
         println!("{current}");
         return Ok(());
     }
-    let next = if action != "toggle" {
-        action
+    let mode = action;
+    let next = if mode != "toggle" {
+        mode
     } else {
         match current.trim() {
             "power-saver" => "balanced",
@@ -112,6 +119,11 @@ pub fn power_profile(args: &[String]) -> Result<()> {
             _ => "power-saver",
         }
     };
+    if quiet {
+        let _ = save(runtime()?.join("power-profile.suppress"), next.to_string());
+    } else {
+        let _ = save(runtime()?.join("power-profile.suppress"), String::new());
+    }
     crate::bus::call(
         &bus,
         POWER,
@@ -120,8 +132,23 @@ pub fn power_profile(args: &[String]) -> Result<()> {
         "Set",
         Some(&(POWER, "ActiveProfile", next.to_variant()).to_variant()),
     )?;
-    notify("Power mode", next);
+    if !quiet {
+        notify_transient("Power mode", next);
+    }
     Ok(())
+}
+
+fn format_duration(seconds: i64) -> String {
+    if seconds <= 0 {
+        return String::new();
+    }
+    let h = seconds / 3600;
+    let m = (seconds / 60) % 60;
+    if h > 0 {
+        format!("{h} h {m} min")
+    } else {
+        format!("{m} min")
+    }
 }
 
 fn battery_json(bus: &gio::DBusConnection) -> Result<serde_json::Value> {
@@ -157,25 +184,63 @@ fn battery_json(bus: &gio::DBusConnection) -> Result<serde_json::Value> {
         5 => "󱘖",
         _ => icons[capacity / 10],
     };
-    let mut classes = vec![class];
+    let mut classes = vec![class.to_string()];
     if capacity <= 15 {
-        classes.push("critical")
+        classes.push("critical".into())
     } else if capacity <= 30 {
-        classes.push("warning")
+        classes.push("warning".into())
     } else if capacity >= 95 {
-        classes.push("good")
+        classes.push("good".into())
     }
-    let profile = profiles(bus)
-        .ok()
+    let profile_props = profiles(bus).ok();
+    let profile = profile_props
+        .as_ref()
         .and_then(|p| p.lookup::<String>("ActiveProfile").ok().flatten())
         .unwrap_or_else(|| "Unavailable".into());
-    let duration = if time > 0 {
-        format!(" · {} h {} min", time / 3600, time / 60 % 60)
-    } else {
+    let available: Vec<String> = profile_props
+        .as_ref()
+        .and_then(|p| p.lookup_value("Profiles", None))
+        .map(|list| {
+            list.iter()
+                .filter_map(|item| {
+                    gio::glib::VariantDict::new(Some(&item))
+                        .lookup::<String>("Profile")
+                        .ok()
+                        .flatten()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let duration = format_duration(time);
+    let duration_note = if duration.is_empty() {
         String::new()
+    } else {
+        format!(" · {duration}")
     };
+    let mut health = d
+        .lookup::<f64>("Capacity")
+        .ok()
+        .flatten()
+        .filter(|v| *v > 0.0);
+    if health.is_none() {
+        health = crate::bus::properties(
+            bus,
+            UPOWER,
+            "/org/freedesktop/UPower/devices/battery_BAT0",
+            DEVICE,
+        )
+        .ok()
+        .and_then(|b| b.lookup::<f64>("Capacity").ok().flatten())
+        .filter(|v| *v > 0.0);
+    }
+    let power = d
+        .lookup::<f64>("EnergyRate")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     Ok(
-        json!({"text":format!("{icon} {capacity}%"),"class":classes,"tooltip":format!("{label}{duration} · {:.1} W\rPower mode: {profile}\rClick to switch power mode",d.lookup::<f64>("EnergyRate")?.unwrap_or_default())}),
+        json!({"text":format!("{icon} {capacity}%"),"class":classes,"tooltip":format!("{label}{duration_note} · {:.1} W\rPower mode: {profile}\rClick battery for power menu", power),
+            "percentage":capacity,"state":class,"state_label":label,"time_remaining":duration,"power_profile":profile,"available_profiles":available,"health":health,"power_watts":power}),
     )
 }
 pub fn battery(args: &[String]) -> Result<()> {
@@ -189,9 +254,38 @@ pub fn battery(args: &[String]) -> Result<()> {
     if args != ["--watch"] {
         return fail("Usage: arch waybar-battery [--watch]");
     }
+    let last_profile = std::rc::Rc::new(std::cell::RefCell::new(
+        profiles(&bus)
+            .ok()
+            .and_then(|p| p.lookup::<String>("ActiveProfile").ok().flatten()),
+    ));
     let update = {
         let bus = bus.clone();
+        let last_profile = last_profile.clone();
         move || {
+            if let Ok(props) = profiles(&bus) {
+                if let Ok(Some(profile)) = props.lookup::<String>("ActiveProfile") {
+                    let mut last = last_profile.borrow_mut();
+                    if let Some(prev) = last.as_ref() {
+                        if prev != &profile {
+                            let suppress =
+                                text(runtime().unwrap_or_default().join("power-profile.suppress"))
+                                    .trim()
+                                    .to_owned();
+                            if suppress != profile {
+                                notify_transient("Power mode", &profile);
+                            }
+                            let _ = save(
+                                runtime().unwrap_or_default().join("power-profile.suppress"),
+                                String::new(),
+                            );
+                            *last = Some(profile);
+                        }
+                    } else {
+                        *last = Some(profile);
+                    }
+                }
+            }
             println!(
                 "{}",
                 battery_json(&bus).unwrap_or_else(|_| json!({"text":""}))

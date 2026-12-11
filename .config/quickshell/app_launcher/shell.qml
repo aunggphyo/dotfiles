@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -177,7 +178,8 @@ ShellRoot {
             color: "#48000000"
         }
 
-        Rectangle {
+        ClippingRectangle {
+            contentInsideBorder: false
             id: card
             visible: root.opened
             anchors.centerIn: parent
@@ -409,7 +411,7 @@ ShellRoot {
                                         required property string modelData
                                         implicitWidth: capText.implicitWidth + 10
                                         implicitHeight: capText.implicitHeight + 4
-                                        radius: root.theme.controlRadius
+                                        radius: root.theme.badgeRadius
                                         color: root.highlight
                                         border.width: 1
                                         border.color: root.borderColor
@@ -482,7 +484,7 @@ ShellRoot {
                             Rectangle {
                                 implicitWidth: enterCapText.implicitWidth + 10
                                 implicitHeight: enterCapText.implicitHeight + 4
-                                radius: root.theme.controlRadius
+                                radius: root.theme.badgeRadius
                                 color: root.highlight
                                 border.width: 1
                                 border.color: openButton.hovered || openButton.enabled ? root.hoverBorder : root.borderColor

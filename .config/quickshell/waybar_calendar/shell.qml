@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -97,7 +98,7 @@ ShellRoot {
         implicitWidth: 16
         implicitHeight: 16
         Rectangle {
-            x: 1; y: 3; width: 14; height: 12; radius: 2
+            x: 1; y: 3; width: 14; height: 12; radius: root.theme.badgeRadius
             color: "transparent"; border.width: 1; border.color: root.secondary
         }
         Rectangle { x: 2; y: 6; width: 12; height: 1; color: root.secondary }
@@ -135,7 +136,8 @@ ShellRoot {
             interval: 30
             onTriggered: if (!root.closing) grab.active = true
         }
-        Rectangle {
+        ClippingRectangle {
+            contentInsideBorder: false
             id: card
             width: 460; height: 280
             color: root.theme.surface

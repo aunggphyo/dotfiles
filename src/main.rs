@@ -89,6 +89,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
     match args.first().map(String::as_str) {
         Some("calendar" | "--calendar") => waybar::calendar::main(rest),
         Some("install-calendar" | "--install-calendar") => waybar::calendar::install(rest),
+        Some("battery-menu") => waybar::battery::main(rest),
         Some("desktop" | "--desktop") => desktop::main(rest),
         Some("commands") => workflows::list(rest),
         Some("airplanemode") => controls::airplanemode(rest),

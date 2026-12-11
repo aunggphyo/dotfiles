@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Components"
+import "components"
 
 Item {
     id: root

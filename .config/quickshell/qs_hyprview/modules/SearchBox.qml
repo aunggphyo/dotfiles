@@ -5,7 +5,7 @@ Rectangle {
     id: searchBar
     width: Math.min(parent.width * 0.6, 480)
     height: 40
-    radius: m3.popup.controlRadius
+    radius: m3.popup.rowRadius
     color: m3.popup.surface
     border.width: 1
     border.color: m3.m3Primary

@@ -1,4 +1,3 @@
-import "PopupDefaults.js" as Defaults
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -6,13 +5,23 @@ import Quickshell.Io
 Scope {
     id: loader
     readonly property string style: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr/waybar/style.css"
-    property var values: Defaults.values
+    readonly property string defaultsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quickshell/shared/popup_defaults.json"
+    property var values: ({})
     readonly property bool ready: !!values.surface
+
+    FileView {
+        id: defaults
+        path: loader.defaultsPath
+        blockLoading: false
+        onLoaded: {
+            try { loader.values = JSON.parse(text()) } catch (e) {}
+        }
+    }
 
     Process {
         id: reader
-        running: true
-        command: [Quickshell.env("HOME") + "/.local/bin/arch", "desktop", "popup-theme", "--sync", "--style", loader.style]
+        running: false
+        command: [Quickshell.env("HOME") + "/.local/bin/arch", "desktop", "popup-theme", "--style", loader.style]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim()) loader.values = JSON.parse(text)
@@ -21,7 +30,7 @@ Scope {
     }
     Timer {
         id: refresh
-        interval: 80
+        interval: 120
         onTriggered: {
             if (reader.running) restart()
             else reader.running = true

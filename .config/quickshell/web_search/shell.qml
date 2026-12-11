@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -73,7 +74,8 @@ ShellRoot {
             color: "#48000000"
         }
 
-        Rectangle {
+        ClippingRectangle {
+            contentInsideBorder: false
             id: card
             anchors.centerIn: parent
             width: panel.cardWidth
@@ -159,7 +161,7 @@ ShellRoot {
                         Rectangle {
                             implicitWidth: escCapText.implicitWidth + 10
                             implicitHeight: escCapText.implicitHeight + 4
-                            radius: root.theme.controlRadius
+                            radius: root.theme.badgeRadius
                             color: root.highlight
                             border.width: 1
                             border.color: root.borderColor
@@ -237,7 +239,7 @@ ShellRoot {
                             Rectangle {
                                 implicitWidth: enterCapText.implicitWidth + 10
                                 implicitHeight: enterCapText.implicitHeight + 4
-                                radius: root.theme.controlRadius
+                                radius: root.theme.badgeRadius
                                 color: root.highlight
                                 border.width: 1
                                 border.color: searchButton.hovered || searchButton.enabled ? root.hoverBorder : root.borderColor

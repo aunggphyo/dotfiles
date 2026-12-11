@@ -127,7 +127,7 @@ fn clean_scopes_are_independent_and_default_removes_both() {
         fs::create_dir_all(&sddm_keep).unwrap();
         fs::create_dir_all(sddm_conf_backup.parent().unwrap()).unwrap();
         fs::write(backups.join("arch"), "previous binary").unwrap();
-        fs::write(calendar_backup.join("Modules"), "old").unwrap();
+        fs::write(calendar_backup.join("modules"), "old").unwrap();
         fs::write(&zsh_backup, "old zshrc").unwrap();
         fs::write(&zsh_theme_backup, "old theme").unwrap();
         fs::write(home.join(".zshrc"), "active zshrc").unwrap();

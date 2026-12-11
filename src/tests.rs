@@ -456,7 +456,7 @@ fn normal_installer_includes_calendar() {
     );
     assert!(temp.path().join(crate::desktop::INSTALL_PATH).is_file());
     let modules: serde_json::Value =
-        read_json(&temp.path().join(".config/hypr/waybar/Modules")).unwrap();
+        read_json(&temp.path().join(".config/hypr/waybar/modules")).unwrap();
     assert_eq!(
         modules["clock"]["on-click"],
         "$HOME/.local/bin/arch calendar"
@@ -681,7 +681,7 @@ fn cargo_flag_commands_route_and_reject_conflicting_actions() {
 #[test]
 fn waybar_integrates_with_existing_desktop() {
     let groups: serde_json::Value =
-        read_json(&repo().join(".config/hypr/waybar/ModulesGroups")).unwrap();
+        read_json(&repo().join(".config/hypr/waybar/modulesgroups")).unwrap();
     assert!(
         groups["group/connectivity"]["modules"]
             .as_array()
@@ -699,8 +699,8 @@ fn waybar_integrates_with_existing_desktop() {
     let temp = tempfile::tempdir().unwrap();
     install(&repo(), temp.path(), true, false).unwrap();
     assert_eq!(
-        fs::read(temp.path().join(".config/hypr/waybar/ModulesGroups")).unwrap(),
-        fs::read(repo().join(".config/hypr/waybar/ModulesGroups")).unwrap()
+        fs::read(temp.path().join(".config/hypr/waybar/modulesgroups")).unwrap(),
+        fs::read(repo().join(".config/hypr/waybar/modulesgroups")).unwrap()
     );
 }
 

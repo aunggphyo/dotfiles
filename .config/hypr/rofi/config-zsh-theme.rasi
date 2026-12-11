@@ -21,13 +21,13 @@ mainbox {
 
 /* ---- Listbox ---- */
 listbox {
-  border-radius: @popup-control;
+  border-radius: @popup-row;
 }
 
 /* ---- Inputbar ---- */
 inputbar {
   padding: @header-inset-14;
-  border-radius: @popup-control;
+  border-radius: @popup-row;
 }
 
 entry {
@@ -40,7 +40,7 @@ listview {
   columns: 3;
   lines: 3;
   spacing: 4px;
-  border-radius: @popup-control;
+  border-radius: @popup-row;
   cycle: true;
 }
 
@@ -51,7 +51,7 @@ element {
 
 /* ---- Message ---- */
 message {
-  border-radius: @popup-control;
+  border-radius: @popup-row;
 }
 
 textbox {

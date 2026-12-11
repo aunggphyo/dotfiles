@@ -231,17 +231,7 @@ menu menuitem radio,
   -gtk-icon-shadow: none;
 }
 
-menu menuitem check,
-.menu menuitem check,
-.context-menu menuitem check {
-  border-radius: 4px;
-}
 
-menu menuitem radio,
-.menu menuitem radio,
-.context-menu menuitem radio {
-  border-radius: 100%;
-}
 
 menu menuitem arrow,
 .menu menuitem arrow,
