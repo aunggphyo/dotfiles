@@ -254,13 +254,14 @@ impl Daemon {
     }
 
     fn set_panel_open(&self, open: bool) {
-        self.store.borrow_mut().panel_open = open;
         if open {
             for id in self.store.borrow_mut().dismiss_transient_popups() {
                 self.emit_closed(id, REASON_DISMISSED);
             }
         }
-        self.ui.set_panel_open(open);
+        if self.ui.set_panel_open(open) {
+            self.store.borrow_mut().panel_open = open;
+        }
     }
 
     fn handle_notif_call(

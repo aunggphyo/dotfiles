@@ -84,12 +84,9 @@ Control the native notification daemon or stream Waybar status.
         match arg.as_str() {
             "-sw" | "--skip-wait" => {}
             "--quick-settings" => {
+                let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
                 let (monitor, top, left) = crate::waybar::battery::placement_with_size(
-                    &crate::workflows::hypr(&["monitors"])?,
-                    &crate::workflows::hypr(&["cursorpos"])?,
-                    &crate::workflows::hypr(&["layers"])?,
-                    350.0,
-                    6.0,
+                    &monitors, &cursor, &layers, 350.0, 6.0,
                 )?;
                 methods.push((
                     "ToggleQuickSettings",

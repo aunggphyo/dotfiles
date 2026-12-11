@@ -79,9 +79,6 @@ pub(crate) fn placement_with_size(
     }
     fail("No monitor under the pointer")
 }
-fn query(name: &str) -> Result<Value> {
-    crate::workflows::hypr(&[name])
-}
 pub fn main(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
         println!("Usage: arch battery-menu");
@@ -125,8 +122,8 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         Err(e) => return Err(e.into()),
     }
-    let (screen, top, left) =
-        placement(&query("monitors")?, &query("cursorpos")?, &query("layers")?)?;
+    let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
+    let (screen, top, left) = placement(&monitors, &cursor, &layers)?;
     unsafe extern "C" {
         fn fcntl(fd: i32, cmd: i32, ...) -> i32;
     }

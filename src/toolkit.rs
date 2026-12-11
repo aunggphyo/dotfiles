@@ -26,6 +26,10 @@ pub fn install_binary(args: &[String]) -> Result<()> {
             env::current_exe()?.display(),
             dest.display()
         );
+        println!(
+            "Would install embedded Waybar module -> {}",
+            home.join(crate::waybar::tooltips::INSTALL_PATH).display()
+        );
         return Ok(());
     }
     let mut staged = tempfile::NamedTempFile::new_in({
@@ -52,6 +56,7 @@ pub fn install_binary(args: &[String]) -> Result<()> {
     staged.flush()?;
     staged.as_file().sync_all()?;
     staged.persist(&dest)?;
+    crate::waybar::tooltips::install()?;
     println!("Installed {}", dest.display());
     Ok(())
 }

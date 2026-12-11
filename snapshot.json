@@ -83,7 +83,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "2f0774ce57b6b0fa73479d547e1762e48eb759156da1683bd9c76881ea7e354b",
+      "sha256": "51d999bc01d592e928ce1f502a6d934b4758adcdc37eee70f30132b386be2791",
       "mode": 420
     },
     {
@@ -580,7 +580,7 @@
     },
     {
       "path": ".config/hypr/waybar/modulescustom",
-      "sha256": "d6c9f6dc116b226ee05db537a73742929af38665e39d673e97bde447e6f092d4",
+      "sha256": "2b747ff365f00366bc10ca4dcd18ad98190dfd79c7d4a8ff43268f4aef0ac333",
       "mode": 420
     },
     {
@@ -590,17 +590,17 @@
     },
     {
       "path": ".config/hypr/waybar/popup.css",
-      "sha256": "98232b2f4ffb4f6ad583e4b79a8ef53a442bd5a22786a8ef00c4427900e20c5b",
+      "sha256": "7b070a09ec6de369b50bb37c2ce30c3fe1bb992f4b3bc32253efbf4960cb1afe",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/radius.css",
-      "sha256": "2f540ca69acbe4e6696145b4b9a5358b074de36997a21a9aeb70934f70f2f335",
+      "sha256": "ee99165e171f7ea37183773d9f36a33d2e41a2d20b7f456075ef5ab76210c709",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "440fcc3090bd8cb10d85c916f8fbdaa817d7bed79fabf817117aa5091703b491",
+      "sha256": "3eb85da0fc1e567a186491907ccf213e5ff5582f78b5988c89043ee1b5aef738",
       "mode": 420
     },
     {
@@ -760,7 +760,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "a8b47ff8bf11620b6b559c482f9faf137ed9c4e9af8eaca863f5382c83ff613f",
+      "sha256": "8a3c608ece5d88199be2daf2cb13fbcf1ec68a104c6c7c95710b2ce15a8ee690",
       "mode": 420
     },
     {
@@ -820,7 +820,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "ae1fd2e2b827dedefe8d798c5957df3101178b9821b37051ab71f525e3d54b50",
+      "sha256": "dc130ab5c0d9af35b637b9acdadbc9cbbadf169a14045b548c4d980279c74bd7",
       "mode": 420
     },
     {
@@ -1137,7 +1137,7 @@
     },
     {
       "path": ".config/quickshell/waybar_calendar/shell.qml",
-      "sha256": "c228e21dcb42554ae5e80eba94f0aed26fb52fd028b8ee03700acc2a458aa5e6",
+      "sha256": "86df6d84a030a24cf7737dff73c9b59e7c90a1294f3854638a39ec2412214c66",
       "mode": 420
     },
     {
@@ -1304,7 +1304,7 @@
     },
     {
       "path": ".config/wlogout/popup.css",
-      "sha256": "d8d712dbaa8967c226c989c63036af74d5216a5bb3de9d2fcd5363f0425d1363",
+      "sha256": "f5aac3a3b8d1c6b7fc69687a7b4598c82bac7c1f54be6614337ee8c47da668ef",
       "mode": 420
     },
     {
@@ -2129,7 +2129,7 @@
     },
     {
       "path": "assets/icons/lucide/manifest.json",
-      "sha256": "d58ae945f85852074aa4ae45141b43208003db5487c5d4f4293a54980cfc83d7",
+      "sha256": "e29322cc1e8070234846c2714545a95db1973f1784867b5630506212e0f8fe88",
       "mode": 420
     },
     {
@@ -2340,6 +2340,11 @@
     {
       "path": "assets/wallpapers/graphite-blue-alpine-lake.png",
       "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
+      "mode": 420
+    },
+    {
+      "path": ".config/systemd/user/waybar.service.d/tooltips.conf",
+      "sha256": "d10f1e41bb892bcefc69a08a55d6b4d706db1a6bb01855924b1b2c528bb28dbb",
       "mode": 420
     }
   ]

@@ -344,7 +344,8 @@ pub fn power_menu() -> Result<()> {
     let x = ((w - 640) / 2).max(16).to_string();
     let y = ((h - 360) / 2).max(16).to_string();
     let config = config()?.join("wlogout");
-    launch(
+    let _tooltip = crate::waybar::tooltips::Guard::acquire("custom-power")?;
+    run(
         "wlogout",
         &[
             "--protocol",
@@ -376,6 +377,7 @@ pub fn power_menu() -> Result<()> {
 
 pub fn waybar(args: &[String]) -> Result<()> {
     let a = action(args, "start", &["start", "restart", "r"])?;
+    crate::waybar::tooltips::install()?;
     let _lock = lock("waybar")?;
     let bar_config = super::displays::waybar_config()?;
     let standard = config()?.join("hypr/waybar/config");
@@ -418,15 +420,25 @@ pub fn waybar(args: &[String]) -> Result<()> {
     } else {
         "waybar"
     };
-    launch(
-        binary,
-        &[
+    let mut child = Command::new(binary)
+        .args([
             "-c",
             &bar_config.to_string_lossy(),
             "-s",
             &style.to_string_lossy(),
-        ],
-    )
+        ])
+        .env("GTK_MODULES", crate::waybar::tooltips::modules()?)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    sleep(100);
+    if let Some(exit) = child.try_wait()?
+        && !exit.success()
+    {
+        return fail(format!("Waybar exited with {exit}"));
+    }
+    Ok(())
 }
 pub fn refresh(bar: bool) -> Result<()> {
     let _ = run("pkill", &["-x", "rofi"]);

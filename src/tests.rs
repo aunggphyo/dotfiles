@@ -467,6 +467,9 @@ fn current_snapshot_deploys_to_temporary_home() {
 #[test]
 fn normal_installer_includes_calendar() {
     let temp = tempfile::tempdir().unwrap();
+    let module = temp.path().join(crate::waybar::tooltips::INSTALL_PATH);
+    mkdir(module.parent().unwrap()).unwrap();
+    fs::write(&module, b"previous module").unwrap();
     crate::dispatch(&[
         "--install".into(),
         "--config".into(),
@@ -481,6 +484,25 @@ fn normal_installer_includes_calendar() {
         fs::read(repo().join(popup)).unwrap()
     );
     assert!(temp.path().join(crate::desktop::INSTALL_PATH).is_file());
+    assert_eq!(fs::read(&module).unwrap(), crate::waybar::tooltips::MODULE);
+    let backup_root = temp.path().join(".local/state/arch").join("backups");
+    let backup = fs::read_dir(backup_root)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(
+        fs::read(backup.join(crate::waybar::tooltips::INSTALL_PATH)).unwrap(),
+        b"previous module"
+    );
+    let journal: Vec<crate::install::JournalEntry> =
+        read_json(&backup.join("restore.json")).unwrap();
+    assert!(
+        journal
+            .iter()
+            .any(|entry| entry.path == crate::waybar::tooltips::INSTALL_PATH && entry.existed)
+    );
     let modules: serde_json::Value =
         read_json(&temp.path().join(".config/hypr/waybar/modules")).unwrap();
     assert_eq!(
@@ -495,6 +517,8 @@ fn normal_installer_includes_calendar() {
     )
     .unwrap();
     assert!(rules.contains("name = \"waybar-calendar\""));
+    crate::install::rollback(temp.path(), &backup, &journal).unwrap();
+    assert_eq!(fs::read(&module).unwrap(), b"previous module");
 }
 
 #[test]

@@ -68,7 +68,7 @@ fn devices(value: &Value, input: bool) -> Vec<Device> {
 }
 
 pub(super) struct DeviceSelector {
-    pub button: gtk4::Button,
+    pub button: gtk4::MenuButton,
     popover: gtk4::Popover,
     list: gtk4::ListBox,
     scroll: gtk4::ScrolledWindow,
@@ -81,8 +81,13 @@ pub(super) struct DeviceSelector {
 }
 impl DeviceSelector {
     fn new(input: bool) -> Rc<Self> {
-        let button = gtk4::Button::new();
-        button.add_css_class("device-selector");
+        let button = gtk4::MenuButton::new();
+        // Keep the existing button surface and CSS on MenuButton's button node.
+        // MenuButton itself owns popup layout, focus and grab synchronization.
+        button
+            .first_child()
+            .expect("MenuButton has a button node")
+            .add_css_class("device-selector");
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
         let icon = gtk4::Label::new(Some(if input {
             crate::icons::glyph("mic")
@@ -104,7 +109,6 @@ impl DeviceSelector {
         popover.set_autohide(true);
         popover.set_position(gtk4::PositionType::Bottom);
         popover.set_offset(0, 4);
-        popover.set_parent(&button);
         let list = gtk4::ListBox::new();
         list.set_selection_mode(gtk4::SelectionMode::Single);
         list.set_activate_on_single_click(true);
@@ -116,6 +120,7 @@ impl DeviceSelector {
             .child(&list)
             .build();
         popover.set_child(Some(&scroll));
+        button.set_popover(Some(&popover));
         Rc::new(Self {
             button,
             popover,
@@ -129,7 +134,7 @@ impl DeviceSelector {
             state: RefCell::default(),
         })
     }
-    fn open(&self) {
+    fn prepare(&self) {
         // GTK width() excludes CSS padding and borders; allocation includes them.
         #[allow(deprecated)]
         let width = self.button.allocated_width();
@@ -159,13 +164,12 @@ impl DeviceSelector {
                     + menu_height
                     > monitor.geometry().height()
             });
-        self.popover.set_position(if above {
-            gtk4::PositionType::Top
+        self.button.set_direction(if above {
+            gtk4::ArrowType::Up
         } else {
-            gtk4::PositionType::Bottom
+            gtk4::ArrowType::Down
         });
         self.popover.set_offset(0, if above { -4 } else { 4 });
-        self.popover.popup();
     }
     pub fn refresh(self: &Rc<Self>) {
         self.revision.set(self.revision.get().wrapping_add(1));
@@ -276,11 +280,6 @@ impl DeviceSelector {
         });
     }
 }
-impl Drop for DeviceSelector {
-    fn drop(&mut self) {
-        self.popover.unparent();
-    }
-}
 
 fn select_device(input: bool, name: &str) -> Result<()> {
     select_device_with(input, name, pactl)
@@ -325,6 +324,7 @@ fn select_device_with(
 }
 
 pub(super) struct QuickSettings {
+    tooltip_guard: Rc<RefCell<Option<crate::waybar::tooltips::Guard>>>,
     pub window: gtk4::Window,
     pub content: gtk4::Box,
     pub output: Rc<DeviceSelector>,
@@ -344,6 +344,11 @@ impl QuickSettings {
             .decorated(false)
             .resizable(false)
             .build();
+        let tooltip_guard = Rc::new(RefCell::new(None));
+        let release = tooltip_guard.clone();
+        window.connect_hide(move |_| {
+            release.borrow_mut().take();
+        });
         window.add_css_class("arch-notify-surface");
         window.init_layer_shell();
         window.set_namespace(Some("nox-quick-settings"));
@@ -376,6 +381,7 @@ impl QuickSettings {
         let output = DeviceSelector::new(false);
         let input = DeviceSelector::new(true);
         let q = Rc::new(Self {
+            tooltip_guard,
             window,
             content,
             output,
@@ -391,13 +397,16 @@ impl QuickSettings {
         for (selector, other) in [(&q.output, &q.input), (&q.input, &q.output)] {
             let weak = Rc::downgrade(selector);
             let other = Rc::downgrade(other);
-            selector.button.connect_clicked(move |_| {
+            // GTK invokes this for each opening, before mapping the popup. It
+            // also resets the toggle on Escape, outside click and row selection.
+            selector.button.set_create_popup_func(move |_| {
                 if let Some(other) = other.upgrade() {
                     other.popover.popdown();
                 }
                 if let Some(s) = weak.upgrade() {
-                    s.refresh();
-                    s.open();
+                    // Panel opening and audio events already refresh devices.
+                    // Reopening the cached menu needs no new pactl processes.
+                    s.prepare();
                 }
             });
         }
@@ -428,8 +437,8 @@ impl QuickSettings {
         self.output.popover.popdown();
         self.input.popover.popdown();
         self.window.set_visible(false);
-        for backdrop in self.backdrops.borrow_mut().drain(..) {
-            backdrop.close();
+        for backdrop in self.backdrops.borrow().iter() {
+            backdrop.set_visible(false);
         }
     }
     pub fn toggle(self: &Rc<Self>, name: &str, top: i32, left: i32) {
@@ -449,10 +458,34 @@ impl QuickSettings {
         else {
             return;
         };
+        match crate::waybar::tooltips::Guard::acquire("custom-quick_settings") {
+            Ok(guard) => *self.tooltip_guard.borrow_mut() = Some(guard),
+            Err(error) => {
+                eprintln!("arch: tooltip suppression: {error}");
+                return;
+            }
+        }
         self.window.set_monitor(Some(monitor));
         self.window.set_margin(Edge::Top, top);
         self.window.set_margin(Edge::Left, left);
+        // Keep GTK widgets between opens; discard only disconnected outputs.
+        self.backdrops.borrow_mut().retain(|backdrop| {
+            let keep = backdrop.monitor().is_some_and(|m| monitors.contains(&m));
+            if !keep {
+                backdrop.close();
+            }
+            keep
+        });
         for monitor in monitors {
+            if let Some(backdrop) = self
+                .backdrops
+                .borrow()
+                .iter()
+                .find(|backdrop| backdrop.monitor().as_ref() == Some(&monitor))
+            {
+                backdrop.present();
+                continue;
+            }
             let backdrop = gtk4::Window::new();
             backdrop.add_css_class("arch-notify-backdrop");
             let clear = gtk4::DrawingArea::new();
@@ -725,6 +758,14 @@ fn switch_language(code: &str, fcitx: bool) -> Result<()> {
     Ok(())
 }
 
+impl Drop for QuickSettings {
+    fn drop(&mut self) {
+        for backdrop in self.backdrops.get_mut().drain(..) {
+            backdrop.close();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -810,5 +851,175 @@ mod tests {
         assert_eq!(inputs[0].description, "USB microphone");
         assert_eq!(inputs[1].icon, crate::icons::glyph("bluetooth"));
         assert_eq!(devices(&value, false).len(), 3);
+    }
+    #[test]
+    #[ignore = "requires a live Hyprland GTK session and Waybar"]
+    fn gtk_tooltip_guard_tracks_toggle_escape_and_outside_click() {
+        gtk4::init().unwrap();
+        let app = gtk4::Application::builder()
+            .application_id("org.arch.TooltipGuardTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let q = QuickSettings::new(&app);
+        let display = gtk4::gdk::Display::default().unwrap();
+        let monitor = display
+            .monitors()
+            .item(0)
+            .unwrap()
+            .downcast::<gtk4::gdk::Monitor>()
+            .unwrap();
+        let connector = monitor.connector().unwrap();
+        let mut cached_backdrops = None;
+        for _ in 0..10 {
+            q.toggle(&connector, 44, 50);
+            assert!(q.window.is_visible());
+            assert!(q.tooltip_guard.borrow().is_some());
+            let current = q.backdrops.borrow().clone();
+            if let Some(ref cached) = cached_backdrops {
+                assert_eq!(&current, cached, "reopening must reuse backdrop widgets");
+            } else {
+                cached_backdrops = Some(current);
+            }
+            q.toggle(&connector, 44, 50);
+            assert!(!q.window.is_visible());
+            assert!(q.tooltip_guard.borrow().is_none());
+            assert!(q.backdrops.borrow().iter().all(|w| !w.is_visible()));
+        }
+        q.toggle(&connector, 44, 50);
+        let controllers = q.window.observe_controllers();
+        for index in 0..controllers.n_items() {
+            let item = controllers.item(index).unwrap();
+            if let Ok(keys) = item.downcast::<gtk4::EventControllerKey>() {
+                if keys.name().as_deref() == Some("quick-settings-keys") {
+                    keys.emit_by_name::<bool>(
+                        "key-pressed",
+                        &[
+                            &gtk4::gdk::Key::Escape,
+                            &0u32,
+                            &gtk4::gdk::ModifierType::empty(),
+                        ],
+                    );
+                }
+            }
+        }
+        assert!(!q.window.is_visible());
+        assert!(q.tooltip_guard.borrow().is_none());
+        q.toggle(&connector, 44, 50);
+        let backdrop = q.backdrops.borrow()[0].clone();
+        let controllers = backdrop.observe_controllers();
+        for index in 0..controllers.n_items() {
+            let item = controllers.item(index).unwrap();
+            if let Ok(click) = item.downcast::<gtk4::GestureClick>() {
+                click.emit_by_name::<()>("released", &[&1i32, &10f64, &10f64]);
+            }
+        }
+        assert!(!q.window.is_visible());
+        assert!(q.tooltip_guard.borrow().is_none());
+        q.window.close();
+    }
+    #[test]
+    #[ignore = "requires a live Hyprland GTK session and audio server"]
+    fn gtk_device_selector_reopen_latency() {
+        use std::time::{Duration, Instant};
+        gtk4::init().unwrap();
+        let app = gtk4::Application::builder()
+            .application_id("org.arch.DeviceSelectorTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let q = QuickSettings::new(&app);
+        q.content.append(&q.output.button);
+        q.content.append(&q.input.button);
+        let display = gdk::Display::default().unwrap();
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_path(crate::common::repo().join(".config/arch/notifications/style.css"));
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_USER,
+        );
+        let monitor = display
+            .monitors()
+            .item(0)
+            .unwrap()
+            .downcast::<gdk::Monitor>()
+            .unwrap();
+        q.toggle(&monitor.connector().unwrap(), 44, 50);
+        let context = glib::MainContext::default();
+        let settle = |duration| {
+            let until = Instant::now() + duration;
+            while Instant::now() < until {
+                while context.pending() {
+                    context.iteration(false);
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        settle(Duration::from_millis(400));
+        for selector in [&q.output, &q.input] {
+            let row = selector.list.first_child().expect("audio devices loaded");
+            let revision = selector.revision.get();
+            // Reopening must stay responsive while a backend refresh is in flight.
+            selector.busy.set(true);
+            let toggle = selector
+                .button
+                .first_child()
+                .unwrap()
+                .downcast::<gtk4::ToggleButton>()
+                .unwrap();
+            for cycle in 0..12 {
+                let start = Instant::now();
+                toggle.emit_clicked();
+                let call = start.elapsed();
+                while !selector.popover.is_mapped() && start.elapsed() < Duration::from_secs(2) {
+                    context.iteration(false);
+                }
+                assert!(
+                    selector.popover.is_mapped(),
+                    "{} cycle {cycle}: panel={}, menu={}, toggle={}",
+                    if selector.input { "input" } else { "output" },
+                    q.window.is_visible(),
+                    selector.popover.is_visible(),
+                    toggle.is_active()
+                );
+                assert!(selector.button.is_active());
+                assert_eq!(
+                    selector.revision.get(),
+                    revision,
+                    "opening must not query audio"
+                );
+                assert_eq!(selector.list.first_child().as_ref(), Some(&row));
+                let painted = Rc::new(Cell::new(false));
+                let observed = painted.clone();
+                let clock = selector.popover.frame_clock().unwrap();
+                let signal = clock.connect_after_paint(move |_| observed.set(true));
+                selector.popover.queue_draw();
+                while !painted.get() && start.elapsed() < Duration::from_secs(2) {
+                    context.iteration(false);
+                }
+                clock.disconnect(signal);
+                assert!(painted.get(), "reopened menu must render a frame");
+                eprintln!(
+                    "{} open {cycle}: call={call:?}, painted={:?}",
+                    if selector.input { "input" } else { "output" },
+                    start.elapsed()
+                );
+                if cycle % 2 == 0 {
+                    toggle.emit_clicked();
+                } else {
+                    selector.popover.popdown();
+                }
+                assert!(!selector.popover.is_visible());
+                assert!(
+                    !selector.button.is_active(),
+                    "dismissal must reset the toggle"
+                );
+                settle(Duration::from_millis(if cycle % 2 == 0 { 0 } else { 30 }));
+            }
+            selector.busy.set(false);
+        }
+        q.close();
+        q.window.close();
     }
 }

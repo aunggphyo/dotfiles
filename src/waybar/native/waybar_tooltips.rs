@@ -1,0 +1,433 @@
+//! Waybar-only GTK 3 module. GTK acknowledges popup leases after cancelling tips.
+//! All GTK pointers and callbacks stay on GTK's main thread. Rust owns the state.
+mod gtk3;
+use gtk3::*;
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    ffi::{CStr, CString, c_char, c_int, c_uint},
+    ptr::null_mut,
+    rc::Rc,
+};
+
+const MODULES: [&str; 5] = [
+    "custom-notifications",
+    "custom-quick_settings",
+    "custom-battery",
+    "clock",
+    "custom-power",
+];
+const XML: &CStr = c"<node><interface name='org.arch.Waybar.Tooltips'><method name='Acquire'><arg type='s' direction='in'/><arg type='u' direction='out'/></method><method name='Release'><arg type='u' direction='in'/></method></interface></node>";
+const IFACE: &CStr = c"org.arch.Waybar.Tooltips";
+const PATH: &CStr = c"/org/arch/Waybar/Tooltips";
+const DATA: &CStr = c"arch-tooltip";
+
+struct Tip {
+    widget: Ptr,
+    module: &'static str,
+    wanted: Cell<bool>,
+    fresh: Cell<bool>,
+    changing: Cell<bool>,
+    entered: Cell<bool>,
+}
+struct Lease {
+    owner: String,
+    module: String,
+}
+#[derive(Default)]
+struct State {
+    initialized: bool,
+    tips: Vec<Rc<Tip>>,
+    leases: HashMap<u32, Lease>,
+    serial: u32,
+}
+thread_local! { static STATE: RefCell<State> = RefCell::new(State::default()); }
+
+fn tips() -> Vec<Rc<Tip>> {
+    STATE.with(|state| state.borrow().tips.clone())
+}
+fn held(module: &str) -> bool {
+    STATE.with(|state| {
+        state
+            .borrow()
+            .leases
+            .values()
+            .any(|lease| lease.module == module)
+    })
+}
+impl Tip {
+    fn apply(&self) {
+        self.changing.set(true);
+        // SAFETY: the state retains this tip only until the widget's weak notify.
+        unsafe {
+            gtk_widget_set_has_tooltip(
+                self.widget,
+                (self.wanted.get() && !self.fresh.get() && !held(self.module)).into(),
+            );
+        }
+        self.changing.set(false);
+    }
+    fn crossing(&self, kind: c_int, mode: c_int) {
+        self.entered.set(kind == ENTER && mode == NORMAL);
+    }
+    fn motion(&self) {
+        // A popup disappearing can synthesize ENTER under a stationary pointer.
+        if self.fresh.get() && self.entered.get() && !held(self.module) {
+            self.fresh.set(false);
+            self.apply();
+        }
+    }
+}
+fn refresh() {
+    for tip in tips() {
+        tip.apply();
+    }
+}
+fn acquire(owner: String, module: String) -> u32 {
+    let token = STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        loop {
+            state.serial = state.serial.wrapping_add(1);
+            if state.serial != 0 && !state.leases.contains_key(&state.serial) {
+                break;
+            }
+        }
+        let token = state.serial;
+        state.leases.insert(
+            token,
+            Lease {
+                owner,
+                module: module.clone(),
+            },
+        );
+        token
+    });
+    for tip in tips() {
+        if tip.module == module {
+            tip.fresh.set(true);
+            tip.entered.set(false);
+        }
+    }
+    refresh();
+    cancel_tooltip();
+    token
+}
+fn release(owner: &str, token: u32) {
+    STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        if state
+            .leases
+            .get(&token)
+            .is_some_and(|lease| lease.owner == owner)
+        {
+            state.leases.remove(&token);
+        }
+    });
+    refresh();
+}
+fn owner_gone(owner: &str) {
+    STATE.with(|state| {
+        state
+            .borrow_mut()
+            .leases
+            .retain(|_, lease| lease.owner != owner)
+    });
+    refresh();
+}
+
+// Signal data points to a tip owned by State. Clone its Rc before invoking GTK,
+// so reentrant notifications or widget destruction cannot free an active tip.
+fn tip_by_data(data: Ptr) -> Option<Rc<Tip>> {
+    STATE.with(|state| {
+        state
+            .borrow()
+            .tips
+            .iter()
+            .find(|tip| Rc::as_ptr(tip).cast_mut().cast() == data)
+            .cloned()
+    })
+}
+// SAFETY: connect_object retains the label for the signal invocation and
+// disconnects input callbacks automatically when that label is destroyed.
+unsafe fn tip_for(label: Ptr) -> Option<Rc<Tip>> {
+    tip_by_data(unsafe { g_object_get_data(label, DATA.as_ptr()) })
+}
+unsafe extern "C" fn changed(_: Ptr, _: Ptr, data: Ptr) {
+    let Some(tip) = tip_by_data(data) else {
+        return;
+    };
+    if tip.changing.get() {
+        return;
+    }
+    let requested = unsafe { gtk_widget_get_has_tooltip(tip.widget) != 0 };
+    // Nested notify can be queued until the original notification finishes.
+    // Do not treat our forced FALSE as a change to the configured preference.
+    if !requested && (tip.fresh.get() || held(tip.module)) {
+        return;
+    }
+    tip.wanted.set(requested);
+    tip.apply();
+}
+unsafe extern "C" fn crossing(_: Ptr, event: *const Crossing, label: Ptr) -> c_int {
+    unsafe {
+        if let Some(tip) = tip_for(label) {
+            tip.crossing((*event).kind, (*event).mode);
+        }
+    }
+    0
+}
+unsafe extern "C" fn motion(_: Ptr, _: Ptr, label: Ptr) -> c_int {
+    unsafe {
+        if let Some(tip) = tip_for(label) {
+            tip.motion();
+        }
+    }
+    0
+}
+unsafe extern "C" fn click(_: Ptr, _: Ptr, label: Ptr) -> c_int {
+    let Some(tip) = (unsafe { tip_for(label) }) else {
+        return 0;
+    };
+    tip.fresh.set(true);
+    tip.apply();
+    0
+}
+unsafe extern "C" fn forgotten(data: Ptr, _: Ptr) {
+    STATE.with(|state| {
+        state
+            .borrow_mut()
+            .tips
+            .retain(|tip| Rc::as_ptr(tip).cast_mut().cast() != data)
+    });
+}
+/// Erase a callback's signature for GCallback. Each caller supplies the exact
+/// signature required by its named GTK signal; GTK restores it when invoking.
+unsafe fn callback(function: *const ()) -> Option<Callback> {
+    Some(unsafe { std::mem::transmute::<*const (), Callback>(function) })
+}
+unsafe extern "C" fn scan(widget: Ptr, _: Ptr) {
+    let name = unsafe { CStr::from_ptr(gtk_widget_get_name(widget)) }.to_bytes();
+    if let Some(&module) = MODULES.iter().find(|module| module.as_bytes() == name)
+        && unsafe { g_object_get_data(widget, DATA.as_ptr()).is_null() }
+    {
+        let tip = Rc::new(Tip {
+            widget,
+            module,
+            wanted: Cell::new(unsafe { gtk_widget_get_has_tooltip(widget) != 0 }),
+            fresh: Cell::new(held(module)),
+            changing: Cell::new(false),
+            entered: Cell::new(false),
+        });
+        let data = Rc::as_ptr(&tip).cast_mut().cast();
+        STATE.with(|state| state.borrow_mut().tips.push(tip.clone()));
+        // SAFETY: GTK widgets, signal names, callback signatures and data match
+        // their GTK 3 contracts. State owns Tip until the weak notify removes it.
+        unsafe {
+            g_object_set_data(widget, DATA.as_ptr(), data);
+            g_object_weak_ref(widget, forgotten, data);
+            g_signal_connect_data(
+                widget,
+                c"notify::has-tooltip".as_ptr(),
+                callback(changed as *const ()),
+                data,
+                None,
+                0,
+            );
+            let mut input = gtk_widget_get_parent(widget);
+            while !input.is_null()
+                && g_type_check_instance_is_a(input, gtk_event_box_get_type()) == 0
+            {
+                input = gtk_widget_get_parent(input);
+            }
+            if !input.is_null() {
+                gtk_widget_add_events(input, POINTER_EVENTS);
+                for (signal, function) in [
+                    (c"enter-notify-event", crossing as *const ()),
+                    (c"leave-notify-event", crossing as *const ()),
+                    (c"motion-notify-event", motion as *const ()),
+                    (c"button-press-event", click as *const ()),
+                ] {
+                    g_signal_connect_object(input, signal.as_ptr(), callback(function), widget, 0);
+                }
+            }
+        }
+        tip.apply();
+    }
+    if unsafe { g_type_check_instance_is_a(widget, gtk_container_get_type()) != 0 } {
+        unsafe {
+            gtk_container_foreach(widget, scan, null_mut());
+        }
+    }
+}
+unsafe extern "C" fn mapped(_: Ptr, _: c_uint, values: Ptr, _: Ptr) -> c_int {
+    unsafe {
+        scan(g_value_get_object(values), null_mut());
+    }
+    1
+}
+fn cancel_tooltip() {
+    // SAFETY: all objects come from GTK's active display, on GTK's main thread.
+    // GDK owns the allocated event and the extra window ref until event_free.
+    unsafe {
+        let display = gdk_display_get_default();
+        if display.is_null() {
+            return;
+        }
+        let seat = gdk_display_get_default_seat(display);
+        if seat.is_null() {
+            return;
+        }
+        let pointer = gdk_seat_get_pointer(seat);
+        if pointer.is_null() {
+            return;
+        }
+        let window = gdk_device_get_window_at_position(pointer, null_mut(), null_mut());
+        if window.is_null() {
+            return;
+        }
+        let event = gdk_event_new(LEAVE);
+        let crossing = &mut *event.cast::<Crossing>();
+        crossing.window = g_object_ref(window);
+        crossing.send_event = 1;
+        crossing.time = 0;
+        crossing.mode = NORMAL;
+        crossing.detail = NONLINEAR;
+        gdk_event_set_device(event, pointer);
+        gdk_event_set_source_device(event, pointer);
+        // GTK's normal LEAVE handling hides an existing tip and cancels a pending
+        // popup_timeout_id, including when no tooltip window has appeared yet.
+        gtk_main_do_event(event);
+        gdk_event_free(event);
+    }
+}
+unsafe fn string(pointer: *const c_char) -> String {
+    unsafe { CStr::from_ptr(pointer) }
+        .to_string_lossy()
+        .into_owned()
+}
+unsafe fn child_string(args: Ptr, index: usize) -> String {
+    unsafe {
+        let child = g_variant_get_child_value(args, index);
+        let value = string(g_variant_get_string(child, null_mut()));
+        g_variant_unref(child);
+        value
+    }
+}
+unsafe extern "C" fn method(
+    _: Ptr,
+    sender: *const c_char,
+    _: *const c_char,
+    _: *const c_char,
+    name: *const c_char,
+    args: Ptr,
+    invocation: Ptr,
+    _: Ptr,
+) {
+    // SAFETY: GDBus validates method arguments against XML and retains them for
+    // this call. Returned tuple children are floating references consumed by GLib.
+    unsafe {
+        let owner = string(sender);
+        if CStr::from_ptr(name) == c"Acquire" {
+            let token = acquire(owner, child_string(args, 0));
+            let child = g_variant_new_uint32(token);
+            g_dbus_method_invocation_return_value(invocation, g_variant_new_tuple(&child, 1));
+        } else {
+            let child = g_variant_get_child_value(args, 0);
+            let token = g_variant_get_uint32(child);
+            g_variant_unref(child);
+            release(&owner, token);
+            g_dbus_method_invocation_return_value(invocation, null_mut());
+        }
+    }
+}
+unsafe extern "C" fn owner_changed(
+    _: Ptr,
+    _: *const c_char,
+    _: *const c_char,
+    _: *const c_char,
+    _: *const c_char,
+    args: Ptr,
+    _: Ptr,
+) {
+    if unsafe { child_string(args, 2).is_empty() } {
+        owner_gone(&unsafe { child_string(args, 0) });
+    }
+}
+
+/// GTK loads this entry point with its C ABI; all implementation code is Rust.
+/// # Safety
+/// Called by GTK 3 during initialization, on its main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gtk_module_init(_: Ptr, _: Ptr) {
+    // GTK_MODULES is inherited by click commands; only Waybar owns this API.
+    let waybar = std::fs::read_link("/proc/self/exe")
+        .ok()
+        .is_some_and(|exe| {
+            exe.file_name()
+                .is_some_and(|name| name == "waybar" || name == ".waybar-wrapped")
+        });
+    if !waybar && !cfg!(test) {
+        return;
+    }
+    let first = STATE.with(|state| !std::mem::replace(&mut state.borrow_mut().initialized, true));
+    if !first {
+        return;
+    }
+    // SAFETY: GTK/GLib declarations mirror the public GTK 3 C ABI. The vtable
+    // and hook callbacks live for the module lifetime. This bus ref and name
+    // ownership intentionally live for Waybar's process lifetime as well.
+    unsafe {
+        g_type_class_ref(gtk_widget_get_type());
+        g_signal_add_emission_hook(
+            g_signal_lookup(c"map".as_ptr(), gtk_widget_get_type()),
+            0,
+            mapped,
+            null_mut(),
+            None,
+        );
+        let bus = g_bus_get_sync(2, null_mut(), null_mut()); // G_BUS_TYPE_SESSION
+        if bus.is_null() {
+            return;
+        }
+        let info = g_dbus_node_info_new_for_xml(XML.as_ptr(), null_mut());
+        if info.is_null() {
+            return;
+        }
+        static VTABLE: VTable = VTable {
+            method: Some(method),
+            get_property: None,
+            set_property: None,
+            padding: [0; 8],
+        };
+        g_dbus_connection_register_object(
+            bus,
+            PATH.as_ptr(),
+            g_dbus_node_info_lookup_interface(info, IFACE.as_ptr()),
+            &VTABLE,
+            null_mut(),
+            None,
+            null_mut(),
+        );
+        g_dbus_node_info_unref(info);
+        let name = CString::new(format!("org.arch.Waybar.Tooltips.p{}", std::process::id()));
+        if let Ok(name) = name {
+            g_bus_own_name_on_connection(bus, name.as_ptr(), 0, None, None, null_mut(), None);
+        }
+        g_dbus_connection_signal_subscribe(
+            bus,
+            c"org.freedesktop.DBus".as_ptr(),
+            c"org.freedesktop.DBus".as_ptr(),
+            c"NameOwnerChanged".as_ptr(),
+            c"/org/freedesktop/DBus".as_ptr(),
+            std::ptr::null(),
+            0,
+            Some(owner_changed),
+            null_mut(),
+            None,
+        );
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../tests/waybar_tooltips.rs"]
+mod tests;

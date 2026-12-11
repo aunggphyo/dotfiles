@@ -19,6 +19,25 @@ ShellRoot {
     property bool closing: false
     property bool ready: false
     readonly property bool contentReady: ready && popupTheme.ready
+    property bool tooltipReady: false
+    Process {
+        id: tooltipGuard
+        command: [root.exe, "__tooltip-guard", "custom-battery"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (line === "ready") {
+                    root.tooltipReady = true
+                    if (root.contentReady) Qt.callLater(panel.reveal)
+                }
+            }
+        }
+        onExited: {
+            root.tooltipReady = false
+            if (!root.closing) root.close()
+        }
+    }
     onContentReadyChanged: if (contentReady) Qt.callLater(panel.reveal)
     property bool localSet: false
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
@@ -135,7 +154,7 @@ ShellRoot {
         visible: false
         property bool opened: false
         function reveal() {
-            if (!root.contentReady || root.closing || visible) return
+            if (!root.contentReady || !root.tooltipReady || root.closing || visible) return
             // Include conditional rows in the first window size before mapping it.
             content.ensurePolished()
             visible = true
@@ -165,7 +184,10 @@ ShellRoot {
                 entrance.start()
                 grabDelay.start()
                 card.forceActiveFocus()
-            } else if (opened && !root.closing) root.close()
+            } else {
+                if (opened) tooltipGuard.running = false
+                if (opened && !root.closing) root.close()
+            }
         }
         Component.onCompleted: if (root.contentReady) Qt.callLater(panel.reveal)
         Timer { id: grabDelay; interval: 30; onTriggered: if (!root.closing) grab.active = true }

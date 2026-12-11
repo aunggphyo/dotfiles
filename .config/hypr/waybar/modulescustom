@@ -1,7 +1,8 @@
 {
   "custom/quick_settings": {
     "format": "􀁊",
-    "tooltip-format": "Quick Settings",
+    "align": 0.5,
+    "tooltip-format": "Settings",
     "on-click": "$HOME/.local/bin/arch notify-client --quick-settings"
   },
   "custom/hypr_layout": {

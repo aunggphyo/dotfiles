@@ -1565,6 +1565,7 @@ fn fmt_duration(us: i64) -> String {
 }
 
 pub struct NotifyUi {
+    tooltip_guard: Rc<RefCell<Option<crate::waybar::tooltips::Guard>>>,
     config: RefCell<NotifyConfig>,
     user_provider: CssProvider,
     popup_window: Window,
@@ -1607,7 +1608,13 @@ impl NotifyUi {
         popup_window.set_visible(false);
 
         let control_center = ControlCenterWidgets::new(app, &cfg, on_action.clone());
+        let tooltip_guard = Rc::new(RefCell::new(None));
+        let release = tooltip_guard.clone();
+        control_center.window.connect_hide(move |_| {
+            release.borrow_mut().take();
+        });
         let ui = Rc::new(Self {
+            tooltip_guard,
             config: RefCell::new(cfg.clone()),
             user_provider,
             popup_window,
@@ -1781,12 +1788,19 @@ impl NotifyUi {
         }
     }
 
-    pub fn set_panel_open(&self, open: bool) {
+    pub fn set_panel_open(&self, open: bool) -> bool {
         let panel = &self.control_center.window;
         if open == panel.is_visible() {
-            return;
+            return true;
         }
         if open {
+            match crate::waybar::tooltips::Guard::acquire("custom-notifications") {
+                Ok(guard) => *self.tooltip_guard.borrow_mut() = Some(guard),
+                Err(error) => {
+                    eprintln!("arch: tooltip suppression: {error}");
+                    return false;
+                }
+            }
             self.control_center.quick.close();
             // Catch outside clicks without changing the panel's geometry or
             // intercepting input when it is closed.
@@ -1848,6 +1862,7 @@ impl NotifyUi {
                 backdrop.close();
             }
         }
+        true
     }
 
     pub fn upsert_notification(
@@ -2057,7 +2072,7 @@ mod quick_settings_tests {
         );
         assert_eq!(cc.volume.scale.upper(), 100.0);
         assert_eq!(cc.mic.scale.upper(), 100.0);
-        quick.output.button.emit_clicked();
+        quick.output.button.popup();
         settle();
         assert_eq!(
             (quick.window.width(), quick.window.height()),
@@ -2076,7 +2091,7 @@ mod quick_settings_tests {
             menu_width, anchor_width as i32,
             "floating menu must match anchor border box"
         );
-        quick.input.button.emit_clicked();
+        quick.input.button.popup();
         settle();
         assert!(!popover.is_visible());
         let input_menu = quick
@@ -2105,7 +2120,7 @@ mod quick_settings_tests {
         for _ in 0..20 {
             list.append(&Label::new(Some("Additional audio device")));
         }
-        quick.input.button.emit_clicked();
+        quick.input.button.popup();
         settle();
         assert_eq!(input_menu.position(), gtk4::PositionType::Top);
         let controllers = quick.window.observe_controllers();

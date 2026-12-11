@@ -44,6 +44,25 @@ ShellRoot {
             }
         }
     }
+    property bool tooltipReady: false
+    Process {
+        id: tooltipGuard
+        command: [Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch", "__tooltip-guard", "clock"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (line === "ready" && !root.closing) {
+                    root.tooltipReady = true
+                    panel.visible = true
+                }
+            }
+        }
+        onExited: {
+            root.tooltipReady = false
+            if (!root.closing) root.close()
+        }
+    }
     property bool closing: false
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property color primary: root.theme.text
@@ -104,6 +123,7 @@ ShellRoot {
 
     PanelWindow {
         id: panel
+        visible: false
         screen: Quickshell.screens.find(s => s.name === Quickshell.env("CALENDAR_SCREEN")) ?? Quickshell.screens[0]
         anchors.top: true
         margins.top: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
@@ -121,11 +141,15 @@ ShellRoot {
             windows: [panel]
             onCleared: root.close()
         }
-        onVisibleChanged: if (!visible && !root.closing) root.close()
-        Component.onCompleted: {
-            entrance.start();
-            grabDelay.start();
-            card.forceActiveFocus();
+        onVisibleChanged: {
+            if (visible) {
+                entrance.start()
+                grabDelay.start()
+                card.forceActiveFocus()
+            } else {
+                tooltipGuard.running = false
+                if (!root.closing) root.close()
+            }
         }
         Timer {
             id: grabDelay

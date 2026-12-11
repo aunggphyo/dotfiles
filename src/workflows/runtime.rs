@@ -184,6 +184,21 @@ pub fn hypr(args: &[&str]) -> Result<Value> {
     )?)?)
 }
 
+/// Get placement inputs in one compositor dispatch, without stale geometry caches.
+pub fn popup_geometry() -> Result<[Value; 3]> {
+    let reply = match socket(false) {
+        Ok(path) => socket_reply(&path, "[[BATCH]]j/monitors;j/cursorpos;j/layers")?,
+        Err(_) => output("hyprctl", &["--batch", "-j", "monitors;cursorpos;layers"])?,
+    };
+    // Hyprland returns consecutive JSON values separated by whitespace.
+    let values = serde_json::Deserializer::from_str(&reply)
+        .into_iter::<Value>()
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    values
+        .try_into()
+        .map_err(|_| "Invalid popup geometry response".into())
+}
+
 pub fn socket(event: bool) -> Result<PathBuf> {
     let root = runtime()?.join("hypr");
     let filename = if event {

@@ -38,6 +38,15 @@
   font-size: 14px;
 }
 
+/* Match Power's 26px surface: 8px content + 16px padding + 2px border.
+ * Height, module gaps, colors and the shared 6px radius remain inherited.
+ */
+#custom-quick_settings {
+  min-width: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
 /* Keep bordered modules uniform inside the 35px Waybar (29px after bar margins).
  * 21px content + 4px vertical padding + 2px border + 2px margins = 29px.
  */

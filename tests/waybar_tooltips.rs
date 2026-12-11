@@ -1,0 +1,83 @@
+//! Compiled separately with rustc --test src/waybar/native/waybar_tooltips.rs (GTK 3 only).
+use super::*;
+
+#[test]
+fn gtk_tooltips_preserve_popup_lifecycle() {
+    // SAFETY: this is the only test, all GTK work runs on this test's thread.
+    unsafe {
+        gtk_init(null_mut(), null_mut());
+        gtk_module_init(null_mut(), null_mut());
+        let window = gtk_offscreen_window_new();
+        let row = gtk_box_new(0, 0);
+        gtk_container_add(window, row);
+        let mut labels = Vec::new();
+        for (index, module) in MODULES.iter().enumerate() {
+            let input = gtk_event_box_new();
+            let label = gtk_label_new(c"module".as_ptr());
+            let name = CString::new(*module).unwrap();
+            gtk_widget_set_name(label, name.as_ptr());
+            gtk_widget_set_tooltip_text(label, c"unchanged content".as_ptr());
+            if index == 3 {
+                gtk_widget_set_has_tooltip(label, 0);
+            }
+            gtk_container_add(input, label);
+            gtk_container_add(row, input);
+            labels.push(label);
+        }
+        gtk_widget_show_all(window);
+        assert_eq!(tips().len(), 5);
+        // Reinitialization and repeated map scans must not duplicate callbacks.
+        gtk_module_init(null_mut(), null_mut());
+        scan(window, null_mut());
+        assert_eq!(tips().len(), 5);
+        for (index, (&label, module)) in labels.iter().zip(MODULES).enumerate() {
+            let tip = tips().into_iter().find(|tip| tip.widget == label).unwrap();
+            for _ in 0..50 {
+                let first = acquire(":test".into(), module.into());
+                assert_eq!(gtk_widget_get_has_tooltip(label), 0);
+                if index != 3 {
+                    // Frequent Waybar updates cannot re-enable a held tooltip.
+                    gtk_widget_set_has_tooltip(label, 1);
+                    assert_eq!(gtk_widget_get_has_tooltip(label), 0);
+                }
+                tip.crossing(ENTER, NORMAL);
+                tip.motion();
+                assert_eq!(gtk_widget_get_has_tooltip(label), 0);
+                let second = acquire(":test2".into(), module.into());
+                release(":test", first);
+                assert!(held(module));
+                release(":wrong-owner", second);
+                assert!(held(module));
+                release(":test2", second);
+                assert!(!held(module));
+                assert_eq!(gtk_widget_get_has_tooltip(label), 0);
+                assert!(tip.fresh.get());
+                // A synthetic enter on popup closure must not resurrect a tip.
+                tip.crossing(ENTER, NORMAL);
+                assert_eq!(gtk_widget_get_has_tooltip(label), 0);
+                tip.motion();
+                assert_eq!(gtk_widget_get_has_tooltip(label) != 0, index != 3);
+                let content = gtk_widget_get_tooltip_text(label);
+                assert_eq!(CStr::from_ptr(content), c"unchanged content");
+                g_free(content.cast());
+            }
+        }
+        acquire(":gone".into(), MODULES[0].into());
+        acquire(":gone".into(), MODULES[2].into());
+        owner_gone(":gone");
+        assert!(!held(MODULES[0]));
+        assert!(!held(MODULES[2]));
+        assert_eq!(gtk_widget_get_has_tooltip(labels[0]), 0);
+        // A different owner cannot accidentally re-use an active token on wrap.
+        STATE.with(|state| state.borrow_mut().serial = u32::MAX);
+        let token = acquire(":wrap".into(), MODULES[0].into());
+        assert_ne!(token, 0);
+        owner_gone(":wrap");
+        gtk_widget_destroy(window);
+        assert!(tips().is_empty());
+        assert!(STATE.with(|state| state.borrow().leases.is_empty()));
+    }
+    println!(
+        "PASS: all five modules, 250 cycles, updates, overlapping owners, fresh hover, disabled Calendar, owner death, widget cleanup"
+    );
+}

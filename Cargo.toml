@@ -6,6 +6,7 @@ description = "Minimal. Native. Fast. — Hyprland desktop toolkit"
 license = "GPL-3.0-or-later"
 publish = false
 default-run = "arch"
+build = "src/build.rs"
 
 [dependencies]
 gio = "0.21.5"

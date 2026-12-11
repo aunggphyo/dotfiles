@@ -314,12 +314,19 @@ fn install_snapshot(
     desktop_binary: Option<&Path>,
 ) -> Result<Option<PathBuf>> {
     let files = preflight(repo, target)?;
+    if desktop_binary.is_some() {
+        let module = target.join(crate::waybar::tooltips::INSTALL_PATH);
+        check_parents(target, &module)?;
+        if module.is_dir() && !is_link(&module) {
+            return fail("Waybar tooltip module destination is a directory");
+        }
+    }
     // Older snapshots already supply their own activation file.
     let generate_secrets = !files.iter().any(|item| item.path == SECRETS_PATH);
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
-        files.len() + usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
+        files.len() + 2 * usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
         target.display()
     );
     println!(
@@ -362,6 +369,7 @@ fn install_snapshot(
         enum Source<'a> {
             Snapshot(&'a Entry),
             Binary(&'a Path),
+            TooltipModule,
             SecretsService,
         }
         let destinations = files
@@ -376,6 +384,12 @@ fn install_snapshot(
                 (
                     PathBuf::from(crate::desktop::INSTALL_PATH),
                     Source::Binary(binary),
+                )
+            }))
+            .chain(desktop_binary.map(|_| {
+                (
+                    PathBuf::from(crate::waybar::tooltips::INSTALL_PATH),
+                    Source::TooltipModule,
                 )
             }))
             .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
@@ -410,6 +424,15 @@ fn install_snapshot(
                 Source::SecretsService => {
                     let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
                     staged.write_all(SECRETS_SERVICE.as_bytes())?;
+                    staged
+                        .as_file()
+                        .set_permissions(fs::Permissions::from_mode(0o644))?;
+                    staged.persist(dest)?;
+                    continue;
+                }
+                Source::TooltipModule => {
+                    let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
+                    staged.write_all(crate::waybar::tooltips::MODULE)?;
                     staged
                         .as_file()
                         .set_permissions(fs::Permissions::from_mode(0o644))?;
