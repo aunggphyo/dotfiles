@@ -65,6 +65,9 @@ arch
 │   ├── --packages          Install desktop packages only
 │   ├── --dry-run           Preview desktop installation
 │   └── --apply             Apply desktop installation with backups
+├── mirrors                 Manage the Pacman mirror list (requires root)
+│   ├── --update            Refresh mirrors with Reflector
+│   └── --install           Seed mirror list and set ParallelDownloads
 ├── doctor                  Check dependencies and session status
 ├── check                   Validate snapshot and configuration syntax
 ├── update                  Capture active desktop into this checkout

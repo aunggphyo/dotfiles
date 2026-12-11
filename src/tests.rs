@@ -278,7 +278,7 @@ fn existing_yay_skips_bootstrap() {
         sys.commands[0].1,
         [
             std::env::current_exe().unwrap().to_str().unwrap(),
-            "updatemirrors",
+            "mirrors",
             "--install"
         ]
     );

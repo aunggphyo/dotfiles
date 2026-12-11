@@ -394,12 +394,37 @@ fn commands_include_helpers_outside_hypr_and_libraries_are_explicit() {
     let home = temp.path();
     for name in [
         "apply-whitesur",
+        "mirrors",
         "updatemirrors",
         "build-media-progress",
         "rainbowborders-backup",
     ] {
         assert!(success(run(home, &[name, "--help"])).contains("Usage: arch"));
     }
+    assert!(success(run(home, &["--help"])).contains("mirrors"));
+    let mirrors_help = success(run(home, &["mirrors", "--help"]));
+    assert!(mirrors_help.contains("├── --update"));
+    assert!(mirrors_help.contains("└── --install"));
+    script(home, "id", "printf '1000\\n'");
+    for args in [
+        &["mirrors", "--update"][..],
+        &["mirrors", "--install"][..],
+        &["updatemirrors"][..],
+    ] {
+        let out = run(home, args);
+        assert!(!out.status.success());
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("Run arch mirrors with sudo"),
+            "{:?}",
+            args
+        );
+    }
+    let bad = run(home, &["mirrors", "--bogus"]);
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("Unknown mirrors option"));
+    let conflict = run(home, &["mirrors", "--update", "--install"]);
+    assert!(!conflict.status.success());
+    assert!(String::from_utf8_lossy(&conflict.stderr).contains("Choose one mirrors action"));
     for retired in [
         "hypripc",
         "lib-display-store",

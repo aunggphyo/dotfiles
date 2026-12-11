@@ -512,7 +512,7 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
             std::env::current_exe()?
                 .to_str()
                 .ok_or("Non-UTF8 executable path")?,
-            "updatemirrors",
+            "mirrors",
             "--install",
         ]),
         Some(&repo()),
@@ -798,7 +798,8 @@ Examples:
                         std::env::current_exe()?
                             .to_str()
                             .ok_or("Non-UTF8 executable path")?,
-                        "updatemirrors",
+                        "mirrors",
+                        "--update",
                     ]),
                     Some(&repo),
                 )?;

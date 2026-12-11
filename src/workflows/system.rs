@@ -95,10 +95,44 @@ fn replace_with_backup(path: &Path, data: &[u8]) -> Result<()> {
     }
     save(path, data)
 }
+const MIRRORS_HELP: &str = "Usage: arch mirrors [action]
+
+mirrors
+├── --update               Refresh Pacman mirrors with Reflector (default, requires root)
+└── --install              Seed mirror list if unconfigured and set ParallelDownloads (requires root)
+
+Examples:
+  sudo arch mirrors --update
+  sudo arch mirrors --install
+
+Requires root (sudo). Refreshes HTTPS mirrors in Japan, Taiwan, Singapore, KR via Reflector.";
+
 pub fn mirrors(args: &[String]) -> Result<()> {
-    let action = action(args, "update", &["update", "install"])?;
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+    {
+        println!("{MIRRORS_HELP}");
+        return Ok(());
+    }
+    let mut action = None;
+    for arg in args {
+        match arg.as_str() {
+            "--update" | "--install" => {
+                if action.replace(arg.as_str()).is_some() {
+                    return fail("Choose one mirrors action; use arch mirrors --help");
+                }
+            }
+            _ => {
+                return fail(format!(
+                    "Unknown mirrors option: {arg}; use arch mirrors --help"
+                ));
+            }
+        }
+    }
+    let action = action.unwrap_or("--update");
     if output("id", &["-u"])?.trim() != "0" {
-        return fail("Run arch updatemirrors with sudo");
+        return fail("Run arch mirrors with sudo");
     }
     let dir = Path::new("/etc/pacman.d");
     let _lock = fs::File::open(dir)?;
@@ -114,8 +148,8 @@ pub fn mirrors(args: &[String]) -> Result<()> {
             Some("Server" | "Include")
         )
     });
-    if action == "update" || !configured {
-        let data = if action == "update" {
+    if action == "--update" || !configured {
+        let data = if action == "--update" {
             output(
                 "reflector",
                 &[
@@ -135,7 +169,7 @@ pub fn mirrors(args: &[String]) -> Result<()> {
         validate_mirrors(&data)?;
         replace_with_backup(&dest, data.as_bytes())?
     }
-    if action == "install" {
+    if action == "--install" {
         let conf = Path::new("/etc/pacman.conf").canonicalize()?;
         let original = fs::read_to_string(&conf)?;
         let updated = parallel_downloads(&original)?;

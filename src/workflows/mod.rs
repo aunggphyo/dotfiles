@@ -31,6 +31,10 @@ pub struct Workflow {
 }
 pub fn lookup(name: &str) -> Option<&'static Workflow> {
     let name = name.replace('_', "-").replace(".bak", "-backup");
+    let name = match name.as_str() {
+        "updatemirrors" => "mirrors",
+        other => other,
+    };
     COMMANDS.iter().find(|entry| entry.name == name)
 }
 pub fn list(args: &[String]) -> Result<()> {
@@ -53,7 +57,7 @@ pub fn execute(entry: &Workflow, args: &[String]) -> Result<()> {
         .take_while(|s| s.as_str() != "--")
         .any(|s| matches!(s.as_str(), "--help" | "-h"))
     {
-        if matches!(entry.name, "audio" | "volume") {
+        if matches!(entry.name, "audio" | "mirrors" | "volume") {
             return (entry.handler)(&["--help".into()]);
         }
         if entry.name == "display" {

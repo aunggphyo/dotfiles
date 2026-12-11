@@ -292,6 +292,13 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| menus::media(args),
     },
     Workflow {
+        name: "mirrors",
+        former_path: "pacman/updatemirrors.sh",
+        usage: "[--update | --install] (requires root)",
+        summary: "Update or seed the Pacman mirror list",
+        handler: |args| system::mirrors(args),
+    },
+    Workflow {
         name: "monitorprofiles",
         former_path: "hypr/scripts/monitorprofiles.sh",
         usage: "",
@@ -521,13 +528,6 @@ pub const COMMANDS: &[Workflow] = &[
         usage: "[--toggle | --on | --off | --status]",
         summary: "Enable, disable or toggle the touchpad",
         handler: |args| hardware::touchpad(args),
-    },
-    Workflow {
-        name: "updatemirrors",
-        former_path: "pacman/updatemirrors.sh",
-        usage: "[--install] (requires root)",
-        summary: "Update or seed the Pacman mirror list",
-        handler: |args| system::mirrors(args),
     },
     Workflow {
         name: "volume",
