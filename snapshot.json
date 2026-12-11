@@ -93,7 +93,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "75cf416c4854a8767002328a07f42270d33742feb1754a396cd040a85fdcfad5",
+      "sha256": "1409444e1a28ca840fae4bab72691ad0880f1537780fac07bb991e3f78b3a599",
       "mode": 420
     },
     {
@@ -223,7 +223,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "d905286a392c2fbe2121b59e620c255f79adacef483a58bd84d90298e05605bf",
+      "sha256": "8df28403f113c6e499bb48234500dd993383ab75d6fe654c21a4ea1e7f6c5d45",
       "mode": 420
     },
     {
@@ -600,7 +600,7 @@
     },
     {
       "path": ".config/hypr/waybar/ModulesCustom",
-      "sha256": "0d2f8ffb4ce51633e9026b72394cbe21e1927feaf9f707571fec36ad35dc6e75",
+      "sha256": "877924e95356dbf000f2eff071db4a2cd36659ee3a6595f10ef2ae8446753dc8",
       "mode": 420
     },
     {
@@ -1055,7 +1055,7 @@
     },
     {
       "path": ".config/swaync/config.json",
-      "sha256": "20c59349b8bf5e8c7d1edf4d3b4335fb7b54fa5d441895b984c660bc43f68415",
+      "sha256": "1f0f64acb55a409fd68aeedcc42fc30c86acdbf0e975b81dd4bf6a0c0a0bf42d",
       "mode": 493
     },
     {
@@ -1164,23 +1164,18 @@
       "mode": 493
     },
     {
-      "path": ".config/swaync/patches/media-progress.patch",
-      "sha256": "25de52b46fd339732a9416f4a878a599db403abebd6e4223e51e03cf1d73542b",
-      "mode": 420
-    },
-    {
-      "path": ".config/swaync/patches/notification-card.patch",
-      "sha256": "5f37110e3a4218a057ac27f2f6dabd7ff6078554e9d1ca9b26ffa7d10907a919",
-      "mode": 420
-    },
-    {
       "path": ".config/swaync/style.css",
-      "sha256": "ed8b6854c19fa6dab661de7096819c61577e7eec27907a393856c4f1fe3b7127",
+      "sha256": "3da7f3612a0298f27f7733db8c2408594ddc18bf11cb7d019b30dc30a0743ed1",
+      "mode": 420
+    },
+    {
+      "path": ".config/systemd/user/arch-notify.service",
+      "sha256": "596b6a1a63dd8a5a479fd54523180a63a5c6cbff1b0e733f604e7294101e310d",
       "mode": 420
     },
     {
       "path": ".config/systemd/user/swaync.service.d/media-progress.conf",
-      "sha256": "368d04c500e0591cb62c67646e994b3c3dc7c86cb0a99ab47cfcb6f3cafa58bc",
+      "sha256": "98740e189640f2d0b442d16cfb740b95b9727b0a545e07e04b9e676a3b3d1c33",
       "mode": 420
     },
     {

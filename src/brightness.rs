@@ -207,6 +207,48 @@ fn execute(root: &Path, action: Action) -> Result<String> {
     }
 }
 
+pub(crate) fn read_percent() -> Result<u32> {
+    let paths = devices(Path::new(ROOT))?;
+    let device = Backlight::read(
+        paths
+            .into_iter()
+            .next()
+            .ok_or("No backlight devices found")?,
+    )?;
+    Ok(percentage(device.actual, device.max))
+}
+
+pub(crate) fn set_percent(percent: u32) -> Result<()> {
+    let paths = devices(Path::new(ROOT))?;
+    let device = Backlight::read(
+        paths
+            .into_iter()
+            .next()
+            .ok_or("No backlight devices found")?,
+    )?;
+    if let Err(write_error) = device.set(percent) {
+        // The user service can be outside the login session's cgroup. logind's
+        // auto object resolves the active graphical session for this user.
+        use gio::glib::variant::ToVariant;
+        let device_name = device
+            .path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or("Invalid backlight device name")?;
+        let bus = crate::bus::connect(gio::BusType::System)?;
+        crate::bus::call(
+            &bus,
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session",
+            "SetBrightness",
+            Some(&("backlight", device_name, raw_value(percent, device.max)).to_variant()),
+        )
+        .map_err(|err| format!("{write_error}. logind: {err}"))?;
+    }
+    Ok(())
+}
+
 pub fn main(args: &[String]) -> Result<()> {
     let action = parse(args)?;
     let changed = matches!(action, Action::Set(_) | Action::Inc(_) | Action::Dec(_));

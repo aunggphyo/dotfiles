@@ -20,11 +20,7 @@ Run `arch --help` for core commands, `arch commands` for desktop workflows, and 
 
 ### SSH manager
 
-Press **Super+C** or run `arch rofi-ssh-menu`. Unlock the vault, search for a host, and press **Enter** to connect. Right-click a host or press **Shift+F10** for its actions.
-
-| Add | Edit | Duplicate | Delete | Lock / unlock | Settings |
-| --- | --- | --- | --- | --- | --- |
-| F3 | F2 | F5 | F8 | F4 | F9 |
+Press **Super+C** or run `arch rofi-ssh-menu` (see `arch rofi-ssh-menu --help` for shortcuts).
 
 The manager reads aliases from `~/.ssh/config` and its includes. Host edits and settings live in `$XDG_DATA_HOME/arch-ssh/hosts-v1.json` (default data home `~/.local/share`). The vault encrypts credentials with XChaCha20-Poly1305 using a key derived with Argon2id. Verify and enroll each new server’s host key in OpenSSH before connecting.
 

@@ -34,7 +34,7 @@ local startup_commands = {
   { "nm-applet" },
   -- nm-tray now optional for ubuntu
   -- "nm-tray",
-  "systemctl --user start swaync.service || swaync",
+  "systemctl --user start arch-notify.service || $HOME/.local/bin/arch notifyd",
   { "$HOME/.local/bin/arch", "portalhyprland" },
   { "qs", "--log-rules", "qt.qpa.wayland.textinput.warning=false", "-c", "overview" },
   { "qs", "--log-rules", "qt.qpa.wayland.textinput.warning=false", "-p", "$HOME/.config/quickshell/qs_hyprview" },

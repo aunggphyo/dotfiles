@@ -199,6 +199,39 @@ pub(crate) fn harden() -> Result<()> {
     Ok(())
 }
 
+const KEYHINTS_TREE: &str = "rofi-ssh-menu
+├── --keys\tShow SSH manager keyboard shortcuts
+└── shortcuts
+    ├── Enter\tConnect to host or unlock vault
+    ├── Up / Down\tNavigate host list
+    ├── Shift+F10 / Menu\tOpen host actions (or right-click)
+    ├── F3 / Ctrl+N\tAdd host
+    ├── F2\tEdit selected host
+    ├── F5 / Ctrl+D\tDuplicate selected host
+    ├── F8 / Ctrl+Delete\tDelete selected host
+    ├── F4 / Ctrl+L\tLock or unlock vault
+    ├── F9 / Ctrl+,\tOpen SSH settings
+    ├── Ctrl+Enter\tSave host form
+    └── Esc\tGo back or close";
+
+pub fn command(args: &[String]) -> Result<()> {
+    match args {
+        [] => manager(),
+        [flag] if matches!(flag.as_str(), "--help" | "-h") => {
+            println!(
+                "Usage: arch rofi-ssh-menu [--keys]\nOpen the SSH session menu (Super+C).\n\n{}",
+                crate::common::align_help(KEYHINTS_TREE)
+            );
+            Ok(())
+        }
+        [flag] if matches!(flag.as_str(), "--keys" | "--keyhints") => {
+            println!("{}", crate::common::align_help(KEYHINTS_TREE));
+            Ok(())
+        }
+        _ => fail("Usage: arch rofi-ssh-menu [--keys]"),
+    }
+}
+
 pub fn manager() -> Result<()> {
     let _guard = lock("popup-ssh-manager")?;
     let path = config()?.join("quickshell/ssh_manager/shell.qml");

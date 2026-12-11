@@ -618,16 +618,6 @@ pub(crate) fn reload_hyprland(
     Ok(())
 }
 
-fn install_swaync_media(_target: &Path) -> Result<()> {
-    if let Some(source) = std::env::var_os("ARCH_SWAYNC_SOURCE") {
-        crate::workflows::system::media_build(&[
-            "--source".into(),
-            source.to_string_lossy().into_owned(),
-        ])?;
-    }
-    Ok(())
-}
-
 #[derive(Default, Debug)]
 pub struct Options {
     pub apply: bool,
@@ -884,7 +874,6 @@ Examples:
             if repo.join(thunar).is_file() {
                 thunar::apply(&target.join(thunar), &mut RealSystem)?;
             }
-            install_swaync_media(&target)?;
         }
     }
     Ok(())

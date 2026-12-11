@@ -205,7 +205,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "sddm",
         "swaync/config.json",
         "swaync/style.css",
-        "swaync/patches",
+        "systemd/user/arch-notify.service",
         "systemd/user/swaync.service.d",
         "wlogout/layout",
         "wlogout/style.css",

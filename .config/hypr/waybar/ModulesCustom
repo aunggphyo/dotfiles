@@ -47,10 +47,9 @@
       "dnd-inhibited-none": "\uf1f7"
     },
     "return-type": "json",
-    "exec-if": "which swaync-client",
-    "exec": "swaync-client -swb",
-    "on-click": "swaync-client -t -sw",
-    "on-click-right": "swaync-client -d -sw",
+    "exec": "$HOME/.local/bin/arch notify-client -swb",
+    "on-click": "$HOME/.local/bin/arch notify-client -t",
+    "on-click-right": "$HOME/.local/bin/arch notify-client -d",
     "escape": true
   },
   "custom/separator#blank": {

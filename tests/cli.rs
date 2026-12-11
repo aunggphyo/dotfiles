@@ -661,6 +661,35 @@ esac"#,
 }
 
 #[test]
+fn notify_cli_help_and_validation_need_no_dbus() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    assert!(success(run(home, &["notifyd", "--help"])).contains("Usage: arch notifyd"));
+    let client_help = success(run(home, &["notify-client", "--help"]));
+    assert!(client_help.contains("-swb"));
+    assert!(client_help.contains("--toggle-panel"));
+    assert!(!run(home, &["notifyd", "--extra"]).status.success());
+    assert!(!run(home, &["notify-client"]).status.success());
+    assert!(!run(home, &["notify-client", "--bogus"]).status.success());
+    assert!(fs::read_dir(home).unwrap().next().is_none());
+}
+
+#[test]
+fn ssh_manager_cli_keyhints_and_help_do_not_launch_ui() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let help = success(run(home, &["rofi-ssh-menu", "--help"]));
+    assert!(help.contains("Usage: arch rofi-ssh-menu [--keys]"));
+    assert!(help.contains("Shift+F10 / Menu"));
+    assert!(help.contains("F3 / Ctrl+N"));
+    let keys = success(run(home, &["rofi-ssh-menu", "--keys"]));
+    assert!(keys.contains("F9 / Ctrl+,"));
+    assert!(keys.contains("Ctrl+Enter"));
+    assert!(!run(home, &["rofi-ssh-menu", "--unknown"]).status.success());
+    assert!(fs::read_dir(home).unwrap().next().is_none());
+}
+
+#[test]
 fn ssh_manager_reuses_preloaded_quickshell_instance() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();

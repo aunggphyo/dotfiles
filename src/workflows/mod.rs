@@ -57,7 +57,7 @@ pub fn execute(entry: &Workflow, args: &[String]) -> Result<()> {
         .take_while(|s| s.as_str() != "--")
         .any(|s| matches!(s.as_str(), "--help" | "-h"))
     {
-        if matches!(entry.name, "audio" | "mirrors" | "volume") {
+        if matches!(entry.name, "audio" | "mirrors" | "rofi-ssh-menu" | "volume") {
             return (entry.handler)(&["--help".into()]);
         }
         if entry.name == "display" {

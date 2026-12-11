@@ -385,9 +385,9 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "rofi-ssh-menu",
         former_path: "hypr/scripts/rofi-ssh-menu.sh",
-        usage: "",
+        usage: "[--keys]",
         summary: "Open the SSH session menu",
-        handler: |_args| super::ssh::manager(),
+        handler: |args| super::ssh::command(args),
     },
     Workflow {
         name: "rofiapps",

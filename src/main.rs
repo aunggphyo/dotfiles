@@ -5,6 +5,7 @@ mod controls;
 mod desktop;
 mod fingerprint;
 mod install;
+mod notify;
 mod snapshot;
 #[cfg(test)]
 mod tests;
@@ -45,6 +46,8 @@ arch
 │   └── --fingers\tList finger names
 ├── calendar\tToggle the calendar
 │   └── grid YEAR ZERO_BASED_MONTH\tPrint the calendar grid for a month
+├── notifyd\tRun the native Rust notification daemon
+├── notify-client\tControl notifications and stream Waybar status
 ├── weather\tPrint cached weather as Waybar JSON
 ├── desktop\tApp discovery, themes and workspace helpers
 {desktop_tree}
@@ -94,7 +97,9 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("fingerprint") => fingerprint::main(rest),
         Some("weather") if rest.is_empty() => waybar::weather::main(),
         Some("audio-visualizer") if rest.is_empty() => waybar::audio::main(),
-        Some("swaync-service") => workflows::system::swaync_service(rest),
+        Some("notifyd") => notify::daemon(rest),
+        Some("notify-client") => notify::client(rest),
+        Some("swaync-service") => notify::daemon(rest),
         Some("__screenshot-notify") => workflows::screenshot_notification(rest),
         Some("install-binary") => toolkit::install_binary(rest),
         Some("__ssh-session") => workflows::ssh::connection::session(rest),

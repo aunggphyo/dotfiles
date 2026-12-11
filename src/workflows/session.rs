@@ -435,12 +435,17 @@ pub fn refresh(bar: bool) -> Result<()> {
     if bar {
         restart_bar_detached()?;
     }
-    if status("systemctl", &["--user", "cat", "swaync.service"]) {
+    if status("systemctl", &["--user", "cat", "arch-notify.service"]) {
+        run("systemctl", &["--user", "start", "arch-notify.service"])?
+    } else if status("systemctl", &["--user", "cat", "swaync.service"]) {
         run("systemctl", &["--user", "start", "swaync.service"])?
-    } else if !status("pgrep", &["-x", "swaync"]) {
-        launch("swaync", &[])?
+    } else if !status("pgrep", &["-f", "arch (notifyd|swaync-service)"]) {
+        launch("arch", &["notifyd"])?
     }
-    let _ = spawn("swaync-client", &["-R", "-rs", "--skip-wait"]);
+    let arch = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| "arch".into());
+    let _ = spawn(&arch, &["notify-client", "-R", "-rs"]);
     if status("pgrep", &["-f", "nwg-dock-hyprland"]) {
         dock(&["restart".into()])?
     }

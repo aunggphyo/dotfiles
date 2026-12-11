@@ -1,5 +1,9 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark palette matched to Waybar and Spotlight. */
+:root {
+  --notification-icon-size: 20px;
+  --notification-app-icon-size: calc(var(--notification-icon-size) / 3);
+}
 @define-color noti-border-color #2C2C2E;
 @define-color noti-border-hover #38383A;
 @define-color noti-border-active #48484A;
@@ -535,10 +539,15 @@ scrolledwindow.control-center {
 }
 .notification .card-icon.warning { color: @warning-color; }
 .notification .card-icon.success { color: @success-color; }
-.notification .notification-content .image,
+.notification .notification-content .image {
+  margin: 0;
+  border-radius: 4px;
+  -gtk-icon-size: var(--notification-icon-size);
+}
 .notification .notification-content .app-icon {
   margin: 0;
   border-radius: 4px;
+  -gtk-icon-size: var(--notification-app-icon-size);
 }
 .notification .text-box { margin-right: 20px; }
 .notification .text-box .summary {
@@ -596,4 +605,11 @@ scrolledwindow.control-center {
 .notification .card-action:active, .notification-background .close-button:active {
   background: @noti-border-active;
   color: @text-hover-color;
+}
+
+/* The outside-click surface covers the output and only handles input. */
+window.arch-notify-backdrop {
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }

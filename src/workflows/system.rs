@@ -4,7 +4,6 @@ use crate::common::{Result, fail, home, repo};
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 pub fn whitesur(args: &[String]) -> Result<()> {
@@ -229,99 +228,14 @@ pub fn parallel_downloads(original: &str) -> Result<String> {
 }
 
 pub fn media_build(args: &[String]) -> Result<()> {
-    let source = match args {
-        [] => std::env::var_os("ARCH_SWAYNC_SOURCE").map(PathBuf::from),
-        [flag, path] if flag == "--source" => Some(PathBuf::from(path)),
-        _ => return fail("Usage: arch build-media-progress --source LOCAL_CHECKOUT"),
-    };
-    let source=source.ok_or("A local SwayNC v0.12.7 checkout is required; set ARCH_SWAYNC_SOURCE or pass --source. Arch will not fetch a remote repository for this build.")?.canonicalize()?;
-    let revision = output(
-        "git",
-        &["-C", &source.to_string_lossy(), "rev-parse", "HEAD"],
-    )?;
-    if revision.trim() != "25044b7ba9880df4e443385516a7aabe8868e953" {
-        return fail("SwayNC source must be the pinned v0.12.7 revision");
-    }
-    let workspace = tempfile::Builder::new().prefix("arch-swaync-").tempdir()?;
-    let checkout = workspace.path().join("source");
-    fs::create_dir_all(&checkout)?;
-    for file in crate::common::walk(&source)? {
-        let relative = file.strip_prefix(&source)?;
-        if relative
-            .components()
-            .any(|c| matches!(c.as_os_str().to_str(), Some(".git" | "build")))
-        {
-            continue;
-        }
-        let target = checkout.join(relative);
-        fs::create_dir_all(target.parent().unwrap())?;
-        if file.is_file() {
-            crate::common::copy(&file, &target)?
-        }
-    }
-    let patch = repo().join(".config/swaync/patches/media-progress.patch");
-    let status = Command::new("git")
-        .arg("apply")
-        .arg(patch)
-        .arg(repo().join(".config/swaync/patches/notification-card.patch"))
-        .current_dir(&checkout)
-        .status()?;
-    if !status.success() {
-        return fail("Could not apply the SwayNC patches");
-    }
-    let build = workspace.path().join("build");
-    let prefix = format!("--prefix={}", home()?.join(".local").display());
-    run(
-        "meson",
-        &[
-            "setup",
-            &build.to_string_lossy(),
-            &checkout.to_string_lossy(),
-            &prefix,
-            "--sysconfdir=/etc",
-            "--buildtype=release",
-            "-Dman-pages=false",
-            "-Dsystemd-service=false",
-        ],
-    )?;
-    run("meson", &["compile", "-C", &build.to_string_lossy()])?;
-    run(
-        "meson",
-        &["test", "-C", &build.to_string_lossy(), "--print-errorlogs"],
-    )?;
-    let dest = home()?.join(".local/bin/swaync-media");
-    fs::create_dir_all(dest.parent().unwrap())?;
-    let staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-    crate::common::copy(&build.join("src/swaync"), staged.path())?;
-    staged.persist(dest)?;
-    save(
-        config()?.join("systemd/user/swaync.service.d/media-progress.conf"),
-        "[Service]\nExecStart=\nExecStart=%h/.local/bin/swaync-media\n",
-    )?;
-    run("systemctl", &["--user", "daemon-reload"])?;
-    run("systemctl", &["--user", "restart", "swaync.service"])?;
-    Ok(())
-}
-/// systemd's notification service entry point: prefer the optional patched
-/// build, otherwise use the distro binary. exec keeps service ownership intact.
-pub fn swaync_service(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
         println!(
-            "Usage: arch swaync-service\nStart patched SwayNC when installed, otherwise the distro SwayNC."
+            "Usage: arch build-media-progress\nNotifications and media timeline are built natively into `arch notifyd`."
         );
         return Ok(());
     }
-    if !args.is_empty() {
-        return fail("Usage: arch swaync-service");
-    }
-    use std::os::unix::process::CommandExt;
-    let patched = home()?.join(".local/bin/swaync-media");
-    let program = if patched.is_file() {
-        patched.into_os_string()
-    } else {
-        "swaync".into()
-    };
-    Err(Command::new(program).exec().into())
+    println!("Notifications and the media timeline are built natively into `arch notifyd`.");
+    Ok(())
 }
 
 #[cfg(test)]
