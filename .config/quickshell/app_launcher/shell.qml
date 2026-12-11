@@ -186,24 +186,27 @@ ShellRoot {
         id: panel
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
-        visible: root.opened && root.themeReady
+        // Map once during preload so the first shortcut reuses the Wayland surface.
+        visible: root.themeReady
         // The card is 640px; the surrounding transparent area holds its shadow.
         implicitWidth: 640 + 32
-        implicitHeight: card.implicitHeight + 32
+        // Keep the Wayland surface stable while the centered card resizes.
+        implicitHeight: layout.implicitHeight + 32
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "spotlight"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-        mask: Region { item: card }
+        WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        mask: Region { item: root.opened ? card : null }
 
         HyprlandFocusGrab {
             windows: [panel]
-            active: panel.visible
+            active: root.opened && panel.visible
             onCleared: root.setOpened(false)
         }
 
         RectangularShadow {
+            visible: root.opened
             anchors.fill: card
             radius: card.radius
             blur: 14
@@ -223,10 +226,15 @@ ShellRoot {
 
         Rectangle {
             id: card
+            visible: root.opened
             anchors.centerIn: parent
             width: 640
             height: implicitHeight
-            implicitHeight: layout.implicitHeight
+            implicitHeight: layout.implicitHeight - (resultList.maxRows - resultList.visibleRows) * (resultList.rowHeight + resultList.spacing)
+            Behavior on height {
+                enabled: root.opened && panel.visible && search.activeFocus
+                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+            }
             radius: 16
             color: root.popupSurface
             border.width: root.borderWidth
@@ -316,10 +324,13 @@ ShellRoot {
                     id: resultList
                     readonly property int iconSize: 40
                     readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * (root.theme.rowPaddingY || 0)
-                    readonly property int visibleRows: Math.min(8, Math.max(1, count))
+                    readonly property int maxRows: 8
+                    readonly property int visibleRows: Math.min(maxRows, Math.max(1, root.results.length))
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: visibleRows * rowHeight + (visibleRows - 1) * spacing
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: rowHeight
+                    Layout.preferredHeight: maxRows * rowHeight + (maxRows - 1) * spacing
                     Layout.leftMargin: root.theme.listPaddingX || 0
                     Layout.rightMargin: root.theme.listPaddingX || 0
                     Layout.topMargin: 8

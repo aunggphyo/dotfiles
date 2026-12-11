@@ -1,6 +1,10 @@
 /* ---- 💫 https://github.com/LinuxBeginnings 💫 ---- */
 @import "~/.config/hypr/rofi/config.rasi"
 
+* {
+    selected-entry-text: @text-color;
+}
+
 window {
     width: 880px;
     padding: 0;
@@ -49,25 +53,32 @@ listview {
 
 element {
     orientation: vertical;
-    children: [ element-icon, element-text ];
+    children: [ box-thumbnail, element-text ];
     padding: 0;
     margin: 0;
-    /* Rofi reserves a square icon box. Remove its unused 81px tail so the
-       visible 186x105 thumbnail sits exactly 6px above the filename. */
-    spacing: -75px;
+    spacing: 6px;
     border: 0;
-    border-radius: 0;
     background-color: transparent;
 }
 
+box-thumbnail {
+    expand: false;
+    orientation: vertical;
+    children: [ element-icon ];
+    margin: 0 7px;
+    border: 2px;
+    border-color: transparent;
+    border-radius: 4px;
+}
+
 element-icon {
+    expand: false;
     size: 186px;
     squared: true;
-    horizontal-align: 0.5;
     vertical-align: 0;
-    border-radius: 4px;
-    padding: 0;
-    margin: 0 9px;
+    horizontal-align: 0.5;
+    /* The icon reserves a square. Trim it to the 186 × 105 preview. */
+    margin: 0 0 -81px;
 }
 
 element-text {
@@ -82,6 +93,12 @@ element selected.normal,
 element selected.active,
 element selected.urgent {
     background-color: transparent;
+}
+
+box-thumbnail selected.normal,
+box-thumbnail selected.active,
+box-thumbnail selected.urgent {
+    border-color: @text-color;
 }
 
 footer {

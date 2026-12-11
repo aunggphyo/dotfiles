@@ -395,7 +395,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "55e37ba2be5649856a7c2b526807e60449dfd906701f765bc2677da312174eaf",
+      "sha256": "3349ed141d7323d83e99d111db62e5f22f247f4303895f1905e06a287ab7cd42",
       "mode": 420
     },
     {
@@ -665,7 +665,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "c9a6f00a88e33ffc49bc3caa2c01d6e537843a7f79abca8e5c89c4cedd6af1f9",
+      "sha256": "4e0e0f4053ead07138f0f4896986c2116f6f0ca6f1a00738cff1203541006a51",
       "mode": 420
     },
     {

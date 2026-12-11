@@ -258,7 +258,7 @@ fn theme(path: &Path) -> Result<Value> {
         format!("message textbox {{ text-color: {muted}; }}"),
         format!("textbox-search {{ font: {}; text-color: {muted}; }}",font(16)),
         format!("element-text {{ font: {}; }}",font(11)),
-        format!("element selected.normal, element selected.active, element selected.urgent, element-text selected.normal, element-text selected.active, element-text selected.urgent {{ text-color: {accent}; }}"),
+        format!("element selected.normal, element selected.active, element selected.urgent, element-text selected.normal, element-text selected.active, element-text selected.urgent {{ text-color: var(selected-entry-text, {accent}); }}"),
         format!("footer {{ padding: {footer_padding}; border-color: {border}; }}"),
         format!("textbox-navigation {{ font: {}; text-color: {muted}; }}",font(9)),
         format!("textbox-open {{ font: {}; text-color: {text}; background-color: {}; border-color: {border}; }}",font(9),color("hover")),
