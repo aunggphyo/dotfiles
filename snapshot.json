@@ -3,7 +3,7 @@
   "files": [
     {
       "path": ".config/Kvantum/catppuccin-mocha-blue/catppuccin-mocha-blue.kvconfig",
-      "sha256": "2e033539b960e454f8f4b82cdc9e37ddd2358268836f7287cef896a4f54501b1",
+      "sha256": "e4f7f244a3a0e18edf88b61bd57bb828b8bc28ffd7d4d8ccf782853574fa3369",
       "mode": 420
     },
     {
@@ -218,7 +218,7 @@
     },
     {
       "path": ".config/hypr/lua/settings.lua",
-      "sha256": "2abeee8eee9179308e90570f1718f2b7ae1a4ae896b3ec18bc6649640e220bb8",
+      "sha256": "8cd314286d4f34a25ffa86b180c24fcd705af9f5e2f7cb45d9101a44f582d052",
       "mode": 420
     },
     {
@@ -273,7 +273,7 @@
     },
     {
       "path": ".config/hypr/lua/window_rules.lua",
-      "sha256": "4501d80bb67e8f64ac48b17512ab97bf75354a273eaef9c551f3b1128ecc298b",
+      "sha256": "c3d5d5a21b07b1d976ccba055ddd950b3e291560611ec811975acca736fecac4",
       "mode": 420
     },
     {
@@ -625,7 +625,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "4a9eaadd0af13fb8ac69b9f7c1e249b84d808f0d90152349cac31a8a057cdfe0",
+      "sha256": "31fba576f53ece40c4115119745625549392862a29c2ceacb5fc9a19741e4ce7",
       "mode": 420
     },
     {
@@ -1319,6 +1319,11 @@
     {
       "path": ".config/wlogout/popup.css",
       "sha256": "b6937110479c2ceee15e30c41d83329ede037c45d5617ec6307ecf580bd475ad",
+      "mode": 420
+    },
+    {
+      "path": ".config/hyprland-mimeapps.list",
+      "sha256": "9d473c0f4716c7562b2276c9ab21c55294ec69c4cac17eb0038b55da2a54cda7",
       "mode": 420
     }
   ]

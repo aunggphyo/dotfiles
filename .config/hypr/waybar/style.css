@@ -400,7 +400,7 @@ window#waybar.empty #window:active,
 }
 
 /* Tray popup menus rendered by Waybar via libdbusmenu-gtk3 (nm-applet,
- * blueman, fcitx, VLC, etc., including nested submenus). Keep these rules
+ * blueman, fcitx, etc., including nested submenus). Keep these rules
  * after the bar's broad hover selectors so hovered tray items cannot repaint
  * menu containers or children, and only the outer popup carries a border.
  */

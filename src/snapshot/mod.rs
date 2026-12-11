@@ -229,6 +229,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "gtk-4.0/settings.ini",
         "gtk-4.0/gtk.css",
         "kdeglobals",
+        "hyprland-mimeapps.list",
         "qt5ct/qt5ct.conf",
         "qt6ct/qt6ct.conf",
         "Kvantum/kvantum.kvconfig",

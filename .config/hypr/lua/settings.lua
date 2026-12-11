@@ -199,7 +199,7 @@ hl.config({
     force_default_wallpaper = 0,
     disable_hyprland_logo = true,
     disable_splash_rendering = true,
-    -- Setting vrr 0, issues with MPV/VLC at fullscreen
+    -- Setting vrr 0, issues with mpv at fullscreen
     -- vrr 0, disable, vrr 1, always on, vrr 2, on at full screen
     vrr = 0,
     mouse_move_enables_dpms = true,

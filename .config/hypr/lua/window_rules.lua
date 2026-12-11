@@ -306,7 +306,7 @@ apply_window_rule({
 apply_window_rule({
   name = "tag-multimedia-video-players",
   match = {
-    class = "^([Mm]pv|vlc)$",
+    class = "^([Mm]pv)$",
   },
   tag = "+multimedia_video",
 })

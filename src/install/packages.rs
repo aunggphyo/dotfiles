@@ -146,11 +146,9 @@ pub const OFFICIAL: &[&str] = &[
     "pavucontrol",         // Adjust audio streams and devices from a GUI
     "playerctl",           // Installed Waybar dependency; arch uses MPRIS directly
     "cava",                // Generate the spectrum data used by the Waybar audio visualizer
-    "mpv",                 // arch rofibeats: online music playback
+    "mpv",                 // Default desktop audio and video player
     "mpv-mpris",           // expose MPV playback to playerctl and SwayNC
     "yt-dlp",              // MPV playback of online music URLs
-    "vlc",                 // Play local and streaming audio and video
-    "vlc-plugins-all",     // Install the full VLC plugin set for formats and features
 
     /*** Documents, messaging, and calculator ***/
     "zathura",           // View documents with keyboard-driven navigation
