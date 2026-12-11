@@ -316,7 +316,7 @@ ShellRoot {
                     readonly property int iconSize: 40
                     readonly property int rowPaddingY: 2
                     readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * rowPaddingY
-                    readonly property int maxRows: 6
+                    readonly property int maxRows: 8
                     readonly property int visibleRows: Math.min(maxRows, Math.max(1, root.results.length))
 
                     Layout.fillWidth: true
@@ -433,7 +433,6 @@ ShellRoot {
                     spacing: 8
 
                     RowLayout {
-                        Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 6
 
@@ -496,6 +495,8 @@ ShellRoot {
                             }
                         }
                     }
+
+                    Item { Layout.fillWidth: true }
 
                     Button {
                         id: openButton
