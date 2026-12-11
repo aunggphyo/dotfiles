@@ -102,9 +102,7 @@ pub fn launcher() -> Result<()> {
         return Ok(());
     }
     // Close an older running configuration which does not expose launcher IPC.
-    if status("qs", &["kill", "-p", &path.to_string_lossy()]) {
-        return Ok(());
-    }
+    let _ = status("qs", &["kill", "-p", &path.to_string_lossy()]);
     if status("pgrep", &["-x", "rofi"]) {
         run("pkill", &["-x", "rofi"])?;
         return Ok(());

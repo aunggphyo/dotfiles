@@ -8,7 +8,7 @@ window {
   anchor: north;
   y-offset: 18%;
   padding: 8px;
-  border-radius: 18px;
+  border-radius: @popup-panel;
 }
 mainbox {
   children: [ "inputbar", "listview", "footer" ];
@@ -19,7 +19,7 @@ inputbar {
   padding: 14px 16px;
   spacing: 14px;
   border: 0px 0px 1px;
-  border-color: #ffffff12;
+  border-color: @popup-border;
 }
 entry {
   enabled: true;
@@ -41,7 +41,7 @@ listview {
 element {
   children: [ "element-text" ];
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: @popup-row;
 }
 element-text {
   font: "JetBrainsMono Nerd Font 11";

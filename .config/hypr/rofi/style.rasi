@@ -1,3 +1,4 @@
+@import "popup-tokens.rasi"
 /* Application launcher — matches the Waybar palette. */
 configuration {
     modi: "drun,run,filebrowser,window";
@@ -16,8 +17,8 @@ configuration {
 
 * {
     background-color: transparent;
-    text-color: #E8EAED;
-    border-color: #383A40;
+    text-color: @popup-text;
+    border-color: @popup-border;
     spacing: 0;
 }
 
@@ -26,9 +27,9 @@ window {
     anchor: center;
     width: 560px;
     transparency: "real";
-    background-color: #202124;
-    border: 1px;
-    border-radius: 6px;
+    background-color: @popup-surface;
+    border: @popup-outline;
+    border-radius: @popup-panel;
     padding: 0;
 }
 
@@ -44,27 +45,27 @@ inputbar {
     spacing: 12px;
     padding: 15px 18px 10px;
     border: 0 0 1px;
-    border-color: #383A40;
+    border-color: @popup-border;
 }
 textbox-search {
     width: 22px;
     str: "";
     font: "JetBrainsMono Nerd Font 16";
-    text-color: #A1A7B3;
+    text-color: @popup-muted;
     expand: false;
     vertical-align: 0.5;
 }
 entry {
     font: "JetBrainsMono Nerd Font 14";
     placeholder: "Search applications…";
-    placeholder-color: #A1A7B3;
+    placeholder-color: @popup-muted;
     vertical-align: 0.5;
 }
 prompt {
     expand: false;
     padding: 2px 12px 3px 48px;
     font: "JetBrainsMono Nerd Font 9";
-    text-color: #A1A7B3;
+    text-color: @popup-muted;
 }
 listview {
     columns: 1;
@@ -82,18 +83,18 @@ element {
     padding: 8px 12px;
     spacing: 12px;
     border: 0;
-    border-radius: 10px;
+    border-radius: @popup-row;
     cursor: pointer;
 }
 element normal.normal, element alternate.normal,
 element normal.active, element alternate.active,
 element normal.urgent, element alternate.urgent {
     background-color: transparent;
-    text-color: #E8EAED;
+    text-color: @popup-text;
 }
 element selected.normal, element selected.active, element selected.urgent {
-    background-color: #202124;
-    text-color: #89B4FA;
+    background-color: @popup-hover;
+    text-color: @popup-hoverText;
 }
 element-icon {
     size: 24px;
@@ -112,29 +113,29 @@ footer {
     padding: 9px 20px 11px;
     margin: 5px 0 0;
     border: 1px 0 0;
-    border-color: #383A40;
+    border-color: @popup-border;
     spacing: 10px;
 }
 textbox-navigation {
     str: "↑ ↓  Navigate    ·    Esc  Close";
     font: "JetBrainsMono Nerd Font 9";
-    text-color: #A1A7B3;
+    text-color: @popup-muted;
     expand: true;
     vertical-align: 0.5;
 }
 textbox-open {
     str: "Open  ↵";
     font: "JetBrainsMono Nerd Font 9";
-    text-color: #E8EAED;
-    background-color: #202124;
+    text-color: @popup-text;
+    background-color: @popup-surface;
     border: 1px;
-    border-color: #383A40;
-    border-radius: 8px;
+    border-color: @popup-border;
+    border-radius: @popup-control;
     padding: 5px 10px;
     expand: false;
 }
 message { padding: 0 20px; }
-textbox { text-color: #A1A7B3; }
+textbox { text-color: @popup-muted; }
 error-message { padding: 12px; }
 
 /* Only application rows carry the active marker; other modes stay unlabeled. */
@@ -150,5 +151,5 @@ textbox-application-type {
 textbox-application-type normal.active,
 textbox-application-type alternate.active,
 textbox-application-type selected.active {
-    text-color: #A1A7B3;
+    text-color: @popup-muted;
 }

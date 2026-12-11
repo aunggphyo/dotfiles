@@ -20,7 +20,7 @@ element {
     children: [ textbox-server, element-text, textbox-terminal ];
     padding: 12px;
     spacing: 16px;
-    border-radius: 8px;
+    border-radius: @popup-row;
 }
 textbox-server {
     str: "";
@@ -44,6 +44,6 @@ textbox-open {
     action: "kb-accept-entry";
     cursor: pointer;
     padding: 4px 12px;
-    border-radius: 6px;
+    border-radius: @popup-control;
     vertical-align: 0.5;
 }

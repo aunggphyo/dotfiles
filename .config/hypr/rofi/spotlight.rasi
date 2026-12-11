@@ -5,9 +5,9 @@ window {
     width: 750px;
     padding: 0;
     border: 1px;
-    border-color: #626262;
-    border-radius: 12px;
-    background-color: #373736;
+    border-color: @popup-border;
+    border-radius: @popup-panel;
+    background-color: @popup-surface;
 }
 mainbox {
     children: [ inputbar, textbox-section, listview, footer ];
@@ -17,19 +17,19 @@ inputbar {
     children: [ entry ];
     padding: 17px 16px;
     border: 0 0 1px;
-    border-color: #ffffff12;
+    border-color: @popup-border;
 }
 entry {
     font: "Noto Sans 16";
     placeholder: "Search for apps and commands…";
-    placeholder-color: #929291;
-    text-color: #f5f5f5;
+    placeholder-color: @popup-muted;
+    text-color: @popup-text;
     expand: true;
 }
 textbox-section {
     str: "Applications";
     font: "Noto Sans SemiBold 11";
-    text-color: #bebebd;
+    text-color: @popup-muted;
     padding: 12px 16px 8px;
     expand: false;
 }
@@ -46,17 +46,17 @@ element {
     padding: 10px 8px;
     spacing: 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: @popup-row;
 }
 element normal.normal, element alternate.normal,
 element normal.active, element alternate.active,
 element normal.urgent, element alternate.urgent {
     background-color: transparent;
-    text-color: #f5f5f5;
+    text-color: @popup-text;
 }
 element selected.normal, element selected.active, element selected.urgent {
-    background-color: #4b4b4a;
-    text-color: #ffffff;
+    background-color: @popup-hover;
+    text-color: @popup-hoverText;
 }
 element-icon { size: 20px; }
 element-text {
@@ -70,21 +70,21 @@ textbox-application-type {
 textbox-application-type normal.active,
 textbox-application-type alternate.active,
 textbox-application-type selected.active {
-    text-color: #bcbcbc;
+    text-color: @popup-muted;
 }
 footer {
     children: [ textbox-navigation, textbox-open, textbox-enter, textbox-divider, textbox-close, textbox-escape ];
-    background-color: #30302f;
+    background-color: @popup-surface;
     padding: 9px 12px;
     margin: 0;
     border: 1px 0 0;
-    border-color: #ffffff12;
+    border-color: @popup-border;
     spacing: 8px;
 }
 textbox-navigation {
     str: "↑ ↓  Navigate";
     font: "Noto Sans 10";
-    text-color: #a6a6a5;
+    text-color: @popup-muted;
     expand: true;
 }
 textbox-open {
@@ -94,28 +94,28 @@ textbox-open {
     border: 0;
     border-radius: 0;
     padding: 3px 0;
-    text-color: #f5f5f5;
+    text-color: @popup-text;
 }
 textbox-enter, textbox-escape {
     str: "↵";
     font: "Noto Sans 11";
-    background-color: #464645;
-    text-color: #c4c4c3;
-    border-radius: 4px;
+    background-color: @popup-hover;
+    text-color: @popup-text;
+    border-radius: @popup-control;
     padding: 3px 8px;
     expand: false;
     vertical-align: 0.5;
 }
 textbox-divider {
     str: "│";
-    text-color: #525251;
+    text-color: @popup-border;
     padding: 3px 2px;
     expand: false;
 }
 textbox-close {
     str: "Close";
     font: "Noto Sans 11";
-    text-color: #bcbcbc;
+    text-color: @popup-muted;
     padding: 3px 0;
     expand: false;
 }

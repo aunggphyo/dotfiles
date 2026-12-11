@@ -1,3 +1,4 @@
+@import url("popup.css");
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark: uniform surfaces with restrained foreground accents. */
 
@@ -83,7 +84,6 @@ window#waybar.hidden {
 /* Tooltip styling */
 tooltip {
   background: @waybar_surface;
-  border-radius: 5px;
   border: 2px transparent;
   border-image: none;
   padding: 5px;
@@ -459,7 +459,6 @@ window.popup > decoration:backdrop,
   background: transparent;
   background-image: none;
   border: none;
-  border-radius: 5px;
   box-shadow: none;
   margin: 0;
   padding: 0;
@@ -510,12 +509,11 @@ menu:backdrop,
 #connectivity #tray menu:focus-within,
 #connectivity #tray menu:checked,
 #connectivity #tray menu:backdrop {
-  background: @waybar_surface;
+  background: @popup_surface;
   background-image: none;
   background-clip: padding-box;
-  color: @waybar_text;
-  border: 1px solid @waybar_border;
-  border-radius: 5px;
+  color: @popup_text;
+  border: 1px solid @popup_border;
   margin: 0;
   padding: 0;
   opacity: 1;
@@ -543,12 +541,11 @@ menu menuitem:backdrop,
   background: transparent;
   background-image: none;
   background-clip: padding-box;
-  color: @waybar_text;
+  color: @popup_text;
   border: none;
   outline: none;
   outline-style: none;
   outline-width: 0;
-  border-radius: 5px;
   min-height: 20px;
   min-width: 40px;
   margin: 1px;
@@ -606,7 +603,7 @@ menu menuitem accelerator,
 .menu menuitem accelerator,
 .context-menu menuitem accelerator,
 #connectivity #tray menu menuitem accelerator {
-  color: @waybar_muted;
+  color: @popup_muted;
 }
 
 menu menuitem accelerator:dir(ltr),
@@ -742,9 +739,9 @@ menu menuitem:selected:backdrop,
 #connectivity #tray menu menuitem:selected,
 #connectivity #tray menu menuitem:hover:backdrop,
 #connectivity #tray menu menuitem:selected:backdrop {
-  background: @waybar_hover;
+  background: @popup_hover;
   background-image: none;
-  color: @waybar_hover_text;
+  color: @popup_hoverText;
   border: none;
   outline: none;
   box-shadow: none;
@@ -754,9 +751,9 @@ menu menuitem:active,
 .menu menuitem:active,
 .context-menu menuitem:active,
 #connectivity #tray menu menuitem:active {
-  background: @waybar_active_border;
+  background: @popup_hover;
   background-image: none;
-  color: @waybar_hover_text;
+  color: @popup_hoverText;
   border: none;
   outline: none;
   box-shadow: none;
@@ -782,7 +779,7 @@ menu menuitem:active accelerator,
 #connectivity #tray menu menuitem:hover:backdrop accelerator,
 #connectivity #tray menu menuitem:selected:backdrop accelerator,
 #connectivity #tray menu menuitem:active accelerator {
-  color: @waybar_text;
+  color: @popup_text;
 }
 
 menu menuitem:disabled,
@@ -811,7 +808,7 @@ menu menuitem:disabled:hover:backdrop,
 #connectivity #tray menu menuitem:disabled:hover:backdrop {
   background: transparent;
   background-image: none;
-  color: @waybar_muted;
+  color: @popup_muted;
   border: none;
   outline: none;
   box-shadow: none;
@@ -822,7 +819,7 @@ menu menuitem:disabled image,
 .menu menuitem:disabled image,
 .context-menu menuitem:disabled image,
 #connectivity #tray menu menuitem:disabled image {
-  color: @waybar_muted;
+  color: @popup_muted;
   -gtk-icon-effect: dim;
   opacity: 0.6;
 }
@@ -831,12 +828,12 @@ menu separator,
 .menu separator,
 .context-menu separator,
 #connectivity #tray menu separator {
-  background: @waybar_hover_border;
+  background: @popup_border;
   background-image: none;
   border-top: none;
   border-bottom: none;
-  border-left: 1px solid @waybar_border;
-  border-right: 1px solid @waybar_border;
+  border-left: 1px solid @popup_border;
+  border-right: 1px solid @popup_border;
   border-radius: 0;
   min-height: 1px;
   min-width: 1px;
@@ -851,10 +848,10 @@ menu > arrow,
 .menu > arrow,
 .context-menu > arrow,
 #connectivity #tray menu > arrow {
-  background: @waybar_surface;
+  background: @popup_surface;
   background-image: none;
   background-clip: padding-box;
-  color: @waybar_muted;
+  color: @popup_muted;
   border: none;
   border-radius: 0;
   min-height: 16px;
@@ -865,26 +862,13 @@ menu > arrow,
   transition: none;
 }
 
-menu > arrow.top,
-.menu > arrow.top,
-.context-menu > arrow.top,
-#connectivity #tray menu > arrow.top {
-  border-radius: 5px 5px 0 0;
-}
-
-menu > arrow.bottom,
-.menu > arrow.bottom,
-.context-menu > arrow.bottom,
-#connectivity #tray menu > arrow.bottom {
-  border-radius: 0 0 5px 5px;
-}
 
 menu > arrow:hover,
 .menu > arrow:hover,
 .context-menu > arrow:hover,
 #connectivity #tray menu > arrow:hover {
-  background: @waybar_hover;
-  color: @waybar_hover_text;
+  background: @popup_hover;
+  color: @popup_hoverText;
 }
 
 menu > arrow:disabled,

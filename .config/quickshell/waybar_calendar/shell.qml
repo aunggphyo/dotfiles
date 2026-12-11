@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "." as Shared
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
@@ -9,6 +10,8 @@ import Quickshell.Hyprland
 
 ShellRoot {
     id: root
+    Shared.PopupTheme { id: popupTheme }
+    readonly property var theme: popupTheme.values
     property date today: new Date()
     property date selected: today
     property date month: today
@@ -41,10 +44,10 @@ ShellRoot {
     }
     property bool closing: false
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
-    readonly property color primary: "#E8EAED"
-    readonly property color secondary: "#A1A7B3"
-    readonly property color muted: "#747984"
-    readonly property color accent: "#89B4FA"
+    readonly property color primary: root.theme.text
+    readonly property color secondary: root.theme.muted
+    readonly property color muted: root.theme.muted
+    readonly property color accent: root.theme.accent
 
     function close() {
         if (closing) return;
@@ -86,8 +89,8 @@ ShellRoot {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: 6
-            color: control.hovered || control.down ? "#383A40" : "#2C2E33"
+            radius: root.theme.controlRadius
+            color: control.hovered || control.down ? root.theme.hoverBorder : root.theme.hover
         }
     }
     component CalendarIcon: Item {
@@ -135,17 +138,17 @@ ShellRoot {
         Rectangle {
             id: card
             width: 460; height: 280
-            color: "#202124"
-            radius: 6
+            color: root.theme.surface
+            radius: root.theme.panelRadius
             border.width: 1
-            border.color: "#383A40"
+            border.color: root.theme.border
             focus: true
             Keys.onEscapePressed: root.close()
             opacity: 0
             transform: Translate { id: slide; y: -6 }
             ParallelAnimation {
                 id: entrance
-                NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 120; easing.type: Easing.OutCubic }
+                NumberAnimation { target: card; property: "opacity"; from: 0; to: root.theme.opacity ?? 1; duration: 120; easing.type: Easing.OutCubic }
                 NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 120; easing.type: Easing.OutCubic }
             }
             ParallelAnimation {
@@ -165,10 +168,10 @@ ShellRoot {
                     Rectangle {
                         Layout.preferredWidth: 160
                         Layout.fillHeight: true
-                        color: "#202124"
-                        radius: 8
+                        color: root.theme.surface
+                        radius: root.theme.rowRadius
                         border.width: 1
-                        border.color: "#383A40"
+                        border.color: root.theme.border
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 20
@@ -190,7 +193,7 @@ ShellRoot {
                             }
                             Rectangle {
                                 Layout.fillWidth: true; Layout.topMargin: 5; Layout.bottomMargin: 5
-                                implicitHeight: 1; color: "#383A40"
+                                implicitHeight: 1; color: root.theme.border
                             }
                             Label {
                                 Layout.alignment: Qt.AlignHCenter
@@ -257,12 +260,12 @@ ShellRoot {
                                         text: dateButton.modelData.getDate()
                                         font.pixelSize: 11
                                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                        color: dateButton.isSelected ? "#35383E" : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
+                                        color: dateButton.isSelected ? root.theme.surface : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
                                     }
                                     background: Item {
                                         Rectangle {
-                                            anchors.centerIn: parent; width: 24; height: 24; radius: 4
-                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? "#2C2E33" : "transparent"
+                                            anchors.centerIn: parent; width: 24; height: 24; radius: root.theme.controlRadius
+                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? root.theme.hover : "transparent"
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
                                             border.color: root.accent
                                         }
@@ -277,7 +280,7 @@ ShellRoot {
                     Layout.leftMargin: -12
                     Layout.rightMargin: -12
                     implicitHeight: 1
-                    color: "#383A40"
+                    color: root.theme.border
                 }
                 RowLayout {
                     Layout.fillWidth: true

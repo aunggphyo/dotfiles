@@ -1601,8 +1601,12 @@ impl NotifyUi {
         if let Some(path) = css_path() {
             self.user_provider.load_from_path(&path);
         } else {
-            self.user_provider
-                .load_from_string(include_str!("../../.config/swaync/style.css"));
+            self.user_provider.load_from_string(
+                &include_str!("../../.config/swaync/style.css").replace(
+                    r#"@import url("../hypr/waybar/popup.css");"#,
+                    include_str!("../../.config/hypr/waybar/popup.css"),
+                ),
+            );
         }
     }
 

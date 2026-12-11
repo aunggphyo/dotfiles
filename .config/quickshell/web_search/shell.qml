@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "." as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -15,13 +16,14 @@ ShellRoot {
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
     readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
-    property var theme: ({})
-    property bool themeReady: false
+    Shared.PopupTheme { id: popupTheme }
+    readonly property var theme: popupTheme.values
+    readonly property bool themeReady: popupTheme.ready
 
     readonly property color popupSurface: theme.surface || "#1c1c1e"
     readonly property color foreground: theme.text || "#d1d1d6"
     readonly property color secondary: theme.muted || "#98989d"
-    readonly property int borderWidth: 1
+    readonly property int borderWidth: theme.outline ?? 1
     readonly property color borderColor: theme.border || "#2c2c2e"
     readonly property color hoverBorder: theme.hoverBorder || "#38383a"
     readonly property color highlight: theme.hover || "#252527"
@@ -35,21 +37,6 @@ ShellRoot {
         if (query)
             Quickshell.execDetached([root.desktopHelper, "rofisearch", "--query", query]);
         Qt.quit();
-    }
-
-    Process {
-        running: true
-        command: [root.desktopHelper, "desktop", "popup-theme", "--style", root.waybarStylePath]
-        stdout: StdioCollector { id: themeOutput }
-        onExited: (code, status) => {
-            if (code !== 0 || status !== 0 || !themeOutput.text) {
-                console.warn("Could not read the Waybar popup theme.");
-                Qt.quit();
-                return;
-            }
-            root.theme = JSON.parse(themeOutput.text);
-            root.themeReady = true;
-        }
     }
 
     PanelWindow {
@@ -92,7 +79,7 @@ ShellRoot {
             width: panel.cardWidth
             height: layout.implicitHeight
             clip: true
-            radius: 13
+            radius: root.theme.panelRadius
             color: root.popupSurface
             border.width: root.borderWidth
             border.color: root.borderColor
@@ -174,7 +161,7 @@ ShellRoot {
                         Rectangle {
                             implicitWidth: escCapText.implicitWidth + 10
                             implicitHeight: escCapText.implicitHeight + 4
-                            radius: 5
+                            radius: root.theme.controlRadius
                             color: root.highlight
                             border.width: 1
                             border.color: root.borderColor
@@ -252,7 +239,7 @@ ShellRoot {
                             Rectangle {
                                 implicitWidth: enterCapText.implicitWidth + 10
                                 implicitHeight: enterCapText.implicitHeight + 4
-                                radius: 5
+                                radius: root.theme.controlRadius
                                 color: root.highlight
                                 border.width: 1
                                 border.color: searchButton.hovered || searchButton.enabled ? root.hoverBorder : root.borderColor
@@ -271,7 +258,7 @@ ShellRoot {
                             color: searchButton.hovered ? root.highlight : "transparent"
                             implicitWidth: 0
                             implicitHeight: 0
-                            radius: 6
+                            radius: root.theme.controlRadius
                             border.width: searchButton.hovered ? 1 : 0
                             border.color: root.hoverBorder
                         }

@@ -62,7 +62,7 @@ Item { // Window
     Rectangle {
         id: clipContainer
         anchors.fill: parent
-        radius: Appearance.rounding.windowRounding * root.scale
+        radius: Appearance.popup.rowRadius
         clip: true
         color: "transparent"
 
@@ -74,7 +74,7 @@ Item { // Window
 
             Rectangle {
                 anchors.fill: parent
-                radius: Appearance.rounding.windowRounding * root.scale
+                radius: Appearance.popup.rowRadius
                 color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
                     hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
                     ColorUtils.transparentize(Appearance.colors.colLayer2)

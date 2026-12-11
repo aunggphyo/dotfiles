@@ -1,15 +1,8 @@
+@import url("../hypr/waybar/popup.css");
 /* Graphite Dark popup menus matched to Waybar's design tokens.
  * Scoped strictly to GTK3 popup menus (tray fallbacks, blueman, nm-applet,
  * and application context menus) without altering general app themes.
  */
-@define-color waybar_surface #1C1C1E;
-@define-color waybar_text #D1D1D6;
-@define-color waybar_border #2C2C2E;
-@define-color waybar_hover #252527;
-@define-color waybar_hover_text #F0F0F2;
-@define-color waybar_hover_border #38383A;
-@define-color waybar_active_border #48484A;
-@define-color waybar_muted #98989D;
 
 window.popup,
 window.popup:hover,
@@ -44,7 +37,6 @@ window.popup > decoration:backdrop,
   background-color: transparent;
   background-image: none;
   border: none;
-  border-radius: 5px;
   box-shadow: none;
   margin: 0;
   padding: 0;
@@ -88,12 +80,11 @@ menu:backdrop,
 .csd .context-menu:active,
 .csd .context-menu:focus,
 .csd .context-menu:backdrop {
-  background-color: @waybar_surface;
+  background-color: @popup_surface;
   background-image: none;
   background-clip: padding-box;
-  color: @waybar_text;
-  border: 1px solid @waybar_border;
-  border-radius: 5px;
+  color: @popup_text;
+  border: 1px solid @popup_border;
   margin: 0;
   padding: 0;
   opacity: 1;
@@ -119,12 +110,11 @@ menu menuitem:backdrop,
   background-color: transparent;
   background-image: none;
   background-clip: padding-box;
-  color: @waybar_text;
+  color: @popup_text;
   border: none;
   outline: none;
   outline-style: none;
   outline-width: 0;
-  border-radius: 5px;
   min-height: 20px;
   min-width: 40px;
   margin: 1px;
@@ -170,7 +160,7 @@ menu menuitem radio,
 menu menuitem accelerator,
 .menu menuitem accelerator,
 .context-menu menuitem accelerator {
-  color: @waybar_muted;
+  color: @popup_muted;
 }
 
 menu menuitem accelerator:dir(ltr),
@@ -244,7 +234,7 @@ menu menuitem radio,
 menu menuitem check,
 .menu menuitem check,
 .context-menu menuitem check {
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 menu menuitem radio,
@@ -284,9 +274,9 @@ menu menuitem:selected:backdrop,
 .context-menu menuitem:selected,
 .context-menu menuitem:hover:backdrop,
 .context-menu menuitem:selected:backdrop {
-  background-color: @waybar_hover;
+  background-color: @popup_hover;
   background-image: none;
-  color: @waybar_hover_text;
+  color: @popup_hoverText;
   border: none;
   outline: none;
   box-shadow: none;
@@ -295,9 +285,9 @@ menu menuitem:selected:backdrop,
 menu menuitem:active,
 .menu menuitem:active,
 .context-menu menuitem:active {
-  background-color: @waybar_active_border;
+  background-color: @popup_hover;
   background-image: none;
-  color: @waybar_hover_text;
+  color: @popup_hoverText;
   border: none;
   outline: none;
   box-shadow: none;
@@ -318,7 +308,7 @@ menu menuitem:active accelerator,
 .context-menu menuitem:hover:backdrop accelerator,
 .context-menu menuitem:selected:backdrop accelerator,
 .context-menu menuitem:active accelerator {
-  color: @waybar_text;
+  color: @popup_text;
 }
 
 menu menuitem:disabled,
@@ -341,7 +331,7 @@ menu menuitem:disabled:hover:backdrop,
 .context-menu menuitem:disabled:hover:backdrop {
   background-color: transparent;
   background-image: none;
-  color: @waybar_muted;
+  color: @popup_muted;
   border: none;
   outline: none;
   box-shadow: none;
@@ -351,7 +341,7 @@ menu menuitem:disabled:hover:backdrop,
 menu menuitem:disabled image,
 .menu menuitem:disabled image,
 .context-menu menuitem:disabled image {
-  color: @waybar_muted;
+  color: @popup_muted;
   -gtk-icon-effect: dim;
   opacity: 0.6;
 }
@@ -359,12 +349,12 @@ menu menuitem:disabled image,
 menu separator,
 .menu separator,
 .context-menu separator {
-  background-color: @waybar_hover_border;
+  background-color: @popup_border;
   background-image: none;
   border-top: none;
   border-bottom: none;
-  border-left: 1px solid @waybar_border;
-  border-right: 1px solid @waybar_border;
+  border-left: 1px solid @popup_border;
+  border-right: 1px solid @popup_border;
   border-radius: 0;
   min-height: 1px;
   min-width: 1px;
@@ -377,10 +367,10 @@ menu separator,
 menu > arrow,
 .menu > arrow,
 .context-menu > arrow {
-  background-color: @waybar_surface;
+  background-color: @popup_surface;
   background-image: none;
   background-clip: padding-box;
-  color: @waybar_muted;
+  color: @popup_muted;
   border: none;
   border-radius: 0;
   min-height: 16px;
@@ -391,23 +381,12 @@ menu > arrow,
   transition: none;
 }
 
-menu > arrow.top,
-.menu > arrow.top,
-.context-menu > arrow.top {
-  border-radius: 5px 5px 0 0;
-}
-
-menu > arrow.bottom,
-.menu > arrow.bottom,
-.context-menu > arrow.bottom {
-  border-radius: 0 0 5px 5px;
-}
 
 menu > arrow:hover,
 .menu > arrow:hover,
 .context-menu > arrow:hover {
-  background-color: @waybar_hover;
-  color: @waybar_hover_text;
+  background-color: @popup_hover;
+  color: @popup_hoverText;
 }
 
 menu > arrow:disabled,

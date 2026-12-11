@@ -68,7 +68,7 @@ box-thumbnail {
     margin: 0 7px;
     border: 2px;
     border-color: transparent;
-    border-radius: 4px;
+    border-radius: @popup-control;
 }
 
 element-icon {
@@ -118,6 +118,6 @@ textbox-open {
     str: "Apply  ↵";
     padding: 4px 12px;
     margin: 0;
-    border-radius: 6px;
+    border-radius: @popup-control;
     vertical-align: 0.5;
 }

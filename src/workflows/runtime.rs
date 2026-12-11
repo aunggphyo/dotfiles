@@ -326,11 +326,7 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
     }
     let empty_ssh = theme == "config-ssh.rasi" && rows.is_empty();
     if theme == "config-ssh.rasi" {
-        command.args([
-            "-markup-rows",
-            "-theme-str",
-            "window { border: 1px; border-radius: 16px; }",
-        ]);
+        command.arg("-markup-rows");
         if empty_ssh {
             command.args(["-mesg", "No named SSH hosts in ~/.ssh/config", "-theme-str",
                 "mainbox { children: [ inputbar, message, footer ]; } message { padding: 16px 20px; } textbox-open { action: \"\"; }"]);

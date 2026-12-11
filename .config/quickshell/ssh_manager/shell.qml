@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "." as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -16,14 +17,15 @@ ShellRoot {
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
     readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
 
-    property var theme: ({})
-    property bool themeReady: false
+    Shared.PopupTheme { id: popupTheme }
+    readonly property var theme: popupTheme.values
+    readonly property bool themeReady: popupTheme.ready
     property bool opened: Quickshell.env("ARCH_SSH_PRELOAD") !== "1"
 
     readonly property color popupSurface: theme.surface || "#1c1c1e"
     readonly property color foreground: theme.text || "#d1d1d6"
     readonly property color secondary: theme.muted || "#98989d"
-    readonly property int borderWidth: 1
+    readonly property int borderWidth: theme.outline ?? 1
     readonly property color borderColor: theme.border || "#2c2c2e"
     readonly property color highlight: theme.hover || "#252527"
     readonly property color highlightText: theme.hoverText || "#f0f0f2"
@@ -507,46 +509,10 @@ ShellRoot {
         }
     }
 
-    Process {
-        id: themeProcess
-        running: true
-        command: [root.desktopHelper, "desktop", "popup-theme", "--style", root.waybarStylePath]
-        stdout: StdioCollector { id: themeOutput }
-        onExited: (code, status) => {
-            if (code === 0 && status === 0 && themeOutput.text) {
-                root.theme = JSON.parse(themeOutput.text);
-                root.themeReady = true;
-                if (root.opened && !root.activeBackend)
-                    root.spawnBackend();
-            } else {
-                console.warn("Could not read the Waybar popup theme.");
-            }
-        }
+    onThemeReadyChanged: {
+        if (themeReady && opened && !activeBackend) spawnBackend()
     }
 
-    Timer {
-        id: themeRefresh
-        interval: 80
-        onTriggered: {
-            if (themeProcess.running)
-                restart();
-            else
-                themeProcess.running = true;
-        }
-    }
-
-    Instantiator {
-        model: root.theme.sources || [root.waybarStylePath]
-        delegate: FileView {
-            required property string modelData
-            path: modelData
-            watchChanges: true
-            onFileChanged: {
-                reload();
-                themeRefresh.restart();
-            }
-        }
-    }
 
     IpcHandler {
         target: "ssh"
@@ -575,7 +541,7 @@ ShellRoot {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: 6
+            radius: root.theme.controlRadius
             color: btn.hovered || btn.active ? root.highlight : "transparent"
             border.width: btn.hovered || btn.active ? 1 : 0
             border.color: root.hoverBorder
@@ -597,7 +563,7 @@ ShellRoot {
         topPadding: 7
         bottomPadding: 7
         background: Rectangle {
-            radius: 6
+            radius: root.theme.controlRadius
             color: root.highlight
             border.width: 1
             border.color: ff.activeFocus ? root.accent : root.borderColor
@@ -623,7 +589,7 @@ ShellRoot {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: 6
+            radius: root.theme.controlRadius
             color: seg.selected ? root.hoverBorder : (seg.hovered ? root.highlight : "transparent")
             border.width: 1
             border.color: seg.selected ? root.accent : root.borderColor
@@ -649,7 +615,7 @@ ShellRoot {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: 6
+            radius: root.theme.controlRadius
             color: pill.hovered ? root.hoverBorder : (pill.primary ? root.highlight : root.popupSurface)
             border.width: 1
             border.color: pill.hovered || pill.primary ? root.hoverBorder : root.borderColor
@@ -697,7 +663,7 @@ ShellRoot {
                 NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
             }
             clip: true
-            radius: 16
+            radius: root.theme.panelRadius
             color: root.popupSurface
             border.width: root.borderWidth
             border.color: root.borderColor
@@ -940,7 +906,7 @@ ShellRoot {
                             readonly property bool selected: index === root.selectedIndex
                             width: ListView.view.width
                             height: 56
-                            radius: 8
+                            radius: root.theme.rowRadius
                             color: selected || rowHover.hovered ? root.highlight : "transparent"
 
                             RowLayout {
@@ -1503,7 +1469,7 @@ ShellRoot {
                     Layout.rightMargin: 20
                     Layout.bottomMargin: 10
                     implicitHeight: bannerText.implicitHeight + 12
-                    radius: 6
+                    radius: root.theme.controlRadius
                     color: root.highlight
                     border.width: 1
                     border.color: root.dangerColor
@@ -1671,7 +1637,7 @@ ShellRoot {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 height: 32
-                                radius: 6
+                                radius: root.theme.controlRadius
                                 color: root.contextIndex === index || ctxHover.hovered ? root.highlight : "transparent"
 
                                 RowLayout {

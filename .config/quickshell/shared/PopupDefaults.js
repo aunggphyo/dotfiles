@@ -1,0 +1,28 @@
+.pragma library
+var values = {
+  "panelRadius": 16,
+  "rowRadius": 8,
+  "controlRadius": 6,
+  "outline": 1,
+  "fontFamily": "JetBrainsMono Nerd Font",
+  "fontBold": true,
+  "radius": 5.0,
+  "opacity": 1.0,
+  "borderWidth": 1.0,
+  "searchPaddingY": 8,
+  "sectionPaddingX": 16,
+  "footerPaddingY": 4,
+  "iconGap": 12,
+  "listPaddingY": 4,
+  "listPaddingX": 8,
+  "rowPaddingY": 4,
+  "rowPaddingX": 8,
+  "hoverBorder": "#ff38383a",
+  "surface": "#ff1c1c1e",
+  "text": "#ffd1d1d6",
+  "muted": "#ff98989d",
+  "border": "#ff2c2c2e",
+  "hover": "#ff252527",
+  "hoverText": "#fff0f0f2",
+  "accent": "#fff0f0f2"
+};

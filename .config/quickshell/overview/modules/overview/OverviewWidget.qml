@@ -73,7 +73,7 @@ Item {
 
         implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
-        radius: Appearance.rounding.screenRounding * root.scale + padding
+        radius: Appearance.popup.panelRadius
         color: Appearance.colors.colLayer0
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
@@ -105,7 +105,7 @@ Item {
                             implicitWidth: root.workspaceImplicitWidth
                             implicitHeight: root.workspaceImplicitHeight
                             color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredWorkspaceColor : defaultWorkspaceColor
-                            radius: Appearance.rounding.screenRounding * root.scale
+                            radius: Appearance.popup.rowRadius
                             border.width: 2
                             border.color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredBorderColor : Appearance.colors.colLayer0Border
 
@@ -309,7 +309,7 @@ Item {
                 width: root.workspaceImplicitWidth
                 height: root.workspaceImplicitHeight
                 color: "transparent"
-                radius: Appearance.rounding.screenRounding * root.scale
+                radius: Appearance.popup.rowRadius
                 border.width: 2
                 border.color: root.activeBorderColor
                 Behavior on x {

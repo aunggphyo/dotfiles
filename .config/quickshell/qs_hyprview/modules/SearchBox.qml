@@ -5,8 +5,8 @@ Rectangle {
     id: searchBar
     width: Math.min(parent.width * 0.6, 480)
     height: 40
-    radius: 20
-    color: "#66000000"
+    radius: m3.popup.controlRadius
+    color: m3.popup.surface
     border.width: 1
     border.color: m3.m3Primary
     anchors.horizontalCenter: parent.horizontalCenter
@@ -31,7 +31,7 @@ Rectangle {
         anchors.leftMargin: 16
         anchors.rightMargin: 16
         verticalAlignment: TextInput.AlignVCenter
-        color: "white"
+        color: m3.popup.text
         font.pixelSize: 16
         activeFocusOnTab: false
         selectByMouse: true
@@ -44,7 +44,7 @@ Rectangle {
         Text {
             anchors.fill: parent
             verticalAlignment: Text.AlignVCenter
-            color: "#88ffffff"
+            color: m3.popup.muted
             font.pixelSize: 14
             text: "Type to filter windows..."
             visible: !searchInput.text || searchInput.text.length === 0

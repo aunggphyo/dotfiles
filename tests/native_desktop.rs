@@ -410,6 +410,11 @@ fn wallpaper_menu_uses_current_shared_waybar_theme_without_changing_wallpaper() 
     save(home, "config/hypr/waybar/style.css", &css);
     save(
         home,
+        "config/hypr/waybar/popup.css",
+        include_str!("../.config/hypr/waybar/popup.css"),
+    );
+    save(
+        home,
         "Pictures/wallpapers/sample.png",
         "unused by the cancelled menu",
     );

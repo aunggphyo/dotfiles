@@ -224,7 +224,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             anchors.margins: -8
-            radius: 22
+            radius: m3.popup.panelRadius
             color: "#55000000"
             z: -1
         }
@@ -246,16 +246,16 @@ Item {
                     maskSource: Rectangle {
                         width: thumb.width
                         height: thumb.height
-                        radius: 16
+                        radius: m3.popup.panelRadius
                     }
                 }
 
                 Rectangle {
                     anchors.fill: parent
                     color: thumbContainer.hovered ? "transparent": "#33000000"
-                    border.width : thumbContainer.hovered ? 3 : 1
+                    border.width : m3.popup.outline
                     border.color : thumbContainer.hovered ? m3.m3Primary : m3.m3Secondary
-                    radius: 16
+                    radius: m3.popup.panelRadius
                 }
             }
         }
@@ -269,17 +269,17 @@ Item {
             x: (card.width - width) / 2
             y: card.height - height - (card.height * 0.08)
 
-            radius: 12
-            color: thumbContainer.hovered ? "#FF000000" : "#CC000000"
+            radius: m3.popup.controlRadius
+            color: thumbContainer.hovered ? m3.popup.hover : m3.popup.surface
             border.width : 1
-            border.color : "#ff464646"
+            border.color : m3.popup.border
 
             Text {
                 id: titleText
                 anchors.centerIn: parent
                 width: parent.width - 16
                 text: hWin.title
-                color: "white"
+                color: m3.popup.text
                 font.pixelSize: thumbContainer.hovered ? 13 : 12
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter

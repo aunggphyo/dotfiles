@@ -1,3 +1,4 @@
+@import url("popup.css");
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Solid power menu matched to Waybar and SwayNC. */
 * {
@@ -8,17 +9,16 @@
   text-shadow: none;
 }
 window {
-  background-color: #202124;
-  color: #e8eaed;
+  background-color: @popup_surface;
+  color: @popup_text;
 }
 button {
-  color: #e8eaed;
-  background-color: #202124;
+  color: @popup_text;
+  background-color: @popup_surface;
   background-repeat: no-repeat;
   background-position: center 38%;
   background-size: 42px;
-  border: 1px solid #383a40;
-  border-radius: 6px;
+  border: 1px solid @popup_border;
   padding: 16px;
   margin: 0;
   outline-style: none;
@@ -27,25 +27,26 @@ button {
     border-color 150ms ease;
 }
 button:hover {
-  border-color: #89b4fa;
+  background-color: @popup_hover;
+  border-color: @popup_hoverText;
 }
 button:hover label {
-  color: #89b4fa;
+  color: @popup_hoverText;
 }
 #lock:hover {
-  border-color: #89b4fa;
+  border-color: @popup_hoverText;
 }
 #lock:hover label {
-  color: #89b4fa;
+  color: @popup_hoverText;
 }
 button:focus {
-  color: #e8eaed;
-  background-color: #202124;
-  border-color: #383a40;
+  color: @popup_text;
+  background-color: @popup_surface;
+  border-color: @popup_border;
   background-size: 42px;
 }
 button:active {
-  background-color: #2c2e33;
+  background-color: @popup_hover;
 }
 #lock {
   background-image: url("icons/solid-lock.png");

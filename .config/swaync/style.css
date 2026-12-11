@@ -1,19 +1,10 @@
+@import url("../hypr/waybar/popup.css");
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark palette matched to Waybar and Spotlight. */
 :root {
   --notification-icon-size: 20px;
   --notification-app-icon-size: calc(var(--notification-icon-size) / 3);
 }
-@define-color noti-border-color #2C2C2E;
-@define-color noti-border-hover #38383A;
-@define-color noti-border-active #48484A;
-@define-color noti-bg #1C1C1E;
-@define-color noti-bg-alt #1C1C1E;
-@define-color noti-bg-hover #252527;
-@define-color text-color #D1D1D6;
-@define-color text-hover-color #F0F0F2;
-@define-color text-muted #98989D;
-@define-color accent-color #8e9bae;
 @define-color success-color #8fa88b;
 @define-color warning-color #b5a078;
 @define-color error-color #b87c7c;
@@ -33,14 +24,13 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   padding: 0;
 }
 .control-center {
-  background: @noti-bg;
-  color: @text-color;
-  border: 1px solid @noti-border-color;
-  border-radius: 14px;
+  background: @popup_surface;
+  color: @popup_text;
+  border: 1px solid @popup_border;
 }
 .control-center > separator {
   min-height: 1px;
-  background: @noti-border-color;
+  background: @popup_border;
 }
 .widget-dnd, .widget-mpris { padding: 13px 14px; }
 .widget-title { padding: 11px 14px; }
@@ -52,29 +42,28 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   min-height: 20px;
   padding: 0;
   border: none;
-  border-radius: 4px;
   background: transparent;
   color: inherit;
   box-shadow: none;
 }
-.control-center button:hover { background: @noti-bg-hover; }
+.control-center button:hover { background: @popup_hover; }
 .widget-dnd switch {
   min-width: 30px;
   min-height: 14px;
   padding: 2px;
   border: none;
   border-radius: 9px;
-  background: @noti-border-active;
+  background: @popup_hoverBorder;
   color: transparent;
 }
-.widget-dnd switch:checked { background: @accent-color; }
+.widget-dnd switch:checked { background: @popup_accent; }
 .widget-dnd switch slider {
   min-width: 14px;
   min-height: 14px;
   margin: 0;
   border: none;
   border-radius: 50%;
-  background: @text-hover-color;
+  background: @popup_hoverText;
   box-shadow: none;
 }
 .widget-dnd switch image { -gtk-icon-size: 1px; opacity: 0; }
@@ -83,12 +72,12 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .percentage, .secondary, .widget-mpris-subtitle, .widget-mpris-timeline label,
 .control-center-list-placeholder label {
   font-size: 12px;
-  color: @text-muted;
+  color: @popup_muted;
 }
 .percentage, .widget-mpris-timeline label { font-feature-settings: "tnum"; }
-.artwork { background: color-mix(in srgb, @noti-bg 65%, black); color: @accent-color; border-radius: 8px; }
+.artwork { background: color-mix(in srgb, @popup_surface 65%, black); color: @popup_accent; }
 .widget-mpris button { -gtk-icon-size: 14px; }
-.widget-mpris .widget-mpris-play { border: 1px solid @text-color; border-radius: 50%; min-width: 14px; min-height: 14px; -gtk-icon-size: 10px; margin: 2px; }
+.widget-mpris .widget-mpris-play { border: 1px solid @popup_text; border-radius: 50%; min-width: 14px; min-height: 14px; -gtk-icon-size: 10px; margin: 2px; }
 .widget-mpris-timeline { margin-top: 10px; }
 .control-center scale {
   padding: 5px 0;
@@ -101,10 +90,10 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   padding: 0;
   border: none;
   border-radius: 2px;
-  background: @noti-border-active;
+  background: @popup_hoverBorder;
   box-shadow: none;
 }
-.control-center scale highlight { background: @text-color; }
+.control-center scale highlight { background: @popup_text; }
 .control-center scale slider {
   min-width: 8px;
   min-height: 8px;
@@ -112,7 +101,7 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: @text-color;
+  background: @popup_text;
   box-shadow: none;
 }
 .widget-mpris-timeline scale { padding: 4px 0; }
@@ -121,7 +110,7 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .widget-notifications > scrolledwindow { margin: 0 10px; }
 .control-center-list-placeholder {
   padding: 16px 14px 24px;
-  color: @text-muted;
+  color: @popup_muted;
 }
 .control-center-list-placeholder .empty-primary {
   font-size: 13px;
@@ -135,10 +124,9 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .notification-background .notification {
   margin: 0;
   padding: 0;
-  background: @noti-bg-hover;
-  color: @text-color;
-  border: 1px solid @noti-border-hover;
-  border-radius: 10px;
+  background: @popup_surface;
+  color: @popup_text;
+  border: 1px solid @popup_border;
   box-shadow: none;
 }
 .notification .notification-default-action,
@@ -154,9 +142,8 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   padding: 0;
 }
 .notification .card-icon {
-  border-radius: 8px;
-  background: @noti-border-hover;
-  color: @text-color;
+  background: @popup_hover;
+  color: @popup_text;
 }
 .notification.critical .card-icon, .notification .card-icon.error {
   color: @error-color;
@@ -177,12 +164,12 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .notification .text-box .summary {
   font-size: 13px;
   font-weight: 500;
-  color: @text-color;
+  color: @popup_text;
 }
 .notification .text-box .body, .notification .card-percent {
   font-size: 12px;
   font-weight: normal;
-  color: @text-muted;
+  color: @popup_muted;
 }
 .notification .card-percent { font-feature-settings: "tnum"; }
 .notification .notification-content .card-track { margin: 0; }
@@ -193,15 +180,15 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   padding: 0;
   border: none;
   border-radius: 2px;
-  background: @noti-border-color;
+  background: @popup_border;
 }
-.card-track progress { background: @text-color; }
+.card-track progress { background: @popup_text; }
 .notification .card-divider {
   min-height: 1px;
   margin: 0;
   padding: 0;
   border: none;
-  background: @noti-border-hover;
+  background: @popup_hoverBorder;
 }
 .notification .notification-alt-actions { padding: 8px 12px; }
 .notification .card-action, .notification-background .close-button {
@@ -210,10 +197,9 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   padding: 0;
   margin: 0;
   border: none;
-  border-radius: 6px;
   box-shadow: none;
   background: transparent;
-  color: @text-color;
+  color: @popup_text;
   font-size: 12px;
   font-weight: normal;
 }
@@ -222,13 +208,13 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .notification-background .close-button {
   -gtk-icon-size: 12px;
   margin-right: 10px;
-  color: @text-muted;
+  color: @popup_muted;
 }
 .notification .card-action:hover, .notification-background .close-button:hover {
-  background: @noti-bg-hover;
-  color: @text-hover-color;
+  background: @popup_hover;
+  color: @popup_hoverText;
 }
 .notification .card-action:active, .notification-background .close-button:active {
-  background: @noti-border-active;
-  color: @text-hover-color;
+  background: @popup_hoverBorder;
+  color: @popup_hoverText;
 }

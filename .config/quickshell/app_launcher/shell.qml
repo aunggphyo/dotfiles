@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "." as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -15,13 +16,14 @@ ShellRoot {
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
     readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
-    property var theme: ({})
-    property bool themeReady: false
+    Shared.PopupTheme { id: popupTheme }
+    readonly property var theme: popupTheme.values
+    readonly property bool themeReady: popupTheme.ready
     property bool opened: Quickshell.env("ARCH_LAUNCHER_PRELOAD") !== "1"
     readonly property color popupSurface: theme.surface || "transparent"
     readonly property color foreground: theme.text || "transparent"
     readonly property color secondary: theme.muted || "transparent"
-    readonly property int borderWidth: 1
+    readonly property int borderWidth: theme.outline ?? 1
     readonly property color borderColor: theme.border || "transparent"
     readonly property color hoverBorder: theme.hoverBorder || borderColor
     readonly property color highlight: theme.hover || "transparent"
@@ -40,47 +42,6 @@ ShellRoot {
         font.family: root.fontFamily
         font.weight: root.fontWeight
         font.pixelSize: 15
-    }
-
-    Process {
-        id: themeProcess
-        running: true
-        command: [root.desktopHelper, "desktop", "popup-theme", "--style", root.waybarStylePath]
-        stdout: StdioCollector {
-            id: themeOutput
-        }
-        onExited: (code, status) => {
-            if (code === 0 && status === 0 && themeOutput.text) {
-                root.theme = JSON.parse(themeOutput.text);
-                root.themeReady = true;
-            } else {
-                console.warn("Could not read the Waybar popup theme.");
-            }
-        }
-    }
-
-    Timer {
-        id: themeRefresh
-        interval: 80
-        onTriggered: {
-            if (themeProcess.running)
-                restart();
-            else
-                themeProcess.running = true;
-        }
-    }
-
-    Instantiator {
-        model: root.theme.sources || [root.waybarStylePath]
-        delegate: FileView {
-            required property string modelData
-            path: modelData
-            watchChanges: true
-            onFileChanged: {
-                reload();
-                themeRefresh.restart();
-            }
-        }
     }
 
     function searchApps(query: string): var {
@@ -167,18 +128,16 @@ ShellRoot {
         running: true
         command: [root.desktopHelper, "desktop", "launcher-apps"]
         stdout: StdioCollector {
-            id: appData
+            onStreamFinished: {
+                if (text.trim() && root.appsJson !== text) {
+                    root.apps = JSON.parse(text)
+                    root.appsJson = text
+                    root.loadError = ""
+                }
+            }
         }
         onExited: (code, status) => {
-            if (code === 0 && status === 0 && appData.text) {
-                if (root.appsJson !== appData.text) {
-                    root.appsJson = appData.text;
-                    root.apps = JSON.parse(appData.text);
-                }
-                root.loadError = "";
-            } else {
-                root.loadError = "Could not load applications.";
-            }
+            if (code !== 0 || status !== 0) root.loadError = "Could not load applications."
         }
     }
 
@@ -190,9 +149,9 @@ ShellRoot {
             displayScale > 1.25 ? 680 : 700
         )
 
-        screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
-        // Map once during preload so the first shortcut reuses the Wayland surface.
-        visible: root.themeReady
+        screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+        // Remap on open so hotplug and focus changes cannot strand the preloaded surface.
+        visible: root.opened && root.themeReady
         // The surrounding transparent area holds the soft drop shadow without reallocating the surface.
         implicitWidth: cardWidth + 36
         implicitHeight: layout.implicitHeight + 36
@@ -230,7 +189,7 @@ ShellRoot {
                 NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
             }
             clip: true
-            radius: 13
+            radius: root.theme.panelRadius
             color: root.popupSurface
             border.width: root.borderWidth
             border.color: root.borderColor
@@ -351,7 +310,7 @@ ShellRoot {
                         readonly property bool selected: index === root.selectedIndex
                         width: ListView.view.width
                         height: resultList.rowHeight
-                        radius: 7
+                        radius: root.theme.rowRadius
                         color: selected ? root.highlight : "transparent"
                         border.width: selected ? 1 : 0
                         border.color: selected ? root.hoverBorder : "transparent"
@@ -454,7 +413,7 @@ ShellRoot {
                                         required property string modelData
                                         implicitWidth: capText.implicitWidth + 10
                                         implicitHeight: capText.implicitHeight + 4
-                                        radius: 5
+                                        radius: root.theme.controlRadius
                                         color: root.highlight
                                         border.width: 1
                                         border.color: root.borderColor
@@ -527,7 +486,7 @@ ShellRoot {
                             Rectangle {
                                 implicitWidth: enterCapText.implicitWidth + 10
                                 implicitHeight: enterCapText.implicitHeight + 4
-                                radius: 5
+                                radius: root.theme.controlRadius
                                 color: root.highlight
                                 border.width: 1
                                 border.color: openButton.hovered || openButton.enabled ? root.hoverBorder : root.borderColor
@@ -546,7 +505,7 @@ ShellRoot {
                             color: openButton.hovered ? root.highlight : "transparent"
                             implicitWidth: 0
                             implicitHeight: 0
-                            radius: 6
+                            radius: root.theme.controlRadius
                             border.width: openButton.hovered ? 1 : 0
                             border.color: root.hoverBorder
                         }

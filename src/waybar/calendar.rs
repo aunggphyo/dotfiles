@@ -245,6 +245,14 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
             config.join("quickshell/waybar_calendar/shell.qml"),
             fs::read(repo().join(".config/quickshell/waybar_calendar/shell.qml"))?,
         ),
+        (
+            config.join("quickshell/waybar_calendar/PopupTheme.qml"),
+            fs::read(repo().join(".config/quickshell/shared/PopupTheme.qml"))?,
+        ),
+        (
+            config.join("quickshell/waybar_calendar/PopupDefaults.js"),
+            fs::read(repo().join(".config/quickshell/shared/PopupDefaults.js"))?,
+        ),
         (executable.to_path_buf(), fs::read(env::current_exe()?)?),
     ];
     let backup = config.join("calendar-backups").join(

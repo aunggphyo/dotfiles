@@ -54,7 +54,7 @@ element-text {
 /* ---- Message ---- */
 message {
   padding: 10px;
-  border-radius: 10px;
+  border-radius: @popup-control;
   background-color: inherit;
 }
 
