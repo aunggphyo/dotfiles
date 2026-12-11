@@ -8,6 +8,23 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
+/// Align tab-separated command labels and descriptions after nesting the help tree.
+pub(crate) fn align_help(text: &str) -> String {
+    let width = text
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(label, _)| label.chars().count())
+        .max()
+        .unwrap_or(0)
+        + 2;
+    text.lines()
+        .map(|line| match line.split_once('\t') {
+            Some((label, description)) => format!("{label:width$}{description}"),
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
 pub fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(message.into().into())
 }

@@ -13,11 +13,25 @@ use std::{
 
 pub const INSTALL_PATH: &str = ".local/bin/arch";
 
+pub const HELP_TREE: &str = "├── launcher-apps\tList launcher apps as JSON
+├── rofi-apps\tList and launch apps in Rofi
+├── launch-app ID\tLaunch an app by its desktop ID
+├── desktop-apps CATEGORY TERMINAL\tList launch commands for a category
+├── workspace-layout PATH WORKSPACE MONITOR LAYOUT\tSave a workspace layout
+├── overview-snapshot\tPrint open windows and monitors as JSON
+├── popup-theme\tPrint the current popup theme
+├── wallpaper-list DIR MAP\tList wallpapers and map labels to paths
+├── render-background SOURCE DEST RADIUS THEME OVERLAY\tRender a PNG
+├── url-encode VALUE\tPercent-encode a URL component
+├── weather\tPrint cached weather as Waybar JSON
+└── audio-visualizer\tPrint audio levels for Waybar";
+
 pub fn main(args: &[String]) -> Result<()> {
     match args {
         [] => {
             println!(
-                "Usage: arch desktop <command> [arguments]\nCommands: popup-theme, rofi-apps, launcher-apps, launch-app ID, desktop-apps CATEGORY TERMINAL, workspace-layout PATH WORKSPACE MONITOR LAYOUT, render-background SOURCE DEST RADIUS THEME OVERLAY, wallpaper-list DIR MAP, url-encode VALUE, weather, audio-visualizer"
+                "Usage: arch desktop <command> [arguments]\n\ndesktop\n{}",
+                crate::common::align_help(HELP_TREE)
             );
             Ok(())
         }

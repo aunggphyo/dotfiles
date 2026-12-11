@@ -108,21 +108,24 @@ fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
     Ok((level, muted, image))
 }
 
-pub const VOLUME_TREE: &str = "├── get                 Show speaker volume or mute status
-├── get-icon            Print the speaker status icon path
-├── toggle              Mute or unmute speakers
-├── inc                 Raise speaker volume by 5 percentage points
-├── dec                 Lower speaker volume by 5 percentage points
-├── inc-precise         Raise speaker volume by 1 percentage point
-├── dec-precise         Lower speaker volume by 1 percentage point
-├── get-mic             Show microphone level or mute status
-├── get-mic-icon        Print the microphone status icon path
-├── toggle-mic          Mute or unmute the microphone
-├── mic-inc             Raise microphone level by 5 percentage points
-└── mic-dec             Lower microphone level by 5 percentage points";
+pub const VOLUME_TREE: &str = "├── get\tShow speaker volume or mute status
+├── get-icon\tPrint the speaker status icon path
+├── toggle\tMute or unmute speakers
+├── inc\tRaise speaker volume by 5 percentage points
+├── dec\tLower speaker volume by 5 percentage points
+├── inc-precise\tRaise speaker volume by 1 percentage point
+├── dec-precise\tLower speaker volume by 1 percentage point
+├── get-mic\tShow microphone level or mute status
+├── get-mic-icon\tPrint the microphone status icon path
+├── toggle-mic\tMute or unmute the microphone
+├── mic-inc\tRaise microphone level by 5 percentage points
+└── mic-dec\tLower microphone level by 5 percentage points";
 
 pub fn volume(args: &[String]) -> Result<()> {
-    let help = format!("Usage: arch volume [ACTION]\n\narch volume\n{VOLUME_TREE}");
+    let help = format!(
+        "Usage: arch volume [ACTION]\n\narch volume\n{}",
+        crate::common::align_help(VOLUME_TREE)
+    );
     let Some(action) = action(args, &help)? else {
         return Ok(());
     };

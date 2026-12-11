@@ -17,65 +17,59 @@ const HELP: &str = "Arch — Minimal. Native. Fast.
 Usage: arch <command> [options]
 
 arch
-├── settings                Open desktop settings
-├── display                 Open display settings
-│   ├── --get               Show focused monitor scale
-│   └── --scale FACTOR      Set session scale (1.2 = 120%)
-├── brightness              Control display brightness
-│   ├── --get               Show current brightness
-│   ├── --set PERCENT       Set brightness percentage
-│   ├── --inc [STEP]        Increase brightness
-│   ├── --dec [STEP]        Decrease brightness
-│   ├── --list              List backlight devices
-│   └── --json              Output brightness as JSON
-├── volume                  Control audio
+├── settings\tOpen desktop settings
+├── display\tOpen display settings
+│   ├── --get\tShow focused monitor scale
+│   └── --scale FACTOR\tSet session scale (1.2 = 120%)
+├── brightness\tControl display brightness
+│   ├── --get\tShow current brightness
+│   ├── --set PERCENT\tSet brightness percentage
+│   ├── --inc [STEP]\tIncrease brightness
+│   ├── --dec [STEP]\tDecrease brightness
+│   ├── --list\tList backlight devices
+│   └── --json\tOutput brightness as JSON
+├── volume\tControl audio
 {volume_tree}
-├── audio                   Audio tools
-│   └── --visualizer        Render Cava input as Waybar JSON
-├── airplanemode            Control Wi-Fi radio blocking
-│   ├── --toggle            Toggle Wi-Fi radio blocking
-│   ├── --on                Block Wi-Fi radios
-│   ├── --off               Unblock Wi-Fi radios
-│   └── --status            Show Wi-Fi radio blocking status
-├── fingerprint             Register, verify and remove fingerprints
-│   ├── --register          Register a finger; --finger NAME selects it
-│   ├── --list              List registered fingerprints
-│   ├── --verify            Test a fingerprint
-│   ├── --delete            Delete --finger NAME or --all
-│   └── --fingers           List finger names
-├── calendar                Toggle the calendar
-│   └── grid YEAR ZERO_BASED_MONTH
-├── weather                 Print cached weather as Waybar JSON
-├── desktop                 App discovery, themes and workspace helpers
-│   ├── launcher-apps | rofi-apps | launch-app ID
-│   ├── desktop-apps CATEGORY TERMINAL
-│   ├── workspace-layout PATH WORKSPACE MONITOR LAYOUT
-│   ├── popup-theme | wallpaper-list DIR MAP
-│   ├── render-background SOURCE DEST RADIUS THEME OVERLAY
-│   ├── url-encode VALUE
-│   └── weather             Print cached weather as Waybar JSON
-├── commands                List registered workflows
-│   └── --json              Print the catalog as JSON
-├── run NAME                Run a registered native workflow
-├── install                 Install desktop components
-│   ├── --sddm              Install and select the SDDM theme
-│   ├── --binary            Preview CLI installation; --apply installs it
-│   ├── --calendar          Install calendar integration
-│   ├── --config            Deploy desktop configuration and CLI
-│   ├── --packages          Install desktop packages only
-│   ├── --dry-run           Preview desktop installation
-│   └── --apply             Apply desktop installation with backups
-├── mirrors                 Manage the Pacman mirror list (requires root)
-│   ├── --update            Refresh mirrors with Reflector
-│   └── --install           Seed mirror list and set ParallelDownloads
-├── doctor                  Check dependencies and session status
-├── check                   Validate snapshot and configuration syntax
-├── update                  Capture active desktop into this checkout
-├── seal                    Refresh snapshot checksums after config edits
-└── clean                   Remove backups and Cargo build artifacts
-    ├── --backups           Remove backups only
-    ├── --build             Remove build artifacts only
-    └── --dry-run           Preview cleanup
+├── audio\tAudio tools
+│   └── --visualizer\tRender Cava input as Waybar JSON
+├── airplanemode\tControl Wi-Fi radio blocking
+│   ├── --toggle\tToggle Wi-Fi radio blocking
+│   ├── --on\tBlock Wi-Fi radios
+│   ├── --off\tUnblock Wi-Fi radios
+│   └── --status\tShow Wi-Fi radio blocking status
+├── fingerprint\tRegister, verify and remove fingerprints
+│   ├── --register\tRegister a finger; --finger NAME selects it
+│   ├── --list\tList registered fingerprints
+│   ├── --verify\tTest a fingerprint
+│   ├── --delete\tDelete --finger NAME or --all
+│   └── --fingers\tList finger names
+├── calendar\tToggle the calendar
+│   └── grid YEAR ZERO_BASED_MONTH\tPrint the calendar grid for a month
+├── weather\tPrint cached weather as Waybar JSON
+├── desktop\tApp discovery, themes and workspace helpers
+{desktop_tree}
+├── commands\tList registered workflows
+│   └── --json\tPrint the catalog as JSON
+├── run NAME\tRun a registered native workflow
+├── install\tInstall desktop components
+│   ├── --sddm\tInstall and select the SDDM theme
+│   ├── --binary\tPreview CLI installation; --apply installs it
+│   ├── --calendar\tInstall calendar integration
+│   ├── --config\tDeploy desktop configuration and CLI
+│   ├── --packages\tInstall desktop packages only
+│   ├── --dry-run\tPreview desktop installation
+│   └── --apply\tApply desktop installation with backups
+├── mirrors\tManage the Pacman mirror list (requires root)
+│   ├── --update\tRefresh mirrors with Reflector
+│   └── --install\tSeed mirror list and set ParallelDownloads
+├── doctor\tCheck dependencies and session status
+├── check\tValidate snapshot and configuration syntax
+├── update\tCapture active desktop into this checkout
+├── seal\tRefresh snapshot checksums after config edits
+└── clean\tRemove backups and Cargo build artifacts
+    ├── --backups\tRemove backups only
+    ├── --build\tRemove build artifacts only
+    └── --dry-run\tPreview cleanup
 
 Examples:
   arch display --scale 1.2
@@ -126,7 +120,15 @@ fn dispatch(args: &[String]) -> common::Result<()> {
                 .map(|line| format!("│   {line}"))
                 .collect::<Vec<_>>()
                 .join("\n");
-            println!("{}", HELP.replace("{volume_tree}", &tree));
+            let desktop_tree = format!("│   {}", desktop::HELP_TREE.replace('\n', "\n│   "));
+            println!(
+                "{}",
+                common::align_help(
+                    &HELP
+                        .replace("{volume_tree}", &tree)
+                        .replace("{desktop_tree}", &desktop_tree)
+                )
+            );
             Ok(())
         }
         Some(name) if workflows::lookup(name).is_some() => {
