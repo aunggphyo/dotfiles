@@ -88,7 +88,7 @@ fn mute_state(mic: bool) -> Result<bool> {
         )),
     }
 }
-fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
+pub(crate) fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
     let muted = mute_state(mic)?;
     let level = mixer(mic, &["--get-volume"])?.parse()?;
     let image = if mic {

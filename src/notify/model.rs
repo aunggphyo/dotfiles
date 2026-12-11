@@ -98,8 +98,8 @@ impl Default for NotifyConfig {
             control_center_margin_bottom: 0,
             control_center_margin_left: 0,
             control_center_margin_right: 0,
-            control_center_width: 450,
-            control_center_height: 720,
+            control_center_width: 350,
+            control_center_height: i32::MAX,
             notification_window_width: 340,
             timeout: 6,
             timeout_low: 3,
@@ -112,7 +112,7 @@ impl Default for NotifyConfig {
             title_text: "Notifications".into(),
             clear_button_text: "󰆴".into(),
             dnd_text: "Do Not Disturb".into(),
-            mpris_image_size: 48,
+            mpris_image_size: 44,
             volume_label: "󰕾".into(),
             mic_label: "󰍬".into(),
             backlight_label: "󰃟".into(),
@@ -368,7 +368,10 @@ impl NotificationParam {
             return None;
         }
         if let Some(pct) = self.progress
-            && trimmed == format!("{pct}%")
+            && trimmed
+                .strip_suffix('%')
+                .and_then(|n| n.trim_end().parse::<i32>().ok())
+                == Some(pct)
         {
             return None;
         }

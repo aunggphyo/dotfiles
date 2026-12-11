@@ -20,38 +20,6 @@ use std::{
     time::Duration,
 };
 
-const BASE_CSS: &str = r#"
-:root {
-  --notification-icon-size: 20px;
-  --notification-app-icon-size: calc(var(--notification-icon-size) / 3);
-}
-.notification .image { -gtk-icon-size: var(--notification-icon-size); }
-.notification .app-icon { -gtk-icon-size: var(--notification-app-icon-size); }
-window.arch-notify-backdrop { background: transparent; border: none; box-shadow: none; }
-window.arch-notify-surface {
-  background: transparent;
-}
-.floating-notifications,
-.control-center-list {
-  background: transparent;
-}
-.notification-row {
-  background: transparent;
-  padding: 0;
-  margin: 0;
-}
-.notification-background {
-  min-width: 340px;
-}
-.notification-alt-actions {
-  margin: 0;
-}
-.body-image {
-  margin-top: 4px;
-  border-radius: 6px;
-}
-"#;
-
 #[derive(Clone)]
 pub enum UiAction {
     Close { id: u32, reason: u32 },
@@ -75,6 +43,7 @@ struct CardHandle {
     progress_bar: ProgressBar,
     percentage: Label,
     body_image: Picture,
+    image_revision: Cell<u64>,
     divider: Separator,
     footer_scroll: ScrolledWindow,
     actions_box: GtkBox,
@@ -95,8 +64,9 @@ impl CardHandle {
         row.add_css_class("notification-row");
 
         let clamp = GtkBox::new(Orientation::Vertical, 0);
-        clamp.set_halign(Align::Center);
-        clamp.set_width_request(cfg.notification_window_width);
+        if !in_control_center {
+            clamp.set_width_request(cfg.notification_window_width);
+        }
         clamp.add_css_class("notification-background");
 
         let overlay = gtk4::Overlay::new();
@@ -145,15 +115,16 @@ impl CardHandle {
         text_box.add_css_class("text-box");
         top_row.append(&text_box);
 
-        let _ = in_control_center;
         let summary = Label::new(None);
         summary.set_xalign(0.0);
         summary.set_hexpand(true);
         summary.set_max_width_chars(1);
         summary.set_wrap(true);
         summary.set_wrap_mode(pango::WrapMode::WordChar);
-        summary.set_ellipsize(pango::EllipsizeMode::End);
-        summary.set_lines(4);
+        if !in_control_center {
+            summary.set_ellipsize(pango::EllipsizeMode::End);
+            summary.set_lines(4);
+        }
         summary.add_css_class("summary");
         text_box.append(&summary);
 
@@ -164,8 +135,10 @@ impl CardHandle {
         body.set_wrap(true);
         body.set_wrap_mode(pango::WrapMode::WordChar);
         body.set_natural_wrap_mode(gtk4::NaturalWrapMode::Word);
-        body.set_ellipsize(pango::EllipsizeMode::End);
-        body.set_lines(6);
+        if !in_control_center {
+            body.set_ellipsize(pango::EllipsizeMode::End);
+            body.set_lines(6);
+        }
         body.add_css_class("body");
         text_box.append(&body);
 
@@ -230,6 +203,7 @@ impl CardHandle {
             progress_bar,
             percentage,
             body_image,
+            image_revision: Cell::default(),
             divider,
             footer_scroll,
             actions_box,
@@ -268,7 +242,12 @@ impl CardHandle {
         card
     }
 
-    fn update(&self, param: NotificationParam, cfg: &NotifyConfig, on_action: &ActionCallback) {
+    fn update(
+        self: &Rc<Self>,
+        param: NotificationParam,
+        cfg: &NotifyConfig,
+        on_action: &ActionCallback,
+    ) {
         *self.current_param.borrow_mut() = param.clone();
 
         for class in ["low", "normal", "critical"] {
@@ -359,32 +338,31 @@ impl CardHandle {
         self.img_app_icon.set_visible(has_art && found);
     }
 
-    fn update_inline_image(&self, src: Option<&str>, cfg: &NotifyConfig) {
-        let Some(src) = src else {
-            self.body_image
-                .set_paintable(Option::<&gdk::Paintable>::None);
-            self.body_image.set_visible(false);
+    fn update_inline_image(self: &Rc<Self>, src: Option<&str>, cfg: &NotifyConfig) {
+        let revision = self.image_revision.get() + 1;
+        self.image_revision.set(revision);
+        self.body_image.set_paintable(None::<&gdk::Paintable>);
+        self.body_image.set_visible(false);
+        let Some(path) = src.and_then(|s| gio::File::for_commandline_arg(s).path()) else {
             return;
         };
-        let path = src.strip_prefix("file://").unwrap_or(src).to_owned();
-        if !Path::new(&path).is_file() {
-            self.body_image.set_visible(false);
-            return;
-        }
         let max_w = cfg.body_image_width;
         let max_h = cfg.body_image_height;
-        let pic = self.body_image.clone();
+        let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let loaded = gio::spawn_blocking(move || load_scaled_raw(&path, max_w, max_h))
                 .await
                 .ok()
                 .flatten();
-            if let Some(raw) = loaded {
+            if let Some(card) = weak.upgrade()
+                && card.image_revision.get() == revision
+                && let Some(raw) = loaded
+            {
                 let (w, h) = (raw.width, raw.height);
                 if let Some(tex) = texture_from_raw(&raw, w.max(h)) {
-                    pic.set_paintable(Some(&tex));
-                    pic.set_size_request(w.min(max_w), h.min(max_h));
-                    pic.set_visible(true);
+                    card.body_image.set_paintable(Some(&tex));
+                    card.body_image.set_size_request(w, h);
+                    card.body_image.set_visible(true);
                 }
             }
         });
@@ -427,7 +405,7 @@ impl CardHandle {
     }
 }
 
-fn load_scaled_raw(path: &str, max_w: i32, max_h: i32) -> Option<RawImageData> {
+fn load_scaled_raw(path: &Path, max_w: i32, max_h: i32) -> Option<RawImageData> {
     let pb = gdk_pixbuf::Pixbuf::from_file_at_scale(path, max_w, max_h, true).ok()?;
     Some(RawImageData {
         width: pb.width(),
@@ -481,9 +459,189 @@ fn apply_named_or_file_icon(target: &Image, name: &str) -> bool {
 
 struct MprisState {
     bus_name: String,
+    track_id: Option<glib::variant::ObjectPath>,
     status: String,
     position_us: i64,
     length_us: i64,
+}
+
+fn media_command(name: String, method: &'static str, args: Option<glib::Variant>) {
+    glib::spawn_future_local(async move {
+        if let Ok(conn) = gio::bus_get_future(gio::BusType::Session).await {
+            let _ = conn
+                .call_future(
+                    Some(&name),
+                    "/org/mpris/MediaPlayer2",
+                    "org.mpris.MediaPlayer2.Player",
+                    method,
+                    args.as_ref(),
+                    None,
+                    gio::DBusCallFlags::NONE,
+                    1000,
+                )
+                .await;
+        }
+    });
+}
+
+#[derive(Copy, Clone)]
+enum Hardware {
+    Volume,
+    Microphone,
+    Brightness,
+}
+
+impl Hardware {
+    fn read(self) -> Option<(u32, bool)> {
+        match self {
+            Self::Brightness => brightness::read_percent().ok().map(|n| (n, false)),
+            _ => crate::controls::volume_state(matches!(self, Self::Microphone))
+                .ok()
+                .map(|(n, muted, _)| (n, muted)),
+        }
+    }
+
+    fn write(self, level: u32) -> crate::common::Result<()> {
+        if matches!(self, Self::Brightness) {
+            return brightness::set_percent(level);
+        }
+        let mut cmd = Command::new("pamixer");
+        match self {
+            Self::Volume => cmd.args(["--allow-boost", "--set-limit", "150"]),
+            _ => cmd.arg("--default-source"),
+        };
+        if !cmd
+            .arg("--set-volume")
+            .arg(level.to_string())
+            .status()?
+            .success()
+        {
+            return Err("Could not change audio level".into());
+        }
+        Ok(())
+    }
+}
+
+struct HardwareRow {
+    kind: Hardware,
+    root: GtkBox,
+    icon: Label,
+    scale: Scale,
+    percent: Label,
+    muted: Cell<bool>,
+    syncing: Cell<bool>,
+    revision: Cell<u64>,
+    writing: Cell<bool>,
+    pending: Cell<Option<u32>>,
+    default_icon: String,
+}
+
+impl HardwareRow {
+    fn new(parent: &GtkBox, kind: Hardware, default_icon: &str) -> Rc<Self> {
+        let root = GtkBox::new(Orientation::Horizontal, 12);
+        let name = match kind {
+            Hardware::Volume => "Volume",
+            Hardware::Microphone => "Microphone",
+            Hardware::Brightness => "Brightness",
+        };
+        let icon = Label::new(Some(default_icon));
+        icon.add_css_class("hardware-icon");
+        icon.set_width_request(20);
+        if matches!(kind, Hardware::Brightness) {
+            root.append(&icon);
+        } else {
+            let btn = Button::new();
+            btn.set_child(Some(&icon));
+            let tip = format!("Toggle {name} mute");
+            btn.set_tooltip_text(Some(&tip));
+            btn.update_property(&[accessible::Property::Label(&tip)]);
+            btn.connect_clicked(move |_| {
+                gio::spawn_blocking(move || {
+                    let mut cmd = Command::new("pamixer");
+                    if matches!(kind, Hardware::Microphone) {
+                        cmd.arg("--default-source");
+                    }
+                    let _ = cmd.arg("-t").status();
+                });
+            });
+            root.append(&btn);
+        }
+        let min = if matches!(kind, Hardware::Brightness) {
+            5.0
+        } else {
+            0.0
+        };
+        let max = if matches!(kind, Hardware::Volume) {
+            150.0
+        } else {
+            100.0
+        };
+        let scale = Scale::with_range(Orientation::Horizontal, min, max, 1.0);
+        scale.update_property(&[accessible::Property::Label(name)]);
+        scale.set_hexpand(true);
+        let percent = Label::new(None);
+        percent.add_css_class("percentage");
+        percent.set_width_request(36);
+        percent.set_xalign(1.0);
+        root.append(&scale);
+        root.append(&percent);
+        parent.append(&root);
+        let row = Rc::new(Self {
+            kind,
+            root,
+            icon,
+            scale,
+            percent,
+            muted: Cell::default(),
+            syncing: Cell::default(),
+            revision: Cell::default(),
+            writing: Cell::default(),
+            pending: Cell::default(),
+            default_icon: default_icon.into(),
+        });
+        let weak = Rc::downgrade(&row);
+        row.scale.connect_value_changed(move |scale| {
+            let Some(row) = weak.upgrade() else {
+                return;
+            };
+            if row.syncing.get() {
+                return;
+            }
+            let level = scale.value().round() as u32;
+            row.render(level, row.muted.get());
+            row.revision.set(row.revision.get() + 1);
+            row.pending.set(Some(level));
+            if row.writing.replace(true) {
+                return;
+            }
+            glib::spawn_future_local(async move {
+                while let Some(value) = row.pending.take() {
+                    let error =
+                        gio::spawn_blocking(move || kind.write(value).err().map(|e| e.to_string()))
+                            .await
+                            .ok()
+                            .flatten();
+                    row.scale.set_tooltip_text(error.as_deref());
+                }
+                row.writing.set(false);
+            });
+        });
+        row
+    }
+
+    fn render(&self, level: u32, muted: bool) {
+        self.muted.set(muted);
+        self.percent.set_text(&format!("{level}%"));
+        self.icon.set_label(match (self.kind, muted, level) {
+            (Hardware::Volume, true, _) | (Hardware::Volume, _, 0) => "󰖁",
+            (Hardware::Volume, _, 1..=30) => "󰕿",
+            (Hardware::Volume, _, 31..=60) => "󰖀",
+            (Hardware::Microphone, true, _) | (Hardware::Microphone, _, 0) => "󰍭",
+            (Hardware::Brightness, _, 0..=30) => "󰃞",
+            (Hardware::Brightness, _, 70..) => "󰃠",
+            _ => &self.default_icon,
+        });
+    }
 }
 
 struct ControlCenterWidgets {
@@ -491,22 +649,26 @@ struct ControlCenterWidgets {
     dnd_switch: Switch,
     dnd_updating: Rc<Cell<bool>>,
     mpris_root: GtkBox,
-    mpris_art: Image,
+    mpris_art: Picture,
+    art_url: RefCell<String>,
+    media_revision: Cell<u64>,
     mpris_title: Label,
     mpris_subtitle: Label,
-    mpris_progress: ProgressBar,
+    mpris_progress: Scale,
+    syncing_timeline: Rc<Cell<bool>>,
     mpris_elapsed: Label,
     mpris_duration: Label,
     mpris_play_btn: Button,
     mpris_timeline: GtkBox,
     mpris_state: Rc<RefCell<Option<MprisState>>>,
-    volume_scale: Scale,
-    volume_updating: Rc<Cell<bool>>,
-    mic_scale: Scale,
-    mic_updating: Rc<Cell<bool>>,
-    backlight_row: GtkBox,
-    backlight_scale: Scale,
-    backlight_updating: Rc<Cell<bool>>,
+    volume: Rc<HardwareRow>,
+    mic: Rc<HardwareRow>,
+    backlight: Rc<HardwareRow>,
+    reading: Cell<bool>,
+    count: Label,
+    root: GtkBox,
+    available_height: Cell<i32>,
+    height_limit: Cell<i32>,
     history_list: ListBox,
     history_scroll: ScrolledWindow,
     placeholder: GtkBox,
@@ -544,17 +706,11 @@ impl ControlCenterWidgets {
         });
         window.add_controller(keys);
 
-        let outer_scroll = ScrolledWindow::new();
-        outer_scroll.add_css_class("control-center");
-        outer_scroll.set_width_request(cfg.control_center_width);
-        outer_scroll.set_height_request(cfg.control_center_height);
-        outer_scroll.set_hscrollbar_policy(gtk4::PolicyType::Never);
-        outer_scroll.set_vscrollbar_policy(gtk4::PolicyType::Automatic);
-        window.set_child(Some(&outer_scroll));
-
         let root = GtkBox::new(Orientation::Vertical, 0);
         root.add_css_class("control-center");
-        outer_scroll.set_child(Some(&root));
+        root.set_overflow(Overflow::Hidden);
+        window.set_width_request(cfg.control_center_width);
+        window.set_child(Some(&root));
 
         // 1. DND
         let dnd_box = GtkBox::new(Orientation::Horizontal, 8);
@@ -564,6 +720,9 @@ impl ControlCenterWidgets {
         dnd_label.set_hexpand(true);
         let dnd_switch = Switch::new();
         dnd_switch.set_valign(Align::Center);
+        dnd_switch.update_property(&[accessible::Property::Label(&cfg.dnd_text)]);
+        dnd_switch.set_tooltip_text(Some(&cfg.dnd_text));
+        dnd_box.append(&Label::new(Some("󰖔")));
         dnd_box.append(&dnd_label);
         dnd_box.append(&dnd_switch);
         root.append(&dnd_box);
@@ -578,26 +737,33 @@ impl ControlCenterWidgets {
             glib::Propagation::Proceed
         });
 
+        root.append(&Separator::new(Orientation::Horizontal));
+
         // 2. MPRIS
         let mpris_root = GtkBox::new(Orientation::Vertical, 0);
         mpris_root.add_css_class("widget-mpris");
         mpris_root.set_visible(false);
         root.append(&mpris_root);
 
-        let mpris_player = GtkBox::new(Orientation::Vertical, 0);
-        mpris_player.add_css_class("widget-mpris-player");
-        mpris_root.append(&mpris_player);
-
+        let media_separator = Separator::new(Orientation::Horizontal);
+        mpris_root
+            .bind_property("visible", &media_separator, "visible")
+            .sync_create()
+            .build();
+        root.append(&media_separator);
         let mpris_overlay = GtkBox::new(Orientation::Horizontal, 8);
-        mpris_overlay.add_css_class("mpris-overlay");
-        mpris_player.append(&mpris_overlay);
+        mpris_root.append(&mpris_overlay);
 
-        let mpris_art = Image::from_icon_name("audio-x-generic-symbolic");
-        mpris_art.set_pixel_size(cfg.mpris_image_size);
-        mpris_art.set_width_request(cfg.mpris_image_size);
-        mpris_art.set_height_request(cfg.mpris_image_size);
-        mpris_art.set_valign(Align::Center);
-        mpris_overlay.append(&mpris_art);
+        let artwork = gtk4::Overlay::new();
+        artwork.set_valign(Align::Center);
+        artwork.set_size_request(cfg.mpris_image_size, cfg.mpris_image_size);
+        artwork.add_css_class("artwork");
+        artwork.set_overflow(Overflow::Hidden);
+        artwork.set_child(Some(&Image::from_icon_name("audio-x-generic-symbolic")));
+        let mpris_art = Picture::new();
+        mpris_art.set_content_fit(gtk4::ContentFit::Cover);
+        artwork.add_overlay(&mpris_art);
+        mpris_overlay.append(&artwork);
 
         let mpris_info = GtkBox::new(Orientation::Vertical, 2);
         mpris_info.set_hexpand(true);
@@ -607,33 +773,29 @@ impl ControlCenterWidgets {
 
         let mpris_title = Label::new(None);
         mpris_title.set_xalign(0.0);
+        mpris_title.set_max_width_chars(1);
         mpris_title.set_ellipsize(pango::EllipsizeMode::End);
         mpris_title.add_css_class("widget-mpris-title");
         mpris_info.append(&mpris_title);
 
         let mpris_subtitle = Label::new(None);
         mpris_subtitle.set_xalign(0.0);
+        mpris_subtitle.set_max_width_chars(1);
         mpris_subtitle.set_ellipsize(pango::EllipsizeMode::End);
         mpris_subtitle.add_css_class("widget-mpris-subtitle");
         mpris_info.append(&mpris_subtitle);
 
-        let mpris_timeline = GtkBox::new(Orientation::Vertical, 2);
+        let mpris_timeline = GtkBox::new(Orientation::Horizontal, 8);
         mpris_timeline.add_css_class("widget-mpris-timeline");
-        mpris_info.append(&mpris_timeline);
-
-        let mpris_progress = ProgressBar::new();
-        mpris_progress.add_css_class("widget-mpris-progress");
-        mpris_timeline.append(&mpris_progress);
-
-        let time_row = GtkBox::new(Orientation::Horizontal, 4);
+        mpris_root.append(&mpris_timeline);
         let mpris_elapsed = Label::new(Some("0:00"));
-        mpris_elapsed.set_xalign(0.0);
-        mpris_elapsed.set_hexpand(true);
         let mpris_duration = Label::new(Some("0:00"));
-        mpris_duration.set_xalign(1.0);
-        time_row.append(&mpris_elapsed);
-        time_row.append(&mpris_duration);
-        mpris_timeline.append(&time_row);
+        let mpris_progress = Scale::with_range(Orientation::Horizontal, 0.0, 1.0, 0.01);
+        mpris_progress.set_hexpand(true);
+        mpris_progress.update_property(&[accessible::Property::Label("Seek")]);
+        mpris_timeline.append(&mpris_elapsed);
+        mpris_timeline.append(&mpris_progress);
+        mpris_timeline.append(&mpris_duration);
 
         let mpris_controls = GtkBox::new(Orientation::Horizontal, 2);
         mpris_controls.set_valign(Align::Center);
@@ -648,164 +810,68 @@ impl ControlCenterWidgets {
         mpris_controls.append(&next_btn);
 
         let mpris_state: Rc<RefCell<Option<MprisState>>> = Rc::new(RefCell::new(None));
+        let seek_state = mpris_state.clone();
+        let syncing_timeline = Rc::new(Cell::new(false));
+        let seek_guard = syncing_timeline.clone();
+        let elapsed = mpris_elapsed.clone();
+        mpris_progress.connect_value_changed(move |scale| {
+            if seek_guard.get() {
+                return;
+            }
+            if let Some(s) = seek_state.borrow_mut().as_mut()
+                && let Some(track) = &s.track_id
+            {
+                use glib::variant::ToVariant;
+                s.position_us = (scale.value() * s.length_us as f64) as i64;
+                elapsed.set_text(&fmt_duration(s.position_us));
+                media_command(
+                    s.bus_name.clone(),
+                    "SetPosition",
+                    Some((track, s.position_us).to_variant()),
+                );
+            }
+        });
         for (btn, method) in [
             (&prev_btn, "Previous"),
             (&mpris_play_btn, "PlayPause"),
             (&next_btn, "Next"),
         ] {
             let st = mpris_state.clone();
-            let method = method.to_owned();
+            btn.set_tooltip_text(Some(method));
             btn.connect_clicked(move |_| {
-                let bus_name = st.borrow().as_ref().map(|s| s.bus_name.clone());
-                if let Some(bus_name) = bus_name {
-                    let m = method.clone();
-                    glib::spawn_future_local(async move {
-                        if let Ok(conn) = gio::bus_get_future(gio::BusType::Session).await {
-                            let _ = conn
-                                .call_future(
-                                    Some(&bus_name),
-                                    "/org/mpris/MediaPlayer2",
-                                    "org.mpris.MediaPlayer2.Player",
-                                    &m,
-                                    None,
-                                    None,
-                                    gio::DBusCallFlags::NONE,
-                                    1000,
-                                )
-                                .await;
-                        }
-                    });
+                if let Some(s) = st.borrow().as_ref() {
+                    media_command(s.bus_name.clone(), method, None);
                 }
             });
         }
 
         // 3. Volume, Mic, Backlight sliders
-        let volume_box = GtkBox::new(Orientation::Horizontal, 6);
-        volume_box.add_css_class("widget-volume");
-        let vol_btn = Button::with_label(&cfg.volume_label);
-        vol_btn.connect_clicked(|_| {
-            glib::spawn_future_local(async move {
-                let _ = gio::spawn_blocking(|| Command::new("pamixer").arg("-t").status()).await;
-            });
-        });
-        let volume_scale = Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 1.0);
-        volume_scale.set_hexpand(true);
-        volume_scale.set_draw_value(false);
-        volume_box.append(&vol_btn);
-        volume_box.append(&volume_scale);
-        root.append(&volume_box);
-
-        let volume_updating = Rc::new(Cell::new(false));
-        let vol_guard = volume_updating.clone();
-        volume_scale.connect_value_changed(move |s| {
-            if !vol_guard.get() {
-                let val = s.value().round() as i32;
-                glib::spawn_future_local(async move {
-                    let _ = gio::spawn_blocking(move || {
-                        Command::new("pamixer")
-                            .args(["--set-volume", &val.to_string()])
-                            .status()
-                    })
-                    .await;
-                });
-            }
-        });
-
-        let mic_box = GtkBox::new(Orientation::Horizontal, 6);
-        mic_box.add_css_class("widget-slider");
-        let mic_btn = Button::with_label(&cfg.mic_label);
-        mic_btn.connect_clicked(|_| {
-            glib::spawn_future_local(async move {
-                let _ = gio::spawn_blocking(|| {
-                    Command::new("pamixer")
-                        .args(["--default-source", "-t"])
-                        .status()
-                })
-                .await;
-            });
-        });
-        let mic_scale = Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 1.0);
-        mic_scale.set_hexpand(true);
-        mic_scale.set_draw_value(false);
-        mic_box.append(&mic_btn);
-        mic_box.append(&mic_scale);
-        root.append(&mic_box);
-
-        let mic_updating = Rc::new(Cell::new(false));
-        let mic_guard = mic_updating.clone();
-        mic_scale.connect_value_changed(move |s| {
-            if !mic_guard.get() {
-                let val = s.value().round() as i32;
-                glib::spawn_future_local(async move {
-                    let _ = gio::spawn_blocking(move || {
-                        Command::new("pamixer")
-                            .args(["--default-source", "--set-volume", &val.to_string()])
-                            .status()
-                    })
-                    .await;
-                });
-            }
-        });
-
-        let backlight_row = GtkBox::new(Orientation::Horizontal, 6);
-        backlight_row.add_css_class("widget-backlight");
-        let bl_label = Label::new(Some(&cfg.backlight_label));
-        let backlight_scale = Scale::with_range(Orientation::Horizontal, 5.0, 100.0, 1.0);
-        backlight_scale.set_hexpand(true);
-        backlight_scale.set_draw_value(false);
-        backlight_row.append(&bl_label);
-        backlight_row.append(&backlight_scale);
-        root.append(&backlight_row);
-
-        let backlight_updating = Rc::new(Cell::new(false));
-        let bl_guard = backlight_updating.clone();
-        let pending = Rc::new(Cell::new(None));
-        let writing = Rc::new(Cell::new(false));
-        backlight_scale.connect_value_changed(move |scale| {
-            if bl_guard.get() {
-                return;
-            }
-            pending.set(Some(scale.value().round() as u32));
-            if writing.replace(true) {
-                return;
-            }
-            let pending = pending.clone();
-            let writing = writing.clone();
-            let scale = scale.clone();
-            let guard = bl_guard.clone();
-            glib::spawn_future_local(async move {
-                while let Some(value) = pending.take() {
-                    let result = gio::spawn_blocking(move || {
-                        brightness::set_percent(value).map_err(|e| e.to_string())
-                    })
-                    .await;
-                    if let Ok(Err(error)) = result {
-                        eprintln!("Brightness slider: {error}");
-                        scale.set_tooltip_text(Some(&error));
-                        if let Ok(actual) = brightness::read_percent() {
-                            guard.set(true);
-                            scale.set_value(f64::from(actual));
-                            guard.set(false);
-                        }
-                    } else {
-                        scale.set_tooltip_text(None);
-                    }
-                }
-                writing.set(false);
-            });
-        });
+        let controls = GtkBox::new(Orientation::Vertical, 14);
+        controls.add_css_class("system-controls");
+        root.append(&controls);
+        let volume = HardwareRow::new(&controls, Hardware::Volume, &cfg.volume_label);
+        let mic = HardwareRow::new(&controls, Hardware::Microphone, &cfg.mic_label);
+        let backlight = HardwareRow::new(&controls, Hardware::Brightness, &cfg.backlight_label);
+        root.append(&Separator::new(Orientation::Horizontal));
 
         // 4. Title + Clear All
         let title_box = GtkBox::new(Orientation::Horizontal, 8);
         title_box.add_css_class("widget-title");
         let title_label = Label::new(Some(&cfg.title_text));
         title_label.set_xalign(0.0);
-        title_label.set_hexpand(true);
-        let clear_btn = Button::with_label(&cfg.clear_button_text);
+        let count = Label::new(Some("0"));
+        count.add_css_class("secondary");
+        count.set_xalign(0.0);
+        count.set_hexpand(true);
+        let clear_btn = Button::new();
+        clear_btn.set_child(Some(&Label::new(Some(&cfg.clear_button_text))));
         clear_btn.set_tooltip_text(Some("Clear all notifications"));
+        clear_btn.update_property(&[accessible::Property::Label("Clear all notifications")]);
         let cb_clear = on_action.clone();
         clear_btn.connect_clicked(move |_| cb_clear(UiAction::ClearAll));
+        title_box.append(&Label::new(Some("󰂚")));
         title_box.append(&title_label);
+        title_box.append(&count);
         title_box.append(&clear_btn);
         root.append(&title_box);
 
@@ -816,9 +882,10 @@ impl ControlCenterWidgets {
         root.append(&notifications_box);
 
         let history_scroll = ScrolledWindow::new();
-        history_scroll.set_vexpand(true);
+        history_scroll.set_propagate_natural_height(true);
         history_scroll.set_hscrollbar_policy(gtk4::PolicyType::Never);
         history_scroll.set_vscrollbar_policy(gtk4::PolicyType::Automatic);
+        history_scroll.set_margin_bottom(10);
         notifications_box.append(&history_scroll);
 
         let history_list = ListBox::new();
@@ -830,7 +897,7 @@ impl ControlCenterWidgets {
         placeholder.add_css_class("control-center-list-placeholder");
         placeholder.set_vexpand(true);
         placeholder.set_valign(Align::Center);
-        let ph_label = Label::new(Some("No Notifications"));
+        let ph_label = Label::new(Some("No notifications"));
         placeholder.append(&ph_label);
         notifications_box.append(&placeholder);
 
@@ -840,21 +907,25 @@ impl ControlCenterWidgets {
             dnd_updating,
             mpris_root,
             mpris_art,
+            media_revision: Cell::default(),
+            art_url: RefCell::default(),
             mpris_title,
             mpris_subtitle,
             mpris_progress,
+            syncing_timeline,
             mpris_elapsed,
             mpris_duration,
             mpris_play_btn,
             mpris_timeline,
             mpris_state,
-            volume_scale,
-            volume_updating,
-            mic_scale,
-            mic_updating,
-            backlight_row,
-            backlight_scale,
-            backlight_updating,
+            volume,
+            mic,
+            backlight,
+            reading: Cell::new(false),
+            count,
+            root,
+            available_height: Cell::new(600),
+            height_limit: Cell::new(cfg.control_center_height),
             history_list,
             history_scroll,
             placeholder,
@@ -866,77 +937,80 @@ impl ControlCenterWidgets {
     }
 
     fn sync_placeholder(&self) {
-        let empty = self.history_cards.borrow().is_empty();
+        let n = self.history_cards.borrow().len();
+        self.count.set_text(&n.to_string());
+        let empty = n == 0;
         self.placeholder.set_visible(empty);
         self.history_scroll.set_visible(!empty);
+        self.fit_history();
     }
 
-    fn refresh_hardware(&self) {
-        let vol_scale = self.volume_scale.clone();
-        let vol_guard = self.volume_updating.clone();
-        let mic_scale = self.mic_scale.clone();
-        let mic_guard = self.mic_updating.clone();
-        let bl_row = self.backlight_row.clone();
-        let bl_scale = self.backlight_scale.clone();
-        let bl_guard = self.backlight_updating.clone();
+    fn fit_history(&self) {
+        // The non-list siblings include the visible sections and their separators.
+        let mut fixed = 2 + self.history_scroll.margin_bottom();
+        let mut child = self.root.first_child();
+        while let Some(widget) = child {
+            if widget.is_visible() && !widget.has_css_class("widget-notifications") {
+                fixed += widget
+                    .measure(Orientation::Vertical, self.window.width_request() - 2)
+                    .1;
+            }
+            child = widget.next_sibling();
+        }
+        self.history_scroll.set_max_content_height(
+            (self.available_height.get().min(self.height_limit.get()) - fixed).max(1),
+        );
+    }
 
+    fn refresh_hardware(self: &Rc<Self>) {
+        if self.reading.replace(true) {
+            return;
+        }
+        let cc = self.clone();
+        let rows = [cc.volume.clone(), cc.mic.clone(), cc.backlight.clone()];
+        let revisions = rows.each_ref().map(|row| row.revision.get());
         glib::spawn_future_local(async move {
-            let (vol, mic, bl) = gio::spawn_blocking(|| {
-                let vol = Command::new("pamixer")
-                    .arg("--get-volume")
-                    .output()
-                    .ok()
-                    .and_then(|o| {
-                        String::from_utf8_lossy(&o.stdout)
-                            .trim()
-                            .parse::<f64>()
-                            .ok()
-                    });
-                let mic = Command::new("pamixer")
-                    .args(["--default-source", "--get-volume"])
-                    .output()
-                    .ok()
-                    .and_then(|o| {
-                        String::from_utf8_lossy(&o.stdout)
-                            .trim()
-                            .parse::<f64>()
-                            .ok()
-                    });
-                let bl = brightness::read_percent().ok().map(f64::from);
-                (vol, mic, bl)
+            let values = gio::spawn_blocking(|| {
+                [
+                    Hardware::Volume.read(),
+                    Hardware::Microphone.read(),
+                    Hardware::Brightness.read(),
+                ]
             })
-            .await
-            .unwrap_or((None, None, None));
-
-            if let Some(v) = vol {
-                vol_guard.set(true);
-                vol_scale.set_value(v.clamp(0.0, 100.0));
-                vol_guard.set(false);
-            }
-            if let Some(m) = mic {
-                mic_guard.set(true);
-                mic_scale.set_value(m.clamp(0.0, 100.0));
-                mic_guard.set(false);
-            }
-            match bl {
-                Some(b) => {
-                    bl_row.set_visible(true);
-                    bl_guard.set(true);
-                    bl_scale.set_value(b.clamp(5.0, 100.0));
-                    bl_guard.set(false);
+            .await;
+            if let Ok(values) = values {
+                for ((row, revision), value) in rows.iter().zip(revisions).zip(values) {
+                    if row.revision.get() != revision || row.writing.get() {
+                        continue;
+                    }
+                    if let Some((level, muted)) = value {
+                        row.root.set_visible(true);
+                        row.syncing.set(true);
+                        row.scale.set_value(f64::from(level));
+                        row.render(level, muted);
+                        row.syncing.set(false);
+                    } else if matches!(row.kind, Hardware::Brightness) {
+                        row.root.set_visible(false);
+                    }
                 }
-                None => bl_row.set_visible(false),
+                cc.fit_history();
             }
+            cc.reading.set(false);
         });
     }
 
     fn refresh_mpris(self: &Rc<Self>) {
+        let revision = self.media_revision.get() + 1;
+        self.media_revision.set(revision);
         let cc = Rc::clone(self);
         glib::spawn_future_local(async move {
             let data = gio::spawn_blocking(fetch_mpris_snapshot)
                 .await
                 .ok()
                 .flatten();
+            if revision != cc.media_revision.get() {
+                return;
+            }
             match data {
                 Some(snap) => {
                     cc.mpris_root.set_visible(true);
@@ -953,47 +1027,49 @@ impl ControlCenterWidgets {
                         "media-playback-start-symbolic"
                     };
                     cc.mpris_play_btn.set_icon_name(play_icon);
-                    if !snap.art_url.is_empty() {
-                        let art_path = snap
-                            .art_url
-                            .strip_prefix("file://")
-                            .unwrap_or(&snap.art_url);
-                        if Path::new(art_path).is_file() {
-                            let img = cc.mpris_art.clone();
-                            let p = art_path.to_owned();
-                            let art_sz = cc.mpris_art.pixel_size().max(24);
-                            glib::spawn_future_local(async move {
-                                let loaded = gio::spawn_blocking(move || {
-                                    load_scaled_raw(&p, art_sz, art_sz)
-                                })
-                                .await
-                                .ok()
-                                .flatten();
-                                if let Some(raw) = loaded
-                                    && let Some(tex) = texture_from_raw(&raw, art_sz)
-                                {
-                                    img.set_paintable(Some(&tex));
-                                }
-                            });
-                        } else {
-                            cc.mpris_art.set_icon_name(Some("audio-x-generic-symbolic"));
-                        }
-                    } else {
-                        cc.mpris_art.set_icon_name(Some("audio-x-generic-symbolic"));
-                    }
-
+                    cc.set_artwork(snap.art_url);
+                    cc.mpris_progress.set_sensitive(snap.track_id.is_some());
                     cc.update_mpris_timeline(snap.position_us, snap.length_us);
                     *cc.mpris_state.borrow_mut() = Some(MprisState {
                         bus_name: snap.bus_name,
+                        track_id: snap.track_id,
                         status: snap.status,
                         position_us: snap.position_us,
                         length_us: snap.length_us,
                     });
                 }
                 None => {
+                    cc.set_artwork(String::new());
                     cc.mpris_root.set_visible(false);
                     *cc.mpris_state.borrow_mut() = None;
                 }
+            }
+            cc.fit_history();
+        });
+    }
+
+    fn set_artwork(self: &Rc<Self>, url: String) {
+        if *self.art_url.borrow() == url {
+            return;
+        }
+        *self.art_url.borrow_mut() = url.clone();
+        self.mpris_art.set_paintable(None::<&gdk::Texture>);
+        if url.is_empty() {
+            return;
+        }
+        let cc = self.clone();
+        let size = cc.mpris_art.parent().map_or(44, |w| w.width_request());
+        glib::spawn_future_local(async move {
+            let file = gio::File::for_commandline_arg(&url);
+            let Ok(stream) = file.read_future(glib::Priority::DEFAULT).await else {
+                return;
+            };
+            if let Ok(image) =
+                gdk_pixbuf::Pixbuf::from_stream_at_scale_future(&stream, size, size, true).await
+                && *cc.art_url.borrow() == url
+            {
+                cc.mpris_art
+                    .set_paintable(Some(&gdk::Texture::for_pixbuf(&image)));
             }
         });
     }
@@ -1001,8 +1077,10 @@ impl ControlCenterWidgets {
     fn update_mpris_timeline(&self, pos_us: i64, len_us: i64) {
         if len_us > 0 {
             self.mpris_timeline.set_visible(true);
+            self.syncing_timeline.set(true);
             self.mpris_progress
-                .set_fraction((pos_us as f64 / len_us as f64).clamp(0.0, 1.0));
+                .set_value((pos_us as f64 / len_us as f64).clamp(0.0, 1.0));
+            self.syncing_timeline.set(false);
             self.mpris_elapsed.set_text(&fmt_duration(pos_us));
             self.mpris_duration.set_text(&fmt_duration(len_us));
         } else {
@@ -1013,6 +1091,7 @@ impl ControlCenterWidgets {
 
 struct MprisSnapshot {
     bus_name: String,
+    track_id: Option<glib::variant::ObjectPath>,
     status: String,
     title: String,
     artist: String,
@@ -1056,7 +1135,7 @@ fn fetch_mpris_snapshot() -> Option<MprisSnapshot> {
         let rank = match status.as_str() {
             "Playing" => 3,
             "Paused" => 2,
-            _ => 1,
+            _ => continue,
         };
         if best.as_ref().is_some_and(|(r, _)| rank <= *r) {
             continue;
@@ -1092,6 +1171,11 @@ fn fetch_mpris_snapshot() -> Option<MprisSnapshot> {
             rank,
             MprisSnapshot {
                 bus_name: name,
+                track_id: if props.lookup::<bool>("CanSeek").ok().flatten() == Some(true) {
+                    meta.lookup("mpris:trackid").ok().flatten()
+                } else {
+                    None
+                },
                 status,
                 title,
                 artist,
@@ -1114,7 +1198,6 @@ fn fmt_duration(us: i64) -> String {
 
 pub struct NotifyUi {
     config: RefCell<NotifyConfig>,
-    base_provider: CssProvider,
     user_provider: CssProvider,
     popup_window: Window,
     popup_list: ListBox,
@@ -1128,16 +1211,9 @@ pub struct NotifyUi {
 
 impl NotifyUi {
     pub fn new(app: &Application, cfg: NotifyConfig, on_action: ActionCallback) -> Rc<Self> {
-        let base_provider = CssProvider::new();
-        base_provider.load_from_string(BASE_CSS);
         let user_provider = CssProvider::new();
 
         if let Some(display) = gdk::Display::default() {
-            gtk4::style_context_add_provider_for_display(
-                &display,
-                &base_provider,
-                gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
             gtk4::style_context_add_provider_for_display(
                 &display,
                 &user_provider,
@@ -1164,7 +1240,6 @@ impl NotifyUi {
         let control_center = ControlCenterWidgets::new(app, &cfg, on_action.clone());
         let ui = Rc::new(Self {
             config: RefCell::new(cfg.clone()),
-            base_provider,
             user_provider,
             popup_window,
             popup_list,
@@ -1198,6 +1273,11 @@ impl NotifyUi {
         self.popup_window.set_margin(Edge::Top, 4);
 
         let cc = &self.control_center.window;
+        cc.set_width_request(cfg.control_center_width);
+        self.control_center
+            .height_limit
+            .set(cfg.control_center_height);
+        self.control_center.fit_history();
         cc.set_layer(match cfg.control_center_layer {
             SurfaceLayer::Overlay => Layer::Overlay,
             SurfaceLayer::Top => Layer::Top,
@@ -1235,7 +1315,23 @@ impl NotifyUi {
                 ui.control_center.refresh_mpris();
             }
         });
-        *self._mpris_subs.borrow_mut() = vec![sub_props, sub_owners];
+        let weak = Rc::downgrade(self);
+        let seeked = conn.subscribe_to_signal(
+            None,
+            Some("org.mpris.MediaPlayer2.Player"),
+            Some("Seeked"),
+            Some("/org/mpris/MediaPlayer2"),
+            None,
+            gio::DBusSignalFlags::NONE,
+            move |_| {
+                if let Some(ui) = weak.upgrade()
+                    && ui.control_center.window.is_visible()
+                {
+                    ui.control_center.refresh_mpris();
+                }
+            },
+        );
+        *self._mpris_subs.borrow_mut() = vec![sub_props, sub_owners, seeked];
 
         let weak_tick = Rc::downgrade(self);
         glib::timeout_add_local(Duration::from_secs(1), move || {
@@ -1243,6 +1339,7 @@ impl NotifyUi {
                 return ControlFlow::Break;
             };
             if ui.control_center.window.is_visible() {
+                ui.control_center.refresh_hardware();
                 let mut state = ui.control_center.mpris_state.borrow_mut();
                 if let Some(s) = state.as_mut()
                     && s.status == "Playing"
@@ -1258,9 +1355,11 @@ impl NotifyUi {
     }
 
     pub fn reload_css(&self) {
-        let _ = &self.base_provider;
         if let Some(path) = css_path() {
             self.user_provider.load_from_path(&path);
+        } else {
+            self.user_provider
+                .load_from_string(include_str!("../../.config/swaync/style.css"));
         }
     }
 
@@ -1303,7 +1402,23 @@ impl NotifyUi {
                 backdrop.set_monitor(Some(&monitor));
                 backdrop.set_layer(panel.layer());
                 backdrop.set_keyboard_mode(KeyboardMode::None);
-                backdrop.set_exclusive_zone(-1);
+                let cc = self.control_center.clone();
+                let output = monitor.clone();
+                clear_surface.connect_resize(move |_, _, height| {
+                    let display = WidgetExt::display(&cc.window);
+                    if cc
+                        .window
+                        .surface()
+                        .and_then(|s| display.monitor_at_surface(&s))
+                        .as_ref()
+                        .is_none_or(|monitor| monitor == &output)
+                    {
+                        cc.available_height.set(
+                            height - cc.window.margin(Edge::Top) - cc.window.margin(Edge::Bottom),
+                        );
+                        cc.fit_history();
+                    }
+                });
                 for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
                     backdrop.set_anchor(edge, true);
                 }
@@ -1362,13 +1477,17 @@ impl NotifyUi {
         }
     }
 
-    fn reset_popup_timer(&self, id: u32, timeout_secs: Option<u32>) {
+    fn reset_popup_timer(self: &Rc<Self>, id: u32, timeout_secs: Option<u32>) {
         if let Some(old) = self.popup_timers.borrow_mut().remove(&id) {
             old.remove();
         }
         if let Some(secs) = timeout_secs {
+            let weak = Rc::downgrade(self);
             let cb = self.on_action.clone();
             let source = glib::timeout_add_seconds_local_once(secs, move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.popup_timers.borrow_mut().remove(&id);
+                }
                 cb(UiAction::Close {
                     id,
                     reason: super::model::REASON_EXPIRED,
