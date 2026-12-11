@@ -4,6 +4,7 @@ import QtQuick
 import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
+import "../shared" as Spotlight
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -203,48 +204,15 @@ ShellRoot {
                 anchors.fill: parent
                 spacing: 0
 
-                RowLayout {
+                Spotlight.SpotlightHeader {
                     id: headerRow
-                    Layout.fillWidth: true
-                    Layout.minimumHeight: 24
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.topMargin: root.theme.searchPaddingY
-                    Layout.bottomMargin: root.theme.searchPaddingY
-                    spacing: root.theme.iconGap || 12
-
-                    Icons.LucideIcon {
-                        Layout.alignment: Qt.AlignVCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: "search"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.weight: root.fontWeight
-                        font.pixelSize: 22
-                    }
-
-                    TextField {
+                    theme: root.theme
+                    fontFamily: root.fontFamily
+                    fontWeight: root.fontWeight
+                    Spotlight.SpotlightSearchField {
+                        theme: root.theme
                         id: search
-                        Layout.fillWidth: true
-                        focus: true
                         placeholderText: "Search applications..."
-                        placeholderTextColor: root.secondary
-                        color: root.foreground
-                        selectionColor: root.accent
-                        selectedTextColor: root.popupSurface
-                        font.family: root.fontFamily
-                        font.weight: root.fontWeight
-                        font.pixelSize: 19
-                        padding: 0
-                        leftInset: 0
-                        rightInset: 0
-                        topInset: 0
-                        bottomInset: 0
-                        Layout.minimumHeight: 0
-                        Layout.alignment: Qt.AlignVCenter
-                        background: null
-                        verticalAlignment: TextInput.AlignVCenter
-
                         Keys.onUpPressed: root.moveSelection(-1)
                         Keys.onDownPressed: root.moveSelection(1)
                         Keys.onEscapePressed: root.setOpened(false)
@@ -380,134 +348,19 @@ ShellRoot {
                     color: root.borderColor
                 }
 
-                RowLayout {
+                Spotlight.SpotlightFooter {
                     id: footerRow
-                    Layout.fillWidth: true
-                    Layout.minimumHeight: 20
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.topMargin: root.theme.footerPaddingY
-                    Layout.bottomMargin: root.theme.footerPaddingY
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 6
-
-                        Repeater {
-                            model: [
-                                { keys: ["↑", "↓"], label: "Navigate", sep: true },
-                                { keys: ["Esc"], label: "Close", sep: false }
-                            ]
-                            delegate: RowLayout {
-                                id: shortcutGroup
-                                required property var modelData
-                                spacing: 5
-                                Layout.alignment: Qt.AlignVCenter
-
-                                Repeater {
-                                    model: shortcutGroup.modelData.keys
-                                    delegate: Rectangle {
-                                        id: cap
-                                        required property string modelData
-                                        implicitWidth: capText.implicitWidth + 10
-                                        implicitHeight: capText.implicitHeight + 4
-                                        radius: root.theme.badgeRadius
-                                        color: root.highlight
-                                        border.width: 1
-                                        border.color: root.borderColor
-                                        Layout.alignment: Qt.AlignVCenter
-
-                                        Text {
-                                            id: capText
-                                            anchors.centerIn: parent
-                                            text: cap.modelData
-                                            color: root.secondary
-                                            font.family: root.fontFamily
-                                            font.weight: root.fontWeight
-                                            font.pixelSize: 12
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    text: shortcutGroup.modelData.label
-                                    color: root.secondary
-                                    font.family: root.fontFamily
-                                    font.weight: root.fontWeight
-                                    font.pixelSize: 12
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-
-                                Text {
-                                    visible: shortcutGroup.modelData.sep
-                                    text: "·"
-                                    color: root.secondary
-                                    font.family: root.fontFamily
-                                    font.weight: root.fontWeight
-                                    font.pixelSize: 12
-                                    Layout.leftMargin: 2
-                                    Layout.rightMargin: 2
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-                            }
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Button {
+                    theme: root.theme
+                    fontFamily: root.fontFamily
+                    fontWeight: root.fontWeight
+                    Spotlight.SpotlightAction {
                         id: openButton
-                        focusPolicy: Qt.NoFocus
-                        padding: 0
-                        leftPadding: 8
-                        rightPadding: 6
-                        topPadding: 3
-                        bottomPadding: 3
-                        topInset: 0
-                        bottomInset: 0
-                        leftInset: 0
-                        rightInset: 0
-                        Layout.minimumHeight: 0
-                        Layout.alignment: Qt.AlignVCenter
+                        theme: root.theme
+                        fontFamily: root.fontFamily
+                        fontWeight: root.fontWeight
+                        text: "Open"
                         enabled: root.results.length > 0
                         onClicked: root.openApp(root.selectedIndex)
-                        contentItem: RowLayout {
-                            spacing: 6
-                            Text {
-                                text: "Open"
-                                font.family: root.fontFamily
-                                font.weight: root.fontWeight
-                                font.pixelSize: 12
-                                color: openButton.hovered ? root.highlightText : (openButton.enabled ? root.foreground : root.secondary)
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            Rectangle {
-                                implicitWidth: enterCapText.implicitWidth + 10
-                                implicitHeight: enterCapText.implicitHeight + 4
-                                radius: root.theme.badgeRadius
-                                color: root.highlight
-                                border.width: 1
-                                border.color: openButton.hovered || openButton.enabled ? root.hoverBorder : root.borderColor
-                                Text {
-                                    id: enterCapText
-                                    anchors.centerIn: parent
-                                    text: "↵"
-                                    color: openButton.hovered ? root.highlightText : (openButton.enabled ? root.foreground : root.secondary)
-                                    font.family: root.fontFamily
-                                    font.weight: root.fontWeight
-                                    font.pixelSize: 12
-                                }
-                            }
-                        }
-                        background: Rectangle {
-                            color: openButton.hovered ? root.highlight : "transparent"
-                            implicitWidth: 0
-                            implicitHeight: 0
-                            radius: root.theme.controlRadius
-                            border.width: openButton.hovered ? 1 : 0
-                            border.color: root.hoverBorder
-                        }
                     }
                 }
             }

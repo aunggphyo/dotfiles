@@ -38,23 +38,6 @@ mainbox {
     spacing: 0;
 }
 
-inputbar {
-    orientation: horizontal;
-    expand: false;
-    children: [ textbox-search, entry ];
-    spacing: 12px;
-    padding: @header-inset-18;
-    border: 0 0 1px;
-    border-color: @popup-border;
-}
-textbox-search {
-    width: 22px;
-    str: "􀁈";
-    font: "JetBrainsMono Nerd Font 16";
-    text-color: @popup-muted;
-    expand: false;
-    vertical-align: 0.5;
-}
 entry {
     border-radius: @popup-row;
     font: "JetBrainsMono Nerd Font 14";
@@ -107,35 +90,7 @@ element-text {
     vertical-align: 0.5;
     highlight: bold;
 }
-footer {
-    orientation: horizontal;
-    expand: false;
-    children: [ textbox-navigation, textbox-open ];
-    padding: @footer-inset-20;
-    margin: 0;
-    border: 1px 0 0;
-    border-color: @popup-border;
-    spacing: 10px;
-}
-textbox-navigation {
-    str: "↑ ↓  Navigate    ·    Esc  Close";
-    font: "JetBrainsMono Nerd Font 9";
-    text-color: @popup-muted;
-    expand: true;
-    vertical-align: 0.5;
-}
-textbox-open {
-    str: "Open  ↵";
-    font: "JetBrainsMono Nerd Font 9";
-    text-color: @popup-text;
-    background-color: @popup-surface;
-    border: 1px;
-    border-color: @popup-border;
-    border-radius: @popup-control;
-    padding: 4px 10px;
-    vertical-align: 0.5;
-    expand: false;
-}
+
 message { padding: 0 20px; }
 textbox { text-color: @popup-muted; }
 error-message { padding: 12px; }
@@ -155,3 +110,5 @@ textbox-application-type alternate.active,
 textbox-application-type selected.active {
     text-color: @popup-muted;
 }
+
+@import "spotlight-chrome.rasi"

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Widgets
 import "." as Shared
+import "../shared" as Spotlight
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -106,47 +107,15 @@ ShellRoot {
                 width: card.width
                 spacing: 0
 
-                RowLayout {
+                Spotlight.SpotlightHeader {
                     id: headerRow
-                    Layout.fillWidth: true
-                    Layout.minimumHeight: 24
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.topMargin: root.theme.searchPaddingY
-                    Layout.bottomMargin: root.theme.searchPaddingY
-                    spacing: root.theme.iconGap || 12
-
-                    Text {
-                        Layout.alignment: Qt.AlignVCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: ""
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.weight: root.fontWeight
-                        font.pixelSize: 20
-                    }
-
-                    TextField {
+                    theme: root.theme
+                    fontFamily: root.fontFamily
+                    fontWeight: root.fontWeight
+                    Spotlight.SpotlightSearchField {
+                        theme: root.theme
                         id: search
-                        Layout.fillWidth: true
-                        Layout.minimumHeight: 0
-                        Layout.alignment: Qt.AlignVCenter
-                        focus: true
                         placeholderText: "Google Search"
-                        placeholderTextColor: root.secondary
-                        color: root.foreground
-                        selectionColor: root.accent
-                        selectedTextColor: root.popupSurface
-                        font.family: root.fontFamily
-                        font.weight: root.fontWeight
-                        font.pixelSize: 19
-                        padding: 0
-                        leftInset: 0
-                        rightInset: 0
-                        topInset: 0
-                        bottomInset: 0
-                        background: null
-                        verticalAlignment: TextInput.AlignVCenter
                         Keys.onEscapePressed: root.setOpened(false)
                         onAccepted: root.submitSearch()
                     }
@@ -158,124 +127,21 @@ ShellRoot {
                     color: root.borderColor
                 }
 
-                RowLayout {
+                Spotlight.SpotlightFooter {
                     id: footerRow
-                    Layout.fillWidth: true
-                    Layout.minimumHeight: 20
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.topMargin: root.theme.footerPaddingY
-                    Layout.bottomMargin: root.theme.footerPaddingY
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 6
-
-                        Rectangle {
-                            implicitWidth: escCapText.implicitWidth + 10
-                            implicitHeight: escCapText.implicitHeight + 4
-                            radius: root.theme.badgeRadius
-                            color: root.highlight
-                            border.width: 1
-                            border.color: root.borderColor
-                            Layout.alignment: Qt.AlignVCenter
-
-                            Text {
-                                id: escCapText
-                                anchors.centerIn: parent
-                                text: "Esc"
-                                color: root.secondary
-                                font.family: root.fontFamily
-                                font.weight: root.fontWeight
-                                font.pixelSize: 12
-                            }
-                        }
-
-                        Text {
-                            text: "Close"
-                            color: root.secondary
-                            font.family: root.fontFamily
-                            font.weight: root.fontWeight
-                            font.pixelSize: 12
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-
-                        Text {
-                            text: "·"
-                            color: root.secondary
-                            font.family: root.fontFamily
-                            font.weight: root.fontWeight
-                            font.pixelSize: 12
-                            Layout.leftMargin: 2
-                            Layout.rightMargin: 2
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-
-                        Text {
-                            text: "Search via default browser"
-                            color: root.secondary
-                            font.family: root.fontFamily
-                            font.weight: root.fontWeight
-                            font.pixelSize: 12
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Button {
+                    theme: root.theme
+                    fontFamily: root.fontFamily
+                    fontWeight: root.fontWeight
+                    shortcuts: [{ keys: ["Esc"], label: "Close", sep: true }]
+                    description: "Search via default browser"
+                    Spotlight.SpotlightAction {
                         id: searchButton
-                        focusPolicy: Qt.NoFocus
-                        padding: 0
-                        leftPadding: 8
-                        rightPadding: 6
-                        topPadding: 3
-                        bottomPadding: 3
-                        topInset: 0
-                        bottomInset: 0
-                        leftInset: 0
-                        rightInset: 0
-                        Layout.minimumHeight: 0
-                        Layout.alignment: Qt.AlignVCenter
+                        theme: root.theme
+                        fontFamily: root.fontFamily
+                        fontWeight: root.fontWeight
+                        text: "Search"
                         enabled: search.text.trim().length > 0
                         onClicked: root.submitSearch()
-                        contentItem: RowLayout {
-                            spacing: 6
-                            Text {
-                                text: "Search"
-                                font.family: root.fontFamily
-                                font.weight: root.fontWeight
-                                font.pixelSize: 12
-                                color: searchButton.hovered ? root.highlightText : (searchButton.enabled ? root.foreground : root.secondary)
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            Rectangle {
-                                implicitWidth: enterCapText.implicitWidth + 10
-                                implicitHeight: enterCapText.implicitHeight + 4
-                                radius: root.theme.badgeRadius
-                                color: root.highlight
-                                border.width: 1
-                                border.color: searchButton.hovered || searchButton.enabled ? root.hoverBorder : root.borderColor
-                                Text {
-                                    id: enterCapText
-                                    anchors.centerIn: parent
-                                    text: "↵"
-                                    color: searchButton.hovered ? root.highlightText : (searchButton.enabled ? root.foreground : root.secondary)
-                                    font.family: root.fontFamily
-                                    font.weight: root.fontWeight
-                                    font.pixelSize: 12
-                                }
-                            }
-                        }
-                        background: Rectangle {
-                            color: searchButton.hovered ? root.highlight : "transparent"
-                            implicitWidth: 0
-                            implicitHeight: 0
-                            radius: root.theme.controlRadius
-                            border.width: searchButton.hovered ? 1 : 0
-                            border.color: root.hoverBorder
-                        }
                     }
                 }
             }

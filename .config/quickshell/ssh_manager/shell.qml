@@ -4,6 +4,7 @@ import QtQuick
 import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
+import "../shared" as Spotlight
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -685,13 +686,11 @@ ShellRoot {
                 spacing: 0
 
                 // ===== HEADER =====
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: root.theme.searchPaddingY
-                    Layout.bottomMargin: root.theme.searchPaddingY
-                    spacing: 10
+                Spotlight.SpotlightHeader {
+                    id: headerRow
+                    theme: root.theme
+                    fontFamily: root.fontFamily
+                    searchVisible: root.unlocked && root.view === "list"
 
                     // Locked header
                     Icons.LucideIcon {
@@ -713,30 +712,13 @@ ShellRoot {
                         Layout.alignment: Qt.AlignVCenter
                     }
 
-                    // List view header (unlocked)
-                    Icons.LucideIcon {
-                        visible: root.unlocked && root.view === "list"
-                        text: "search"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.pixelSize: 16
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-
-                    TextField {
+                    Spotlight.SpotlightSearchField {
+                        theme: root.theme
+                        focus: false
                         id: searchInput
                         visible: root.unlocked && root.view === "list"
-                        Layout.fillWidth: true
                         placeholderText: "Search SSH hosts..."
-                        placeholderTextColor: root.secondary
-                        color: root.foreground
-                        selectionColor: root.accent
-                        selectedTextColor: root.popupSurface
-                        font.family: root.fontFamily
                         font.pixelSize: 16
-                        padding: 0
-                        background: null
-                        Layout.alignment: Qt.AlignVCenter
                         enabled: root.unlocked && root.view === "list" && !root.contextHost && !root.deleteTarget && !root.promptKind
                         Keys.onUpPressed: root.moveSelection(-1)
                         Keys.onDownPressed: root.moveSelection(1)
@@ -1501,45 +1483,40 @@ ShellRoot {
                 }
 
                 // ===== FOOTER =====
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: root.theme.footerPaddingY
-                    Layout.bottomMargin: root.theme.footerPaddingY
-                    spacing: 8
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: !root.unlocked
-                            ? "↵ Unlock · Esc Close"
-                            : (root.view === "list"
-                                ? "↑ ↓ Navigate · Esc Close"
-                                : (root.view === "form" ? "Ctrl+Enter Save · Esc Back" : "Esc Back"))
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.pixelSize: 12
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-
-                    ActionPill {
+                Spotlight.SpotlightFooter {
+                    id: footerRow
+                    theme: root.theme
+                    fontFamily: root.fontFamily
+                    shortcuts: !root.unlocked
+                        ? [{ keys: ["↵"], label: "Unlock", sep: true }, { keys: ["Esc"], label: "Close", sep: false }]
+                        : root.view === "list"
+                            ? [{ keys: ["↑", "↓"], label: "Navigate", sep: true }, { keys: ["Esc"], label: "Close", sep: false }]
+                            : root.view === "form"
+                                ? [{ keys: ["Ctrl+Enter"], label: "Save", sep: true }, { keys: ["Esc"], label: "Back", sep: false }]
+                                : [{ keys: ["Esc"], label: "Back", sep: false }]
+                    Spotlight.SpotlightAction {
+                        theme: root.theme
+                        fontFamily: root.fontFamily
                         visible: !root.unlocked
-                        text: (!root.backendReady || root.vaultExists) ? "Unlock ↵" : "Create & Unlock ↵"
-                        primary: true
+                        text: (!root.backendReady || root.vaultExists) ? "Unlock" : "Create & Unlock"
                         onClicked: root.submitLockScreen()
                     }
 
-                    ActionPill {
+                    Spotlight.SpotlightAction {
+                        theme: root.theme
+                        fontFamily: root.fontFamily
                         visible: root.unlocked && root.view === "list"
-                        text: "Connect ↵"
-                        primary: true
+                        text: "Connect"
                         enabled: root.filteredHosts.length > 0
                         onClicked: root.connectHost(root.selectedHost())
                     }
 
-                    ActionPill {
+                    Spotlight.SpotlightAction {
+                        theme: root.theme
+                        fontFamily: root.fontFamily
                         visible: root.unlocked && root.view !== "list"
                         text: "Cancel"
+                        showEnter: false
                         onClicked: {
                             root.errorText = "";
                             root.clearSecrets();
@@ -1548,17 +1525,21 @@ ShellRoot {
                         }
                     }
 
-                    ActionPill {
+                    Spotlight.SpotlightAction {
+                        theme: root.theme
+                        fontFamily: root.fontFamily
                         visible: root.unlocked && root.view === "form"
                         text: "Save Host"
-                        primary: true
+                        shortcut: "Ctrl+Enter"
                         onClicked: root.submitHostForm()
                     }
 
-                    ActionPill {
+                    Spotlight.SpotlightAction {
+                        theme: root.theme
+                        fontFamily: root.fontFamily
                         visible: root.unlocked && root.view === "settings"
                         text: "Save Settings"
-                        primary: true
+                        showEnter: false
                         onClicked: root.submitSettings()
                     }
                 }

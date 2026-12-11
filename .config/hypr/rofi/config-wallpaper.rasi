@@ -19,25 +19,7 @@ mainbox {
     spacing: 0;
 }
 
-inputbar {
-    padding: @header-inset-20;
-    margin: 0;
-    spacing: 12px;
-    border: 0 0 1px;
-}
-
-textbox-search {
-    padding: 0;
-    margin: 0;
-    vertical-align: 0.5;
-}
-
-entry {
-    placeholder: "Search wallpapers…";
-    padding: 0;
-    margin: 0;
-    vertical-align: 0.5;
-}
+entry { placeholder: "Search wallpapers…"; }
 
 listview {
     columns: 4;
@@ -102,23 +84,4 @@ box-thumbnail selected.urgent {
     border-color: @text-color;
 }
 
-footer {
-    padding: @footer-inset-20;
-    margin: 0;
-    border: 1px 0 0;
-    spacing: 12px;
-}
-
-textbox-navigation {
-    padding: 0;
-    margin: 0;
-    vertical-align: 0.5;
-}
-
-textbox-open {
-    str: "Apply  ↵";
-    padding: 4px 12px;
-    margin: 0;
-    border-radius: @popup-control;
-    vertical-align: 0.5;
-}
+textbox-open { str: "Apply"; }

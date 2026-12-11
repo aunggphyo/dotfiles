@@ -54,6 +54,7 @@ for name in ['app_launcher', 'ssh_manager', 'workspace_layout', 'web_search']:
             source = REPO / '.config/quickshell' / name / file
             if source.exists(): (folder / file).symlink_to(source)
         source = (REPO / '.config/quickshell' / name / 'shell.qml').read_text()
+        source = source.replace('import "../shared" as Spotlight', 'import "file:' + str(REPO / '.config/quickshell/shared') + '" as Spotlight')
         source = source.replace('active: root.opened && panel.visible', 'active: false')
         source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
         source = source.replace('onCleared: root.setOpened(false)', 'onCleared: {}')

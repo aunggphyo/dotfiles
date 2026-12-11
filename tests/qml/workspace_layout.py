@@ -119,6 +119,7 @@ esac
     source = source.replace('Quickshell.env("HOME") + "/.local/bin/arch"', '"' + str(backend) + '"')
     source = source.replace('"file://" + root.configHome + "/arch/icons/workspace-layout/"', '"file://' + str(REPO / 'assets/icons/workspace-layout') + '/"')
     # Keep the validation surface from taking keyboard focus from the user's apps.
+    source = source.replace('import "../shared" as Spotlight', 'import "file:' + str(REPO / '.config/quickshell/shared') + '" as Spotlight')
     source = source.replace('active: root.opened && panel.visible', 'active: false')
     source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
     source = source.replace('enabled: root.opened && panel.visible && search.activeFocus', 'enabled: false')

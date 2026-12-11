@@ -127,3 +127,5 @@ textbox-escape { str: "Esc"; font: "Noto Sans 10"; }
 @media (max-height: 620px) {
     listview { lines: 6; }
 }
+
+@import "spotlight-chrome.rasi"

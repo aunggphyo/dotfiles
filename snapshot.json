@@ -325,7 +325,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-layout.rasi",
-      "sha256": "550b169fff43f0d4ab92a315c784280ba3166bc80e0cc7507315be96ec0ac3db",
+      "sha256": "482b21afa42abd41889a365bee57dc38900d972a3f21cd97de13d1642eae5584",
       "mode": 420
     },
     {
@@ -350,7 +350,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-ssh.rasi",
-      "sha256": "6a0041ec454edab2bac80e947257a2e77c4891f3030cc1eeb8504e818dee7fbe",
+      "sha256": "78f1abfa3c030efa49f8a0b6256ed47013c5730851c883c90e39c35ecf3be1ba",
       "mode": 420
     },
     {
@@ -370,7 +370,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "779f3a4fb1ebb0b3b369bb6932998ae3bdf063f267c59d080bad4aa63797f6a6",
+      "sha256": "889cea873bbb4fa04329e10b3991773a58975ac4b987c0d3486f878bc8242e91",
       "mode": 420
     },
     {
@@ -420,17 +420,17 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "28c573f1390c807f6c36a33538c0a523ee4918873299cc84d03e95fd7aae8c7d",
+      "sha256": "bcb14fc84d4ceb4eea20f2225bbd09baa29926544b3a71e3e9ba9d77ac5c8cce",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/spotlight.rasi",
-      "sha256": "05bca456e2be93b37a95b614a5cee93c50aaa13af1e25bfe709dfc5f3685f612",
+      "sha256": "45595bbfc9bcb67d58dc2e409559e828fe6230283ad2c354a99ee9598fca418b",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "dff4b31a315ac99cfb3556e1221271c5d73a49064bd188dd464df9728f3fd426",
+      "sha256": "c76837ab3800325d077802caf8cb892da8f32a7d4c6d233267128ecd85edaf1e",
       "mode": 420
     },
     {
@@ -802,7 +802,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "695a2d906c3dd22a867d5014aa1cd3bec68d5256dc025ab82a9167c7717071c4",
+      "sha256": "a9c6ea05173b986f8468692ecf0e4749b1002ec52b630ce291f7ab4fc636c502",
       "mode": 420
     },
     {
@@ -1098,7 +1098,7 @@
     },
     {
       "path": ".config/quickshell/shared/popup_defaults.json",
-      "sha256": "649601684e75129723a689729a5f54929743aeb45566be5b428d24c19ff02e7a",
+      "sha256": "05012ec3dc661efc5cc35debf6c47edaf12f2d66aa4afc62d9fe6d32c83b02dd",
       "mode": 420
     },
     {
@@ -1115,7 +1115,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "e653ece105dfee31fa898d15faa6842a91923991ff2545551ef8884c1e0dd059",
+      "sha256": "59917e1669eaeae358e135b64b1c06de45cf3ef25133e322c3f769b1b0751efc",
       "mode": 420
     },
     {
@@ -1146,7 +1146,7 @@
     },
     {
       "path": ".config/quickshell/web_search/shell.qml",
-      "sha256": "64452313dde1f7cf80565b4fe2d7a4955dc20c7d12ea408265bf6b3ccf6bc9b9",
+      "sha256": "3c56cb59ec5538a9808fe3e898b90e3df0ebe2413c79fa74a55a2e92deaabf84",
       "mode": 420
     },
     {
@@ -2366,7 +2366,7 @@
     },
     {
       "path": ".config/quickshell/workspace_layout/shell.qml",
-      "sha256": "9d336c1f4826d50b81c4b3900dac9c415d291e884962f8d16f13d9c9f0104ced",
+      "sha256": "afa31f3b62d543c737ab7f76d5ecd58b99ab7441b90d88badbbc3abdfc981698",
       "mode": 420
     },
     {
@@ -2387,6 +2387,41 @@
     {
       "path": "assets/icons/workspace-layout/scrolling.svg",
       "sha256": "8dde6063544fbe95f4d2ac101697367cff8c9e7e4f23e3800b43eae1941a2e1f",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/search.svg",
+      "sha256": "70cc13e310cd6f79c1be7908cc927357f0f45e2115a3e50f09af496ace351245",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/rofi/spotlight-chrome.rasi",
+      "sha256": "172dbb990049e826d059281938b437e1c8f7ff21ac710541b67dddf1308e89dd",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightAction.qml",
+      "sha256": "d74970bbfa1177ea136970b740a5a37bff1be8fae1323e193574eca30650bd92",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightFooter.qml",
+      "sha256": "97e308ba90f822a29a667865a53da70cb2aef8f2d7497f2b9f5c8fdd8df86b5d",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightHeader.qml",
+      "sha256": "b79a9d8376cafdea75e01f29518d60dbf51b5fba05b88e21e5e5fd44a714fc78",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightSearchField.qml",
+      "sha256": "57edef6fb40ceacdb4e349ad4edf3ea361071bcb2746ff819d213244987c12f5",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/spotlight_metrics.json",
+      "sha256": "9b6f7b08af5f6d2353f5fa9b0dad7f9bcbe7a985e1ddfd65dd684291633d6d8c",
       "mode": 420
     }
   ]

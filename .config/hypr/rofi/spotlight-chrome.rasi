@@ -1,0 +1,111 @@
+/* Application Launcher chrome. Geometry is extracted into spotlight_metrics.json;
+   arch desktop popup-theme generates these tokens for both renderers. */
+inputbar {
+    children: [ box-search, entry ];
+    padding: @spotlight-header-padding;
+    spacing: @spotlight-gap;
+    margin: 0;
+    border: 0 0 1px;
+}
+box-search {
+    children: [ icon-search ];
+    expand: false;
+    width: @spotlight-icon-slot;
+    height: @spotlight-header-height;
+}
+icon-search {
+    filename: "~/.config/hypr/rofi/search.svg";
+    size: @spotlight-icon-size;
+    width: @spotlight-icon-size;
+    margin: @spotlight-icon-margin;
+    height: @spotlight-header-height;
+    expand: false;
+    vertical-align: 0.5;
+    horizontal-align: 0.5;
+}
+entry { padding: 0; margin: 0; vertical-align: 0.5; }
+footer {
+    children: [ box-shortcuts, spacer, box-primary ];
+    padding: @spotlight-footer-padding;
+    margin: 0;
+    border: 1px 0 0;
+    spacing: @spotlight-footer-spacing;
+}
+box-shortcuts {
+    orientation: horizontal;
+    padding: @spotlight-shortcut-padding;
+    children: [ box-navigate, box-close ];
+    spacing: @spotlight-shortcut-spacing;
+    expand: false;
+}
+box-navigate {
+    orientation: horizontal;
+    children: [ textbox-up, textbox-down, textbox-navigation, textbox-divider ];
+    spacing: @spotlight-group-spacing;
+    expand: false;
+}
+box-close {
+    orientation: horizontal;
+    children: [ textbox-escape, textbox-close ];
+    spacing: @spotlight-group-spacing;
+    expand: false;
+}
+spacer { expand: true; }
+textbox-up, textbox-down, textbox-escape, textbox-enter {
+    font: @spotlight-footer-font;
+    height: @spotlight-keycap-height;
+    padding: @spotlight-keycap-padding;
+    border: 1px;
+    border-color: @popup-border;
+    border-radius: @popup-radius-xs;
+    background-color: @popup-hover;
+    text-color: @popup-muted;
+    expand: false;
+    vertical-align: 0.5;
+    horizontal-align: 0.5;
+}
+textbox-up { str: "↑"; width: @spotlight-single-keycap-width; }
+textbox-down { str: "↓"; width: @spotlight-single-keycap-width; }
+textbox-escape { str: "Esc"; width: @spotlight-escape-keycap-width; }
+textbox-navigation, textbox-close, textbox-divider {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background-color: transparent;
+    text-color: @popup-muted;
+    expand: false;
+    vertical-align: 0.5;
+}
+textbox-navigation { str: "Navigate"; font: @spotlight-footer-font; }
+textbox-close { str: "Close"; font: @spotlight-footer-font; }
+textbox-divider { font: @spotlight-footer-font; str: "·"; margin: @spotlight-separator-margin; }
+box-primary {
+    orientation: horizontal;
+    children: [ textbox-open, textbox-enter ];
+    spacing: @spotlight-shortcut-spacing;
+    padding: @spotlight-action-padding;
+    expand: false;
+    background-color: transparent;
+    border: 0;
+}
+textbox-open {
+    str: "Open";
+    font: @spotlight-footer-font;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background-color: transparent;
+    text-color: @popup-text;
+    expand: false;
+    vertical-align: 0.5;
+    action: "kb-accept-entry";
+    cursor: pointer;
+}
+textbox-enter {
+    width: @spotlight-single-keycap-width;
+    str: "↵";
+    text-color: @popup-text;
+    border-color: @popup-hoverBorder;
+    action: "kb-accept-entry";
+    cursor: pointer;
+}

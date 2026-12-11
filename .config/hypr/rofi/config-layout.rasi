@@ -14,19 +14,7 @@ mainbox {
   children: [ "inputbar", "listview", "footer" ];
   spacing: 0;
 }
-inputbar {
-  children: [ "textbox-search", "entry" ];
-  padding: @header-inset-16;
-  spacing: 14px;
-  border: 0px 0px 1px;
-  border-color: @popup-border;
-}
-entry {
-  enabled: true;
-  expand: true;
-  placeholder: "Search workspace layouts…";
-  font: "JetBrainsMono Nerd Font 16";
-}
+entry { placeholder: "Search workspace layouts…"; }
 listview {
   columns: 1;
   lines: 4;
@@ -50,4 +38,4 @@ element-text {
   margin: 0px;
   padding: 0px;
 }
-textbox-open { str: "Apply  ↵"; }
+textbox-open { str: "Apply"; }
