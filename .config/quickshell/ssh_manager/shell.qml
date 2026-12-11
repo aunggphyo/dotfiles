@@ -635,7 +635,7 @@ ShellRoot {
         id: panel
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
-        visible: root.themeReady
+        visible: root.opened && root.themeReady
         // Keep the Wayland surface stable while switching views inside the centered card.
         implicitWidth: 600 + 32
         implicitHeight: 680 + 32

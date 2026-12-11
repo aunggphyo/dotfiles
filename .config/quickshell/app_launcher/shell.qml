@@ -110,7 +110,7 @@ ShellRoot {
         }
         opened = value;
         if (value)
-            Qt.callLater(() => search.forceActiveFocus());
+            Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
     }
 
     IpcHandler {

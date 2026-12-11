@@ -19,15 +19,38 @@ ShellRoot {
     property bool closing: false
     property bool ready: false
     readonly property bool contentReady: ready && popupTheme.ready
+    // Retain this small initialized surface briefly, then release its resources.
+    property bool wanted: true
+    property string popupScreen: Quickshell.env("BATTERY_MENU_SCREEN")
+    property int popupTop: Math.max(8, Number(Quickshell.env("BATTERY_MENU_TOP")) || 46)
+    property int popupLeft: Math.max(8, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 8)
+    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    function toggle(screen: string, top: int, left: int) {
+        if (wanted && !closing) { close(); return; }
+        idleUnload.stop(); quitTimer.stop(); departure.stop();
+        popupScreen = screen; popupTop = top; popupLeft = left;
+        closing = false; wanted = true;
+        tooltipRevision++;
+        tooltipGuard.write("acquire " + tooltipRevision + "\n");
+        if (panel.visible) { entrance.restart(); grabDelay.restart(); card.forceActiveFocus(); }
+        refresh();
+        Qt.callLater(panel.reveal);
+    }
+    function releaseTooltip() {
+        tooltipReady = false;
+        tooltipRevision++;
+        if (tooltipGuard.running) tooltipGuard.write("release " + tooltipRevision + "\n");
+    }
+    property int tooltipRevision: 0
     property bool tooltipReady: false
     Process {
         id: tooltipGuard
-        command: [root.exe, "__tooltip-guard", "custom-battery"]
+        command: [root.exe, "__tooltip-guard", "custom-battery", "--persistent"]
         running: true
         stdinEnabled: true
         stdout: SplitParser {
             onRead: line => {
-                if (line === "ready") {
+                if (line === "ready " + root.tooltipRevision && root.wanted && !root.closing) {
                     root.tooltipReady = true
                     if (root.contentReady) Qt.callLater(panel.reveal)
                 }
@@ -35,7 +58,7 @@ ShellRoot {
         }
         onExited: {
             root.tooltipReady = false
-            if (!root.closing) root.close()
+            if (root.wanted && !root.closing) root.close()
         }
     }
     onContentReadyChanged: if (contentReady) Qt.callLater(panel.reveal)
@@ -82,10 +105,14 @@ ShellRoot {
         const time = parts.join(" ")
         return info.state === "charging" ? "Full in " + time : time + " left"
     }
-    function refresh() { statusProc.running = true }
+    function refresh() { if (!statusProc.running) statusProc.running = true }
     function close() {
         if (closing) return
         closing = true
+        wanted = false
+        refreshDelay.stop()
+        grabDelay.stop()
+        grab.active = false
         entrance.stop(); departure.start(); quitTimer.start()
     }
     function setProfile(id) {
@@ -96,8 +123,8 @@ ShellRoot {
         refreshDelay.restart()
     }
 
-    Timer { id: quitTimer; interval: 220; onTriggered: Qt.quit() }
-    Timer { interval: 1500; running: true; repeat: true; onTriggered: root.refresh() }
+    Timer { id: quitTimer; interval: 220; onTriggered: { panel.visible = false; idleUnload.restart() } }
+    Timer { interval: 1500; running: root.wanted && !root.closing; repeat: true; onTriggered: root.refresh() }
     Timer { id: refreshDelay; interval: 250; onTriggered: root.refresh() }
 
     Process {
@@ -122,7 +149,7 @@ ShellRoot {
     }
     Process {
         id: extWatch
-        running: true
+        running: root.wanted && !root.closing
         command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UPower.PowerProfiles", "--object-path", "/org/freedesktop/UPower/PowerProfiles"]
         stdout: SplitParser {
             onRead: line => {
@@ -140,7 +167,7 @@ ShellRoot {
         }
     }
 
-    IpcHandler { target: "batteryMenu"; function close(): void { root.close() } }
+    IpcHandler { target: "batteryMenu"; function close(): void { root.close() } function toggle(screen: string, top: int, left: int): void { root.toggle(screen, top, left) } }
 
     component Label: Text {
         color: root.primary
@@ -154,23 +181,23 @@ ShellRoot {
         visible: false
         property bool opened: false
         function reveal() {
-            if (!root.contentReady || !root.tooltipReady || root.closing || visible) return
+            if (!root.wanted || !root.contentReady || !root.tooltipReady || root.closing || visible) return
             // Include conditional rows in the first window size before mapping it.
             content.ensurePolished()
             visible = true
         }
-        screen: Quickshell.screens.find(s => s.name === Quickshell.env("BATTERY_MENU_SCREEN")) ?? Quickshell.screens[0]
+        screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
         anchors.top: true
         anchors.left: true
-        margins.top: Math.max(8, Number(Quickshell.env("BATTERY_MENU_TOP")) || 46)
-        margins.left: Math.max(8, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 8)
+        margins.top: root.popupTop
+        margins.left: root.popupLeft
         implicitWidth: 290
         implicitHeight: card.implicitHeight
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "waybar-battery-menu"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.wanted && !root.closing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         mask: Region { item: card }
 
         HyprlandFocusGrab {
@@ -185,12 +212,12 @@ ShellRoot {
                 grabDelay.start()
                 card.forceActiveFocus()
             } else {
-                if (opened) tooltipGuard.running = false
+                if (opened) root.releaseTooltip()
                 if (opened && !root.closing) root.close()
             }
         }
         Component.onCompleted: if (root.contentReady) Qt.callLater(panel.reveal)
-        Timer { id: grabDelay; interval: 30; onTriggered: if (!root.closing) grab.active = true }
+        Timer { id: grabDelay; interval: 30; onTriggered: if (root.wanted && !root.closing && panel.visible) grab.active = true }
 
         ClippingRectangle {
             contentInsideBorder: false

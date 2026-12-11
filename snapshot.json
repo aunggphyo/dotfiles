@@ -802,7 +802,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "4af7e7bd0a17cc6c129a39d3a6e7afc3524085e46886dcb9b37013dc9c9a27ba",
+      "sha256": "695a2d906c3dd22a867d5014aa1cd3bec68d5256dc025ab82a9167c7717071c4",
       "mode": 420
     },
     {
@@ -820,7 +820,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "dc130ab5c0d9af35b637b9acdadbc9cbbadf169a14045b548c4d980279c74bd7",
+      "sha256": "d9058cef6c67414e9c953652f5d65d52ce4aeee52cb636d2c1dc89618bfab27f",
       "mode": 420
     },
     {
@@ -1115,7 +1115,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "1cdea4121028fa840a9df85a132a39b3c2659777adb8f3524b637ec4c8373511",
+      "sha256": "e653ece105dfee31fa898d15faa6842a91923991ff2545551ef8884c1e0dd059",
       "mode": 420
     },
     {
@@ -1137,7 +1137,7 @@
     },
     {
       "path": ".config/quickshell/waybar_calendar/shell.qml",
-      "sha256": "86df6d84a030a24cf7737dff73c9b59e7c90a1294f3854638a39ec2412214c66",
+      "sha256": "9127747acf4deb885b123452a0eaf9baf082bbf9bff843967d506491eedfdb56",
       "mode": 420
     },
     {
@@ -1146,7 +1146,7 @@
     },
     {
       "path": ".config/quickshell/web_search/shell.qml",
-      "sha256": "bd47a2bf9d5d62eed42d199d06d061b999c4d722af979276d5c6d56018cd4903",
+      "sha256": "64452313dde1f7cf80565b4fe2d7a4955dc20c7d12ea408265bf6b3ccf6bc9b9",
       "mode": 420
     },
     {
@@ -2366,7 +2366,7 @@
     },
     {
       "path": ".config/quickshell/workspace_layout/shell.qml",
-      "sha256": "417d982ec967f6829e42305511e5ecbd523512f7c448e66c3a72f1abe75d3e78",
+      "sha256": "9d336c1f4826d50b81c4b3900dac9c415d291e884962f8d16f13d9c9f0104ced",
       "mode": 420
     },
     {

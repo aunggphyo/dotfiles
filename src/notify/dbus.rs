@@ -9,6 +9,7 @@ use super::{
 use gio::{
     BusNameOwnerFlags, DBusConnection, DBusNodeInfo, OwnerId,
     glib::{self, variant::ToVariant},
+    prelude::*,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -157,10 +158,30 @@ impl Daemon {
             .build()?;
 
         let flags = BusNameOwnerFlags::REPLACE | BusNameOwnerFlags::ALLOW_REPLACEMENT;
-        let notif_owner =
-            gio::bus_own_name_on_connection(&conn, NOTIF_BUS, flags, |_, _| {}, |_, _| {});
-        let ctrl_owner =
-            gio::bus_own_name_on_connection(&conn, CTRL_BUS, flags, |_, _| {}, |_, _| {});
+        let weak = app.downgrade();
+        let notif_owner = gio::bus_own_name_on_connection(
+            &conn,
+            NOTIF_BUS,
+            flags,
+            |_, _| {},
+            move |_, _| {
+                if let Some(app) = weak.upgrade() {
+                    app.quit();
+                }
+            },
+        );
+        let weak = app.downgrade();
+        let ctrl_owner = gio::bus_own_name_on_connection(
+            &conn,
+            CTRL_BUS,
+            flags,
+            |_, _| {},
+            move |_, _| {
+                if let Some(app) = weak.upgrade() {
+                    app.quit();
+                }
+            },
+        );
 
         let daemon = Rc::new(Self {
             conn,

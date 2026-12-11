@@ -58,7 +58,12 @@ fn save(home: &Path, name: &str, contents: &str) {
 fn workspace_layout_menu_opens_quickshell_without_changing_layout() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    tool(home, "qs", r#"printf '%s\n' "$@" > "$HOME/menu-args""#);
+    tool(
+        home,
+        "qs",
+        r#"[ "$1" = ipc ] && exit 1
+printf '%s\n' "$@" > "$HOME/menu-args""#,
+    );
     tool(home, "hyprctl", "exit 9");
     success(run(home, &["hyprlayoutmodule", "--menu"]));
     assert_eq!(
@@ -361,6 +366,11 @@ fn web_search_toggles_its_own_popup_and_opens_only_nonempty_queries() {
         home,
         "qs",
         r#"printf '%s\n' "$*" >> "$HOME/qs-calls"
+if [ "$1" = ipc ]; then
+    [ -f "$HOME/search-ready" ] || exit 1
+    if [ -f "$HOME/search-open" ]; then /bin/rm "$HOME/search-open"; else : > "$HOME/search-open"; fi
+    exit 0
+fi
 if [ "$1" = kill ]; then
     if [ -f "$HOME/search-open" ]; then
         /bin/rm "$HOME/search-open"
@@ -368,6 +378,7 @@ if [ "$1" = kill ]; then
     fi
     exit 1
 fi
+: > "$HOME/search-ready"
 : > "$HOME/search-open""#,
     );
     tool(
@@ -389,16 +400,16 @@ fi
     assert_eq!(
         calls.lines().collect::<Vec<_>>(),
         [
+            format!("ipc -p {} call search toggle", popup.display()),
             format!("kill -p {}", popup.display()),
             format!("-n -p {}", popup.display()),
-            format!("kill -p {}", popup.display()),
-            format!("kill -p {}", popup.display()),
-            format!("-n -p {}", popup.display()),
+            format!("ipc -p {} call search toggle", popup.display()),
+            format!("ipc -p {} call search toggle", popup.display()),
         ]
     );
     assert_eq!(
         fs::read_to_string(home.join("pkill-calls")).unwrap(),
-        "-x rofi\n-x rofi\n"
+        "-x rofi\n"
     );
     success(run(home, &["rofisearch", "--query", "rust & gtk #1"]));
     assert_eq!(

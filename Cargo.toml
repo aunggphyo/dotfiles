@@ -6,6 +6,7 @@ description = "Minimal. Native. Fast. — Hyprland desktop toolkit"
 license = "GPL-3.0-or-later"
 publish = false
 default-run = "arch"
+autotests = false
 build = "src/build.rs"
 
 [dependencies]
@@ -35,6 +36,14 @@ chacha20poly1305 = { version = "0.10", default-features = false, features = [
 getrandom = "0.4"
 zeroize = "1.9"
 glob = "0.3"
+
+[[test]]
+name = "cli"
+path = "tests/cli.rs"
+
+[[test]]
+name = "native_desktop"
+path = "tests/native_desktop.rs"
 
 [profile.release]
 lto = "thin"

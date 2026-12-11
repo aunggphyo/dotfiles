@@ -138,11 +138,22 @@ pub fn main(args: &[String]) -> Result<()> {
     match lock.try_lock() {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
+            let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
+            let (screen, top) = placement(&monitors, &cursor, &layers)?;
+            let left = 0;
             for _ in 0..20 {
                 if Command::new("timeout")
                     .args(["2", "quickshell", "-p"])
                     .arg(&shell)
-                    .args(["ipc", "call", "calendar", "close"])
+                    .args([
+                        "ipc",
+                        "call",
+                        "calendar",
+                        "toggle",
+                        &screen,
+                        &top.to_string(),
+                        &left.to_string(),
+                    ])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .status()?
@@ -242,6 +253,10 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         (
             config.join("quickshell/waybar_calendar/shell.qml"),
             fs::read(repo().join(".config/quickshell/waybar_calendar/shell.qml"))?,
+        ),
+        (
+            config.join("quickshell/waybar_calendar/calendar.js"),
+            fs::read(repo().join(".config/quickshell/waybar_calendar/calendar.js"))?,
         ),
         (
             config.join("quickshell/waybar_calendar/PopupTheme.qml"),

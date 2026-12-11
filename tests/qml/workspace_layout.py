@@ -122,6 +122,7 @@ esac
     source = source.replace('active: root.opened && panel.visible', 'active: false')
     source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
     source = source.replace('enabled: root.opened && panel.visible && search.activeFocus', 'enabled: false')
+    source = source.replace('if (code === 0 && status === 0) root.setOpened(false);', 'if (code === 0 && status === 0) Qt.quit();')
     source = source.rstrip()[:-1] + HARNESS + '\n}\n'
     (folder / 'shell.qml').write_text(source)
     result = subprocess.run(

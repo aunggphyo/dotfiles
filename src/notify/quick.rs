@@ -76,6 +76,9 @@ pub(super) struct DeviceSelector {
     icon: gtk4::Label,
     input: bool,
     busy: Cell<bool>,
+    rows: RefCell<Vec<(String, gtk4::ListBoxRow, gtk4::Label)>>,
+    selecting: Cell<bool>,
+    pending_selection: RefCell<Option<String>>,
     revision: Cell<u64>,
     state: RefCell<Option<(String, Vec<Device>)>>,
 }
@@ -130,6 +133,9 @@ impl DeviceSelector {
             icon,
             input,
             busy: Cell::new(false),
+            rows: RefCell::default(),
+            selecting: Cell::new(false),
+            pending_selection: RefCell::default(),
             revision: Cell::new(0),
             state: RefCell::default(),
         })
@@ -171,6 +177,30 @@ impl DeviceSelector {
         });
         self.popover.set_offset(0, if above { -4 } else { 4 });
     }
+    fn select(self: &Rc<Self>, name: String) {
+        self.pending_selection.replace(Some(name));
+        if self.selecting.replace(true) {
+            return;
+        }
+        let s = self.clone();
+        glib::spawn_future_local(async move {
+            loop {
+                let Some(name) = s.pending_selection.borrow_mut().take() else {
+                    break;
+                };
+                let input = s.input;
+                let result = gio::spawn_blocking(move || {
+                    select_device(input, &name).map_err(|e| e.to_string())
+                })
+                .await;
+                if let Ok(Err(error)) = result {
+                    s.button.set_tooltip_text(Some(&error));
+                }
+                s.refresh();
+            }
+            s.selecting.set(false);
+        });
+    }
     pub fn refresh(self: &Rc<Self>) {
         self.revision.set(self.revision.get().wrapping_add(1));
         if self.busy.replace(true) {
@@ -198,19 +228,13 @@ impl DeviceSelector {
                     get().map_err(|e| e.to_string())
                 })
                 .await;
-                if revision != s.revision.get() {
-                    continue;
-                }
-                if let Ok(Ok(state)) = &result {
-                    if s.state.borrow().as_ref() == Some(state) {
-                        break;
+                if let Ok(Ok(state)) = &result
+                    && s.state.borrow().as_ref() == Some(state)
+                {
+                    if revision != s.revision.get() {
+                        continue;
                     }
-                    s.state.replace(Some(state.clone()));
-                } else {
-                    s.state.take();
-                }
-                while let Some(child) = s.list.first_child() {
-                    s.list.remove(&child);
+                    break;
                 }
                 match result {
                     Ok(Ok((selected, devices))) => {
@@ -223,58 +247,108 @@ impl DeviceSelector {
                         s.button.set_sensitive(!devices.is_empty());
                         s.button
                             .set_tooltip_text(current.map(|d| d.description.as_str()));
-                        for device in devices {
-                            let row = gtk4::ListBoxRow::new();
-                            let content = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-                            let name = gtk4::Label::new(Some(&device.description));
-                            name.set_xalign(0.0);
-                            name.set_hexpand(true);
-                            name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-                            // Prevent long names from imposing a natural popup width.
-                            name.set_max_width_chars(1);
-                            content.append(&gtk4::Label::new(Some(device.icon)));
-                            content.append(&name);
-                            content.append(&gtk4::Label::new(Some(if selected == device.name {
+                        let previous = s.state.borrow().clone();
+                        // Selection-only changes keep every delegate and signal connection.
+                        let topology_changed =
+                            previous.as_ref().is_none_or(|(_, old)| old != &devices);
+                        if topology_changed {
+                            // Reconcile by device name, retaining unaffected rows on hotplug.
+                            let mut rows = s.rows.borrow_mut();
+                            rows.retain(|(name, row, _)| {
+                                let keep = devices.iter().any(|d| &d.name == name);
+                                if !keep {
+                                    s.list.remove(row);
+                                }
+                                keep
+                            });
+                            for (index, device) in devices.iter().enumerate() {
+                                if let Some(position) =
+                                    rows.iter().position(|(name, _, _)| name == &device.name)
+                                {
+                                    let (_, row, _) = &rows[position];
+                                    row.set_tooltip_text(Some(&device.description));
+                                    if let Some(content) = row.child().and_downcast::<gtk4::Box>() {
+                                        content
+                                            .first_child()
+                                            .and_downcast::<gtk4::Label>()
+                                            .unwrap()
+                                            .set_text(device.icon);
+                                        content
+                                            .first_child()
+                                            .unwrap()
+                                            .next_sibling()
+                                            .and_downcast::<gtk4::Label>()
+                                            .unwrap()
+                                            .set_text(&device.description);
+                                    }
+                                    if position != index {
+                                        let entry = rows.remove(position);
+                                        s.list.remove(&entry.1);
+                                        s.list.insert(&entry.1, index as i32);
+                                        rows.insert(index, entry);
+                                    }
+                                    continue;
+                                }
+                                let row = gtk4::ListBoxRow::new();
+                                let content = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+                                let name = gtk4::Label::new(Some(&device.description));
+                                name.set_xalign(0.0);
+                                name.set_hexpand(true);
+                                name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+                                // Prevent long names from imposing a natural popup width.
+                                name.set_max_width_chars(1);
+                                content.append(&gtk4::Label::new(Some(device.icon)));
+                                content.append(&name);
+                                let check = gtk4::Label::new(None);
+                                content.append(&check);
+                                if selected == device.name {
+                                    row.add_css_class("active");
+                                }
+                                row.set_child(Some(&content));
+                                row.set_tooltip_text(Some(&device.description));
+                                s.list.insert(&row, index as i32);
+                                rows.insert(index, (device.name.clone(), row.clone(), check));
+                                if selected == device.name {
+                                    s.list.select_row(Some(&row));
+                                }
+                                let weak = Rc::downgrade(&s);
+                                let device = device.clone();
+                                row.connect_activate(move |_| {
+                                    let Some(s) = weak.upgrade() else {
+                                        return;
+                                    };
+                                    s.popover.popdown();
+                                    s.select(device.name.clone());
+                                });
+                            }
+                        }
+                        for (name, row, check) in s.rows.borrow().iter() {
+                            let active = name == &selected;
+                            check.set_text(if active {
                                 crate::icons::glyph("check")
                             } else {
                                 ""
-                            })));
-                            if selected == device.name {
-                                row.add_css_class("active");
-                            }
-                            row.set_child(Some(&content));
-                            row.set_tooltip_text(Some(&device.description));
-                            s.list.append(&row);
-                            if selected == device.name {
-                                s.list.select_row(Some(&row));
-                            }
-                            let weak = Rc::downgrade(&s);
-                            row.connect_activate(move |_| {
-                                let Some(s) = weak.upgrade() else {
-                                    return;
-                                };
-                                s.popover.popdown();
-                                let device = device.name.clone();
-                                let s2 = s.clone();
-                                glib::spawn_future_local(async move {
-                                    let result = gio::spawn_blocking(move || {
-                                        select_device(input, &device).map_err(|e| e.to_string())
-                                    })
-                                    .await;
-                                    if let Ok(Err(error)) = result {
-                                        s2.button.set_tooltip_text(Some(&error));
-                                    }
-                                    s2.refresh();
-                                });
                             });
+                            if active {
+                                row.add_css_class("active");
+                                s.list.select_row(Some(row));
+                            } else {
+                                row.remove_css_class("active");
+                            }
                         }
+                        s.state.replace(Some((selected, devices)));
                     }
                     _ => {
-                        s.label.set_text("Audio unavailable");
-                        s.button.set_sensitive(false);
+                        // Preserve the last usable snapshot during a backend reconnect.
+                        if s.state.borrow().is_none() {
+                            s.label.set_text("Audio unavailable");
+                            s.button.set_sensitive(false);
+                        }
                     }
                 }
-                break;
+                if revision == s.revision.get() {
+                    break;
+                }
             }
             s.busy.set(false);
         });
@@ -334,6 +408,8 @@ pub(super) struct QuickSettings {
     language_revision: Cell<u64>,
     language_state: RefCell<Option<LanguageState>>,
     backdrops: RefCell<Vec<gtk4::Window>>,
+    opening: Cell<bool>,
+    open_revision: Cell<u64>,
     events: RefCell<Option<gio::SocketConnection>>,
     events_connecting: Cell<bool>,
 }
@@ -391,6 +467,8 @@ impl QuickSettings {
             language_revision: Cell::new(0),
             language_state: RefCell::default(),
             backdrops: RefCell::default(),
+            opening: Cell::new(false),
+            open_revision: Cell::new(0),
             events: RefCell::default(),
             events_connecting: Cell::new(false),
         });
@@ -431,9 +509,14 @@ impl QuickSettings {
         });
         q.window.add_controller(keys);
         q.watch_languages();
+        q.output.refresh();
+        q.input.refresh();
         q
     }
     pub fn close(&self) {
+        self.opening.set(false);
+        self.open_revision
+            .set(self.open_revision.get().wrapping_add(1));
         self.output.popover.popdown();
         self.input.popover.popdown();
         self.window.set_visible(false);
@@ -442,7 +525,7 @@ impl QuickSettings {
         }
     }
     pub fn toggle(self: &Rc<Self>, name: &str, top: i32, left: i32) {
-        if self.window.is_visible() {
+        if self.window.is_visible() || self.opening.get() {
             self.close();
             return;
         }
@@ -458,13 +541,35 @@ impl QuickSettings {
         else {
             return;
         };
-        match crate::waybar::tooltips::Guard::acquire("custom-quick_settings") {
-            Ok(guard) => *self.tooltip_guard.borrow_mut() = Some(guard),
-            Err(error) => {
-                eprintln!("arch: tooltip suppression: {error}");
+        self.opening.set(true);
+        let revision = self.open_revision.get().wrapping_add(1);
+        self.open_revision.set(revision);
+        let q = self.clone();
+        let monitor = monitor.clone();
+        glib::spawn_future_local(async move {
+            let guard =
+                crate::waybar::tooltips::Guard::acquire_async("custom-quick_settings").await;
+            if q.open_revision.get() != revision {
                 return;
             }
-        }
+            q.opening.set(false);
+            match guard {
+                Ok(guard) => *q.tooltip_guard.borrow_mut() = Some(guard),
+                Err(error) => {
+                    eprintln!("arch: tooltip suppression: {error}");
+                    return;
+                }
+            }
+            q.present(&monitor, monitors, top, left);
+        });
+    }
+    fn present(
+        self: &Rc<Self>,
+        monitor: &gdk::Monitor,
+        monitors: Vec<gdk::Monitor>,
+        top: i32,
+        left: i32,
+    ) {
         self.window.set_monitor(Some(monitor));
         self.window.set_margin(Edge::Top, top);
         self.window.set_margin(Edge::Left, left);
@@ -515,9 +620,10 @@ impl QuickSettings {
             backdrop.present();
             self.backdrops.borrow_mut().push(backdrop);
         }
-        self.output.refresh();
-        self.input.refresh();
-        self.refresh_languages();
+        // Audio and compositor subscriptions maintain the retained models.
+        if self.language_state.borrow().is_none() && !self.language_busy.get() {
+            self.refresh_languages();
+        }
         self.watch_languages();
         self.window.present();
     }
@@ -870,9 +976,22 @@ mod tests {
             .downcast::<gtk4::gdk::Monitor>()
             .unwrap();
         let connector = monitor.connector().unwrap();
+        let wait_open = || {
+            let start = std::time::Instant::now();
+            let context = glib::MainContext::default();
+            while !q.window.is_visible() && start.elapsed() < std::time::Duration::from_secs(3) {
+                context.iteration(false);
+            }
+            assert!(q.window.is_visible());
+            eprintln!("quick settings open: {:?}", start.elapsed());
+        };
+        // Closing during asynchronous tooltip acquisition must cancel presentation.
+        q.toggle(&connector, 44, 50);
+        q.close();
         let mut cached_backdrops = None;
         for _ in 0..10 {
             q.toggle(&connector, 44, 50);
+            wait_open();
             assert!(q.window.is_visible());
             assert!(q.tooltip_guard.borrow().is_some());
             let current = q.backdrops.borrow().clone();
@@ -887,25 +1006,27 @@ mod tests {
             assert!(q.backdrops.borrow().iter().all(|w| !w.is_visible()));
         }
         q.toggle(&connector, 44, 50);
+        wait_open();
         let controllers = q.window.observe_controllers();
         for index in 0..controllers.n_items() {
             let item = controllers.item(index).unwrap();
-            if let Ok(keys) = item.downcast::<gtk4::EventControllerKey>() {
-                if keys.name().as_deref() == Some("quick-settings-keys") {
-                    keys.emit_by_name::<bool>(
-                        "key-pressed",
-                        &[
-                            &gtk4::gdk::Key::Escape,
-                            &0u32,
-                            &gtk4::gdk::ModifierType::empty(),
-                        ],
-                    );
-                }
+            if let Ok(keys) = item.downcast::<gtk4::EventControllerKey>()
+                && keys.name().as_deref() == Some("quick-settings-keys")
+            {
+                keys.emit_by_name::<bool>(
+                    "key-pressed",
+                    &[
+                        &gtk4::gdk::Key::Escape,
+                        &0u32,
+                        &gtk4::gdk::ModifierType::empty(),
+                    ],
+                );
             }
         }
         assert!(!q.window.is_visible());
         assert!(q.tooltip_guard.borrow().is_none());
         q.toggle(&connector, 44, 50);
+        wait_open();
         let backdrop = q.backdrops.borrow()[0].clone();
         let controllers = backdrop.observe_controllers();
         for index in 0..controllers.n_items() {
@@ -1018,6 +1139,28 @@ mod tests {
                 settle(Duration::from_millis(if cycle % 2 == 0 { 0 } else { 30 }));
             }
             selector.busy.set(false);
+            selector.refresh();
+            settle(Duration::from_millis(200));
+            assert_eq!(
+                selector.list.first_child().as_ref(),
+                Some(&row),
+                "unchanged snapshot retains rows"
+            );
+        }
+        for _ in 0..8 {
+            q.output.button.popup();
+            assert!(q.output.popover.is_visible());
+            q.input.button.popup();
+            assert!(!q.output.popover.is_visible());
+            assert!(q.input.popover.is_visible());
+            q.close();
+            assert!(!q.output.popover.is_visible() && !q.input.popover.is_visible());
+            let start = Instant::now();
+            q.toggle(&monitor.connector().unwrap(), 44, 50);
+            while !q.window.is_visible() && start.elapsed() < Duration::from_secs(2) {
+                context.iteration(false);
+            }
+            assert!(q.window.is_visible());
         }
         q.close();
         q.window.close();

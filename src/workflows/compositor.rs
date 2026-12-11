@@ -239,7 +239,21 @@ pub fn layout_module(args: &[String]) -> Result<()> {
         return Ok(());
     }
     if a == "menu" {
+        let _lock = lock("workspace-layout-menu")?;
         let path = config()?.join("quickshell/workspace_layout/shell.qml");
+        if status(
+            "qs",
+            &[
+                "ipc",
+                "-p",
+                &path.to_string_lossy(),
+                "call",
+                "workspaceLayout",
+                "toggle",
+            ],
+        ) {
+            return Ok(());
+        }
         return launch("qs", &["-d", "-n", "-p", &path.to_string_lossy()]);
     }
     change_layout(&[a.into()])

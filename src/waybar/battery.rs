@@ -104,11 +104,21 @@ pub fn main(args: &[String]) -> Result<()> {
     match lock.try_lock() {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
+            let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
+            let (screen, top, left) = placement(&monitors, &cursor, &layers)?;
             for _ in 0..20 {
                 if Command::new("timeout")
                     .args(["2", "quickshell", "-p"])
                     .arg(&shell)
-                    .args(["ipc", "call", "batteryMenu", "close"])
+                    .args([
+                        "ipc",
+                        "call",
+                        "batteryMenu",
+                        "toggle",
+                        &screen,
+                        &top.to_string(),
+                        &left.to_string(),
+                    ])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .status()?

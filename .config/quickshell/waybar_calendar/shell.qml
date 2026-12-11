@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "calendar.js" as Calendar
 import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
@@ -18,41 +19,43 @@ ShellRoot {
     property date selected: today
     property date month: today
     property var cells: []
-    property int requestedYear: today.getFullYear()
-    property int requestedMonth: today.getMonth()
     function requestMonth(year, month) {
-        if (grid.running) return;
-        requestedYear = year;
-        requestedMonth = month;
-        if (!grid.running) grid.running = true;
+        root.month = Calendar.day(year, month, 1);
+        root.cells = Calendar.cells(year, month);
     }
-    Component.onCompleted: requestMonth(requestedYear, requestedMonth)
-    Process {
-        id: grid
-        command: [Quickshell.env("CALENDAR_EXECUTABLE"), "calendar", "grid", String(root.requestedYear), String(root.requestedMonth)]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const result = JSON.parse(text);
-                root.month = new Date(result.year, result.month, 1, 12);
-                root.cells = result.cells.map(d => new Date(d[0], d[1], d[2], 12));
-            }
-        }
-        onExited: {
-            if (root.month.getFullYear() !== root.requestedYear || root.month.getMonth() !== root.requestedMonth) {
-                root.requestedYear = root.month.getFullYear();
-                root.requestedMonth = root.month.getMonth();
-            }
-        }
+    Component.onCompleted: requestMonth(today.getFullYear(), today.getMonth())
+    // Retain this small initialized surface briefly, then release its resources.
+    property bool wanted: true
+    property string popupScreen: Quickshell.env("CALENDAR_SCREEN")
+    property int popupTop: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
+    property int popupLeft: Math.max(8, Number(Quickshell.env("CALENDAR_LEFT")) || 8)
+    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    function toggle(screen: string, top: int, left: int) {
+        if (wanted && !closing) { close(); return; }
+        idleUnload.stop(); quitTimer.stop(); departure.stop();
+        popupScreen = screen; popupTop = top; popupLeft = left;
+        closing = false; wanted = true;
+        tooltipRevision++;
+        tooltipGuard.write("acquire " + tooltipRevision + "\n");
+        if (panel.visible) { entrance.restart(); grabDelay.restart(); card.forceActiveFocus(); }
+        today = new Date(); selected = today;
+        requestMonth(today.getFullYear(), today.getMonth());
     }
+    function releaseTooltip() {
+        tooltipReady = false;
+        tooltipRevision++;
+        if (tooltipGuard.running) tooltipGuard.write("release " + tooltipRevision + "\n");
+    }
+    property int tooltipRevision: 0
     property bool tooltipReady: false
     Process {
         id: tooltipGuard
-        command: [Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch", "__tooltip-guard", "clock"]
+        command: [Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch", "__tooltip-guard", "clock", "--persistent"]
         running: true
         stdinEnabled: true
         stdout: SplitParser {
             onRead: line => {
-                if (line === "ready" && !root.closing) {
+                if (line === "ready " + root.tooltipRevision && root.wanted && !root.closing) {
                     root.tooltipReady = true
                     panel.visible = true
                 }
@@ -60,7 +63,7 @@ ShellRoot {
         }
         onExited: {
             root.tooltipReady = false
-            if (!root.closing) root.close()
+            if (root.wanted && !root.closing) root.close()
         }
     }
     property bool closing: false
@@ -72,7 +75,10 @@ ShellRoot {
 
     function close() {
         if (closing) return;
-        closing = true;
+        closing = true
+        wanted = false
+        grabDelay.stop()
+        grab.active = false;
         entrance.stop();
         departure.start();
         // Keep IPC alive through the outside-click release so the clock cannot reopen it.
@@ -86,9 +92,9 @@ ShellRoot {
         selected = today;
         requestMonth(today.getFullYear(), today.getMonth());
     }
-    Timer { id: quitTimer; interval: 250; onTriggered: Qt.quit() }
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: root.today = new Date() }
-    IpcHandler { target: "calendar"; function close(): void { root.close(); } }
+    Timer { id: quitTimer; interval: 250; onTriggered: { panel.visible = false; idleUnload.restart() } }
+    Timer { interval: 1000; running: root.wanted && !root.closing; repeat: true; onTriggered: root.today = new Date() }
+    IpcHandler { target: "calendar"; function close(): void { root.close(); } function toggle(screen: string, top: int, left: int): void { root.toggle(screen, top, left); } }
 
     component Label: Text {
         color: root.primary
@@ -99,7 +105,7 @@ ShellRoot {
     component Action: Button {
         id: control
         property string description: text
-        enabled: !grid.running
+        enabled: true
         implicitWidth: 28
         implicitHeight: 28
         hoverEnabled: true
@@ -124,16 +130,16 @@ ShellRoot {
     PanelWindow {
         id: panel
         visible: false
-        screen: Quickshell.screens.find(s => s.name === Quickshell.env("CALENDAR_SCREEN")) ?? Quickshell.screens[0]
+        screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
         anchors.top: true
-        margins.top: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
+        margins.top: root.popupTop
         implicitWidth: 460
         implicitHeight: 280
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "waybar-calendar"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.wanted && !root.closing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         mask: Region { item: card }
 
         HyprlandFocusGrab {
@@ -147,14 +153,14 @@ ShellRoot {
                 grabDelay.start()
                 card.forceActiveFocus()
             } else {
-                tooltipGuard.running = false
-                if (!root.closing) root.close()
+                root.releaseTooltip()
+                if (root.wanted && !root.closing) root.close()
             }
         }
         Timer {
             id: grabDelay
             interval: 30
-            onTriggered: if (!root.closing) grab.active = true
+            onTriggered: if (root.wanted && !root.closing && panel.visible) grab.active = true
         }
         ClippingRectangle {
             contentInsideBorder: false
@@ -270,7 +276,7 @@ ShellRoot {
                                     readonly property bool inMonth: modelData.getMonth() === root.month.getMonth()
                                     Layout.fillWidth: true; Layout.fillHeight: true
                                     Layout.preferredWidth: 40; Layout.preferredHeight: 26
-                                    enabled: !grid.running
+                                    enabled: true
                                     hoverEnabled: true
                                     Accessible.name: Qt.formatDate(modelData, "dddd, MMMM d, yyyy")
                                     Accessible.role: Accessible.Button

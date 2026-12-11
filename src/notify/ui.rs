@@ -814,6 +814,12 @@ struct ControlCenterWidgets {
     history_cards: RefCell<HashMap<u32, Rc<CardHandle>>>,
 }
 
+impl Drop for ControlCenterWidgets {
+    fn drop(&mut self) {
+        self.stop_audio();
+    }
+}
+
 impl ControlCenterWidgets {
     fn new(app: &Application, cfg: &NotifyConfig, on_action: ActionCallback) -> Rc<Self> {
         let window = Window::builder()
@@ -1117,6 +1123,12 @@ impl ControlCenterWidgets {
                 });
             }
         });
+        let weak = Rc::downgrade(&cc);
+        app.connect_shutdown(move |_| {
+            if let Some(cc) = weak.upgrade() {
+                cc.stop_audio();
+            }
+        });
         cc.track_history_layout();
         cc.sync_placeholder();
         cc
@@ -1253,12 +1265,29 @@ impl ControlCenterWidgets {
             .set_max_content_height((height - fixed).max(1));
     }
 
+    fn stop_audio(&self) {
+        if let Some(child) = self.audio_events.borrow_mut().take() {
+            child.force_exit();
+        }
+    }
+
     fn watch_audio(self: &Rc<Self>) {
         if self.audio_events.borrow().is_some() {
             return;
         }
         let launcher = gio::SubprocessLauncher::new(gio::SubprocessFlags::STDOUT_PIPE);
         launcher.setenv("LC_ALL", "C", true);
+        let parent = rustix::process::getpid();
+        launcher.set_child_setup(move || {
+            // Only syscalls here: this runs between fork and exec. Also cover
+            // abnormal daemon/test exits and the race before PDEATHSIG is set.
+            use rustix::process::{self, Signal};
+            if process::set_parent_process_death_signal(Some(Signal::TERM)).is_err()
+                || process::getppid() != Some(parent)
+            {
+                let _ = process::kill_process(process::getpid(), Signal::KILL);
+            }
+        });
         let Ok(child) = launcher.spawn(&["pactl".as_ref(), "subscribe".as_ref()]) else {
             return;
         };
@@ -1269,9 +1298,13 @@ impl ControlCenterWidgets {
         self.mic.refresh_mute();
         self.quick.output.refresh();
         self.quick.input.refresh();
-        let cc = self.clone();
+        let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             while let Ok(Some(line)) = stream.read_line_utf8_future(glib::Priority::DEFAULT).await {
+                let Some(cc) = weak.upgrade() else {
+                    child.force_exit();
+                    break;
+                };
                 // Server changes include switching the default sink or source.
                 let server = line.contains(" on server ");
                 if server || line.contains(" on sink ") {
@@ -1283,7 +1316,9 @@ impl ControlCenterWidgets {
                     cc.quick.input.refresh();
                 }
             }
-            if cc.audio_events.borrow().as_ref() == Some(&child) {
+            if let Some(cc) = weak.upgrade()
+                && cc.audio_events.borrow().as_ref() == Some(&child)
+            {
                 cc.audio_events.take();
             }
         });
@@ -1985,6 +2020,162 @@ mod quick_settings_tests {
             }
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    #[ignore = "requires live PipeWire/PulseAudio; temporarily adds virtual audio devices"]
+    fn gtk_audio_events_reconcile_hotplug_and_defaults() {
+        fn pactl(args: &[&str]) -> String {
+            let out = Command::new("pactl").args(args).output().unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8(out.stdout).unwrap().trim().to_owned()
+        }
+        struct Restore {
+            sink: String,
+            source: String,
+            modules: Vec<String>,
+        }
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                let _ = Command::new("pactl")
+                    .args(["set-default-sink", &self.sink])
+                    .status();
+                let _ = Command::new("pactl")
+                    .args(["set-default-source", &self.source])
+                    .status();
+                for module in self.modules.iter().rev() {
+                    let _ = Command::new("pactl")
+                        .args(["unload-module", module])
+                        .status();
+                }
+            }
+        }
+        let mut restore = Restore {
+            sink: pactl(&["get-default-sink"]),
+            source: pactl(&["get-default-source"]),
+            modules: Vec::new(),
+        };
+        gtk4::init().unwrap();
+        let app = Application::builder()
+            .application_id("org.arch.AudioEventTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let cc = ControlCenterWidgets::new(&app, &NotifyConfig::default(), Rc::new(|_| {}));
+        cc.watch_audio();
+        settle();
+        let list = |button: &gtk4::MenuButton| {
+            let child = button
+                .popover()
+                .unwrap()
+                .child()
+                .unwrap()
+                .downcast::<gtk4::ScrolledWindow>()
+                .unwrap()
+                .child()
+                .unwrap();
+            let child = if let Ok(viewport) = child.clone().downcast::<gtk4::Viewport>() {
+                viewport.child().unwrap()
+            } else {
+                child
+            };
+            child.downcast::<gtk4::ListBox>().unwrap()
+        };
+        let output = list(&cc.quick.output.button);
+        let input = list(&cc.quick.input.button);
+        let output_row = output.first_child().unwrap();
+        let input_row = input.first_child().unwrap();
+        let count = |list: &gtk4::ListBox| {
+            let mut n = 0;
+            let mut row = list.first_child();
+            while let Some(r) = row {
+                n += 1;
+                row = r.next_sibling();
+            }
+            n
+        };
+        let before = (count(&output), count(&input));
+        let monitor = gdk::Display::default()
+            .unwrap()
+            .monitors()
+            .item(0)
+            .unwrap()
+            .downcast::<gdk::Monitor>()
+            .unwrap();
+        cc.quick.toggle(&monitor.connector().unwrap(), 44, 50);
+        settle();
+        cc.quick.output.button.popup();
+        assert!(cc.quick.output.button.popover().unwrap().is_visible());
+        restore.modules.push(pactl(&[
+            "load-module",
+            "module-null-sink",
+            "sink_name=arch_popup_latency_test",
+            "sink_properties=device.description=PopupLatencyOutput",
+        ]));
+        restore.modules.push(pactl(&[
+            "load-module",
+            "module-remap-source",
+            &format!("master={}", restore.source),
+            "source_name=arch_popup_latency_input",
+            "source_properties=device.description=PopupLatencyInput",
+        ]));
+        settle();
+        settle();
+        assert_eq!(
+            (count(&output), count(&input)),
+            (before.0 + 1, before.1 + 1)
+        );
+        assert_eq!(output.first_child().as_ref(), Some(&output_row));
+        assert_eq!(input.first_child().as_ref(), Some(&input_row));
+        let label = |button: &gtk4::MenuButton| {
+            button
+                .child()
+                .unwrap()
+                .first_child()
+                .unwrap()
+                .next_sibling()
+                .unwrap()
+                .downcast::<Label>()
+                .unwrap()
+                .text()
+                .to_string()
+        };
+        assert!(
+            cc.quick.output.button.popover().unwrap().is_visible(),
+            "hotplug must not close the selector"
+        );
+        cc.quick.input.button.popup();
+        for _ in 0..3 {
+            pactl(&["set-default-sink", "arch_popup_latency_test"]);
+            pactl(&["set-default-source", "arch_popup_latency_input"]);
+            settle();
+            assert_eq!(label(&cc.quick.output.button), "PopupLatencyOutput");
+            assert_eq!(label(&cc.quick.input.button), "PopupLatencyInput");
+            assert_eq!(output.first_child().as_ref(), Some(&output_row));
+            assert_eq!(input.first_child().as_ref(), Some(&input_row));
+            pactl(&["set-default-sink", &restore.sink]);
+            pactl(&["set-default-source", &restore.source]);
+            settle();
+        }
+        drop(restore);
+        settle();
+        settle();
+        assert_eq!((count(&output), count(&input)), before);
+        assert_eq!(output.first_child().as_ref(), Some(&output_row));
+        assert_eq!(input.first_child().as_ref(), Some(&input_row));
+        cc.quick.close();
+        cc.quick.window.close();
+        let subscription = cc.audio_events.borrow().as_ref().unwrap().clone();
+        cc.stop_audio();
+        subscription.wait(gio::Cancellable::NONE).unwrap();
+        assert!(
+            subscription.has_signaled(),
+            "subscription must terminate with its UI owner"
+        );
     }
 
     #[test]

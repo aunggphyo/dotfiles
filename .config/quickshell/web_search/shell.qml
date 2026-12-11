@@ -20,6 +20,20 @@ ShellRoot {
     Shared.PopupTheme { id: popupTheme }
     readonly property var theme: popupTheme.values
     readonly property bool themeReady: popupTheme.ready
+    property bool opened: true
+    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    function setOpened(value: bool) {
+        opened = value;
+        if (value) {
+            idleUnload.stop(); search.clear();
+            Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
+        } else idleUnload.restart();
+    }
+    IpcHandler {
+        target: "search"
+        function toggle(): void { root.setOpened(!root.opened); }
+        function close(): void { root.setOpened(false); }
+    }
 
     readonly property color popupSurface: theme.surface || "#1c1c1e"
     readonly property color foreground: theme.text || "#d1d1d6"
@@ -37,7 +51,7 @@ ShellRoot {
         const query = search.text.trim();
         if (query)
             Quickshell.execDetached([root.desktopHelper, "rofisearch", "--query", query]);
-        Qt.quit();
+        root.setOpened(false);
     }
 
     PanelWindow {
@@ -49,20 +63,20 @@ ShellRoot {
         )
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-        visible: root.themeReady
+        visible: root.opened && root.themeReady
         implicitWidth: cardWidth + 36
         implicitHeight: layout.implicitHeight + 36
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "web-search"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         mask: Region { item: card }
 
         HyprlandFocusGrab {
             windows: [panel]
-            active: panel.visible
-            onCleared: Qt.quit()
+            active: root.opened && panel.visible
+            onCleared: root.setOpened(false)
         }
 
         RectangularShadow {
@@ -133,7 +147,7 @@ ShellRoot {
                         bottomInset: 0
                         background: null
                         verticalAlignment: TextInput.AlignVCenter
-                        Keys.onEscapePressed: Qt.quit()
+                        Keys.onEscapePressed: root.setOpened(false)
                         onAccepted: root.submitSearch()
                     }
                 }

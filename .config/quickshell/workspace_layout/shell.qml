@@ -73,9 +73,20 @@ ShellRoot {
     }
 
     function setOpened(value: bool) {
-        if (!value) Qt.quit();
+        opened = value;
+        if (value) {
+            idleUnload.stop(); search.clear(); selectedIndex = 0;
+            if (!currentLayoutProcess.running) currentLayoutProcess.running = true;
+            Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
+        } else idleUnload.restart();
     }
 
+    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    IpcHandler {
+        target: "workspaceLayout"
+        function toggle(): void { root.setOpened(!root.opened); }
+        function close(): void { root.setOpened(false); }
+    }
     onResultsChanged: {
         selectedIndex = 0;
         if (resultList)
@@ -97,7 +108,7 @@ ShellRoot {
             onStreamFinished: if (text.trim()) root.loadError = text.trim()
         }
         onExited: (code, status) => {
-            if (code === 0 && status === 0) Qt.quit();
+            if (code === 0 && status === 0) root.setOpened(false);
             else if (!root.loadError) root.loadError = "Could not apply workspace layout.";
         }
     }

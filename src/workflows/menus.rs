@@ -252,6 +252,9 @@ pub fn search(args: &[String]) -> Result<()> {
             let _lock = lock("web-search")?;
             let path = config()?.join("quickshell/web_search/shell.qml");
             let path = path.to_string_lossy();
+            if status("qs", &["ipc", "-p", &path, "call", "search", "toggle"]) {
+                return Ok(());
+            }
             if status("qs", &["kill", "-p", &path]) {
                 return Ok(());
             }
