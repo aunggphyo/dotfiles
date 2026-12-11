@@ -3,7 +3,7 @@ local mp = require 'mp'
 local utils = require 'mp.utils'
 local options = require 'mp.options'
 local icons = dofile(assert(mp.find_config_file('arch-icons.lua'), 'Missing Arch Lucide icon registry'))
-local o = {scale=1, panel_width=78, max_panel_width=440, panel_opacity=0.92,
+local o = {scale=1, panel_width=78, max_panel_width=520, panel_opacity=0.92,
     panel_radius=12, bottom_offset=16, auto_hide_delay=2, tooltip_delay=0.8,
     timeline_segments=40, timeline_height=6, timeline_gap=2, volume_step=5,
     seek_step=10, fade_duration=0.15}
@@ -205,28 +205,46 @@ local function area(name,r)
         mp.enable_key_bindings(name,'')
     else mp.disable_key_bindings(name) end
 end
-local function make_layout()
-    local pw,ph=mp.get_osd_size()
-    if pw<=0 or ph<=0 then return nil end
-    local scale=o.scale*prop('display-hidpi-scale',1)
-    -- Below the normal minimum, shrink the whole logical UI without collisions.
-    scale=math.min(scale,pw/340,ph/(2*(o.bottom_offset+ui.panel_height+34)))
+-- Geometry is invalidated by viewport/DPI changes, never by playback frames.
+local layout_dirty=true
+local function time_chars()
+    -- Reserve HH:MM:SS even for short/unknown media; elapsed time cannot move it.
+    return math.max(8,#timestamp(prop('duration',0)))
+end
+local function viewport()
+    local dims=prop('osd-dimensions',{})
+    local pw=prop('osd-width',dims.w or 0)
+    local ph=prop('osd-height',dims.h or 0)
+    if pw<=0 or ph<=0 then pw,ph=mp.get_osd_size() end
+    local dpi=prop('display-hidpi-scale',1)
+    if type(dpi)~='number' or dpi<=0 or dpi~=dpi or dpi==math.huge then dpi=1 end
+    return pw,ph,dpi
+end
+local function make_layout(pw,ph,dpi,chars)
+    -- Normalize the viewport by DPI before fluid scaling; apply DPI exactly once.
+    -- The shorter relative axis limits ultrawide and tall/narrow windows alike.
+    local fluid=clamp(math.min(pw/(1920*dpi),ph/(1080*dpi))^0.75,0.85,1.6)
+    local scale=o.scale*dpi*fluid
+    local tw=chars*7.2
+    local minimum=math.max(256,2*(ui.padding_x+tw+ui.time_gap)+40)
+    -- Fit overrides the usual lower bound only when the viewport is too small.
+    scale=math.min(scale,pw/(minimum+16),ph/(2*(o.bottom_offset+ui.panel_height+34)))
     local w,h=pw/scale,ph/scale
-    local width=math.min(o.max_panel_width,w*o.panel_width/100)
-    width=math.max(math.min(256,w-16),width)
-    local l={scale=scale,w=w,h=h,panel={x=(w-width)/2,y=h-o.bottom_offset-ui.panel_height,w=width,h=ui.panel_height}}
+    local width=clamp(math.min(o.max_panel_width,w*o.panel_width/100),minimum,w-16)
+    local l={scale=scale,w=w,h=h,time_chars=chars,pw=pw,ph=ph,dpi=dpi,
+        panel={x=(w-width)/2,y=h-o.bottom_offset-ui.panel_height,w=width,h=ui.panel_height}}
     local p=l.panel
     l.cx=w/2; l.cy=p.y+ui.padding_y+ui.row_height/2
     l.time_y=p.y+ui.padding_y+ui.row_height+ui.row_gap+ui.time_height/2
     l.secondary_right=p.x+p.w-ui.right_inset
     l.compact=width<320
     l.volume={x=p.x+ui.padding_x,y=p.y+ui.padding_y,w=ui.volume_width,h=ui.row_height}
-    local duration=prop('duration',0) or 0
-    local chars=math.max(5,#timestamp(duration))
-    local tw=chars*7.2
     l.time_left=p.x+ui.padding_x+tw/2; l.time_right=p.x+p.w-ui.padding_x-tw/2
     l.timeline={x=p.x+ui.padding_x+tw+ui.time_gap,y=l.time_y-ui.timeline_hit/2,
         w=p.w-2*(ui.padding_x+tw+ui.time_gap),h=ui.timeline_hit}
+    local t=l.timeline
+    l.segment_gap=math.min(o.timeline_gap,t.w/(o.timeline_segments*2))
+    l.segment_width=(t.w-(o.timeline_segments-1)*l.segment_gap)/o.timeline_segments
     return l
 end
 local function button(id,x,size,name,label,action)
@@ -279,8 +297,19 @@ local function popup()
 end
 render=function()
     if state.dead then return end
-    layout=make_layout(); targets={}
+    if layout_dirty then
+        local pw,ph,dpi=viewport()
+        local chars=time_chars()
+        if pw<=0 or ph<=0 then
+            layout=nil
+        elseif not layout or layout.pw~=pw or layout.ph~=ph or layout.dpi~=dpi or layout.time_chars~=chars then
+            layout=make_layout(pw,ph,dpi,chars)
+        end
+        layout_dirty=layout==nil
+    end
+    targets={}
     if not layout then overlay:remove(); return end
+    layout.center=nil; layout.menu=nil
     local p=layout.panel
     -- Mouse coordinates come from the VO in pixels, ASS uses logical pixels.
     if state.inside then
@@ -323,15 +352,14 @@ render=function()
         text(layout.time_left,layout.time_y,timestamp(position,hours),11.5,'text')
         text(layout.time_right,layout.time_y,timestamp(duration>0 and duration or nil,hours),11.5,'muted')
         local t=layout.timeline
-        local gap=math.min(o.timeline_gap,t.w/(o.timeline_segments*2))
-        local sw=(t.w-(o.timeline_segments-1)*gap)/o.timeline_segments
+        local gap,sw=layout.segment_gap,layout.segment_width
         local progress=duration>0 and clamp(position/duration,0,1) or 0
         for i=0,o.timeline_segments-1 do
             local x=t.x+i*(sw+gap)
             local y=t.y+(t.h-o.timeline_height)/2
             rect(x,y,sw,o.timeline_height,1.5,'muted',0.28)
             -- Clip a complete rounded segment for an accurate partial fill.
-            local fill=clamp(progress*o.timeline_segments-i,0,1)
+            local fill=clamp((t.x+progress*t.w-x)/sw,0,1)
             if fill>0 then
                 rect(x,y,sw,o.timeline_height,1.5,'volume_green')
                 parts[#parts]=parts[#parts]:gsub('\\r','\\r'..string.format(
@@ -366,9 +394,10 @@ render=function()
             text(x+width/2,hit.y-20,hit.label,11.5)
         end
     end
+    local resized=overlay.res_x~=layout.w or overlay.res_y~=layout.h
     overlay.res_x=layout.w; overlay.res_y=layout.h
     local data=table.concat(parts)
-    if data~=overlay.data then overlay.data=data; overlay:update() end
+    if resized or data~=overlay.data then overlay.data=data; overlay:update() end
     local keep_cursor=prop('pause',false) or state.popup~=nil or state.dragging
     if keep_cursor~=state.keep_cursor then
         mp.enable_key_bindings('arch-motion',keep_cursor and 'allow-vo-dragging'
@@ -462,10 +491,14 @@ mp.set_key_bindings({{'mouse_move',motion},{'mouse_leave',function()
 end}},'arch-motion','force')
 mp.enable_key_bindings('arch-motion','allow-vo-dragging+allow-hide-cursor')
 for _,name in ipairs({'time-pos','duration','pause','volume','mute','fullscreen','track-list',
-    'playlist','speed','aid','sid','sub-visibility','loop-file','video-aspect-override','osd-dimensions','display-hidpi-scale'}) do
+    'playlist','speed','aid','sid','sub-visibility','loop-file','video-aspect-override','osd-dimensions','osd-width','osd-height','display-hidpi-scale'}) do
     mp.observe_property(name,'native',function()
         if name=='pause' then activity() end
-        if name=='osd-dimensions' or name=='display-hidpi-scale' then hover_reset() end
+        if name=='osd-dimensions' or name=='osd-width' or name=='osd-height' or name=='display-hidpi-scale' then
+            layout_dirty=true; hover_reset()
+        elseif name=='duration' and layout and layout.time_chars~=time_chars() then
+            layout_dirty=true
+        end
         if name~='time-pos' or state.visible or state.alpha>0 then request() end
     end)
 end

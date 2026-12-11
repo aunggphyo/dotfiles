@@ -25,8 +25,36 @@ The panel uses independent absolute anchors for volume, playback, and secondary
 controls. The compact panel is 70px tall, with 12px horizontal and 8px vertical
 padding, a 30px control row, and a 6px row gap. At widths below 320 logical pixels, secondary controls move into the
 ellipsis menu. Very small viewports scale the entire logical UI down to retain
-separate targets and the center play overlay. Display scaling follows mpv's
-`display-hidpi-scale`; `scale` provides a further user multiplier.
+separate targets and the center play overlay. The 520px reference width grows
+fluidly with the player viewport, including any letterboxing:
+
+```text
+dpi = display-hidpi-scale (or 1 when unavailable)
+ratio = min(osd-width / (1920 * dpi), osd-height / (1080 * dpi))
+fluid = clamp(ratio ^ 0.75, 0.85, 1.6)
+scale = configured scale * dpi * fluid
+```
+
+DPI is removed before measuring the viewport against the reference and applied
+once afterward. Neither monitor resolution nor video dimensions drive layout.
+The shorter relative axis prevents ultrawide or narrow windows from oversizing
+the controls. At 1× DPI, the default width is about 442px at 720p, 520px at 1080p,
+645px at 1440p, and 832px at 4K. The 0.85 floor retains legibility at 720p; existing
+16/18/20px icon proportions and the 6px segmented timeline remain intact.
+
+All drawing uses one logical ASS canvas; mouse areas and pointer coordinates use
+its same scale. This scales padding, radii, icons, fonts, timeline segments,
+tooltips, menus, and bottom inset together. The panel also fits within 78% of the
+viewport, with at least 8 scaled pixels on either side. When needed, a final fit
+constraint overrides the scale floor to keep targets separate in tiny windows.
+Timestamp slots reserve eight monospace characters (and expand for longer known
+durations), so elapsed time and volume changes cannot move the timeline or the
+independently centered playback group.
+
+Viewport/DPI observers invalidate a cached layout; only changed width, height,
+DPI, or timestamp capacity rebuild it. Video margins and playback frames do not
+recalculate geometry. Resizing and display-scale changes update the canvas and
+mouse areas together on the next scheduled render without restarting mpv.
 
 Wheel over the volume group adjusts the actual mpv volume by five percentage
 points. Clicking toggles the separate mute property without changing volume.
@@ -55,7 +83,7 @@ control reveal, or pointer entry into the panel. For immediate reload, send
 
 Adjust layout and timing in `script-opts/arch-osc.conf`. Dimensions are logical
 pixels; delays are seconds; opacity is 0–1; panel width is a percentage. The
-reference defaults are 78% / 440px, 92% opacity, 12px radius, 16px bottom inset,
+reference defaults are 78% / 520px, 92% opacity, 12px radius, 16px bottom inset,
 2s auto-hide, 800ms tooltips, 40 segments, 6px height, 2px gaps, 5% volume steps,
 10s seeks, and a 150ms fade. The default panel radius follows the generated LG
 radius; explicit non-default values override it. Seek tooltip labels reflect the
@@ -96,7 +124,15 @@ unseekable MPEG-TS pipe. IPC-driven clicks, wheel input, drag seeking, track
 selection, windowed/fullscreen playback, and screenshots verified actual ASS
 rendering. The live desktop uses 1.2× display scaling; other scale factors and
 small/large geometries are covered by the controlled Lua harness. Compact-panel
-checks also resize the actual temporary Hyprland player to 320×400 and 1000×600,
+checks also resize the actual temporary Hyprland player to 320×400, 640×360, 1000×600, and 1440×900,
 exercise the overflow menu, and verify auto-hide and pointer reveal. Native cursor
 hiding depends on the VO/compositor and was configured rather than visually
 asserted. Network live-stream behavior beyond the unseekable pipe was not tested.
+
+Responsive scaling verification also covers 100×60 through 3840×2160 viewports,
+ultrawide and portrait windows, DPI factors 1/1.25/1.5/2, fixed timestamp slots,
+volume 0/99/100 alignment, exact segment-gap progress, and viewport property
+precedence over media dimensions. Live tests use the available Hyprland display
+at 1.2× scale, resize the temporary player, and exercise fullscreen transitions.
+Physical multi-monitor moves and 4K output require hardware not available in this
+session; their viewport/DPI transitions are simulated in the Lua harness.

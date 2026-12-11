@@ -29,30 +29,44 @@ try:
     f = s.makefile()
     serial = 0
 
-    def cmd(*args):
+    def cmd(*args, unavailable=None):
         global serial
         serial += 1
         s.sendall((json.dumps({'command': list(args), 'request_id': serial}) + '\n').encode())
         while True:
             r = json.loads(f.readline())
             if r.get('request_id') == serial:
+                if r['error'] == 'property unavailable' and unavailable is not None:
+                    return unavailable
                 assert r['error'] == 'success', (args, r)
                 return r.get('data')
 
-    def get(p):
-        return cmd('get_property', p)
+    def get(p, default=None):
+        return cmd('get_property', p, unavailable=default)
 
     def setp(p, v):
         cmd('set_property', p, v)
         time.sleep(0.06)
-    time.sleep(0.5)
+    # Wait for the compositor's initial configure/scale events to settle.
+    previous = None
+    stable = 0
+    for _ in range(40):
+        dimensions = get('osd-dimensions', {'w': 0, 'h': 0})
+        current = (dimensions['w'], dimensions['h'], get('display-hidpi-scale', 1))
+        stable = stable + 1 if current == previous and current[0] > 0 and current[1] > 0 else 0
+        if stable >= 4:
+            break
+        previous = current
+        time.sleep(0.1)
+    assert stable >= 4, 'Player viewport did not settle'
 
     def layout():
         d = get('osd-dimensions')
-        sc = get('display-hidpi-scale')
-        sc = min(sc, d['w'] / 340, d['h'] / 240)
+        sc = get('display-hidpi-scale', 1)
+        sc *= max(.85, min(1.6, min(d['w'] / (1920 * sc), d['h'] / (1080 * sc)) ** .75))
+        sc = min(sc, d['w'] / 272, d['h'] / 240)
         w, h = (d['w'] / sc, d['h'] / sc)
-        pw = max(min(256, w - 16), min(440, w * 0.78))
+        pw = max(min(256, w - 16), min(520, w * 0.78))
         return (sc, w, h, (w - pw) / 2, h - 86, pw)
 
     def move(x, y):
@@ -67,10 +81,10 @@ try:
     sc, w, h, x, y, pw = layout()
     print('layout', sc, w, h, x, y, pw, flush=True)
     assert get('osc') is False
-    for vol in [0, 5, 95, 100]:
+    for vol in [0, 99, 100]:
         setp('volume', vol)
         click(w / 2, y + 23)
-        assert get('pause') is False
+        assert get('pause') is False, (get('osd-dimensions'), get('display-hidpi-scale', 1), get('mouse-pos'))
         click(w / 2, y + 23)
         assert get('pause') is True
     setp('volume', 65)
@@ -82,8 +96,8 @@ try:
     cmd('keypress', 'WHEEL_UP')
     time.sleep(0.1)
     assert get('volume') == 70
-    tl = x + 56
-    tr = x + pw - 56
+    tl = x + 77.6
+    tr = x + pw - 77.6
     click(tl + (tr - tl) * 0.371, y + 53)
     assert abs(get('time-pos') - get('duration') * 0.371) < 0.15, get('time-pos')
     move(tl + (tr - tl) * 0.123, y + 53)
@@ -99,7 +113,7 @@ try:
     assert get('fullscreen') is True
     time.sleep(0.3)
     sc, w, h, x, y, pw = layout()
-    assert pw == 440
+    assert pw == 520
     click(x + pw - 89, y + 23)
     my = y - 128 - 10
     mx = min(max(x + pw - 89 - 320 + 22, 8), w - 328)
@@ -140,15 +154,15 @@ try:
         time.sleep(0.2)
         clients = json.loads(subprocess.check_output(['hyprctl', '-j', 'clients']))
         client = next(c for c in clients if c['pid'] == proc.pid)
-        for width, height in [(320, 400), (1000, 600)]:
+        for width, height in [(320, 400), (640, 360), (1000, 600), (1440, 900)]:
             subprocess.run(['hyprctl', 'eval',
                 f"hl.dispatch(hl.dsp.window.resize({{window='address:{client['address']}', x={width}, y={height}, exact=true}}))"],
                 check=True, stdout=subprocess.DEVNULL)
             time.sleep(0.25)
             sc, w, h, x, y, pw = layout()
             assert abs((x + pw / 2) - w / 2) < 0.001
-            assert (pw < 320) if width == 320 else (pw == 440)
-            for vol in [0, 5, 95, 100]:
+            assert (pw < 320) if width == 320 else (pw == 520)
+            for vol in [0, 99, 100]:
                 setp('volume', vol)
                 click(w / 2, y + 23)
                 assert get('pause') is False
@@ -170,7 +184,7 @@ try:
     time.sleep(0.2)
     assert any(b['priority'] >= 0 for b in get('input-bindings') if b['section'] == 'arch-input')
     setp('pause', True)
-    print('PASS live mpv: 0/5/95/100 volume, pause, mute preservation, wheel, continuous click/drag seeks, subtitles, audio tracks, scrolling playlist, long media, audio-only, windowed/fullscreen', flush=True)
+    print('PASS live mpv: 0/99/100 volume, pause, mute preservation, wheel, continuous click/drag seeks, subtitles, audio tracks, scrolling playlist, long media, audio-only, windowed/fullscreen', flush=True)
 finally:
     if proc.poll() is None:
         try:

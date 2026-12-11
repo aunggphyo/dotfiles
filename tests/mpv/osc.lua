@@ -4,13 +4,13 @@ local file=assert(io.open(root..'script-opts/arch-theme.json')); local json=file
 local theme={}
 for k,v in json:gmatch('"([%w_]+)"%s*:%s*"([^"\n]*)"') do theme[k]=v end
 for k,v in json:gmatch('"([%w_]+)"%s*:%s*([%d%.]+)') do theme[k]=tonumber(v) end
-local now,w,h,mx,my=0,1000,600,0,0
+local now,w,h,mx,my=0,1920,1080,0,0
 local props={pause=true,volume=100,mute=false,duration=120,['time-pos']=0,seekable=true,
     ['display-hidpi-scale']=1,['loop-file']='no',['video-aspect-override']=-1,
     ['track-list']={{type='sub',id=1,lang='en',selected=true},{type='sub',id=2,lang='fr'},
         {type='audio',id=1,selected=true},{type='audio',id=2}},playlist={}}
 local bindings,areas,enabled,observers,events,messages,clock={},{},{},{},{},{},{}
-local updates=0
+local updates,viewport_reads=0,0
 local overlay={update=function() updates=updates+1 end,remove=function(self) self.data='' end}
 local commands={}
 local enabled_flags={}
@@ -29,7 +29,7 @@ local function update(k,v)
     for _,fn in ipairs(observers[k] or {}) do fn(k,v) end
 end
 local mp={msg={error=error},get_property_native=function(k,d) local v=props[k]; if v==nil then return d else return v end end,
-    get_osd_size=function() return w,h end,get_mouse_pos=function() return mx,my end,get_time=function() return now end,
+    get_osd_size=function() viewport_reads=viewport_reads+1; return w,h end,get_mouse_pos=function() return mx,my end,get_time=function() return now end,
     create_osd_overlay=function() return overlay end,find_config_file=function(p) return root..p end,
     add_timeout=function(dt,fn) local t={at=now+dt,fn=fn,kill=function(self) self.dead=true end}; clock[#clock+1]=t; return t end,
     set_key_bindings=function(list,name,flags) assert(flags=='force'); bindings[name]=list end,
@@ -62,20 +62,20 @@ end
 local function panel() return assert(areas['arch-input']) end
 assert(enabled_flags['arch-motion']=='allow-vo-dragging','Paused cursor must stay visible')
 local p=panel()
-assert(p.x==280 and p.x2==720,'440px centered panel')
+assert(p.x==700 and p.x2==1220,'520px centered reference panel')
 assert(p.y2-p.y==70 and h-p.y2==16,'Compact height and bottom offset')
 -- Independent center stays fixed for volume changes and longer timestamp formats.
-for _,v in ipairs({0,5,95,100}) do
+for _,v in ipairs({0,99,100}) do
     update('volume',v); advance(.04)
-    click(500, p.y+23); assert(props.pause==false); click(500,p.y+23); assert(props.pause==true)
-    assert(panel().x==280 and panel().x2==720)
+    click(960, p.y+23); assert(props.pause==false); click(960,p.y+23); assert(props.pause==true)
+    assert(panel().x==700 and panel().x2==1220)
 end
 -- Check compact play bounds, the gaps beside it, and both seek buttons.
-click(514.9,p.y+23); assert(not props.pause)
-click(514.9,p.y+23); assert(props.pause)
-click(515.1,p.y+23); assert(props.pause,'The 8px gap must not activate play')
-update('time-pos',60); click(535,p.y+23); assert(props['time-pos']==70)
-click(465,p.y+23); assert(props['time-pos']==60)
+click(974.9,p.y+23); assert(not props.pause)
+click(974.9,p.y+23); assert(props.pause)
+click(975.1,p.y+23); assert(props.pause,'The 8px gap must not activate play')
+update('time-pos',60); click(995,p.y+23); assert(props['time-pos']==70)
+click(925,p.y+23); assert(props['time-pos']==60)
 click(p.x2-23,p.y+23); assert(props.fullscreen)
 click(p.x2-23,p.y+23); assert(not props.fullscreen)
 move(p.x+26,p.y+23); key('arch-volume','WHEEL_UP'); assert(props.volume==100)
@@ -84,23 +84,29 @@ key('arch-volume','WHEEL_DOWN'); assert(props.volume==0)
 update('volume',65); click(p.x+26,p.y+23); assert(props.mute and props.volume==65)
 click(p.x+26,p.y+23); assert(not props.mute and props.volume==65)
 -- Icon tooltip delay, immediate cancellation, and per-target reset.
-move(500,p.y+23); advance(.70); assert(not overlay.data:find('}Play\n',1,true))
+move(960,p.y+23); advance(.70); assert(not overlay.data:find('}Play\n',1,true))
 advance(.12); assert(overlay.data:find('}Play\n',1,true))
-move(535,p.y+23); advance(.70); assert(not overlay.data:find('}Forward 10s\n',1,true))
+move(995,p.y+23); advance(.70); assert(not overlay.data:find('}Forward 10s\n',1,true))
 advance(.12); assert(overlay.data:find('}Forward 10s\n',1,true))
 -- Continuous seek, including segment gaps and dragging beyond the panel.
-local left=p.x+12+36+8; local right=p.x2-12-36-8
+local left=p.x+12+57.6+8; local right=p.x2-12-57.6-8
 move(left+(right-left)*.371,p.y+53)
 key('arch-input','MBTN_LEFT','down'); advance(.04)
 assert(overlay.data:find(string.format(',%.3f)',p.y-16),1,true),'Timeline tooltip stays above the compact panel')
 assert(math.abs(props['time-pos']-44.52)<.001,'Seek must not snap to a segment')
-move(990,100); key('arch-input','MBTN_LEFT','up'); advance(.04)
-assert(props['time-pos']==120 and panel().x==280)
+move(1910,100); key('arch-input','MBTN_LEFT','up'); advance(.04)
+assert(props['time-pos']==120 and panel().x==700)
 update('time-pos',0); advance(.04)
 local function fills() local _,n=overlay.data:gsub('\\clip%(',''); return n end
 assert(fills()==0)
 update('time-pos',1); advance(.04); assert(fills()==1)
 update('time-pos',120); advance(.04); assert(fills()==40)
+local sw=((right-left)-39*2)/40
+update('time-pos',120*(sw+1)/(right-left)); advance(.04)
+assert(fills()==1,'Progress in the first gap cannot fill the next segment')
+local clip_end=assert(overlay.data:match('\\clip%(7,m %d+ %d+ l (%d+)'))
+assert(tonumber(clip_end)==math.floor((left+sw)*64),'Filled segment ends at the actual gap')
+update('time-pos',120); advance(.04)
 update('seekable',false); click(left,p.y+53); assert(props['time-pos']==120)
 update('seekable',true)
 -- Subtitle selection, only one popup, outside click, and Escape scoping.
@@ -135,16 +141,49 @@ update('pause',true); move(0,0); advance(3); assert(enabled['arch-input'])
 local settled=updates; advance(60); assert(updates==settled,'Paused UI must not redraw continuously')
 for _=1,1000 do update('volume',props.volume) end
 advance(.1); assert(updates==settled,'Unchanged state must not update the overlay')
-update('duration',7201); advance(.04); assert(overlay.data:find('2:00:01',1,true)); assert(panel().x==280)
+update('duration',7201); advance(.04); assert(overlay.data:find('2:00:01',1,true)); assert(panel().x==700)
 for _,scale in ipairs({1,1.25,1.5,2}) do
     update('display-hidpi-scale',scale)
-    for _,size in ipairs({{320,200},{480,270},{1920,1080},{3840,2160}}) do
+    for _,size in ipairs({{100,60},{320,200},{480,270},{1280,720},{1920,1080},{2560,1440},{3840,2160},{3440,1440},{800,1600}}) do
         w,h=size[1],size[2]; update('osd-dimensions',{}); advance(.04)
         p=panel(); assert(math.abs((p.x+p.x2)/2-w/2)<.001)
         local vol=areas['arch-volume']; local actual_scale=(vol.x2-vol.x)/65
+        local fluid=math.max(.85,math.min(1.6,math.min(w/(1920*scale),h/(1080*scale))^.75))
+        local expected=math.min(scale*fluid,w/272,h/240)
+        assert(math.abs(actual_scale-expected)<.001,'One shared viewport/DPI scale')
+        assert(w-p.x2>=8*actual_scale and h-p.y2>=15.999*actual_scale,'Viewport margins')
+        assert(math.abs((p.y2-p.y)/actual_scale-70)<.001,'Height keeps its proportions')
+        for _,v in ipairs({0,99,100}) do
+            update('volume',v); advance(.04)
+            click(w/2,p.y+23*actual_scale); assert(not props.pause)
+            click(w/2,p.y+23*actual_scale); assert(props.pause)
+        end
         assert(vol.x2<=(p.x+p.x2)/2-47*actual_scale,'Volume must never overlap rewind')
         assert(p.x>=0 and p.x2<=w and p.y>=0 and p.y2<=h)
     end
 end
+-- Media/display resolution and time progress do not change viewport geometry.
+w,h=1920,1080; update('display-hidpi-scale',1); update('osd-dimensions',{}); advance(.04)
+local before=panel().x
+local reads=viewport_reads
+for _,position in ipairs({0,3599,3600,7200}) do
+    update('time-pos',position); advance(.04); assert(panel().x==before)
+end
+assert(viewport_reads==reads,'Playback updates must reuse cached layout')
+update('video-params',{w=7680,h=4320}); update('display-width',7680); advance(.04)
+assert(panel().x==before)
+-- The OSD properties, rather than the video or fallback size, own geometry.
+update('osd-width',1280); update('osd-height',720); advance(.04)
+assert(math.abs((panel().x+panel().x2)/2-640)<.001)
+assert(math.abs(panel().x2-panel().x-442)<.001,'720p uses the lower fluid bound')
+update('osd-width',nil); update('osd-height',nil)
+update('osd-dimensions',{w=2560,h=1440,ml=200,mr=200}); advance(.04)
+assert(math.abs((panel().x+panel().x2)/2-1280)<.001,'Use viewport including letterboxing')
+update('osd-dimensions',{}); advance(.04)
+-- A stationary pointer is remapped when DPI/viewport geometry changes.
+move(w/2,panel().y+23); update('display-hidpi-scale',1.25); advance(.04)
+local sc=(areas['arch-volume'].x2-areas['arch-volume'].x)/65
+click(w/2,panel().y+23*sc); assert(not props.pause)
+click(w/2,panel().y+23*sc); assert(props.pause)
 events.shutdown(); for _,v in pairs(enabled) do assert(not v) end
 print('PASS: alignment, volume, mute, tooltips, continuous seeking, segments, menus, playlist scrolling, auto-hide, long timestamps, scaling, cleanup')
