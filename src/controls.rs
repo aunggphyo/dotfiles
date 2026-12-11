@@ -38,7 +38,7 @@ pub(crate) fn notify_level(
     let mut command = Command::new("notify-send");
     command
         .args([
-            "-e",
+            "--transient",
             "-u",
             "low",
             "-h",
@@ -314,7 +314,6 @@ pub fn airplanemode(args: &[String]) -> Result<()> {
     println!("{state}");
     let _ = Command::new("notify-send")
         .args([
-            "-e",
             "-u",
             "low",
             "-i",

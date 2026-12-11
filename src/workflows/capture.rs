@@ -351,7 +351,6 @@ fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut Screensho
         } else {
             let mut command = Command::new("notify-send");
             command.args([
-                "-e",
                 "-u",
                 "low",
                 "-a",
@@ -389,7 +388,6 @@ pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
         .unwrap_or("Screenshot");
     let mut child = Command::new("notify-send")
         .args([
-            "-e",
             "-t",
             "3000",
             "--id-fd=1",

@@ -105,9 +105,7 @@ pub fn notify(title: &str, body: &str) {
 pub fn notify_category(title: &str, body: &str, category: &str) {
     let _ = run(
         "notify-send",
-        &[
-            "-e", "-u", "low", "-a", "Arch", "-c", category, "--", title, body,
-        ],
+        &["-u", "low", "-a", "Arch", "-c", category, "--", title, body],
     );
 }
 pub fn exists(tool: &str) -> bool {

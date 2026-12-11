@@ -1618,19 +1618,23 @@ impl NotifyUi {
         let id = param.id;
         let cfg = self.config.borrow();
 
-        self.control_center.remember_anchor();
-        // Update or prepend history card
-        if let Some(card) = self.control_center.history_cards.borrow().get(&id).cloned() {
-            card.update(param.clone(), &cfg, &self.on_action);
+        if param.transient {
+            self.remove_history_card(id);
         } else {
-            let card = CardHandle::new(param.clone(), &cfg, true, self.on_action.clone());
-            self.control_center.history_list.prepend(&card.row);
-            self.control_center
-                .history_cards
-                .borrow_mut()
-                .insert(id, card);
+            self.control_center.remember_anchor();
+            // Update or prepend history card
+            if let Some(card) = self.control_center.history_cards.borrow().get(&id).cloned() {
+                card.update(param.clone(), &cfg, &self.on_action);
+            } else {
+                let card = CardHandle::new(param.clone(), &cfg, true, self.on_action.clone());
+                self.control_center.history_list.prepend(&card.row);
+                self.control_center
+                    .history_cards
+                    .borrow_mut()
+                    .insert(id, card);
+            }
+            self.control_center.sync_placeholder();
         }
-        self.control_center.sync_placeholder();
 
         if show_popup {
             if let Some(card) = self.popup_cards.borrow().get(&id).cloned() {
@@ -1642,6 +1646,8 @@ impl NotifyUi {
             }
             self.popup_window.set_visible(true);
             self.reset_popup_timer(id, timeout_secs);
+        } else {
+            self.hide_popup(id);
         }
     }
 
@@ -1689,11 +1695,16 @@ impl NotifyUi {
 
     pub fn remove_notification(&self, id: u32) {
         self.hide_popup(id);
-        if let Some(card) = self.control_center.history_cards.borrow_mut().remove(&id) {
+        self.remove_history_card(id);
+    }
+
+    fn remove_history_card(&self, id: u32) {
+        let removed = self.control_center.history_cards.borrow_mut().remove(&id);
+        if let Some(card) = removed {
             self.control_center.anchor_before_removal(&card.row);
             self.control_center.history_list.remove(&card.row);
+            self.control_center.sync_placeholder();
         }
-        self.control_center.sync_placeholder();
     }
 
     pub fn clear_all(&self) {

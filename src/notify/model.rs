@@ -557,7 +557,7 @@ pub struct NotificationStore {
     pub panel_open: bool,
     pub inhibitors: HashSet<String>,
     pub history: Vec<NotificationParam>,
-    pub active_popups: HashSet<u32>,
+    transient_popups: HashSet<u32>,
     sync_ids: HashMap<String, u32>,
     config: NotifyConfig,
 }
@@ -570,7 +570,7 @@ impl NotificationStore {
             panel_open: false,
             inhibitors: HashSet::new(),
             history: Vec::new(),
-            active_popups: HashSet::new(),
+            transient_popups: HashSet::new(),
             sync_ids: HashMap::new(),
             config,
         }
@@ -591,42 +591,47 @@ impl NotificationStore {
     }
 
     pub fn upsert(&mut self, mut param: NotificationParam) -> UpsertResult {
-        let existing_id = if param.id > 0 && self.history.iter().any(|n| n.id == param.id) {
-            Some(param.id)
-        } else if let Some(tag) = &param.sync_tag {
-            self.sync_ids
-                .get(tag)
-                .copied()
-                .filter(|id| self.history.iter().any(|n| n.id == *id))
+        let id = if param.id != 0
+            && (self.transient_popups.contains(&param.id)
+                || self.history.iter().any(|n| n.id == param.id))
+        {
+            param.id
+        } else if let Some(id) = param
+            .sync_tag
+            .as_ref()
+            .and_then(|tag| self.sync_ids.get(tag))
+        {
+            *id
         } else {
-            None
-        };
-
-        let id = match existing_id {
-            Some(id) => id,
-            None => {
-                if param.id > 0 {
-                    param.id
-                } else {
-                    self.alloc_id()
-                }
-            }
+            self.alloc_id()
         };
         param.id = id;
-        if let Some(tag) = &param.sync_tag {
-            self.sync_ids.insert(tag.clone(), id);
-        }
-
-        if let Some(slot) = self.history.iter_mut().find(|n| n.id == id) {
-            *slot = param.clone();
-        } else {
-            self.history.insert(0, param.clone());
-        }
-
         let inhibited = self.dnd || !self.inhibitors.is_empty();
         let show_popup = !self.panel_open && (!inhibited || param.bypass_dnd);
-        if show_popup {
-            self.active_popups.insert(id);
+        let transient = param.transient;
+        self.sync_ids
+            .retain(|tag, old| *old != id || Some(tag) == param.sync_tag.as_ref());
+        if let Some(tag) = &param.sync_tag
+            && (!transient || show_popup)
+        {
+            self.sync_ids.insert(tag.clone(), id);
+        }
+        if transient {
+            if let Some(i) = self.history.iter().position(|n| n.id == id) {
+                self.history.remove(i);
+            }
+            if show_popup {
+                self.transient_popups.insert(id);
+            } else {
+                self.remove(id);
+            }
+        } else {
+            self.transient_popups.remove(&id);
+            if let Some(slot) = self.history.iter_mut().find(|n| n.id == id) {
+                *slot = param.clone();
+            } else {
+                self.history.insert(0, param.clone());
+            }
         }
 
         let timeout_secs = if param.urgency == Urgency::Critical {
@@ -653,14 +658,8 @@ impl NotificationStore {
 
     /// Expire a popup after its timeout without deleting persistent history items.
     pub fn expire_popup(&mut self, id: u32) -> Option<u32> {
-        self.active_popups.remove(&id);
-        let transient = self
-            .history
-            .iter()
-            .find(|n| n.id == id)
-            .is_some_and(|n| n.transient);
-        if transient {
-            self.remove(id);
+        if self.transient_popups.remove(&id) {
+            self.sync_ids.retain(|_, value| *value != id);
             Some(REASON_EXPIRED)
         } else {
             None
@@ -668,14 +667,23 @@ impl NotificationStore {
     }
 
     pub fn close(&mut self, id: u32) -> bool {
-        self.active_popups.remove(&id);
         self.remove(id)
     }
 
+    pub fn dismiss_transient_popups(&mut self) -> Vec<u32> {
+        self.sync_ids
+            .retain(|_, id| !self.transient_popups.contains(id));
+        self.transient_popups.drain().collect()
+    }
+
     pub fn close_all(&mut self) -> Vec<u32> {
-        let ids: Vec<u32> = self.history.iter().map(|n| n.id).collect();
+        let ids = self
+            .history
+            .iter()
+            .map(|n| n.id)
+            .chain(self.transient_popups.drain())
+            .collect();
         self.history.clear();
-        self.active_popups.clear();
         self.sync_ids.clear();
         ids
     }
@@ -689,7 +697,7 @@ impl NotificationStore {
         let before = self.history.len();
         self.history.retain(|n| n.id != id);
         self.sync_ids.retain(|_, v| *v != id);
-        self.history.len() != before
+        self.transient_popups.remove(&id) || self.history.len() != before
     }
 
     pub fn count(&self) -> usize {
@@ -774,6 +782,44 @@ mod tests {
         assert_eq!(r1.id, r2.id);
         assert_eq!(store.count(), 1);
         assert_eq!(store.find(r1.id).unwrap().progress, Some(65));
+    }
+
+    #[test]
+    fn transient_replacements_have_independent_popup_lifetimes() {
+        let mut store = NotificationStore::new(NotifyConfig::default());
+        let mut volume = sample("Feedback");
+        volume.transient = true;
+        volume.sync_tag = Some("volume_notif".into());
+        let id = store.upsert(volume.clone()).id;
+        assert_eq!(store.upsert(volume.clone()).id, id);
+        let mut microphone = volume.clone();
+        microphone.sync_tag = Some("microphone_notif".into());
+        let mic_id = store.upsert(microphone).id;
+        assert_ne!(id, mic_id);
+        assert_eq!(store.count(), 0);
+        assert!(store.close(mic_id));
+        assert_eq!(store.expire_popup(id), Some(REASON_EXPIRED));
+        assert_ne!(store.upsert(volume.clone()).id, id);
+        store.panel_open = true;
+        store.dismiss_transient_popups();
+        assert!(!store.upsert(volume).show_popup);
+        assert!(store.close_all().is_empty());
+    }
+
+    #[test]
+    fn explicit_replacement_can_change_retention() {
+        let mut store = NotificationStore::new(NotifyConfig::default());
+        let mut item = sample("Volume");
+        item.progress = Some(30);
+        item.id = store.upsert(item.clone()).id;
+        let id = item.id;
+        item.transient = true;
+        assert_eq!(store.upsert(item.clone()).id, id);
+        assert_eq!(store.count(), 0);
+        item.transient = false;
+        assert_eq!(store.upsert(item).id, id);
+        assert_eq!(store.expire_popup(id), None);
+        assert_eq!(store.count(), 1);
     }
 
     #[test]

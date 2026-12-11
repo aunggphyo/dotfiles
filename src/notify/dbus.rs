@@ -250,6 +250,11 @@ impl Daemon {
 
     fn set_panel_open(&self, open: bool) {
         self.store.borrow_mut().panel_open = open;
+        if open {
+            for id in self.store.borrow_mut().dismiss_transient_popups() {
+                self.emit_closed(id, REASON_DISMISSED);
+            }
+        }
         self.ui.set_panel_open(open);
     }
 
@@ -265,13 +270,20 @@ impl Daemon {
                     invocation.return_error(gio::DBusError::InvalidArgs, "Invalid Notify args");
                     return;
                 };
+                let count = self.store.borrow().count();
+                let transient = param.transient;
                 let res = self.store.borrow_mut().upsert(param.clone());
                 let mut final_param = param;
                 final_param.id = res.id;
                 self.ui
                     .upsert_notification(final_param, res.show_popup, res.timeout_secs);
                 invocation.return_value(Some(&(res.id,).to_variant()));
-                self.emit_subscribe();
+                if transient && !res.show_popup {
+                    self.emit_closed(res.id, REASON_EXPIRED);
+                }
+                if count != self.store.borrow().count() {
+                    self.emit_subscribe();
+                }
             }
             "CloseNotification" => {
                 let id: u32 = params.child_value(0).get().unwrap_or(0);
