@@ -103,12 +103,37 @@ pub fn notify(title: &str, body: &str) {
     notify_category(title, body, "");
 }
 pub fn notify_category(title: &str, body: &str, category: &str) {
+    use gio::glib::variant::ToVariant;
+    if crate::notify::client::notify(
+        title,
+        body,
+        "",
+        std::collections::HashMap::from([("category", category.to_variant())]),
+    ) {
+        return;
+    }
     let _ = run(
         "notify-send",
         &["-u", "low", "-a", "Arch", "-c", category, "--", title, body],
     );
 }
 pub fn notify_transient(title: &str, body: &str) {
+    use gio::glib::variant::ToVariant;
+    if crate::notify::client::notify(
+        title,
+        body,
+        "",
+        std::collections::HashMap::from([
+            ("transient", true.to_variant()),
+            ("nox-bypass-dnd", true.to_variant()),
+            (
+                "x-canonical-private-synchronous",
+                "arch-power-mode".to_variant(),
+            ),
+        ]),
+    ) {
+        return;
+    }
     let _ = run(
         "notify-send",
         &[

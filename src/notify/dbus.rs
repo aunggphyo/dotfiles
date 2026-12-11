@@ -11,7 +11,11 @@ use gio::{
     glib::{self, variant::ToVariant},
     prelude::*,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 pub const NOTIF_BUS: &str = "org.freedesktop.Notifications";
 pub const NOTIF_PATH: &str = "/org/freedesktop/Notifications";
@@ -51,6 +55,10 @@ const NOTIF_XML: &str = r#"
       <arg name="id" type="u"/>
       <arg name="reason" type="u"/>
     </signal>
+    <signal name="ActivationToken">
+      <arg name="id" type="u"/>
+      <arg name="activation_token" type="s"/>
+    </signal>
     <signal name="ActionInvoked">
       <arg name="id" type="u"/>
       <arg name="action_key" type="s"/>
@@ -62,6 +70,7 @@ const NOTIF_XML: &str = r#"
 const CTRL_XML: &str = r#"
 <node>
   <interface name="org.arch.Notify">
+    <method name="PlaySound"><arg name="kind" type="s" direction="in"/></method>
     <method name="ToggleQuickSettings">
       <arg name="monitor" type="s" direction="in"/>
       <arg name="top" type="i" direction="in"/>
@@ -97,6 +106,12 @@ pub struct Daemon {
     conn: DBusConnection,
     store: RefCell<NotificationStore>,
     ui: Rc<NotifyUi>,
+    activator: super::activation::Activator,
+    sounds: Rc<super::sound::Sounds>,
+    pending_actions: RefCell<HashSet<u32>>,
+    revisions: RefCell<HashMap<u32, u64>>,
+    revision: Cell<u64>,
+    recent_actions: RefCell<HashMap<(u32, String), std::time::Instant>>,
     _notif_reg: gio::RegistrationId,
     _ctrl_reg: gio::RegistrationId,
     _notif_owner: OwnerId,
@@ -187,6 +202,12 @@ impl Daemon {
             conn,
             store,
             ui,
+            activator: super::activation::Activator::default(),
+            sounds: Rc::new(super::sound::Sounds::default()),
+            pending_actions: RefCell::default(),
+            revisions: RefCell::default(),
+            revision: Cell::new(0),
+            recent_actions: RefCell::default(),
             _notif_reg: notif_reg,
             _ctrl_reg: ctrl_reg,
             _notif_owner: notif_owner,
@@ -227,31 +248,36 @@ impl Daemon {
         );
     }
 
-    fn handle_ui_action(&self, action: UiAction) {
+    fn handle_ui_action(self: &Rc<Self>, action: UiAction) {
         match action {
             UiAction::Close { id, reason } => {
                 if reason == REASON_EXPIRED {
                     let removed = self.store.borrow_mut().expire_popup(id);
                     self.ui.hide_popup(id);
                     if let Some(r) = removed {
+                        self.revisions.borrow_mut().remove(&id);
                         self.emit_closed(id, r);
                         self.emit_subscribe();
                     }
                 } else if self.store.borrow_mut().close(id) {
+                    self.revisions.borrow_mut().remove(&id);
                     self.ui.remove_notification(id);
                     self.emit_closed(id, reason);
                     self.emit_subscribe();
                 }
             }
-            UiAction::Invoke { id, action } => {
-                self.emit_action(id, &action);
-                let hide = self.store.borrow().config().hide_on_action;
-                if hide && self.store.borrow_mut().close(id) {
-                    self.ui.remove_notification(id);
-                    self.emit_closed(id, REASON_DISMISSED);
-                    self.emit_subscribe();
+            UiAction::Body { id } => {
+                super::trace::mark("notification_body_clicked", id);
+                let Some(param) = self.store.borrow().get(id).cloned() else {
+                    return;
+                };
+                if param.has_default_action {
+                    self.invoke(id, "default".into());
+                } else if !param.is_hardware_osd() && param.category != "screenshot.saved" {
+                    self.activate(param);
                 }
             }
+            UiAction::Invoke { id, action } => self.invoke(id, action),
             UiAction::ToggleDnd(dnd) => {
                 self.store.borrow_mut().dnd = dnd;
                 self.emit_subscribe();
@@ -259,6 +285,7 @@ impl Daemon {
             UiAction::ClearAll => {
                 let ids = self.store.borrow_mut().close_all();
                 let hide_panel = self.store.borrow().config().hide_on_clear;
+                self.revisions.borrow_mut().clear();
                 self.ui.clear_all();
                 for id in ids {
                     self.emit_closed(id, REASON_DISMISSED);
@@ -274,9 +301,128 @@ impl Daemon {
         }
     }
 
+    fn finish_action(&self, id: u32) {
+        let hide = self.store.borrow().config().hide_on_action;
+        let removed = hide && self.store.borrow_mut().close(id);
+        if removed {
+            self.revisions.borrow_mut().remove(&id);
+            self.ui.remove_notification(id);
+            self.emit_closed(id, REASON_DISMISSED);
+            self.emit_subscribe();
+        }
+    }
+    fn invoke(self: &Rc<Self>, id: u32, action: String) {
+        let Some(param) = self.store.borrow().get(id).cloned() else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let double_click_ms = gtk4::Settings::default()
+            .map(|s| s.property::<i32>("gtk-double-click-time").max(0) as u64)
+            .unwrap_or(250);
+        let mut recent = self.recent_actions.borrow_mut();
+        recent.retain(|_, time| now.duration_since(*time) < std::time::Duration::from_secs(1));
+        if recent.get(&(id, action.clone())).is_some_and(|time| {
+            now.duration_since(*time) < std::time::Duration::from_millis(double_click_ms)
+        }) {
+            return;
+        }
+        recent.insert((id, action.clone()), now);
+        drop(recent);
+        let revision = self.revisions.borrow().get(&id).copied();
+        if action != "default" && !param.actions.iter().any(|a| a.id == action) {
+            return;
+        }
+        if action == "default" && !param.has_default_action {
+            return;
+        }
+        if let Some(path) = param
+            .screenshot_path
+            .filter(|_| ["folder", "action1", "action2"].contains(&action.as_str()))
+        {
+            if !self.pending_actions.borrow_mut().insert(id) {
+                return;
+            }
+            let daemon = self.clone();
+            glib::spawn_future_local(async move {
+                let result: crate::common::Result<()> = async {
+                    let path = std::path::PathBuf::from(path);
+                    if !path.is_absolute() {
+                        return crate::common::fail("Screenshot path is not absolute");
+                    }
+                    if action == "action2" {
+                        gio::spawn_blocking(move || std::fs::remove_file(path))
+                            .await
+                            .map_err(|_| "Delete worker failed")??;
+                    } else {
+                        let target = if action == "folder" {
+                            path.parent()
+                                .ok_or("Screenshot has no folder")?
+                                .to_path_buf()
+                        } else {
+                            path
+                        };
+                        let uri = gio::File::for_path(target).uri();
+                        gio::AppInfo::launch_default_for_uri_future(
+                            &uri,
+                            gio::AppLaunchContext::NONE,
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                }
+                .await;
+                daemon.pending_actions.borrow_mut().remove(&id);
+                match result {
+                    Ok(()) => {
+                        let current = daemon.revisions.borrow().get(&id).copied() == revision;
+                        if current {
+                            daemon.finish_action(id);
+                        }
+                    }
+                    Err(error) => eprintln!("arch: screenshot action: {error}"),
+                }
+            });
+            return;
+        }
+        if let Some(token) = param.activation_token {
+            let _ = self.conn.emit_signal(
+                None,
+                NOTIF_PATH,
+                NOTIF_IFACE,
+                "ActivationToken",
+                Some(&(id, token).to_variant()),
+            );
+        }
+        self.emit_action(id, &action);
+        self.finish_action(id);
+    }
+    fn activate(self: &Rc<Self>, param: NotificationParam) {
+        if !self.pending_actions.borrow_mut().insert(param.id) {
+            return;
+        }
+        let daemon = self.clone();
+        let revision = self.revisions.borrow().get(&param.id).copied();
+        glib::spawn_future_local(async move {
+            let result = daemon.activator.activate(&daemon.conn, &param).await;
+            daemon.pending_actions.borrow_mut().remove(&param.id);
+            match result {
+                Ok(true) => {
+                    daemon.set_panel_open(false);
+                    let current = daemon.revisions.borrow().get(&param.id).copied() == revision;
+                    if current {
+                        daemon.finish_action(param.id);
+                    }
+                }
+                Ok(false) => {}
+                Err(error) => eprintln!("arch: notification activation: {error}"),
+            }
+        });
+    }
+
     fn set_panel_open(&self, open: bool) {
         if open {
             for id in self.store.borrow_mut().dismiss_transient_popups() {
+                self.revisions.borrow_mut().remove(&id);
                 self.emit_closed(id, REASON_DISMISSED);
             }
         }
@@ -293,20 +439,43 @@ impl Daemon {
     ) {
         match method {
             "Notify" => {
+                super::trace::mark("notify_received", 0);
                 let Some(mut param) = NotificationParam::from_dbus_args(params) else {
                     invocation.return_error(gio::DBusError::InvalidArgs, "Invalid Notify args");
                     return;
                 };
+                param.sender = invocation
+                    .sender()
+                    .map(|s| s.to_string())
+                    .unwrap_or_default();
                 let count = self.store.borrow().count();
                 param.transient |= param.is_hardware_osd();
                 let transient = param.transient;
                 let res = self.store.borrow_mut().upsert(param.clone());
+                self.revision.set(self.revision.get().wrapping_add(1));
+                self.revisions
+                    .borrow_mut()
+                    .insert(res.id, self.revision.get());
                 let mut final_param = param;
                 final_param.id = res.id;
+                if res.show_popup
+                    && !final_param.suppress_sound
+                    && (final_param.sound.is_some() || final_param.sound_file.is_some())
+                {
+                    self.sounds.play(
+                        final_param.sound.clone().unwrap_or_default(),
+                        final_param.sound_file.clone(),
+                        res.id,
+                    );
+                }
+                // D-Bus acknowledgement and sound scheduling do not wait for
+                // widget construction, image decode, or playback completion.
+                super::trace::mark("notify_reply", res.id);
+                invocation.return_value(Some(&(res.id,).to_variant()));
                 self.ui
                     .upsert_notification(final_param, res.show_popup, res.timeout_secs);
-                invocation.return_value(Some(&(res.id,).to_variant()));
                 if transient && !res.show_popup {
+                    self.revisions.borrow_mut().remove(&res.id);
                     self.emit_closed(res.id, REASON_EXPIRED);
                 }
                 if count != self.store.borrow().count() {
@@ -316,6 +485,7 @@ impl Daemon {
             "CloseNotification" => {
                 let id: u32 = params.child_value(0).get().unwrap_or(0);
                 if self.store.borrow_mut().close(id) {
+                    self.revisions.borrow_mut().remove(&id);
                     self.ui.remove_notification(id);
                     self.emit_closed(id, REASON_CLOSED_BY_CALL);
                     self.emit_subscribe();
@@ -325,6 +495,7 @@ impl Daemon {
             "GetCapabilities" => {
                 let caps = vec![
                     "actions",
+                    "x-arch-screenshot-actions",
                     "action-icons",
                     "body",
                     "body-markup",
@@ -351,6 +522,14 @@ impl Daemon {
         invocation: gio::DBusMethodInvocation,
     ) {
         match method {
+            "PlaySound" => {
+                if let Some((kind,)) = params.get::<(String,)>()
+                    && ["screenshot", "volume", "error", "notification"].contains(&kind.as_str())
+                {
+                    self.sounds.play(kind, None, 0);
+                }
+                invocation.return_value(None);
+            }
             "ToggleQuickSettings" => {
                 if let Some((monitor, top, left)) = params.get::<(String, i32, i32)>() {
                     self.ui.toggle_quick_settings(&monitor, top, left);
@@ -383,6 +562,7 @@ impl Daemon {
             }
             "CloseAllNotifications" => {
                 let ids = self.store.borrow_mut().close_all();
+                self.revisions.borrow_mut().clear();
                 self.ui.clear_all();
                 for id in ids {
                     self.emit_closed(id, REASON_DISMISSED);
@@ -410,5 +590,100 @@ impl Daemon {
             }
             _ => invocation.return_error(gio::DBusError::UnknownMethod, "Unknown method"),
         }
+    }
+}
+
+#[cfg(test)]
+mod protocol_tests {
+    use super::*;
+    use std::{collections::HashMap, time::Duration};
+    async fn pause() {
+        glib::timeout_future(Duration::from_millis(30)).await;
+    }
+    #[test]
+    #[ignore = "run through tests/notifications/protocol_fixture.py"]
+    fn notification_protocol_fixture_actions_dnd_and_history() {
+        assert_eq!(
+            std::env::var("ARCH_NOTIFICATION_FIXTURE").as_deref(),
+            Ok("1")
+        );
+        gtk4::init().unwrap();
+        let context = glib::MainContext::default();
+        let app = gtk4::Application::builder()
+            .application_id("org.arch.NotificationProtocolTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        context.block_on(async {
+            let daemon=Daemon::start(&app).unwrap();
+            pause().await;
+            let signals=Rc::new(RefCell::new(Vec::new()));let received=signals.clone();
+            let _subscription=daemon.conn.subscribe_to_signal(None,Some(NOTIF_IFACE),None,Some(NOTIF_PATH),None,gio::DBusSignalFlags::NONE,move |signal|{
+                received.borrow_mut().push((signal.signal_name.to_string(),signal.parameters.clone()));
+            });
+            let submit=|actions:Vec<&str>,hints:HashMap<&str,glib::Variant>| {
+                let args=("Unknown display name",0u32,"","Fixture","Body",actions,hints,-1i32).to_variant();
+                let conn=daemon.conn.clone();
+                async move {conn.call_future(Some(CTRL_BUS),NOTIF_PATH,NOTIF_IFACE,"Notify",Some(&args),None,gio::DBusCallFlags::NONE,1000).await.unwrap().child_get::<u32>(0)}
+            };
+            let id=submit(vec!["default","Open"],HashMap::from([("activation-token","provided-token".to_variant())])).await;
+            daemon.handle_ui_action(UiAction::Body{id});pause().await;
+            let actions=signals.borrow().iter().filter(|(name,_)| name=="ActionInvoked").count();
+            assert_eq!(actions,1);assert!(signals.borrow().iter().any(|(name,_)|name=="ActivationToken"));
+            assert!(daemon.store.borrow().get(id).is_none());
+            let unknown=submit(vec![],HashMap::new()).await;
+            // Do not associate this unknown client with fixture process windows.
+            daemon.store.borrow_mut().history.iter_mut().find(|p|p.id==unknown).unwrap().sender.clear();
+            daemon.handle_ui_action(UiAction::Body{id:unknown});pause().await;
+            assert!(daemon.store.borrow().get(unknown).is_some(),"unknown body remains unchanged");
+            let explicit=submit(vec!["custom","Keep action"],HashMap::new()).await;
+            daemon.handle_ui_action(UiAction::Invoke{id:explicit,action:"custom".into()});pause().await;
+            assert_eq!(signals.borrow().iter().filter(|(name,_)|name=="ActionInvoked").count(),actions+1);
+            let before=daemon.store.borrow().count();
+            for tag in ["volume_notif","microphone_notif","brightness_notif"] {
+                submit(vec![],HashMap::from([("x-canonical-private-synchronous",tag.to_variant()),("value",40i32.to_variant())])).await;
+            }
+            assert_eq!(daemon.store.borrow().count(),before,"OSDs never enter persistent history");
+            daemon.store.borrow_mut().dnd=true;
+            let dnd=submit(vec![],HashMap::new()).await;assert!(daemon.store.borrow().get(dnd).is_some());
+            let mut p=daemon.store.borrow().get(dnd).unwrap().clone();p.id=0;
+            assert!(!daemon.store.borrow_mut().upsert(p).show_popup,"DND suppresses popup rendering");
+            daemon.store.borrow_mut().dnd=false;
+            let root=std::path::PathBuf::from(std::env::var("ARCH_NOTIFICATION_FIXTURE_ROOT").unwrap());
+            // A slow restore must never dismiss a newer replacement of the card.
+            daemon.conn.call_future(Some("org.arch.NotificationTest"),"/test","org.arch.NotificationTest","Configure",Some(&("rapid",).to_variant()),None,gio::DBusCallFlags::NONE,1000).await.unwrap();
+            let stale=submit(vec![],HashMap::from([("desktop-entry","org.example.NotificationFixture".to_variant())])).await;
+            daemon.handle_ui_action(UiAction::Body{id:stale});pause().await;
+            let replacement=("Fixture",stale,"","Replacement","New content",Vec::<String>::new(),HashMap::<String,glib::Variant>::new(),-1i32).to_variant();
+            daemon.conn.call_future(Some(CTRL_BUS),NOTIF_PATH,NOTIF_IFACE,"Notify",Some(&replacement),None,gio::DBusCallFlags::NONE,1000).await.unwrap();
+            for _ in 0..20 {if !daemon.pending_actions.borrow().contains(&stale){break;}pause().await;}
+            assert_eq!(daemon.store.borrow().get(stale).unwrap().summary,"Replacement");
+            assert!(!daemon.pending_actions.borrow().contains(&stale));
+            // DND and suppress-sound must leave the existing audio worker idle.
+            let sound_count=|| std::fs::read(root.join("sound-played")).unwrap_or_default().len();
+            let count=sound_count();
+            daemon.store.borrow_mut().dnd=true;
+            submit(vec![],HashMap::from([("x-arch-sound","screenshot".to_variant())])).await;pause().await;
+            daemon.store.borrow_mut().dnd=false;
+            submit(vec![],HashMap::from([("x-arch-sound","screenshot".to_variant()),("suppress-sound",true.to_variant())])).await;pause().await;
+            assert_eq!(sound_count(),count,"DND/suppress-sound prevent playback");
+            let file=root.join("literal $name ; screenshot.png");std::fs::write(&file,b"saved").unwrap();
+            for action in ["folder","action1","action2"] {
+                let path=file.clone();
+                assert!(gio::spawn_blocking(move || super::super::client::screenshot(&path).unwrap()).await.unwrap());
+                let id=daemon.store.borrow().history.first().unwrap().id;
+                daemon.handle_ui_action(UiAction::Close{id,reason:REASON_EXPIRED});
+                assert!(daemon.store.borrow().get(id).is_some(),"contextual actions outlive popup expiry");
+                daemon.handle_ui_action(UiAction::Invoke{id,action:action.into()});
+                for _ in 0..50 {if daemon.store.borrow().get(id).is_none(){break;}pause().await;}
+                assert!(daemon.store.borrow().get(id).is_none(),"native screenshot {action} action completed");
+            }
+            for _ in 0..20 {if sound_count()==count+3*6 {break;}pause().await;}
+            assert_eq!(sound_count(),count+3*6,"exactly one asynchronous sound per screenshot");
+            assert!(!file.exists());
+            let opened=std::fs::read_to_string(root.join("opened-uri")).unwrap();assert!(opened.contains("literal $name ; screenshot.png")||opened.contains("literal%20%24name")||opened.contains("literal%20$name"),"file URI passed as data: {opened}");
+            super::super::ui::test_click_routing(&daemon.store.borrow().config().clone());
+            eprintln!("FIXTURE actions: default/token, explicit action, unknown, OSD history, DND, screenshot history Open/Folder/Delete, body propagation PASS");
+        });
     }
 }

@@ -41,10 +41,11 @@ impl ScreenshotTiming {
         let now = Instant::now();
         if self.enabled {
             let line = format!(
-                "arch-screenshot pid={} stage={stage} stage_us={} elapsed_us={}\n",
+                "arch-screenshot pid={} stage={stage} stage_us={} elapsed_us={} mono_us={}\n",
                 std::process::id(),
                 now.duration_since(self.previous).as_micros(),
-                now.duration_since(self.start).as_micros()
+                now.duration_since(self.start).as_micros(),
+                gio::glib::monotonic_time()
             );
             eprint!("{line}");
             if let Some(file) = &mut self.trace_file {
@@ -240,6 +241,8 @@ pub fn screenshot(args: &[String], advanced: bool) -> Result<()> {
     }
     timing.mark("requested_delay");
     let mut cmd = Command::new("grim");
+    // Lossless level 1 avoids CPU-heavy level-6 encoding before feedback.
+    cmd.args(["-l", "1"]);
     if !geometry.trim().is_empty() {
         validate_geometry(geometry.trim())?;
         cmd.args(["-g", geometry.trim()]);
@@ -295,10 +298,12 @@ pub fn screenshot(args: &[String], advanced: bool) -> Result<()> {
     let path = dir.join(filename);
     save(&path, &out.stdout)?;
     // Open the fully written file before notification actions can delete its name.
-    let clipboard_source = fs::File::open(&path)?;
+    let clipboard_source = fs::File::open(&path);
     timing.mark("save");
     screenshot_feedback(Some(&path), silent, &mut timing);
-    let copied = screenshot_clipboard(clipboard_source);
+    let copied = clipboard_source
+        .map_err(Into::into)
+        .and_then(screenshot_clipboard);
     timing.mark("clipboard");
     copied?;
     if !after.is_empty() {
@@ -334,6 +339,21 @@ fn screenshot_clipboard(source: fs::File) -> Result<()> {
 }
 
 fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut ScreenshotTiming) {
+    if let Some(path) = path.filter(|_| !silent) {
+        match crate::notify::client::screenshot(path) {
+            Ok(true) => {
+                timing.mark("notification_native");
+                return;
+            }
+            Ok(false) => {}
+            Err(error) => {
+                eprintln!("arch: screenshot notification: {error}");
+                // Delivery may already have happened; do not duplicate it.
+                timing.mark("notification_native_failed");
+                return;
+            }
+        }
+    }
     match super::hardware::start_sound(&["--screenshot".into()]) {
         Ok(_) => timing.mark("sound_spawn"),
         Err(_) => timing.mark("sound_unavailable"),

@@ -16,6 +16,10 @@ fn command(home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_arch"));
     command
         .env("HOME", home)
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            format!("unix:path={}/no-test-bus", home.display()),
+        )
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_CACHE_HOME", home.join("cache"))
         .env("XDG_STATE_HOME", home.join("state"))
@@ -237,7 +241,7 @@ fn screenshot_bytes_and_paths_are_passed_without_a_shell() {
     assert_eq!(fs::read(home.join("clipboard")).unwrap(), b"PNG-test-bytes");
     assert_eq!(
         fs::read_to_string(home.join("grim-args")).unwrap().trim(),
-        "-g 0,0 100x80 -"
+        "-l 1 -g 0,0 100x80 -"
     );
 }
 #[test]

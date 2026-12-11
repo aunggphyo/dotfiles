@@ -25,6 +25,7 @@ use std::{
 pub enum UiAction {
     Close { id: u32, reason: u32 },
     Invoke { id: u32, action: String },
+    Body { id: u32 },
     ToggleDnd(bool),
     ClearAll,
     SetPanelOpen(bool),
@@ -46,6 +47,7 @@ struct CardHandle {
     percentage: Label,
     body_image: Picture,
     image_revision: Cell<u64>,
+    icon_revision: Cell<u64>,
     divider: Separator,
     footer_scroll: ScrolledWindow,
     actions_box: GtkBox,
@@ -214,6 +216,7 @@ impl CardHandle {
             percentage,
             body_image,
             image_revision: Cell::default(),
+            icon_revision: Cell::default(),
             divider,
             footer_scroll,
             actions_box,
@@ -233,17 +236,21 @@ impl CardHandle {
         });
 
         let click = gtk4::GestureClick::new();
+        click.set_button(1);
+        click.set_name(Some("notification-body"));
         let cb_default = on_action.clone();
         let card_for_click = Rc::downgrade(&card);
-        click.connect_released(move |_, _, _, _| {
+        click.connect_released(move |gesture, presses, _, _| {
+            if presses != 1 {
+                return;
+            }
             if let Some(card) = card_for_click.upgrade() {
-                let p = card.current_param.borrow();
-                if p.has_default_action {
-                    cb_default(UiAction::Invoke {
-                        id: p.id,
-                        action: "default".into(),
-                    });
-                }
+                gesture.set_state(gtk4::EventSequenceState::Claimed);
+                // The close overlay and footer action buttons are siblings of
+                // this body, so their events cannot invoke this gesture.
+                cb_default(UiAction::Body {
+                    id: card.current_param.borrow().id,
+                });
             }
         });
         default_action.add_controller(click);
@@ -336,7 +343,9 @@ impl CardHandle {
         self.update_actions(&param, on_action);
     }
 
-    fn update_icons(&self, param: &NotificationParam, cfg: &NotifyConfig) {
+    fn update_icons(self: &Rc<Self>, param: &NotificationParam, cfg: &NotifyConfig) {
+        let revision = self.icon_revision.get().wrapping_add(1);
+        self.icon_revision.set(revision);
         self.icon_container.set_visible(cfg.image_always_visible);
         if !cfg.image_always_visible {
             return;
@@ -354,10 +363,38 @@ impl CardHandle {
         }
         let mut has_art = false;
         if let Some(raw) = &param.image_data {
-            if let Some(tex) = texture_from_raw(raw, 20) {
-                self.img.set_paintable(Some(&tex));
-                has_art = true;
-            }
+            let raw = raw.clone();
+            let weak = Rc::downgrade(self);
+            let param = param.clone();
+            let resized = gio::spawn_blocking(move || scale_raw(&raw, 20));
+            glib::spawn_future_local(async move {
+                if let Ok(Some(raw)) = resized.await
+                    && let Some(card) = weak.upgrade()
+                    && card.icon_revision.get() == revision
+                    && let Some(texture) = texture_from_raw(&raw, 20)
+                {
+                    card.img.set_paintable(Some(&texture));
+                    let mut found = apply_named_or_file_icon(&card.img_app_icon, &param.app_icon);
+                    if !found && !param.desktop_entry.is_empty() {
+                        let id = format!(
+                            "{}.desktop",
+                            param.desktop_entry.trim_end_matches(".desktop")
+                        );
+                        if let Some(icon) = gio::DesktopAppInfo::new(&id).and_then(|app| app.icon())
+                        {
+                            card.img_app_icon.set_from_gicon(&icon);
+                            found = true;
+                        }
+                    }
+                    if !found {
+                        found = apply_named_or_file_icon(
+                            &card.img_app_icon,
+                            &param.app_name.trim().to_ascii_lowercase(),
+                        );
+                    }
+                    card.img_app_icon.set_visible(found);
+                }
+            });
         } else if let Some(path) = &param.image_path
             && apply_named_or_file_icon(&self.img, path)
         {
@@ -475,12 +512,38 @@ fn load_scaled_raw(path: &Path, max_w: i32, max_h: i32) -> Option<RawImageData> 
         rowstride: pb.rowstride(),
         has_alpha: pb.has_alpha(),
         bits_per_sample: pb.bits_per_sample(),
-        data: pb.read_pixel_bytes().to_vec(),
+        data: pb.read_pixel_bytes().to_vec().into(),
+    })
+}
+
+fn scale_raw(raw: &RawImageData, size: i32) -> Option<RawImageData> {
+    let bytes = glib::Bytes::from_owned(raw.data.clone());
+    let pb = gdk_pixbuf::Pixbuf::from_bytes(
+        &bytes,
+        gdk_pixbuf::Colorspace::Rgb,
+        raw.has_alpha,
+        raw.bits_per_sample,
+        raw.width,
+        raw.height,
+        raw.rowstride,
+    );
+    let pb = if raw.width <= size && raw.height <= size {
+        pb
+    } else {
+        pb.scale_simple(size, size, gdk_pixbuf::InterpType::Bilinear)?
+    };
+    Some(RawImageData {
+        width: pb.width(),
+        height: pb.height(),
+        rowstride: pb.rowstride(),
+        has_alpha: pb.has_alpha(),
+        bits_per_sample: pb.bits_per_sample(),
+        data: pb.read_pixel_bytes().to_vec().into(),
     })
 }
 
 fn texture_from_raw(raw: &RawImageData, size: i32) -> Option<gdk::Texture> {
-    let bytes = glib::Bytes::from(&raw.data);
+    let bytes = glib::Bytes::from_owned(raw.data.clone());
     let pb = gdk_pixbuf::Pixbuf::from_bytes(
         &bytes,
         gdk_pixbuf::Colorspace::Rgb,
@@ -1936,6 +1999,21 @@ impl NotifyUi {
                 self.popup_cards.borrow_mut().insert(id, card);
             }
             self.popup_window.set_visible(true);
+            if super::trace::enabled() {
+                super::trace::mark("notify_widgets_ready", id);
+                if let Some(clock) = self.popup_window.frame_clock() {
+                    let signal = Rc::new(RefCell::new(None));
+                    let disconnect = signal.clone();
+                    let handler = clock.connect_after_paint(move |clock| {
+                        super::trace::mark("notify_after_paint", id);
+                        if let Some(handler) = disconnect.borrow_mut().take() {
+                            clock.disconnect(handler);
+                        }
+                    });
+                    signal.replace(Some(handler));
+                    self.popup_window.queue_draw();
+                }
+            }
             self.reset_popup_timer(id, timeout_secs);
         } else {
             self.hide_popup(id);
@@ -2400,5 +2478,73 @@ mod osd_renderer_tests {
         card.update(notification("download_progress"), &config, &action);
         assert!(!card.segmented.widget.is_visible());
         assert!(card.progress_bar.is_visible());
+    }
+}
+
+#[cfg(test)]
+pub(super) fn test_click_routing(cfg: &NotifyConfig) {
+    use gio::glib::variant::ToVariant;
+    for history in [false, true] {
+        let args = (
+            "Routing",
+            70u32,
+            "",
+            "Title",
+            "Body",
+            vec!["custom", "Action"],
+            std::collections::HashMap::<String, glib::Variant>::new(),
+            -1i32,
+        )
+            .to_variant();
+        let param = NotificationParam::from_dbus_args(&args).unwrap();
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let recorded = actions.clone();
+        let card = CardHandle::new(
+            param,
+            cfg,
+            history,
+            Rc::new(move |a| recorded.borrow_mut().push(a)),
+        );
+        let overlay = card
+            .notification_box
+            .first_child()
+            .unwrap()
+            .downcast::<gtk4::Overlay>()
+            .unwrap();
+        let body = overlay.child().unwrap();
+        let controllers = body.observe_controllers();
+        for index in 0..controllers.n_items() {
+            if let Ok(gesture) = controllers
+                .item(index)
+                .unwrap()
+                .downcast::<gtk4::GestureClick>()
+            {
+                gesture.emit_by_name::<()>("released", &[&1i32, &2f64, &2f64]);
+                gesture.emit_by_name::<()>("released", &[&2i32, &2f64, &2f64]);
+            }
+        }
+        assert_eq!(actions.borrow().len(), 1);
+        assert!(matches!(actions.borrow()[0], UiAction::Body { id: 70 }));
+        let mut widget = card.actions_box.first_child();
+        while let Some(child) = widget {
+            widget = child.next_sibling();
+            if let Ok(button) = child.downcast::<Button>() {
+                button.emit_clicked();
+            }
+        }
+        assert_eq!(actions.borrow().len(), 2);
+        assert!(matches!(&actions.borrow()[1],UiAction::Invoke{id:70,action} if action=="custom"));
+        let mut widget = overlay.first_child();
+        while let Some(child) = widget {
+            widget = child.next_sibling();
+            if let Ok(button) = child.downcast::<Button>() {
+                button.emit_clicked();
+            }
+        }
+        assert_eq!(actions.borrow().len(), 3);
+        assert!(matches!(
+            actions.borrow()[2],
+            UiAction::Close { id: 70, .. }
+        ));
     }
 }

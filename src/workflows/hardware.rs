@@ -120,7 +120,7 @@ pub fn power_profile(args: &[String]) -> Result<()> {
         }
     };
     if quiet {
-        let _ = save(runtime()?.join("power-profile.suppress"), next.to_string());
+        let _ = save(runtime()?.join("power-profile.suppress"), next);
     } else {
         let _ = save(runtime()?.join("power-profile.suppress"), String::new());
     }
@@ -275,27 +275,27 @@ pub fn battery(args: &[String]) -> Result<()> {
         let bus = bus.clone();
         let last_profile = last_profile.clone();
         move || {
-            if let Ok(props) = profiles(&bus) {
-                if let Ok(Some(profile)) = props.lookup::<String>("ActiveProfile") {
-                    let mut last = last_profile.borrow_mut();
-                    if let Some(prev) = last.as_ref() {
-                        if prev != &profile {
-                            let suppress =
-                                text(runtime().unwrap_or_default().join("power-profile.suppress"))
-                                    .trim()
-                                    .to_owned();
-                            if suppress != profile {
-                                notify_transient("Power mode", &profile);
-                            }
-                            let _ = save(
-                                runtime().unwrap_or_default().join("power-profile.suppress"),
-                                String::new(),
-                            );
-                            *last = Some(profile);
+            if let Ok(props) = profiles(&bus)
+                && let Ok(Some(profile)) = props.lookup::<String>("ActiveProfile")
+            {
+                let mut last = last_profile.borrow_mut();
+                if let Some(prev) = last.as_ref() {
+                    if prev != &profile {
+                        let suppress =
+                            text(runtime().unwrap_or_default().join("power-profile.suppress"))
+                                .trim()
+                                .to_owned();
+                        if suppress != profile {
+                            notify_transient("Power mode", &profile);
                         }
-                    } else {
+                        let _ = save(
+                            runtime().unwrap_or_default().join("power-profile.suppress"),
+                            String::new(),
+                        );
                         *last = Some(profile);
                     }
+                } else {
+                    *last = Some(profile);
                 }
             }
             println!(
@@ -476,13 +476,41 @@ pub fn gamemode(args: &[String]) -> Result<()> {
     Ok(())
 }
 pub fn sound(args: &[String]) -> Result<()> {
-    let (tool, path) = sound_player(args)?;
-    launch(tool, &[path.to_str().ok_or("Invalid sound path")?])
+    let kind = action(
+        args,
+        "volume",
+        &["screenshot", "volume", "error", "notification"],
+    )?;
+    if crate::notify::client::play_sound(kind) {
+        return Ok(());
+    }
+    start_sound(args).map(|_| ())
 }
-
 pub fn start_sound(args: &[String]) -> Result<Child> {
-    let (tool, path) = sound_player(args)?;
-    spawn(tool, &[path.to_str().ok_or("Invalid sound path")?])
+    let kind = action(
+        args,
+        "volume",
+        &["screenshot", "volume", "error", "notification"],
+    )?;
+    play_sound_file(&sound_path(kind)?)
+}
+pub(crate) fn sound_path(kind: &str) -> Result<PathBuf> {
+    sound_player(&[format!("--{kind}")]).map(|(_, path)| path)
+}
+pub(crate) fn play_sound_file(path: &std::path::Path) -> Result<Child> {
+    for tool in ["paplay", "pw-play", "aplay"] {
+        if exists(tool) {
+            // Small explicit buffers reduce startup jitter. The original sound
+            // file (including its leading silence) is never modified.
+            let text = path.to_str().ok_or("Invalid sound path")?;
+            return if tool == "paplay" {
+                spawn(tool, &["--latency-msec=20", text])
+            } else {
+                spawn(tool, &[text])
+            };
+        }
+    }
+    fail("No sound player is installed")
 }
 
 fn sound_player(args: &[String]) -> Result<(&'static str, PathBuf)> {

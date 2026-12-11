@@ -9,6 +9,10 @@ fn run(home: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_arch"))
         .args(args)
         .env("HOME", home)
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            format!("unix:path={}/no-test-bus", home.display()),
+        )
         .env("XDG_CONFIG_HOME", home.join(".config"))
         .env("XDG_RUNTIME_DIR", home)
         .env("PATH", home.join("tools"))
@@ -743,6 +747,10 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_arch"))
         .arg("__ssh-ui")
         .env("HOME", home)
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            format!("unix:path={}/no-test-bus", home.display()),
+        )
         .env("XDG_CONFIG_HOME", home.join(".config"))
         .env("XDG_DATA_HOME", home.join(".local/share"))
         .env("XDG_RUNTIME_DIR", home)

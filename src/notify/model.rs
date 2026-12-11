@@ -263,7 +263,7 @@ pub struct RawImageData {
     pub rowstride: i32,
     pub has_alpha: bool,
     pub bits_per_sample: i32,
-    pub data: Vec<u8>,
+    pub data: std::sync::Arc<[u8]>,
 }
 
 #[derive(Debug, Clone)]
@@ -279,6 +279,13 @@ pub struct NotificationParam {
     pub urgency: Urgency,
     pub category: String,
     pub desktop_entry: String,
+    pub sender: String,
+    pub app_id: String,
+    pub activation_token: Option<String>,
+    pub screenshot_path: Option<String>,
+    pub sound: Option<String>,
+    pub sound_file: Option<String>,
+    pub suppress_sound: bool,
     pub sync_tag: Option<String>,
     pub bypass_dnd: bool,
     pub transient: bool,
@@ -352,8 +359,20 @@ impl NotificationParam {
             has_default_action,
             actions,
             urgency,
-            category,
+            category: category.clone(),
             desktop_entry,
+            sender: String::new(),
+            app_id: hint_str(&hints, "app-id")
+                .or_else(|| hint_str(&hints, "application-id"))
+                .or_else(|| hint_str(&hints, "wayland-app-id"))
+                .unwrap_or_default(),
+            activation_token: hint_str(&hints, "activation-token")
+                .or_else(|| hint_str(&hints, "x-activation-token")),
+            screenshot_path: hint_str(&hints, "x-arch-screenshot-path")
+                .filter(|_| category == "screenshot.saved"),
+            sound: hint_str(&hints, "x-arch-sound").or_else(|| hint_str(&hints, "sound-name")),
+            sound_file: hint_str(&hints, "sound-file"),
+            suppress_sound: hint_bool(&hints, "suppress-sound"),
             sync_tag,
             bypass_dnd,
             transient,
@@ -553,7 +572,15 @@ fn hint_image(hints: &VariantDict, key: &str) -> Option<RawImageData> {
     let bits_per_sample: i32 = val.child_value(4).get()?;
     let _channels: i32 = val.child_value(5).get()?;
     let data: Vec<u8> = val.child_value(6).get()?;
-    if width <= 0 || height <= 0 || rowstride <= 0 || data.is_empty() {
+    let channels = if has_alpha { 4 } else { 3 };
+    let required = width.checked_mul(channels).and_then(|row| {
+        if width <= 0 || height <= 0 || rowstride < row || bits_per_sample != 8 {
+            None
+        } else {
+            rowstride.checked_mul(height - 1)?.checked_add(row)
+        }
+    });
+    if required.is_none_or(|n| n <= 0 || data.len() < n as usize) {
         return None;
     }
     Some(RawImageData {
@@ -562,7 +589,7 @@ fn hint_image(hints: &VariantDict, key: &str) -> Option<RawImageData> {
         rowstride,
         has_alpha,
         bits_per_sample,
-        data,
+        data: data.into(),
     })
 }
 
@@ -579,7 +606,7 @@ pub struct NotificationStore {
     pub panel_open: bool,
     pub inhibitors: HashSet<String>,
     pub history: Vec<NotificationParam>,
-    transient_popups: HashSet<u32>,
+    transient_popups: HashMap<u32, NotificationParam>,
     sync_ids: HashMap<String, u32>,
     config: NotifyConfig,
 }
@@ -592,7 +619,7 @@ impl NotificationStore {
             panel_open: false,
             inhibitors: HashSet::new(),
             history: Vec::new(),
-            transient_popups: HashSet::new(),
+            transient_popups: HashMap::new(),
             sync_ids: HashMap::new(),
             config,
         }
@@ -615,7 +642,7 @@ impl NotificationStore {
     pub fn upsert(&mut self, mut param: NotificationParam) -> UpsertResult {
         param.transient |= param.is_hardware_osd();
         let id = if param.id != 0
-            && (self.transient_popups.contains(&param.id)
+            && (self.transient_popups.contains_key(&param.id)
                 || self.history.iter().any(|n| n.id == param.id))
         {
             param.id
@@ -644,7 +671,7 @@ impl NotificationStore {
                 self.history.remove(i);
             }
             if show_popup {
-                self.transient_popups.insert(id);
+                self.transient_popups.insert(id, param.clone());
             } else {
                 self.remove(id);
             }
@@ -681,7 +708,7 @@ impl NotificationStore {
 
     /// Expire a popup after its timeout without deleting persistent history items.
     pub fn expire_popup(&mut self, id: u32) -> Option<u32> {
-        if self.transient_popups.remove(&id) {
+        if self.transient_popups.remove(&id).is_some() {
             self.sync_ids.retain(|_, value| *value != id);
             Some(REASON_EXPIRED)
         } else {
@@ -695,8 +722,8 @@ impl NotificationStore {
 
     pub fn dismiss_transient_popups(&mut self) -> Vec<u32> {
         self.sync_ids
-            .retain(|_, id| !self.transient_popups.contains(id));
-        self.transient_popups.drain().collect()
+            .retain(|_, id| !self.transient_popups.contains_key(id));
+        self.transient_popups.drain().map(|(id, _)| id).collect()
     }
 
     pub fn close_all(&mut self) -> Vec<u32> {
@@ -704,11 +731,18 @@ impl NotificationStore {
             .history
             .iter()
             .map(|n| n.id)
-            .chain(self.transient_popups.drain())
+            .chain(self.transient_popups.drain().map(|(id, _)| id))
             .collect();
         self.history.clear();
         self.sync_ids.clear();
         ids
+    }
+
+    pub fn get(&self, id: u32) -> Option<&NotificationParam> {
+        self.history
+            .iter()
+            .find(|n| n.id == id)
+            .or_else(|| self.transient_popups.get(&id))
     }
 
     #[cfg(test)]
@@ -720,7 +754,7 @@ impl NotificationStore {
         let before = self.history.len();
         self.history.retain(|n| n.id != id);
         self.sync_ids.retain(|_, v| *v != id);
-        self.transient_popups.remove(&id) || self.history.len() != before
+        self.transient_popups.remove(&id).is_some() || self.history.len() != before
     }
 
     pub fn count(&self) -> usize {
@@ -791,6 +825,13 @@ mod tests {
             urgency: Urgency::Normal,
             category: String::new(),
             desktop_entry: String::new(),
+            sender: String::new(),
+            app_id: String::new(),
+            activation_token: None,
+            screenshot_path: None,
+            sound: None,
+            sound_file: None,
+            suppress_sound: false,
             sync_tag: None,
             bypass_dnd: false,
             transient: false,

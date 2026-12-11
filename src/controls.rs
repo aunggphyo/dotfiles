@@ -30,6 +30,19 @@ pub(crate) fn notify_level(
     value: u32,
     group: &str,
 ) {
+    use gio::glib::variant::ToVariant;
+    let mut hints = std::collections::HashMap::from([
+        ("transient", true.to_variant()),
+        ("nox-bypass-dnd", true.to_variant()),
+        ("x-canonical-private-synchronous", group.to_variant()),
+        ("value", value.to_variant()),
+    ]);
+    if matches!(group, "volume_notif" | "microphone_notif") {
+        hints.insert("nox-muted", (message == "Muted").to_variant());
+    }
+    if crate::notify::client::notify(title, message, &image.to_string_lossy(), hints) {
+        return;
+    }
     let mut command = Command::new("notify-send");
     command
         .args([
@@ -344,24 +357,26 @@ pub fn airplanemode(args: &[String]) -> Result<()> {
     }
     let state = if turn_on { "on" } else { "off" };
     println!("{state}");
-    let _ = Command::new("notify-send")
-        .args([
-            "-u",
-            "low",
-            "-i",
-            if turn_on {
-                crate::icons::symbolic("network-wireless-disabled-symbolic")
-            } else {
-                crate::icons::symbolic("network-wireless-symbolic")
-            },
-            "Airplane mode",
-            if turn_on {
-                "On — Wi-Fi blocked"
-            } else {
-                "Off — Wi-Fi unblocked"
-            },
-        ])
-        .output();
+    let icon = if turn_on {
+        crate::icons::symbolic("network-wireless-disabled-symbolic")
+    } else {
+        crate::icons::symbolic("network-wireless-symbolic")
+    };
+    let body = if turn_on {
+        "On — Wi-Fi blocked"
+    } else {
+        "Off — Wi-Fi unblocked"
+    };
+    if !crate::notify::client::notify(
+        "Airplane mode",
+        body,
+        icon,
+        std::collections::HashMap::new(),
+    ) {
+        let _ = Command::new("notify-send")
+            .args(["-u", "low", "-i", icon, "Airplane mode", body])
+            .output();
+    }
     Ok(())
 }
 

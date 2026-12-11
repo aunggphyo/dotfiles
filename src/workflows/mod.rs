@@ -6,6 +6,7 @@ mod compositor;
 mod displays;
 mod file_watch;
 mod hardware;
+pub(crate) use hardware::{play_sound_file, sound_path};
 mod menus;
 pub(crate) mod runtime;
 pub(crate) use runtime::hypr;
