@@ -24,8 +24,8 @@ element {
 }
 textbox-server {
     str: "";
-    font: "Symbols Nerd Font Mono 48px";
-    width: 48px;
+    font: "Symbols Nerd Font Mono 26px";
+    width: 28px;
     expand: false;
     vertical-align: 0.5;
     horizontal-align: 0.5;

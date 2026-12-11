@@ -203,6 +203,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/waybar_calendar",
         "quickshell/qs_hyprview",
         "quickshell/app_launcher",
+        "quickshell/ssh_manager",
         "quickshell/web_search",
         "quickshell/qml_color.json",
         "quickshell/config.json",

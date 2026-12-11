@@ -50,68 +50,6 @@ pub fn keybinds() -> Result<()> {
     let _ = menu("Keybindings", &rows, "config-keybinds.rasi")?;
     Ok(())
 }
-pub fn ssh() -> Result<()> {
-    let data = text(crate::common::home()?.join(".ssh/config"));
-    let mut hosts = BTreeMap::<String, (String, String)>::new();
-    let mut current = vec![];
-    for line in data.lines() {
-        let line = line.split('#').next().unwrap_or("");
-        let words = line.split_whitespace().collect::<Vec<_>>();
-        let Some(key) = words.first() else { continue };
-        if key.eq_ignore_ascii_case("host") {
-            current = words
-                .iter()
-                .skip(1)
-                .filter(|s| !s.contains(['*', '?', '!']))
-                .map(|s| s.to_string())
-                .collect();
-            for host in &current {
-                hosts.entry(host.clone()).or_default();
-            }
-        } else if words.len() > 1 {
-            for host in &current {
-                let entry = hosts.get_mut(host).unwrap();
-                if key.eq_ignore_ascii_case("hostname") {
-                    entry.1 = words[1].into()
-                } else if key.eq_ignore_ascii_case("user") {
-                    entry.0 = words[1].into()
-                }
-            }
-        }
-    }
-    let local_user = env::var("USER").unwrap_or_default();
-    let names = hosts.keys().cloned().collect::<Vec<_>>();
-    let rows = names
-        .iter()
-        .map(|name| {
-            let (u, h) = &hosts[name];
-            let user = if u.is_empty() { &local_user } else { u };
-            let hostname = if h.is_empty() { name } else { h };
-            let address = if user.is_empty() {
-                hostname.clone()
-            } else {
-                format!("{user}@{hostname}")
-            };
-            let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-            // Rofi searches the plain entry. Its display field carries the two-line layout.
-            format!("{name} {address}\0display\x1f<span weight='500'>{}</span>&#10;<span weight='400' size='small' alpha='78%'>{}</span>", escape(name), escape(&address))
-        })
-        .collect::<Vec<_>>();
-    if let Some(i) = menu("SSH", &rows, "config-ssh.rasi")? {
-        let host = &names[i];
-        if host.starts_with('-') {
-            return fail("SSH host names must not start with a hyphen");
-        };
-        let terminal = if exists("ghostty") {
-            "ghostty"
-        } else {
-            "alacritty"
-        };
-        launch(terminal, &["-e", "ssh", "--", host])?
-    }
-    Ok(())
-}
-
 pub fn emoji() -> Result<()> {
     let path = env_path("XDG_STATE_HOME")
         .unwrap_or(crate::common::home()?.join(".local/state"))

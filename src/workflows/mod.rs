@@ -11,6 +11,7 @@ mod runtime;
 pub(crate) use runtime::hypr;
 mod services;
 mod session;
+pub(crate) mod ssh;
 pub(crate) mod startup;
 pub(crate) mod system;
 mod wallpaper;

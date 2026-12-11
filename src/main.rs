@@ -100,6 +100,8 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("swaync-service") => workflows::system::swaync_service(rest),
         Some("__screenshot-notify") => workflows::screenshot_notification(rest),
         Some("install-binary") => toolkit::install_binary(rest),
+        Some("__ssh-session") => workflows::ssh::connection::session(rest),
+        Some("__ssh-ui") if rest.is_empty() => workflows::ssh::ui::serve(),
         Some("__session-start") => workflows::startup::start(rest),
         Some("doctor") if rest.is_empty() => toolkit::doctor(),
         Some("run") => toolkit::workflow(rest),
@@ -132,7 +134,13 @@ fn dispatch(args: &[String]) -> common::Result<()> {
 
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if let Err(error) = dispatch(&args) {
+    let argv0 = std::path::PathBuf::from(std::env::args_os().next().unwrap_or_default());
+    let result = if argv0.file_name().is_some_and(|n| n == "arch-ssh-askpass") {
+        workflows::ssh::connection::askpass(&argv0, args.first().map(String::as_str).unwrap_or(""))
+    } else {
+        dispatch(&args)
+    };
+    if let Err(error) = result {
         eprintln!("arch: {error}");
         std::process::exit(1);
     }

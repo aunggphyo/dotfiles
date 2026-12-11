@@ -223,7 +223,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "8d8d6a487427f3c6437be59cff19cb5de0d82c10395260fea29e6be84d66fb63",
+      "sha256": "d905286a392c2fbe2121b59e620c255f79adacef483a58bd84d90298e05605bf",
       "mode": 420
     },
     {
@@ -385,7 +385,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-ssh.rasi",
-      "sha256": "e25c942d1a0ca22fd797118d3be88fa112b7ac60281a8a63bac6742a463c1d31",
+      "sha256": "dfcb476686b81923f1df8d6af6da126867504f7b4f2ed6345024b516d0f7b1cc",
       "mode": 420
     },
     {
@@ -916,6 +916,11 @@
     {
       "path": ".config/quickshell/qs_hyprview/shell.qml",
       "sha256": "93f09f99ec6882cf675c1c583e347a0c77a29b4b6d1fa38dfb0793d654f34316",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/shell.qml",
+      "sha256": "fea7d324e2646d016f648b6d302cd1d6d2f9d193eabfe5b97f6d1730f1758232",
       "mode": 420
     },
     {

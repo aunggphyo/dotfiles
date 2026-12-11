@@ -595,3 +595,212 @@ esac"#,
         "eDP-1: 1.2×"
     );
 }
+
+#[test]
+fn ssh_manager_reuses_preloaded_quickshell_instance() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    script(
+        home,
+        "qs",
+        r#"printf '%s\n' "$*" >> "$HOME/ssh-calls"
+case "$1" in
+    ipc) [ -f "$HOME/ssh-ready" ];;
+    kill) exit 1;;
+    -d) : > "$HOME/ssh-ready";;
+    *) exit 2;;
+esac"#,
+    );
+    script(home, "pkill", "exit 1");
+    success(run(home, &["rofi-ssh-menu"]));
+    success(run(home, &["rofi-ssh-menu"]));
+    let calls = fs::read_to_string(home.join("ssh-calls")).unwrap();
+    let path = home.join(".config/quickshell/ssh_manager/shell.qml");
+    let path = path.display();
+    assert_eq!(
+        calls.lines().collect::<Vec<_>>(),
+        [
+            format!("ipc -p {path} call ssh toggle"),
+            format!("kill -p {path}"),
+            format!("-d -n -p {path}"),
+            format!("ipc -p {path} call ssh toggle"),
+        ]
+    );
+}
+
+#[test]
+fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    fs::create_dir_all(home.join(".ssh")).unwrap();
+    fs::write(
+        home.join(".ssh/config"),
+        "Host swan-vps\n  HostName 203.0.113.10\n  User root\n",
+    )
+    .unwrap();
+
+    script(
+        home,
+        "notify-send",
+        "printf '%s\\n' \"$*\" >> \"$HOME/notifications\"",
+    );
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_arch"))
+        .arg("__ssh-ui")
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
+        .env("XDG_RUNTIME_DIR", home)
+        .env("PATH", home.join("tools"))
+        .env_remove("ARCH_REPO")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let mut stdin = child.stdin.take().unwrap();
+    let mut reader = BufReader::new(child.stdout.take().unwrap());
+    let mut read_event = || -> serde_json::Value {
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    };
+
+    let init = read_event();
+    assert_eq!(init["event"], "state");
+    assert_eq!(init["unlocked"], false);
+    assert_eq!(init["settings"]["defaultPort"], 22);
+    assert!(init["hosts"].as_array().unwrap().is_empty());
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({
+            "op": "save_host",
+            "source": null,
+            "duplicate": false,
+            "name": "app-prod",
+            "hostname": "203.0.113.20",
+            "port": "22",
+            "user": "deploy",
+            "auth": "password",
+            "password": "ssh-password-fixture",
+            "replaceCredential": true
+        })
+    )
+    .unwrap();
+    let need_master = read_event();
+    assert_eq!(need_master["event"], "need_master");
+    assert_eq!(need_master["creating"], true);
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({
+            "op": "save_host",
+            "source": null,
+            "duplicate": false,
+            "name": "app-prod",
+            "hostname": "203.0.113.20",
+            "port": "22",
+            "user": "deploy",
+            "auth": "password",
+            "password": "ssh-password-fixture",
+            "replaceCredential": true,
+            "master": "master-one",
+            "confirm": "master-one"
+        })
+    )
+    .unwrap();
+    let saved = read_event();
+    assert_eq!(saved["event"], "state");
+    assert_eq!(saved["unlocked"], true);
+    assert_eq!(saved["hosts"].as_array().unwrap().len(), 2);
+
+    let vault_file = home.join(".local/share/arch-ssh/hosts-v1.json");
+    assert_eq!(
+        fs::metadata(&vault_file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        fs::metadata(vault_file.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
+    let raw = fs::read_to_string(&vault_file).unwrap();
+    assert!(!raw.contains("master-one"));
+    assert!(!raw.contains("ssh-password-fixture"));
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({
+            "op": "save_settings",
+            "defaultPort": "2222",
+            "defaultUsername": "ops",
+            "autoLockSeconds": 60,
+            "terminal": "alacritty",
+            "lockOnConnect": false
+        })
+    )
+    .unwrap();
+    let updated_settings = read_event();
+    assert_eq!(updated_settings["event"], "state");
+    assert_eq!(updated_settings["settings"]["defaultPort"], 2222);
+    assert_eq!(updated_settings["settings"]["defaultUsername"], "ops");
+    assert_eq!(updated_settings["settings"]["autoLockSeconds"], 60);
+    assert_eq!(updated_settings["settings"]["terminal"], "alacritty");
+    assert_eq!(updated_settings["settings"]["lockOnConnect"], false);
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({
+            "op": "change_master",
+            "current": "master-one",
+            "next": "master-two",
+            "confirm": "master-two"
+        })
+    )
+    .unwrap();
+    let rekeyed = read_event();
+    assert_eq!(rekeyed["event"], "state");
+    assert_eq!(rekeyed["rekeyed"], true);
+
+    let notifications = fs::read_to_string(home.join("notifications")).unwrap();
+    assert!(notifications.contains("Settings saved"));
+    assert!(notifications.contains("Master password updated"));
+
+    writeln!(stdin, "{}", serde_json::json!({"op": "lock"})).unwrap();
+    let locked = read_event();
+    assert_eq!(locked["unlocked"], false);
+    assert!(locked["hosts"].as_array().unwrap().is_empty());
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({"op": "unlock", "master": "master-one"})
+    )
+    .unwrap();
+    assert_eq!(read_event()["event"], "error");
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({"op": "unlock", "master": "master-two"})
+    )
+    .unwrap();
+    let unlocked = read_event();
+    assert_eq!(unlocked["unlocked"], true);
+    assert_eq!(unlocked["hosts"].as_array().unwrap().len(), 2);
+
+    writeln!(stdin, "{}", serde_json::json!({"op": "quit"})).unwrap();
+    assert!(child.wait().unwrap().success());
+}

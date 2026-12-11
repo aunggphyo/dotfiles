@@ -1,0 +1,253 @@
+//! The SSH manager, combining `~/.ssh/config` discovery with an encrypted local overlay.
+pub(crate) mod connection;
+pub(crate) mod ui;
+mod vault;
+use super::runtime::*;
+use crate::common::{Result, fail, home};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
+use vault::{Index, Sealed, Secret, Session, Store, TerminalPreference};
+
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Auth {
+    #[default]
+    Key,
+    Password,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct Host {
+    // Keep matching the original Host block for ProxyJump, IdentityFile, etc.
+    alias: String,
+    hostname: String,
+    user: String,
+    port: Option<u16>,
+    auth: Auth,
+    credential: Option<Sealed>,
+}
+impl Host {
+    fn aad(&self) -> Result<Vec<u8>> {
+        Ok(serde_json::to_vec(&(
+            "arch ssh host v1",
+            &self.alias,
+            &self.hostname,
+            &self.user,
+            self.port,
+            self.auth,
+        ))?)
+    }
+}
+
+fn configured(
+    path: &Path,
+    home: &Path,
+    hosts: &mut BTreeMap<String, Host>,
+    current: &mut Vec<String>,
+    stack: &mut Vec<PathBuf>,
+) {
+    let Ok(real) = path.canonicalize() else {
+        return;
+    };
+    if !real.is_file() || stack.contains(&real) || stack.len() >= 16 {
+        return;
+    }
+    stack.push(real);
+    for line in text(path).lines() {
+        let line = line.trim();
+        let Some((k, rest)) = line.split_once(|c: char| c == '=' || c.is_whitespace()) else {
+            continue;
+        };
+        if !["host", "match", "include", "hostname", "user", "port"]
+            .iter()
+            .any(|word| k.eq_ignore_ascii_case(word))
+        {
+            continue;
+        }
+        let Ok(words) = gio::glib::shell_parse_argv(rest.trim_start_matches([' ', '\t', '=']))
+        else {
+            continue;
+        };
+        let mut values = words.iter().filter_map(|v| v.to_str());
+        if k.eq_ignore_ascii_case("Include") {
+            for pattern in values {
+                let pattern = if let Some(relative) = pattern.strip_prefix("~/") {
+                    home.join(relative)
+                } else {
+                    home.join(".ssh").join(pattern)
+                };
+                if let Some(pattern) = pattern.to_str()
+                    && let Ok(paths) = glob::glob(pattern)
+                {
+                    for child in paths.flatten() {
+                        configured(&child, home, hosts, &mut current.clone(), stack);
+                    }
+                }
+            }
+            continue;
+        }
+        if k.eq_ignore_ascii_case("Host") {
+            *current = values
+                .filter(|s| !s.contains(['*', '?', '!']))
+                .map(str::to_owned)
+                .collect();
+            for alias in current.iter() {
+                hosts.entry(alias.clone()).or_insert_with(|| Host {
+                    alias: alias.clone(),
+                    ..Host::default()
+                });
+            }
+        } else if k.eq_ignore_ascii_case("Match") {
+            current.clear();
+        } else if let Some(v) = values.next() {
+            for alias in current.iter() {
+                let host = hosts.get_mut(alias).unwrap();
+                if k.eq_ignore_ascii_case("HostName") && host.hostname.is_empty() {
+                    host.hostname = v.into()
+                }
+                if k.eq_ignore_ascii_case("User") && host.user.is_empty() {
+                    host.user = v.into()
+                }
+                if k.eq_ignore_ascii_case("Port") && host.port.is_none() {
+                    host.port = v.parse().ok()
+                }
+            }
+        }
+    }
+    stack.pop();
+}
+
+fn visible(index: &Index) -> Result<BTreeMap<String, Host>> {
+    let home = home()?;
+    let mut hosts = BTreeMap::new();
+    configured(
+        &home.join(".ssh/config"),
+        &home,
+        &mut hosts,
+        &mut vec![],
+        &mut vec![],
+    );
+    hosts.retain(|name, _| !index.hidden.contains(name));
+    hosts.extend(index.hosts.clone());
+    Ok(hosts)
+}
+fn valid_destination(value: &str) -> bool {
+    !value.is_empty()
+        && !value.starts_with('-')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".:_-%".contains(&b))
+}
+fn discover_key_files() -> Result<Vec<String>> {
+    let ssh = home()?.join(".ssh");
+    let mut files = fs::read_dir(&ssh)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with("id_") && !n.ends_with(".pub"))
+        })
+        .filter_map(|p| p.to_str().map(str::to_owned))
+        .collect::<Vec<_>>();
+    files.sort();
+    Ok(files)
+}
+
+fn read_private_key(path: &str, pass: Secret) -> Result<Secret> {
+    if path.is_empty() {
+        return fail("Select or enter a private key path");
+    }
+    let file = fs::File::open(crate::common::absolute(path)?)?;
+    let meta = file.metadata()?;
+    let len = meta.len();
+    if !meta.is_file() || len > 1024 * 1024 {
+        return fail("Select a private key file under 1 MiB");
+    }
+    let mut key = Secret::new(Vec::with_capacity(len as usize + 1));
+    file.take(len + 1).read_to_end(&mut key)?;
+    if key.len() != len as usize
+        || !key.starts_with(b"-----BEGIN ")
+        || !key.windows(12).any(|v| v == b"PRIVATE KEY-")
+    {
+        return fail("Invalid private key file");
+    }
+    let mut bytes = Secret::new(Vec::with_capacity(pass.len() + 1 + key.len()));
+    bytes.extend_from_slice(&pass);
+    bytes.push(0);
+    bytes.extend_from_slice(&key);
+    Ok(bytes)
+}
+
+pub(crate) fn harden() -> Result<()> {
+    rustix::process::setrlimit(
+        rustix::process::Resource::Core,
+        rustix::process::Rlimit {
+            current: Some(0),
+            maximum: Some(0),
+        },
+    )?;
+    Ok(())
+}
+
+pub fn manager() -> Result<()> {
+    let _guard = lock("popup-ssh-manager")?;
+    let path = config()?.join("quickshell/ssh_manager/shell.qml");
+    let path = path.to_string_lossy();
+    if status("qs", &["ipc", "-p", &path, "call", "ssh", "toggle"]) {
+        return Ok(());
+    }
+    if status("qs", &["kill", "-p", &path]) {
+        return Ok(());
+    }
+    // An exclusive Rofi keyboard grab would prevent the popup from taking focus.
+    let _ = status("pkill", &["-x", "rofi"]);
+    launch("qs", &["-d", "-n", "-p", &path])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discovery_preserves_aliases_and_reads_includes_without_following_cycles() {
+        let home = tempfile::tempdir().unwrap();
+        let ssh = home.path().join(".ssh");
+        fs::create_dir_all(ssh.join("hosts")).unwrap();
+        let config = ssh.join("config");
+        fs::write(&config, "Include hosts/*\nHost main alias\n HostName example.org\n Port 2222\nMatch all\n User elsewhere\n").unwrap();
+        fs::write(
+            ssh.join("hosts/one"),
+            "Include config\nHost staging # named alias\n User deploy\nHost *.internal !excluded\n",
+        )
+        .unwrap();
+        let mut hosts = BTreeMap::new();
+        configured(&config, home.path(), &mut hosts, &mut vec![], &mut vec![]);
+        assert_eq!(
+            hosts.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["alias", "main", "staging"]
+        );
+        assert_eq!(hosts["main"].hostname, "example.org");
+        assert_eq!(hosts["alias"].port, Some(2222));
+        assert!(hosts["main"].user.is_empty());
+        assert_eq!(hosts["staging"].user, "deploy");
+    }
+
+    #[test]
+    fn destination_validation_rejects_flags_and_whitespace() {
+        assert!(valid_destination("prod.example.org"));
+        assert!(valid_destination("2001:db8::1"));
+        assert!(valid_destination("fe80::1%eth0"));
+        assert!(!valid_destination(""));
+        assert!(!valid_destination("-oProxyCommand=id"));
+        assert!(!valid_destination("host name"));
+    }
+}

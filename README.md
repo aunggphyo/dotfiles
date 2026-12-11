@@ -51,6 +51,23 @@ Run `arch settings` for desktop Quick Settings or `arch display` to open the mon
 
 The overview reads Hyprland state on demand. The monitor and Lua watchers use inotify for configuration changes. Waybar streams battery and power-profile changes from the system bus, reads Fcitx over a persistent session-bus connection, and renders Cava output in the process that owns Cava. Wi-Fi blocking uses the Linux rfkill interface.
 
+### SSH manager
+
+Open the SSH popup with Super+C or `arch rofi-ssh-menu`. Enter connects to the selected host. Right-click a host, press Menu, or press Shift+F10 for its actions.
+
+| Action | Shortcut |
+| --- | --- |
+| Edit selected host | F2 |
+| Add host | F3 / Ctrl+N |
+| Lock or unlock the vault | F4 / Ctrl+L |
+| Duplicate selected host | F5 / Ctrl+D |
+| Delete selected host | F8 / Ctrl+Delete |
+| Open SSH settings | F9 / Ctrl+, |
+
+Host creation and editing use a single inline form with a configurable default port (`22` by default). The manager reads named aliases from `~/.ssh/config` and its included files without modifying them. Profiles can use OpenSSH’s configured keys, an imported private key, or a stored password. Verify and enroll a new server’s host key in OpenSSH before connecting through the popup.
+
+Settings, host details, and encrypted credentials live in `$XDG_DATA_HOME/arch-ssh/hosts-v1.json`, with `~/.local/share` as the default data home. The SSH settings page configures the default port, default username, preferred terminal, vault auto-lock timeout, lock-on-connect behavior, and master password updates. The master password is required to recover stored credentials.
+
 ## Runtime dependencies
 
 Rust handles JSON, arithmetic, file traversal, configuration edits, URL encoding,
