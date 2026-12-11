@@ -101,6 +101,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("__screenshot-notify") => workflows::screenshot_notification(rest),
         Some("install-binary") => toolkit::install_binary(rest),
         Some("__ssh-session") => workflows::ssh::connection::session(rest),
+        Some("__ssh-init") if rest.is_empty() => workflows::ssh::init_vault(),
         Some("__ssh-ui") if rest.is_empty() => workflows::ssh::ui::serve(),
         Some("__session-start") => workflows::startup::start(rest),
         Some("doctor") if rest.is_empty() => toolkit::doctor(),

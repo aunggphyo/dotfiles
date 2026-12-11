@@ -832,3 +832,73 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     writeln!(stdin, "{}", serde_json::json!({"op": "quit"})).unwrap();
     assert!(child.wait().unwrap().success());
 }
+
+#[test]
+fn ssh_init_initializes_vault_once_and_skips_when_already_configured() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let data = home.join("data");
+
+    let run_init = |input: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_arch"))
+            .arg("__ssh-init")
+            .env("HOME", home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("XDG_DATA_HOME", &data)
+            .env("XDG_RUNTIME_DIR", home)
+            .env_remove("ARCH_REPO")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    // Empty input skips setup without creating a vault.
+    let skipped = run_init("\n");
+    assert!(skipped.status.success());
+    assert!(String::from_utf8_lossy(&skipped.stdout).contains("Skipped SSH vault setup"));
+    assert!(!data.join("arch-ssh/hosts-v1.json").exists());
+
+    // Mismatched confirmation retries, then matching confirmation initializes the vault.
+    let initialized =
+        run_init("first-pass\nwrong-confirm\nvault-master-secret\nvault-master-secret\n");
+    assert!(
+        initialized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&initialized.stderr)
+    );
+    assert!(String::from_utf8_lossy(&initialized.stderr).contains("Master passwords differ"));
+    assert!(String::from_utf8_lossy(&initialized.stdout).contains("Initialized SSH vault"));
+
+    let dir_mode = fs::metadata(data.join("arch-ssh"))
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+    let vault_path = data.join("arch-ssh/hosts-v1.json");
+    let file_mode = fs::metadata(&vault_path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(dir_mode, 0o700);
+    assert_eq!(file_mode, 0o600);
+
+    let vault_contents = fs::read_to_string(&vault_path).unwrap();
+    assert!(!vault_contents.contains("vault-master-secret"));
+    assert!(vault_contents.contains("\"header\""));
+
+    // Subsequent runs detect the existing vault and exit without rewriting or prompting.
+    let before = fs::read(&vault_path).unwrap();
+    let again = run_init("");
+    assert!(again.status.success());
+    assert!(String::from_utf8_lossy(&again.stdout).contains("SSH vault already initialized"));
+    assert_eq!(fs::read(&vault_path).unwrap(), before);
+}

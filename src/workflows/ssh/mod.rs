@@ -8,10 +8,11 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
-    io::Read,
+    io::{self, BufRead, IsTerminal, Read, Write},
     path::{Path, PathBuf},
 };
 use vault::{Index, Sealed, Secret, Session, Store, TerminalPreference};
+use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -211,6 +212,91 @@ pub fn manager() -> Result<()> {
     // An exclusive Rofi keyboard grab would prevent the popup from taking focus.
     let _ = status("pkill", &["-x", "rofi"]);
     launch("qs", &["-d", "-n", "-p", &path])
+}
+
+struct EchoGuard<'a> {
+    fd: io::StdinLock<'a>,
+    saved: Option<rustix::termios::Termios>,
+}
+
+impl Drop for EchoGuard<'_> {
+    fn drop(&mut self) {
+        if let Some(saved) = &self.saved {
+            let _ =
+                rustix::termios::tcsetattr(&self.fd, rustix::termios::OptionalActions::Now, saved);
+        }
+    }
+}
+
+fn read_terminal_secret(prompt: &str) -> Result<Secret> {
+    let stdin = io::stdin();
+    let is_tty = stdin.is_terminal();
+    let lock = stdin.lock();
+    let saved = if is_tty {
+        let mut termios = rustix::termios::tcgetattr(&lock)?;
+        let original = termios.clone();
+        termios
+            .local_modes
+            .remove(rustix::termios::LocalModes::ECHO);
+        rustix::termios::tcsetattr(&lock, rustix::termios::OptionalActions::Now, &termios)?;
+        Some(original)
+    } else {
+        None
+    };
+    let mut guard = EchoGuard { fd: lock, saved };
+    if is_tty {
+        print!("{prompt}");
+        io::stdout().flush()?;
+    }
+    let mut line = Zeroizing::new(String::new());
+    let bytes = guard.fd.read_line(&mut line)?;
+    if is_tty {
+        println!();
+    }
+    if bytes == 0 && line.is_empty() {
+        return Ok(Zeroizing::new(Vec::new()));
+    }
+    while line.ends_with('\n') || line.ends_with('\r') {
+        line.pop();
+    }
+    Ok(Zeroizing::new(line.as_bytes().to_vec()))
+}
+
+pub(crate) fn init_vault() -> Result<()> {
+    harden()?;
+    let (mut store, mut index) = Store::load()?;
+    if index.has_vault() {
+        println!("SSH vault already initialized.");
+        return Ok(());
+    }
+    println!("Set a master password for the SSH vault (press Enter to skip):");
+    for attempt in 0..3 {
+        let pass = read_terminal_secret("Master password: ")?;
+        if pass.is_empty() {
+            println!(
+                "Skipped SSH vault setup. You can set a master password later in the SSH manager."
+            );
+            return Ok(());
+        }
+        let confirm = read_terminal_secret("Confirm master password: ")?;
+        let mut session = Session::default();
+        match session.unlock_with_password(&mut index, pass, Some(confirm), None, None) {
+            Ok(()) => {
+                store.save(&index)?;
+                session.lock();
+                println!("Initialized SSH vault at {}", store.file_path().display());
+                return Ok(());
+            }
+            Err(err) if attempt < 2 => {
+                eprintln!("{err}. Try again.");
+            }
+            Err(_) => {
+                eprintln!("Skipped SSH vault setup after repeated mismatches.");
+                return Ok(());
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

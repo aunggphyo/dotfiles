@@ -78,4 +78,7 @@ if "$install_sddm"; then
         exit 1
     fi
 fi
+if [[ -t 0 && -t 1 ]]; then
+    "$HOME/.local/bin/arch" __ssh-init
+fi
 printf '\nReady. Open a new terminal, then run: arch --help\n'
