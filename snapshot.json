@@ -1244,11 +1244,6 @@
       "mode": 420
     },
     {
-      "path": ".local/share/dbus-1/services/org.freedesktop.secrets.service",
-      "sha256": "e8229b190f844d06ca3722b46f40a6547f9595a467172d6ad881793a2391b1bd",
-      "mode": 420
-    },
-    {
       "path": "assets/wallpapers/graphite-blue-alpine-lake.png",
       "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
       "mode": 420

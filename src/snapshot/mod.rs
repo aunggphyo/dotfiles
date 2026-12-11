@@ -192,11 +192,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         )?;
     }
     add(home, ".zshrc", &mut selected)?;
-    add(
-        home,
-        ".local/share/dbus-1/services/org.freedesktop.secrets.service",
-        &mut selected,
-    )?;
     add(home, ".config/hypr/lock-assets", &mut selected)?;
     for root in [
         "quickshell/overview",

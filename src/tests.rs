@@ -41,6 +41,9 @@ fn install_backup_repeat_and_rollback() {
     let target = temp.path().join("home with spaces");
     let config = target.join(".config/hypr/user_configs/monitors.lua");
     mkdir(config.parent().unwrap()).unwrap();
+    let service = target.join(".local/share/dbus-1/services/org.freedesktop.secrets.service");
+    mkdir(service.parent().unwrap()).unwrap();
+    fs::write(&service, "previous activation file").unwrap();
     fs::write(&config, "original").unwrap();
     fs::write(target.join(".config/unrelated"), "keep").unwrap();
     let backup = install(repo.path(), &target, true, false).unwrap().unwrap();
@@ -68,6 +71,10 @@ fn install_backup_repeat_and_rollback() {
     let journal: Vec<JournalEntry> = read_json(&backup.join("restore.json")).unwrap();
     rollback(&target, &backup, &journal).unwrap();
     assert_eq!(fs::read_to_string(config).unwrap(), "original");
+    assert_eq!(
+        fs::read_to_string(service).unwrap(),
+        "previous activation file"
+    );
     assert_eq!(
         fs::read_to_string(target.join(".config/unrelated")).unwrap(),
         "keep"
@@ -383,6 +390,12 @@ fn current_snapshot_deploys_to_temporary_home() {
     );
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(&target, captured.path()).unwrap();
+    let activation = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
+    assert_eq!(
+        hash(&target.join(activation)).unwrap(),
+        "e8229b190f844d06ca3722b46f40a6547f9595a467172d6ad881793a2391b1bd"
+    );
+    assert!(!captured.path().join(activation).exists());
     for path in [
         ".config/hypr/hyprlock-1080p.conf",
         ".config/hypr/hyprlock-2k.conf",

@@ -15,6 +15,13 @@ use std::{
 
 const STATE_DIR: &str = ".local/state/arch";
 
+const SECRETS_PATH: &str = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
+const SECRETS_SERVICE: &str = "[D-BUS Service]
+Name=org.freedesktop.secrets
+SystemdService=gnome-keyring-daemon.service
+Exec=/usr/bin/gnome-keyring-daemon --start --foreground --components=secrets
+";
+
 pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
     let data: Manifest = read_json(&repo.join("snapshot.json"))?;
     if data.format != 1 {
@@ -60,6 +67,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
         .chain([
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
+            PathBuf::from(SECRETS_PATH),
         ])
     {
         let dest = target.join(name);
@@ -237,10 +245,12 @@ fn install_snapshot(
     desktop_binary: Option<&Path>,
 ) -> Result<Option<PathBuf>> {
     let files = preflight(repo, target)?;
+    // Older snapshots already supply their own activation file.
+    let generate_secrets = !files.iter().any(|item| item.path == SECRETS_PATH);
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
-        files.len() + usize::from(desktop_binary.is_some()),
+        files.len() + usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
         target.display()
     );
     println!(
@@ -268,10 +278,26 @@ fn install_snapshot(
         .keep();
     let mut journal = vec![];
     let outcome = (|| -> Result<()> {
+        enum Source<'a> {
+            Snapshot(&'a Entry),
+            Binary(&'a Path),
+            SecretsService,
+        }
         let destinations = files
             .iter()
-            .map(|item| (installation_path(Path::new(&item.path)), Some(item)))
-            .chain(desktop_binary.map(|_| (PathBuf::from(crate::desktop::INSTALL_PATH), None)));
+            .map(|item| {
+                (
+                    installation_path(Path::new(&item.path)),
+                    Source::Snapshot(item),
+                )
+            })
+            .chain(desktop_binary.map(|binary| {
+                (
+                    PathBuf::from(crate::desktop::INSTALL_PATH),
+                    Source::Binary(binary),
+                )
+            }))
+            .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
         for (destination_path, item) in destinations {
             let dest = target.join(&destination_path);
             let existed = exists(&dest);
@@ -292,12 +318,23 @@ fn install_snapshot(
                 existed,
             });
             mkdir(dest.parent().unwrap())?;
-            let Some(item) = item else {
-                let binary = desktop_binary.expect("desktop binary is an installation source");
-                let staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-                copy(binary, staged.path())?;
-                staged.persist(dest)?;
-                continue;
+            let item = match item {
+                Source::Snapshot(item) => item,
+                Source::Binary(binary) => {
+                    let staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
+                    copy(binary, staged.path())?;
+                    staged.persist(dest)?;
+                    continue;
+                }
+                Source::SecretsService => {
+                    let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
+                    staged.write_all(SECRETS_SERVICE.as_bytes())?;
+                    staged
+                        .as_file()
+                        .set_permissions(fs::Permissions::from_mode(0o644))?;
+                    staged.persist(dest)?;
+                    continue;
+                }
             };
             let source = repo.join(&item.path);
             if is_link(&dest) {
