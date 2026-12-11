@@ -725,7 +725,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/widgets/StyledToolTipContent.qml",
-      "sha256": "9dfac6df34ce52a8821e82c185730e070aef7f2c4eace25f82c1367584ea78fd",
+      "sha256": "9f797b3fbe04188b7b77219b8c6ac04c4fad4d4acb7ad1dccb1aa756fe29c624",
       "mode": 420
     },
     {
@@ -920,7 +920,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "d0b631cfedf1607092954f0bef3ebcc17908bd7cf4acb9a3ebcaefb4de6135e2",
+      "sha256": "cc7abf053eaafda154adec31b4c4a917aeec47ca3d0fa921da212c081e1cc053",
       "mode": 420
     },
     {
@@ -1250,12 +1250,12 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "f34a49d3e93730519d8098ef5f9fa341cede3382d1c226bb4f6173430e95b64a",
+      "sha256": "695da895837b204c94541bb8f29290c690cf8ffab344db85bd3fe375d5c182f2",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/popup.css",
-      "sha256": "afe0beef07a95d59c90b1dc7fb890ec3389f1ed7e8d9a2afbe9db40a91d7da32",
+      "sha256": "3e2decc3d785396e894b08e95cf81a054df978ca3174664f5f3a8c0a5c8571a9",
       "mode": 420
     },
     {
@@ -1284,7 +1284,7 @@
     },
     {
       "path": ".config/quickshell/shared/PopupDefaults.js",
-      "sha256": "3fc1aa90041f4b4d6062bd65b101cbb084151a0f2c0218b6ed5b90e01e32baa9",
+      "sha256": "6477683f5cdf28ac3d6ca8d6e03972324814671db6e6912e788f33c3e073af0d",
       "mode": 420
     },
     {
@@ -1318,7 +1318,7 @@
     },
     {
       "path": ".config/wlogout/popup.css",
-      "sha256": "596c2b48b6a80669a5ee12a6053d3f36407b8eaac6a4fd3a75b6357388574180",
+      "sha256": "b6937110479c2ceee15e30c41d83329ede037c45d5617ec6307ecf580bd475ad",
       "mode": 420
     }
   ]

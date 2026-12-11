@@ -1598,7 +1598,7 @@ ShellRoot {
                     anchors.centerIn: parent
                     width: 240
                     height: contextCol.implicitHeight + 16
-                    radius: 10
+                    radius: root.theme.panelRadius
                     color: root.popupSurface
                     border.width: 1
                     border.color: root.hoverBorder
@@ -1707,7 +1707,7 @@ ShellRoot {
                     anchors.centerIn: parent
                     width: 340
                     height: deleteCol.implicitHeight + 28
-                    radius: 12
+                    radius: root.theme.panelRadius
                     color: root.popupSurface
                     border.width: 1
                     border.color: root.hoverBorder
@@ -1772,7 +1772,7 @@ ShellRoot {
                     anchors.centerIn: parent
                     width: 380
                     height: modalCol.implicitHeight + 28
-                    radius: 12
+                    radius: root.theme.panelRadius
                     color: root.popupSurface
                     border.width: 1
                     border.color: root.hoverBorder

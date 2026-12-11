@@ -8,7 +8,7 @@
     popup-hoverText: #f0f0f2ff;
     popup-hoverBorder: #38383aff;
     popup-accent: #f0f0f2ff;
-    popup-panel: 16px;
+    popup-panel: 5px;
     popup-row: 8px;
     popup-control: 6px;
     popup-outline: 1px;

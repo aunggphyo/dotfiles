@@ -1,6 +1,6 @@
 .pragma library
 var values = {
-  "panelRadius": 16,
+  "panelRadius": 5.0,
   "rowRadius": 8,
   "controlRadius": 6,
   "outline": 1,

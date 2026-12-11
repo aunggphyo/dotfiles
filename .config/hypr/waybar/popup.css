@@ -7,10 +7,10 @@
 @define-color popup_hoverText rgba(240,240,242,1);
 @define-color popup_hoverBorder rgba(56,56,58,1);
 @define-color popup_accent rgba(240,240,242,1);
-menu, .menu, .context-menu, tooltip, window.popup decoration, .control-center, .notification-background .notification { border-radius: 16px; }
+menu, .menu, .context-menu, tooltip, window.popup decoration, .control-center, .notification-background .notification { border-radius: 5px; }
 menu menuitem, .menu menuitem, .context-menu menuitem, .card-icon, .artwork { border-radius: 8px; }
 .control-center button, .notification .card-action, .notification-background .close-button { border-radius: 6px; }
 .control-center, .floating-notifications .notification { opacity: 1; }
 .control-center, .notification-background .notification { border-width: 1px; }
-menu > arrow.top { border-radius: 16px 16px 0 0; }
-menu > arrow.bottom { border-radius: 0 0 16px 16px; }
+menu > arrow.top { border-radius: 5px 5px 0 0; }
+menu > arrow.bottom { border-radius: 0 0 5px 5px; }
