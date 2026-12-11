@@ -1,9 +1,7 @@
 //! OpenSSH owns the terminal and the SSH protocol. One-shot local sockets
 //! deliver passwords only to the direct OpenSSH askpass child.
-use super::{
-    Auth, ChildGuard, Host, Result, Secret, TerminalPreference, exists, fail, harden, launch,
-    runtime,
-};
+use super::super::session::{TERMINALS, launch_terminal};
+use super::{Auth, ChildGuard, Host, Result, Secret, exists, fail, harden, runtime};
 use rustix::net::sockopt::socket_peercred;
 use std::{
     env, fmt, fs,
@@ -130,46 +128,50 @@ fn args(host: &Host, managed: bool) -> Result<Vec<String>> {
     Ok(args)
 }
 
-fn select_terminal(pref: TerminalPreference) -> Result<&'static str> {
-    match pref {
-        TerminalPreference::Ghostty => {
-            if exists("ghostty") {
-                Ok("ghostty")
-            } else {
-                fail("Ghostty is not installed")
-            }
-        }
-        TerminalPreference::Alacritty => {
-            if exists("alacritty") {
-                Ok("alacritty")
-            } else {
-                fail("Alacritty is not installed")
-            }
-        }
-        TerminalPreference::Auto => {
-            if exists("ghostty") {
-                Ok("ghostty")
-            } else {
-                Ok("alacritty")
-            }
-        }
-    }
+pub(super) fn available_terminals() -> Vec<(&'static str, &'static str)> {
+    TERMINALS
+        .iter()
+        .copied()
+        .filter(|(program, _)| exists(program))
+        .collect()
+}
+
+pub(super) fn preferred_terminal<'a>(pref: &str, available: &[(&'a str, &str)]) -> Option<&'a str> {
+    available
+        .iter()
+        .map(|t| t.0)
+        .find(|&program| program == pref)
+}
+
+fn select_terminal(pref: &str) -> Result<&'static str> {
+    let available = available_terminals();
+    preferred_terminal(pref, &available)
+        .or_else(|| available.first().map(|t| t.0))
+        .ok_or_else(|| "No supported terminal emulator found in PATH for SSH".into())
+}
+
+const SSH_TERM: &str = "xterm-256color";
+
+fn launch_ssh(terminal: &str, args: &[String]) -> Result<()> {
+    // The emulator sets TERM for its child, so apply the override inside it.
+    let term = format!("TERM={SSH_TERM}");
+    let mut cmd = vec!["env", &term, "ssh"];
+    cmd.extend(args.iter().map(String::as_str));
+    launch_terminal(terminal, &[], &cmd)
 }
 
 pub(super) fn connect(
     host: &Host,
     managed: bool,
     secret: Option<Secret>,
-    terminal_pref: TerminalPreference,
+    terminal_pref: &str,
     passphrase: Option<Secret>,
     on_launched: Option<Box<dyn FnOnce() + Send>>,
 ) -> Result<()> {
     let terminal = select_terminal(terminal_pref)?;
     let ssh = args(host, managed)?;
     let Some(secret) = secret else {
-        let mut cmd = vec!["-e", "ssh"];
-        cmd.extend(ssh.iter().map(String::as_str));
-        launch(terminal, &cmd)?;
+        launch_ssh(terminal, &ssh)?;
         if let Some(cb) = on_launched {
             cb();
         }
@@ -183,10 +185,10 @@ pub(super) fn connect(
     symlink(env::current_exe()?, &helper)?;
     let exe = env::current_exe()?;
     let socket = channel.dir.path().join("socket");
-    launch(
+    launch_terminal(
         terminal,
+        &[],
         &[
-            "-e",
             exe.to_str().ok_or("Invalid executable path")?,
             "__ssh-session",
             socket.to_str().ok_or("Invalid socket path")?,
@@ -279,9 +281,7 @@ fn key_connection(
     drop(secret);
     drop(passphrase);
     args.insert(0, format!("-oIdentityAgent={}", agent.display()));
-    let mut cmd = vec!["-e", "ssh"];
-    cmd.extend(args.iter().map(String::as_str));
-    launch(terminal, &cmd)?;
+    launch_ssh(terminal, &args)?;
     if let Some(cb) = on_launched {
         cb();
     }
@@ -371,6 +371,7 @@ pub(crate) fn session(argv: &[String]) -> Result<()> {
         .join("arch-ssh-askpass");
     Err(Command::new("/usr/bin/ssh")
         .args(args)
+        .env("TERM", SSH_TERM)
         .env("SSH_ASKPASS", helper)
         .env("SSH_ASKPASS_REQUIRE", "force")
         .env("LC_ALL", "C")

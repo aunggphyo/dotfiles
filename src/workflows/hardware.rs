@@ -380,10 +380,15 @@ pub fn start_sound(args: &[String]) -> Result<Child> {
 }
 
 fn sound_player(args: &[String]) -> Result<(&'static str, PathBuf)> {
-    let action = action(args, "volume", &["screenshot", "volume", "error"])?;
+    let action = action(
+        args,
+        "volume",
+        &["screenshot", "volume", "error", "notification"],
+    )?;
     let stem = match action {
         "screenshot" => "screen-capture",
         "error" => "dialog-error",
+        "notification" => "dialog-information",
         _ => "audio-volume-change",
     };
     let mut paths = vec![config()?.join(format!("hypr/sounds/{action}.ogg"))];

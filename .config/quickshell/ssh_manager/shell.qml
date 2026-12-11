@@ -75,6 +75,7 @@ ShellRoot {
 
     // Settings page local state
     property int settingsAutoLock: 300
+    property var terminalOptions: []
     property string settingsTerminal: "auto"
     property bool settingsLockOnConnect: true
     property bool settingsShowRekey: false
@@ -229,7 +230,9 @@ ShellRoot {
         settingsDefaultPortInput.text = String(sshSettings.defaultPort || 22);
         settingsDefaultUserInput.text = sshSettings.defaultUsername || "";
         settingsAutoLock = sshSettings.autoLockSeconds ?? 300;
+        terminalOptions = [];
         settingsTerminal = sshSettings.terminal || "auto";
+        sendOp({ op: "terminal_options" });
         settingsLockOnConnect = sshSettings.lockOnConnect ?? true;
         settingsShowRekey = false;
         clearSecrets();
@@ -424,6 +427,9 @@ ShellRoot {
                 rekeyConfirmInput.text = "";
                 settingsShowRekey = false;
             }
+        } else if (msg.event === "terminal_options") {
+            terminalOptions = msg.options;
+            settingsTerminal = msg.terminal;
         } else if (msg.event === "locked") {
             unlocked = false;
             hosts = [];
@@ -1360,8 +1366,15 @@ ShellRoot {
                         RowLayout {
                             spacing: 8
                             SegmentButton { text: "Auto"; selected: root.settingsTerminal === "auto"; onClicked: root.settingsTerminal = "auto" }
-                            SegmentButton { text: "Ghostty"; selected: root.settingsTerminal === "ghostty"; onClicked: root.settingsTerminal = "ghostty" }
-                            SegmentButton { text: "Alacritty"; selected: root.settingsTerminal === "alacritty"; onClicked: root.settingsTerminal = "alacritty" }
+                            Repeater {
+                                model: root.terminalOptions
+                                delegate: SegmentButton {
+                                    required property var modelData
+                                    text: modelData[1]
+                                    selected: root.settingsTerminal === modelData[0]
+                                    onClicked: root.settingsTerminal = modelData[0]
+                                }
+                            }
                         }
                     }
 

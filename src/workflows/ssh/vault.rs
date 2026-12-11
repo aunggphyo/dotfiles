@@ -23,22 +23,13 @@ pub type Secret = Zeroizing<Vec<u8>>;
 type Key = Zeroizing<[u8; 32]>;
 const CHECK: &[u8] = b"arch ssh vault v1";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TerminalPreference {
-    #[default]
-    Auto,
-    Ghostty,
-    Alacritty,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub default_port: u16,
     pub default_username: String,
     pub auto_lock_seconds: u64,
-    pub terminal: TerminalPreference,
+    pub terminal: String,
     pub lock_on_connect: bool,
 }
 
@@ -48,7 +39,7 @@ impl Default for Settings {
             default_port: 22,
             default_username: String::new(),
             auto_lock_seconds: 300,
-            terminal: TerminalPreference::Auto,
+            terminal: "auto".into(),
             lock_on_connect: true,
         }
     }

@@ -791,6 +791,17 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     assert!(!raw.contains("master-one"));
     assert!(!raw.contains("ssh-password-fixture"));
 
+    script(home, "alacritty", "exit 0");
+    fs::write(home.join("tools/ghostty"), "not executable").unwrap();
+    let options_request = serde_json::json!({"op": "terminal_options"});
+    writeln!(stdin, "{options_request}").unwrap();
+    let options = read_event();
+    assert_eq!(options["terminal"], "auto");
+    assert_eq!(
+        options["options"],
+        serde_json::json!([["alacritty", "Alacritty"]])
+    );
+
     writeln!(
         stdin,
         "{}",
@@ -811,6 +822,24 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     assert_eq!(updated_settings["settings"]["autoLockSeconds"], 60);
     assert_eq!(updated_settings["settings"]["terminal"], "alacritty");
     assert_eq!(updated_settings["settings"]["lockOnConnect"], false);
+
+    writeln!(stdin, "{options_request}").unwrap();
+    assert_eq!(read_event()["terminal"], "alacritty");
+    fs::remove_file(home.join("tools/alacritty")).unwrap();
+    writeln!(stdin, "{options_request}").unwrap();
+    let options = read_event();
+    assert_eq!(options["options"], serde_json::json!([]));
+    assert_eq!(options["terminal"], "auto");
+    let connect = serde_json::json!({"op": "connect", "name": "swan-vps"});
+    writeln!(stdin, "{connect}").unwrap();
+    let error = read_event();
+    assert_eq!(error["event"], "error");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("No supported terminal emulator")
+    );
 
     writeln!(
         stdin,
@@ -854,8 +883,30 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     assert_eq!(unlocked["unlocked"], true);
     assert_eq!(unlocked["hosts"].as_array().unwrap().len(), 2);
 
-    writeln!(stdin, "{}", serde_json::json!({"op": "quit"})).unwrap();
+    script(
+        home,
+        "wezterm",
+        r#"printf '%s\n' "$@" > "$HOME/terminal-args""#,
+    );
+    writeln!(stdin, "{connect}").unwrap();
+    assert_eq!(read_event()["event"], "connected");
     assert!(child.wait().unwrap().success());
+    assert_eq!(
+        fs::read_to_string(home.join("terminal-args"))
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        [
+            "start",
+            "--",
+            "env",
+            "TERM=xterm-256color",
+            "ssh",
+            "-oStrictHostKeyChecking=yes",
+            "--",
+            "swan-vps"
+        ]
+    );
 }
 
 #[test]

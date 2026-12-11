@@ -8,6 +8,30 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+// In Auto preference order. Each entry has its executable and display name.
+pub(super) const TERMINALS: &[(&str, &str)] = &[
+    ("ghostty", "Ghostty"),
+    ("alacritty", "Alacritty"),
+    ("wezterm", "WezTerm"),
+    ("konsole", "Konsole"),
+    ("gnome-terminal", "GNOME Terminal"),
+    ("foot", "Foot"),
+];
+
+pub(super) fn launch_terminal(program: &str, options: &[&str], payload: &[&str]) -> Result<()> {
+    let mut args = options.to_vec();
+    if !payload.is_empty() {
+        match Path::new(program).file_name().and_then(|s| s.to_str()) {
+            Some("wezterm") => args.extend(["start", "--"]),
+            Some("gnome-terminal") => args.push("--"),
+            Some("foot") => {}
+            _ => args.push("-e"),
+        }
+        args.extend_from_slice(payload);
+    }
+    launch(program, &args)
+}
+
 pub fn terminal(args: &[String]) -> Result<()> {
     let requested = args.first().map(String::as_str).unwrap_or("");
     let requested = if requested.starts_with('$') {
@@ -20,39 +44,19 @@ pub fn terminal(args: &[String]) -> Result<()> {
     } else {
         vec![]
     };
-    for candidate in [
-        requested.as_str(),
-        "ghostty",
-        "alacritty",
-        "wezterm",
-        "konsole",
-        "gnome-terminal",
-        "foot",
-    ] {
-        let mut argv = words(candidate)?;
-        if argv.is_empty() || !exists(&argv[0]) {
+    let payload: Vec<_> = payload.iter().map(String::as_str).collect();
+    for candidate in std::iter::once(requested.as_str()).chain(TERMINALS.iter().map(|t| t.0)) {
+        let argv = words(candidate)?;
+        let Some((program, options)) = argv.split_first() else {
             continue;
-        }
-        if !payload.is_empty() {
-            match Path::new(&argv[0])
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-            {
-                "wezterm" => {
-                    argv.extend(["start".into(), "--".into()]);
-                }
-                "gnome-terminal" => argv.push("--".into()),
-                "foot" => {}
-                _ => argv.push("-e".into()),
-            }
-            argv.extend(payload.clone())
-        }
-        if launch(
-            &argv[0],
-            &argv[1..].iter().map(String::as_str).collect::<Vec<_>>(),
-        )
-        .is_ok()
+        };
+        if exists(program)
+            && launch_terminal(
+                program,
+                &options.iter().map(String::as_str).collect::<Vec<_>>(),
+                &payload,
+            )
+            .is_ok()
         {
             return Ok(());
         }

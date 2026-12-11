@@ -476,7 +476,7 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "sounds",
         former_path: "hypr/scripts/sounds.sh",
-        usage: "[--screenshot | --volume | --error]",
+        usage: "[--screenshot | --volume | --error | --notification]",
         summary: "Play a desktop feedback sound",
         handler: |args| hardware::sound(args),
     },

@@ -11,7 +11,7 @@ use std::{
     io::{self, BufRead, IsTerminal, Read, Write},
     path::{Path, PathBuf},
 };
-use vault::{Index, Sealed, Secret, Session, Store, TerminalPreference};
+use vault::{Index, Sealed, Secret, Session, Store};
 use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]

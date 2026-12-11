@@ -1,7 +1,7 @@
 //! Stdin/stdout JSON-line backend for the QuickShell SSH Manager popup.
 use super::{
-    Auth, Index, Result, Secret, Session, Store, TerminalPreference, connection,
-    discover_key_files, harden, read_private_key, valid_destination, visible,
+    Auth, Index, Result, Secret, Session, Store, connection, discover_key_files, harden,
+    read_private_key, valid_destination, visible,
 };
 use crate::common::fail;
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,7 @@ impl SecretText {
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request {
     Refresh,
+    TerminalOptions,
     Unlock {
         master: SecretText,
         #[serde(default)]
@@ -80,7 +81,7 @@ enum Request {
         default_username: String,
         #[serde(rename = "autoLockSeconds")]
         auto_lock_seconds: u64,
-        terminal: TerminalPreference,
+        terminal: String,
         #[serde(rename = "lockOnConnect")]
         lock_on_connect: bool,
     },
@@ -124,7 +125,7 @@ struct SettingsPayload {
     default_port: u16,
     default_username: String,
     auto_lock_seconds: u64,
-    terminal: TerminalPreference,
+    terminal: String,
     lock_on_connect: bool,
 }
 
@@ -143,6 +144,10 @@ enum Event {
         hosts: Vec<HostItem>,
         #[serde(skip_serializing_if = "std::ops::Not::not")]
         rekeyed: bool,
+    },
+    TerminalOptions {
+        options: Vec<(&'static str, &'static str)>,
+        terminal: &'static str,
     },
     Locked,
     NeedMaster {
@@ -173,10 +178,17 @@ fn lifetime_from_seconds(seconds: u64) -> Option<Duration> {
     (seconds > 0).then(|| Duration::from_secs(seconds))
 }
 
+fn notify_ssh(message: &str) {
+    super::notify("SSH", message);
+    if let Ok(mut sound) = crate::workflows::hardware::start_sound(&["notification".into()]) {
+        std::thread::spawn(move || sound.wait());
+    }
+}
+
 fn make_expire_callback(out: &Arc<Mutex<BufWriter<Stdout>>>) -> Box<dyn FnOnce() + Send> {
     let out = Arc::clone(out);
     Box::new(move || {
-        super::notify("SSH", "Vault locked automatically");
+        notify_ssh("Vault locked automatically");
         emit(&out, &Event::Locked);
     })
 }
@@ -225,7 +237,7 @@ fn build_state(
             default_port: index.settings.default_port,
             default_username: index.settings.default_username.clone(),
             auto_lock_seconds: index.settings.auto_lock_seconds,
-            terminal: index.settings.terminal,
+            terminal: index.settings.terminal.clone(),
             lock_on_connect: index.settings.lock_on_connect,
         },
         hosts,
@@ -428,6 +440,12 @@ pub(crate) fn serve() -> Result<()> {
         line.zeroize();
 
         match req {
+            Request::TerminalOptions => {
+                let options = connection::available_terminals();
+                let terminal = connection::preferred_terminal(&index.settings.terminal, &options)
+                    .unwrap_or("auto");
+                emit(&out, &Event::TerminalOptions { options, terminal });
+            }
             Request::Refresh => match Store::load() {
                 Ok((fresh_store, fresh_index)) => {
                     store = fresh_store;
@@ -600,7 +618,12 @@ pub(crate) fn serve() -> Result<()> {
                     next.settings.default_port = port;
                     next.settings.default_username = user;
                     next.settings.auto_lock_seconds = auto_lock_seconds;
-                    next.settings.terminal = terminal;
+                    next.settings.terminal = connection::preferred_terminal(
+                        &terminal,
+                        &connection::available_terminals(),
+                    )
+                    .unwrap_or("auto")
+                    .into();
                     next.settings.lock_on_connect = lock_on_connect;
                     store.save(&next)?;
                     index = next;
@@ -608,7 +631,7 @@ pub(crate) fn serve() -> Result<()> {
                         lifetime_from_seconds(index.settings.auto_lock_seconds),
                         Some(make_expire_callback(&out)),
                     );
-                    super::notify("SSH", "Settings saved");
+                    notify_ssh("Settings saved");
                     build_state(&store, &index, &session, &local_user, false)
                 })();
                 match res {
@@ -640,7 +663,7 @@ pub(crate) fn serve() -> Result<()> {
                     .and_then(|()| {
                         store.save(&next_index)?;
                         index = next_index;
-                        super::notify("SSH", "Master password updated");
+                        notify_ssh("Master password updated");
                         build_state(&store, &index, &session, &local_user, true)
                     });
                 match res {
@@ -692,7 +715,7 @@ pub(crate) fn serve() -> Result<()> {
                         host,
                         index.hosts.contains_key(&name),
                         secret,
-                        index.settings.terminal,
+                        &index.settings.terminal,
                         passphrase.map(SecretText::into_secret),
                         Some(Box::new(move || emit(&out_launched, &Event::Connected))),
                     )
