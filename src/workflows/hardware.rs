@@ -178,10 +178,22 @@ fn battery_json(bus: &gio::DBusConnection) -> Result<serde_json::Value> {
         ),
         _ => ("unknown", "Battery", 0),
     };
-    let icons = ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"];
+    let icons = [
+        crate::icons::glyph("battery"),
+        crate::icons::glyph("battery-low"),
+        crate::icons::glyph("battery-low"),
+        crate::icons::glyph("battery-low"),
+        crate::icons::glyph("battery-medium"),
+        crate::icons::glyph("battery-medium"),
+        crate::icons::glyph("battery-medium"),
+        crate::icons::glyph("battery-medium"),
+        crate::icons::glyph("battery-full"),
+        crate::icons::glyph("battery-full"),
+        crate::icons::glyph("battery-full"),
+    ];
     let icon = match state {
-        1 => "󰂄",
-        5 => "󱘖",
+        1 => crate::icons::glyph("battery-charging"),
+        5 => crate::icons::glyph("plug"),
         _ => icons[capacity / 10],
     };
     let mut classes = vec![class.to_string()];
@@ -316,7 +328,7 @@ pub fn nightlight(args: &[String]) -> Result<()> {
         let on = saved && running;
         println!(
             "{}",
-            json!({"text":if on{"🌇"}else{"☀"},"class":if on{"on"}else{"off"},"tooltip":if on{"Night light on"}else{"Night light off"}})
+            json!({"text":if on{crate::icons::glyph("sunset")}else{crate::icons::glyph("sun")},"class":if on{"on"}else{"off"},"tooltip":if on{"Night light on"}else{"Night light off"}})
         );
         return Ok(());
     }

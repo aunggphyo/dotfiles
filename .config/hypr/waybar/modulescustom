@@ -1,6 +1,6 @@
 {
   "custom/quick_settings": {
-    "format": "󰒓",
+    "format": "􀁊",
     "tooltip-format": "Quick Settings",
     "on-click": "$HOME/.local/bin/arch notify-client --quick-settings"
   },
@@ -23,7 +23,7 @@
     "tooltip": true
   },
   "custom/power": {
-    "format": " \u23fb ",
+    "format": " 􀁃 ",
     "on-click": "$HOME/.local/bin/arch wlogout",
     "tooltip": true,
     "tooltip-format": "Left Click: Logout Menu"
@@ -33,14 +33,14 @@
     "tooltip-format": "Left Click: Launch Notification Center\nRight Click: Do not Disturb\nScroll: Volume",
     "format": "{} {icon} ",
     "format-icons": {
-      "notification": "\uf0a2<span foreground='#E06C75'><sup>\uf444</sup></span>",
-      "none": "\uf0a2",
-      "dnd-notification": "\uf1f7<span foreground='#E06C75'><sup>\uf444</sup></span>",
-      "dnd-none": "\uf1f7",
-      "inhibited-notification": "\uf0a2<span foreground='#E06C75'><sup>\uf444</sup></span>",
-      "inhibited-none": "\uf0a2",
-      "dnd-inhibited-notification": "\uf1f7<span foreground='#E06C75'><sup>\uf444</sup></span>",
-      "dnd-inhibited-none": "\uf1f7"
+      "notification": "􀀉<span foreground='#E06C75'><sup>􀀖</sup></span>",
+      "none": "􀀇",
+      "dnd-notification": "􀀈<span foreground='#E06C75'><sup>􀀖</sup></span>",
+      "dnd-none": "􀀈",
+      "inhibited-notification": "􀀉<span foreground='#E06C75'><sup>􀀖</sup></span>",
+      "inhibited-none": "􀀇",
+      "dnd-inhibited-notification": "􀀈<span foreground='#E06C75'><sup>􀀖</sup></span>",
+      "dnd-inhibited-none": "􀀈"
     },
     "return-type": "json",
     "exec": "$HOME/.local/bin/arch notify-client -swb",

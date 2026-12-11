@@ -23,7 +23,7 @@ element {
     border-radius: @popup-row;
 }
 textbox-server {
-    str: "";
+    str: "􀁉";
     font: "Symbols Nerd Font Mono 26px";
     width: 28px;
     expand: false;
@@ -32,7 +32,7 @@ textbox-server {
 }
 element-text { vertical-align: 0.5; highlight: none; }
 textbox-terminal {
-    str: "";
+    str: "􀁑";
     font: "Symbols Nerd Font Mono 16px";
     expand: false;
     vertical-align: 0.5;

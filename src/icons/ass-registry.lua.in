@@ -1,0 +1,18 @@
+-- Cache transformed paths per icon and size. Positions change only with layout;
+-- the cache is bounded by the finite registry and the OSC's fixed icon sizes.
+local cache = {}
+local registry = {paths=paths}
+function registry.path(name, x, y, size)
+    local source = assert(paths[name], 'Unknown Lucide icon: '..tostring(name))
+    local key = name..':'..size
+    local previous = cache[key]
+    if previous and previous.x==x and previous.y==y then return previous.path end
+    local horizontal = false
+    local path = source:gsub('%-?%d+%.?%d*', function(number)
+        horizontal = not horizontal
+        return string.format('%.4f', (tonumber(number)-12)*size/24+(horizontal and x or y))
+    end)
+    cache[key] = {x=x,y=y,path=path}
+    return path
+end
+return registry

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls.Basic
@@ -212,10 +213,10 @@ ShellRoot {
                     Layout.bottomMargin: root.theme.searchPaddingY
                     spacing: root.theme.iconGap || 12
 
-                    Text {
+                    Icons.LucideIcon {
                         Layout.alignment: Qt.AlignVCenter
                         verticalAlignment: Text.AlignVCenter
-                        text: ""
+                        text: "search"
                         color: root.secondary
                         font.family: root.fontFamily
                         font.weight: root.fontWeight

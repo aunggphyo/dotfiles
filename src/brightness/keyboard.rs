@@ -83,7 +83,7 @@ pub fn control(action: &str) -> Result<()> {
         crate::controls::notify_level(
             "Keyboard brightness",
             "",
-            Path::new("keyboard-brightness-symbolic"),
+            &crate::icons::path("sun-dim"),
             value,
             "keyboard_brightness_notif",
         );

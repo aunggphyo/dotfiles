@@ -19,12 +19,7 @@ fn output(tool: &str, args: &[&str]) -> Result<String> {
 }
 
 fn icon(name: &str) -> Result<PathBuf> {
-    Ok(env::var_os("XDG_CONFIG_HOME")
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or(home()?.join(".config"))
-        .join("nox/notifications/icons")
-        .join(format!("{name}.png")))
+    Ok(crate::icons::path(name))
 }
 
 // A missing notification daemon must not make a successful hardware change fail.
@@ -355,9 +350,9 @@ pub fn airplanemode(args: &[String]) -> Result<()> {
             "low",
             "-i",
             if turn_on {
-                "network-wireless-disabled-symbolic"
+                crate::icons::symbolic("network-wireless-disabled-symbolic")
             } else {
-                "network-wireless-symbolic"
+                crate::icons::symbolic("network-wireless-symbolic")
             },
             "Airplane mode",
             if turn_on {

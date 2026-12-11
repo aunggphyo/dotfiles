@@ -231,8 +231,6 @@ menu menuitem radio,
   -gtk-icon-shadow: none;
 }
 
-
-
 menu menuitem arrow,
 .menu menuitem arrow,
 .context-menu menuitem arrow {
@@ -370,7 +368,6 @@ menu > arrow,
   box-shadow: none;
   transition: none;
 }
-
 
 menu > arrow:hover,
 .menu > arrow:hover,

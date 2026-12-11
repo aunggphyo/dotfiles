@@ -3,7 +3,7 @@ configuration {
  font: "JetBrainsMono Nerd Font 10";
  show-icons: false;
  drun-display-format: "{name}";
- display-drun: " ";
+ display-drun: "􀁈 ";
  timeout {
   action: "kb-cancel";
   delay: 0;

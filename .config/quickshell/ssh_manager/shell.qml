@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls.Basic
@@ -540,7 +541,7 @@ ShellRoot {
             value: root.theme.controlRadius
             when: !!btn.ToolTip.toolTip?.background
         }
-        contentItem: Text {
+        contentItem: Icons.LucideIcon {
             text: btn.iconGlyph
             color: btn.active || btn.hovered ? root.highlightText : root.secondary
             font.family: root.fontFamily
@@ -693,9 +694,9 @@ ShellRoot {
                     spacing: 10
 
                     // Locked header
-                    Text {
+                    Icons.LucideIcon {
                         visible: !root.unlocked
-                        text: ""
+                        text: "lock-keyhole"
                         color: root.secondary
                         font.family: root.fontFamily
                         font.pixelSize: 14
@@ -713,9 +714,9 @@ ShellRoot {
                     }
 
                     // List view header (unlocked)
-                    Text {
+                    Icons.LucideIcon {
                         visible: root.unlocked && root.view === "list"
-                        text: ""
+                        text: "search"
                         color: root.secondary
                         font.family: root.fontFamily
                         font.pixelSize: 16
@@ -767,20 +768,20 @@ ShellRoot {
 
                     IconButton {
                         visible: root.unlocked && root.view === "list"
-                        iconGlyph: "+"
+                        iconGlyph: "plus"
                         tip: "Add host (F3)"
                         onClicked: root.openAddForm()
                     }
                     IconButton {
                         visible: root.unlocked && root.view === "list"
-                        iconGlyph: ""
+                        iconGlyph: "file-input"
                         tip: "Lock vault (F4)"
                         active: true
                         onClicked: root.toggleVault()
                     }
                     IconButton {
                         visible: root.unlocked && root.view === "list"
-                        iconGlyph: ""
+                        iconGlyph: "settings"
                         tip: "SSH Settings (F9)"
                         onClicked: root.openSettingsPage()
                     }
@@ -788,7 +789,7 @@ ShellRoot {
                     // Form / Settings header
                     IconButton {
                         visible: root.unlocked && root.view !== "list"
-                        iconGlyph: ""
+                        iconGlyph: "arrow-left"
                         tip: "Back (Esc)"
                         onClicked: {
                             root.errorText = "";
@@ -928,9 +929,9 @@ ShellRoot {
                                     Layout.preferredWidth: 26
                                     Layout.preferredHeight: 26
                                     Layout.alignment: Qt.AlignVCenter
-                                    Text {
+                                    Icons.LucideIcon {
                                         anchors.centerIn: parent
-                                        text: ""
+                                        text: "server"
                                         font.family: "Symbols Nerd Font Mono"
                                         font.pixelSize: 22
                                         color: hostRow.selected ? root.accent : root.foreground
@@ -971,9 +972,9 @@ ShellRoot {
                                     }
                                 }
 
-                                Text {
+                                Icons.LucideIcon {
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: ""
+                                    text: "terminal"
                                     font.family: "Symbols Nerd Font Mono"
                                     font.pixelSize: 15
                                     color: hostRow.selected ? root.accent : root.secondary
@@ -1151,10 +1152,10 @@ ShellRoot {
                             color: replaceCredBox.checked ? root.accent : root.highlight
                             border.width: 1
                             border.color: replaceCredBox.checked ? root.accent : root.borderColor
-                            Text {
+                            Icons.LucideIcon {
                                 anchors.centerIn: parent
                                 visible: replaceCredBox.checked
-                                text: "✓"
+                                text: "check"
                                 color: root.popupSurface
                                 font.family: root.fontFamily
                                 font.pixelSize: 11
@@ -1378,10 +1379,10 @@ ShellRoot {
                             color: lockConnectBox.checked ? root.accent : root.highlight
                             border.width: 1
                             border.color: lockConnectBox.checked ? root.accent : root.borderColor
-                            Text {
+                            Icons.LucideIcon {
                                 anchors.centerIn: parent
                                 visible: lockConnectBox.checked
-                                text: "✓"
+                                text: "check"
                                 color: root.popupSurface
                                 font.family: root.fontFamily
                                 font.pixelSize: 11

@@ -7,17 +7,75 @@
 @define-color popup_hoverText rgba(240,240,242,1);
 @define-color popup_hoverBorder rgba(56,56,58,1);
 @define-color popup_accent rgba(240,240,242,1);
-menu, .menu, .context-menu, window.popup decoration, .control-center, .notification-background .notification { border-radius: 12px; }
-tooltip { border-radius: 6px; }
-menu menuitem, .menu menuitem, .context-menu menuitem, .card-icon, .artwork { border-radius: 8px; }
-.control-center button, .notification .card-action, .notification-background .close-button, .notification .notification-content .image { border-radius: 6px; }
-.notification .notification-content .app-icon { border-radius: 4px; }
-.body-image { border-radius: 8px; }
-.widget-dnd switch, .widget-dnd switch slider, .control-center scale trough, .control-center scale highlight, .control-center scale slider, .card-track trough, .card-track progress { border-radius: 9999px; }
-.notification .notification-default-action { border-radius: 12px; }
-menu menuitem check, .menu menuitem check, .context-menu menuitem check { border-radius: 4px; }
-menu menuitem radio, .menu menuitem radio, .context-menu menuitem radio { border-radius: 9999px; }
-.control-center, .floating-notifications .notification { opacity: 1; }
-.control-center, .notification-background .notification { border-width: 1px; }
-menu > arrow.top, .menu > arrow.top, .context-menu > arrow.top, #connectivity #tray menu > arrow.top { border-radius: 12px 12px 0 0; }
-menu > arrow.bottom, .menu > arrow.bottom, .context-menu > arrow.bottom, #connectivity #tray menu > arrow.bottom { border-radius: 0 0 12px 12px; }
+menu,
+.menu,
+.context-menu,
+window.popup decoration,
+.control-center,
+.notification-background .notification {
+  border-radius: 12px;
+}
+tooltip {
+  border-radius: 6px;
+}
+menu menuitem,
+.menu menuitem,
+.context-menu menuitem,
+.card-icon,
+.artwork {
+  border-radius: 8px;
+}
+.control-center button,
+.notification .card-action,
+.notification-background .close-button,
+.notification .notification-content .image {
+  border-radius: 6px;
+}
+.notification .notification-content .app-icon {
+  border-radius: 4px;
+}
+.body-image {
+  border-radius: 8px;
+}
+.widget-dnd switch,
+.widget-dnd switch slider,
+.control-center scale trough,
+.control-center scale highlight,
+.control-center scale slider,
+.card-track trough,
+.card-track progress {
+  border-radius: 9999px;
+}
+.notification .notification-default-action {
+  border-radius: 12px;
+}
+menu menuitem check,
+.menu menuitem check,
+.context-menu menuitem check {
+  border-radius: 4px;
+}
+menu menuitem radio,
+.menu menuitem radio,
+.context-menu menuitem radio {
+  border-radius: 9999px;
+}
+.control-center,
+.floating-notifications .notification {
+  opacity: 1;
+}
+.control-center,
+.notification-background .notification {
+  border-width: 1px;
+}
+menu > arrow.top,
+.menu > arrow.top,
+.context-menu > arrow.top,
+#connectivity #tray menu > arrow.top {
+  border-radius: 12px 12px 0 0;
+}
+menu > arrow.bottom,
+.menu > arrow.bottom,
+.context-menu > arrow.bottom,
+#connectivity #tray menu > arrow.bottom {
+  border-radius: 0 0 12px 12px;
+}

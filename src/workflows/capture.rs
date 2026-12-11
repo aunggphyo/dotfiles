@@ -356,7 +356,7 @@ fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut Screensho
                 "-a",
                 "Arch",
                 "-i",
-                "edit-copy-symbolic",
+                crate::icons::symbolic("edit-copy-symbolic"),
                 "Screenshot",
                 "Copied to clipboard",
             ]);
@@ -398,7 +398,7 @@ pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
             "-A",
             "action2=Delete",
             "-i",
-            "camera-photo-symbolic",
+            crate::icons::symbolic("camera-photo-symbolic"),
             "--category=screenshot.saved",
             "--",
             "Screenshot saved",

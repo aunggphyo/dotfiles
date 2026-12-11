@@ -1,0 +1,452 @@
+@import url("../../hypr/waybar/popup.css");
+/* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
+/* Graphite Dark palette matched to Waybar and Spotlight. */
+:root {
+  --notification-icon-size: 20px;
+  --notification-app-icon-size: calc(var(--notification-icon-size) / 3);
+}
+@define-color success-color #8fa88b;
+@define-color warning-color #b5a078;
+@define-color error-color #b87c7c;
+
+* {
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 13px;
+  font-weight: normal;
+}
+
+window.arch-notify-surface,
+window.arch-notify-backdrop,
+.control-center-list,
+.floating-notifications,
+.notification-row {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+.control-center {
+  background: @popup_surface;
+  color: @popup_text;
+  border: 1px solid @popup_border;
+}
+.control-center > separator {
+  min-height: 1px;
+  background: @popup_border;
+}
+.widget-dnd,
+.widget-mpris {
+  padding: 13px 14px;
+}
+.widget-title {
+  padding: 11px 14px;
+}
+.widget-dnd > label,
+.widget-title > label,
+.widget-mpris-title {
+  font-size: 14px;
+}
+.control-center button {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.control-center button:hover {
+  background: @popup_hover;
+}
+.widget-dnd switch {
+  min-width: 30px;
+  min-height: 14px;
+  padding: 2px;
+  border: none;
+  background: @popup_hoverBorder;
+  color: transparent;
+}
+.widget-dnd switch:checked {
+  background: @popup_accent;
+}
+.widget-dnd switch slider {
+  min-width: 14px;
+  min-height: 14px;
+  margin: 0;
+  border: none;
+  background: @popup_hoverText;
+  box-shadow: none;
+}
+.widget-dnd switch image {
+  -gtk-icon-size: 1px;
+  opacity: 0;
+}
+.hardware-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+.percentage,
+.secondary,
+.widget-mpris-subtitle,
+.widget-mpris-timeline label,
+.control-center-list-placeholder label {
+  font-size: 12px;
+  color: @popup_muted;
+}
+.percentage,
+.widget-mpris-timeline label {
+  font-feature-settings: "tnum";
+}
+.artwork {
+  background: color-mix(in srgb, @popup_surface 65%, black);
+  color: @popup_accent;
+}
+.widget-mpris button {
+  -gtk-icon-size: 14px;
+}
+.widget-mpris .widget-mpris-play {
+  border: 1px solid @popup_text;
+  min-width: 14px;
+  min-height: 14px;
+  -gtk-icon-size: 10px;
+  margin: 2px;
+}
+.widget-mpris-timeline {
+  margin-top: 10px;
+}
+.control-center scale {
+  padding: 5px 0;
+  min-height: 4px;
+}
+.control-center scale trough,
+.control-center scale highlight {
+  min-height: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: @popup_hoverBorder;
+  box-shadow: none;
+}
+.control-center scale highlight {
+  background: @popup_text;
+}
+.control-center scale slider {
+  min-width: 8px;
+  min-height: 8px;
+  margin: -2px;
+  padding: 0;
+  border: none;
+  background: @popup_text;
+  box-shadow: none;
+}
+.widget-mpris-timeline scale {
+  padding: 4px 0;
+}
+.widget-mpris-timeline scale trough,
+.widget-mpris-timeline scale highlight {
+  min-height: 3px;
+}
+.widget-mpris-timeline scale slider {
+  min-width: 3px;
+  min-height: 3px;
+  margin: 0;
+}
+.widget-notifications > scrolledwindow {
+  margin: 0 10px;
+}
+.control-center-list-placeholder {
+  padding: 16px 14px 24px;
+  color: @popup_muted;
+}
+.control-center-list-placeholder .empty-primary {
+  font-size: 13px;
+  font-weight: 500;
+}
+.control-center-list-placeholder image,
+.control-center-list-placeholder label:last-child {
+  opacity: 0.75;
+}
+.notification-row + .notification-row {
+  margin-top: 8px;
+}
+.body-image {
+  margin-top: 4px;
+}
+
+.notification-background .notification {
+  margin: 0;
+  padding: 0;
+  background: @popup_surface;
+  color: @popup_text;
+  border: 1px solid @popup_border;
+  box-shadow: none;
+}
+.notification .notification-default-action,
+.notification .notification-default-action:hover {
+  padding: 10px 12px;
+  min-height: 39px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.notification .notification-content {
+  padding: 0;
+}
+.notification .card-icon {
+  background: @popup_hover;
+  color: @popup_text;
+}
+.notification.critical .card-icon,
+.notification .card-icon.error {
+  color: @error-color;
+}
+.notification .card-icon.warning {
+  color: @warning-color;
+}
+.notification .card-icon.success {
+  color: @success-color;
+}
+.notification .notification-content .image {
+  margin: 0;
+  -gtk-icon-size: var(--notification-icon-size);
+}
+.notification .notification-content .app-icon {
+  margin: 0;
+  -gtk-icon-size: var(--notification-app-icon-size);
+}
+.notification .text-box {
+  margin-right: 20px;
+}
+.notification .text-box .summary {
+  font-size: 13px;
+  font-weight: 500;
+  color: @popup_text;
+}
+.notification .text-box .body,
+.notification .card-percent {
+  font-size: 12px;
+  font-weight: normal;
+  color: @popup_muted;
+}
+.notification .card-percent {
+  font-feature-settings: "tnum";
+}
+.notification .notification-content .card-track {
+  margin: 0;
+}
+.card-track trough,
+.card-track progress {
+  min-width: 0;
+  margin: 0;
+  min-height: 4px;
+  padding: 0;
+  border: none;
+  background: @popup_border;
+}
+.card-track progress {
+  background: @popup_text;
+}
+.notification .card-divider {
+  min-height: 1px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: @popup_hoverBorder;
+}
+.notification .notification-alt-actions {
+  padding: 8px 12px;
+}
+.notification .card-action,
+.notification-background .close-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: @popup_text;
+  font-size: 12px;
+  font-weight: normal;
+}
+.notification .card-action {
+  -gtk-icon-size: 16px;
+  min-width: 16px;
+}
+.saved-check {
+  color: @success-color;
+}
+.notification-background .close-button {
+  -gtk-icon-size: 12px;
+  margin-right: 10px;
+  color: @popup_muted;
+  opacity: 0;
+  transition: none;
+}
+.notification-background:hover .close-button,
+.notification-background .close-button:focus-visible {
+  opacity: 1;
+}
+.notification .card-action:hover,
+.notification-background .close-button:hover {
+  background: @popup_hover;
+  color: @popup_hoverText;
+}
+.notification .card-action:active,
+.notification-background .close-button:active {
+  background: @popup_hoverBorder;
+  color: @popup_hoverText;
+}
+
+/* Hardware feedback shares one thin segmented indicator and semantic palette. */
+@define-color volume-neutral #777777;
+@define-color volume-blue #89b4fa;
+@define-color volume-green #a6c49b;
+@define-color volume-amber #e5c890;
+@define-color volume-red #e78284;
+.segmented-control {
+  color: @popup_text;
+}
+.volume-neutral,
+.notification .card-percent.volume-neutral {
+  color: @volume-neutral;
+}
+.volume-blue,
+.notification .card-percent.volume-blue {
+  color: @volume-blue;
+}
+.volume-green,
+.notification .card-percent.volume-green {
+  color: @volume-green;
+}
+.volume-amber,
+.notification .card-percent.volume-amber {
+  color: @volume-amber;
+}
+.volume-red,
+.notification .card-percent.volume-red {
+  color: @volume-red;
+}
+.segmented-control:focus-visible {
+  outline: 1px solid @popup_muted;
+  outline-offset: 2px;
+}
+.notification.hardware-osd .notification-default-action {
+  padding: 8px 12px;
+  min-height: 0;
+}
+.notification.hardware-osd .text-box {
+  margin-right: 0;
+}
+.notification.hardware-osd .card-icon {
+  border-radius: 8px;
+}
+.notification.hardware-osd {
+  border-radius: 12px;
+}
+
+/* Quick Settings uses the shared popup palette and compact flat rows. */
+.quick-settings {
+  background: @popup_surface;
+  color: @popup_text;
+  border-radius: 12px;
+  padding: 0;
+  border: none;
+}
+.quick-header {
+  padding: 10px 12px;
+}
+.quick-content {
+  padding: 12px;
+}
+.quick-settings > separator {
+  min-height: 1px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: @popup_border;
+}
+.quick-settings button {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+}
+.quick-settings button:hover {
+  background: @popup_hover;
+}
+.quick-settings .segmented-control {
+  color: @popup_accent;
+}
+.quick-settings .quick-control-row button {
+  min-width: 20px;
+  padding: 0;
+}
+.quick-settings .hardware-icon {
+  min-width: 20px;
+  font-size: 18px;
+}
+.quick-settings .segmented-control:disabled {
+  opacity: 0.4;
+}
+.quick-settings .quick-languages {
+  padding: 2px;
+  border-radius: 5px;
+  background: @popup_hover;
+}
+.quick-settings .quick-languages button {
+  min-height: 24px;
+  border-radius: 3px;
+}
+.quick-settings .quick-languages button.active {
+  color: @popup_accent;
+  background: @popup_hoverBorder;
+}
+.quick-settings .device-selector {
+  min-height: 16px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: @popup_hover;
+  font-size: 11px;
+}
+.quick-settings .device-selector label {
+  font-size: 11px;
+}
+.quick-device-menu {
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+}
+.quick-device-menu > contents {
+  padding: 4px;
+  margin: 0;
+  border: 1px solid @popup_border;
+  border-radius: 6px;
+  background: @popup_surface;
+  color: @popup_text;
+  box-shadow: none;
+}
+.quick-device-menu list {
+  padding: 0;
+  background: transparent;
+}
+.quick-device-menu row {
+  padding: 6px 8px;
+  min-height: 16px;
+  border-radius: 4px;
+}
+.quick-device-menu row:hover,
+.quick-device-menu row:selected {
+  background: @popup_hover;
+}
+.quick-device-menu row.active {
+  color: @popup_accent;
+}

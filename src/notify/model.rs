@@ -110,12 +110,12 @@ impl Default for NotifyConfig {
             body_image_width: 100,
             body_image_height: 100,
             title_text: "Notifications".into(),
-            clear_button_text: "󰆴".into(),
+            clear_button_text: crate::icons::glyph("trash").into(),
             dnd_text: "Do Not Disturb".into(),
             mpris_image_size: 44,
-            volume_label: "󰕾".into(),
-            mic_label: "󰍬".into(),
-            backlight_label: "󰃟".into(),
+            volume_label: crate::icons::glyph("volume-2").into(),
+            mic_label: crate::icons::glyph("mic").into(),
+            backlight_label: crate::icons::glyph("sun-dim").into(),
         }
     }
 }
@@ -132,7 +132,7 @@ impl NotifyConfig {
         let Some(cfg_dir) = config_dir() else {
             return Self::default();
         };
-        let path = cfg_dir.join("nox/notifications/config.json");
+        let path = crate::common::notification_file(&cfg_dir, "config.json");
         let Ok(raw) = fs::read_to_string(path) else {
             return Self::default();
         };
@@ -416,6 +416,7 @@ impl NotificationParam {
                 "volume_notif" => {
                     return match self.progress {
                         _ if self.muted => "audio-volume-muted-symbolic",
+                        Some(0) => "volume",
                         Some(v) if v < 34 => "audio-volume-low-symbolic",
                         Some(v) if v < 67 => "audio-volume-medium-symbolic",
                         _ => "audio-volume-high-symbolic",
@@ -751,12 +752,12 @@ impl NotificationStore {
 
 pub fn css_path() -> Option<PathBuf> {
     if let Some(dir) = config_dir() {
-        let p = dir.join("nox/notifications/style.css");
+        let p = crate::common::notification_file(&dir, "style.css");
         if p.is_file() {
             return Some(p);
         }
     }
-    let repo_css = crate::common::repo().join(".config/nox/notifications/style.css");
+    let repo_css = crate::common::repo().join(".config/arch/notifications/style.css");
     repo_css.is_file().then_some(repo_css)
 }
 
@@ -767,13 +768,13 @@ mod tests {
     #[test]
     fn native_notification_config_preserves_module_settings() {
         let cfg =
-            NotifyConfig::from_json(include_str!("../../.config/nox/notifications/config.json"))
+            NotifyConfig::from_json(include_str!("../../.config/arch/notifications/config.json"))
                 .unwrap();
         assert_eq!(cfg.control_center_width, 380);
         assert_eq!(cfg.notification_window_width, 340);
-        assert_eq!(cfg.mic_label, "󰍬");
+        assert_eq!(cfg.mic_label, crate::icons::glyph("mic"));
         assert_eq!(cfg.timeout_low, 3);
-        let css = include_str!("../../.config/nox/notifications/style.css");
+        let css = include_str!("../../.config/arch/notifications/style.css");
         assert!(css.contains("../../hypr/waybar/popup.css"));
     }
 

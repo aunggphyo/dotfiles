@@ -27,6 +27,11 @@
       "mode": 420
     },
     {
+      "path": ".config/arch/fonts/ArchLucide.ttf",
+      "sha256": "8226fd0eef8c6cf88e43b161da92044dbe4b65f38ac8154011bc3d0224322aa2",
+      "mode": 420
+    },
+    {
       "path": ".config/cava/config",
       "sha256": "98a3db97c3b4f17d153e425b5d7e0fb0e3246256f61056e663d7555a828a5c7e",
       "mode": 420
@@ -54,6 +59,11 @@
     {
       "path": ".config/fontconfig/conf.d/60-desktop-font.conf",
       "sha256": "6f4c5f336d785fcbdb24e4450dd01567dc28cdab19ae51a54fe7237de736768d",
+      "mode": 420
+    },
+    {
+      "path": ".config/fontconfig/conf.d/61-arch-lucide.conf",
+      "sha256": "878b87e0cc1f81f21a392b0fe3f6e5d0732dce6b7e03253815057030b54d2a0a",
       "mode": 420
     },
     {
@@ -270,17 +280,17 @@
     },
     {
       "path": ".config/hypr/rofi/config-animations.rasi",
-      "sha256": "30ccaf6fde8efbd22162068e3fae01f2edaf232c7beff1a0997545825a362bb4",
+      "sha256": "2b358d40400e16e5f7e2c8186303e72c18353b7d761f25460d7edff30d48ea49",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-calc.rasi",
-      "sha256": "889036966cfb7280045f937f43d52413c56b3f62b5eaaf31055e542d037bab00",
+      "sha256": "35f66f76e5ff1e8b70c1da05fbc0df01f8b4b2cc9f01f042038487a73ac81d8a",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-clipboard.rasi",
-      "sha256": "5cc574a2d207ae03bedcce545e906b564a3c1e9744fdc47ba36393a9318b6b7e",
+      "sha256": "ee505bd145655530014f49d271d69d9a8562ad9c659af6f34f61ca039f36cb44",
       "mode": 420
     },
     {
@@ -290,7 +300,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-emacs-keybinds.rasi",
-      "sha256": "58360f5cd77c63433dcd9070f08c7362abe4bce7c337d5b69f15e034e8648ccc",
+      "sha256": "aeaf5ca8cca57e679c3a8c6ba24b48dcd9455350d7afe027f8c6c30e0ced9e3b",
       "mode": 420
     },
     {
@@ -305,7 +315,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-keybinds.rasi",
-      "sha256": "eac91d90d3a2c72cab13db0e22c0c38dbe2f3d13fc5294924fe8316f8e88f49d",
+      "sha256": "cb76da8da2dbc3091d5bcad69f51faa530f8df26f7f8983c3869c82c3624cf16",
       "mode": 420
     },
     {
@@ -320,27 +330,27 @@
     },
     {
       "path": ".config/hypr/rofi/config-monitors.rasi",
-      "sha256": "c2e06e8ec25ed654f475069e0f80acda899da5eec17cf40d6c07c8005c3174c6",
+      "sha256": "75a07a147796f0fac0f993b9e0d168a8a00835800995609922cd7e02a9c6a964",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-rofi-beats-menu.rasi",
-      "sha256": "dabf24253f52efa8fe4bbb0c876a7c768769844f7a64afe981190877c731ba23",
+      "sha256": "24f68ae182d50dbf2917b956d926ce6eb756b58b7c5f8c28a2395282a1a6937b",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-rofi-beats.rasi",
-      "sha256": "a022dab42e84f48448d5c231c1aee4e1b4dd3d0f9b24d8d9d28f3b749c5348b6",
+      "sha256": "086b4daab9471acf5953570837fa45a7d61d5f2dd9942b78a1a67aa37b478a46",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-rofi-theme.rasi",
-      "sha256": "41f12617875dcb3fd82485fd895d7f1a59b9f57c9ee8c43a1eba9d70176afed9",
+      "sha256": "cb0f47fcb4de9095e50bfacf2e0afaa2b6d9ea21fdc8466f1336ef6ad5b7c30c",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-ssh.rasi",
-      "sha256": "b66d0f3af6e12db89af19004f78a59bf7f67233b593f8b7b69e006605df0e930",
+      "sha256": "6a0041ec454edab2bac80e947257a2e77c4891f3030cc1eeb8504e818dee7fbe",
       "mode": 420
     },
     {
@@ -350,12 +360,12 @@
     },
     {
       "path": ".config/hypr/rofi/config-user-defaults.rasi",
-      "sha256": "2433de795082502a1104cc42fc7bfeede180fd716cd09e64059251b3339009f8",
+      "sha256": "9479794191b5536216b07991b234732415166f09a9997d6c37087b53fc161f47",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper-effect.rasi",
-      "sha256": "423444430803bf7d9a4cdf67367cdd3afd4983f442470cc23d3efdb8df1ff8e5",
+      "sha256": "d59435be4d9ba7d7f76c8a85cc55a05e2dffef3497c1986c5263fb4e97ff2412",
       "mode": 420
     },
     {
@@ -365,17 +375,17 @@
     },
     {
       "path": ".config/hypr/rofi/config-waybar-layout.rasi",
-      "sha256": "276a18e4a3c8d5c17886818f55ad7cd1bc522908917839bdda356f6d1e03c3a4",
+      "sha256": "161433733a29a4d51157aef688cbf6da0f3d2887287c395915ea445c66969019",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-waybar-style.rasi",
-      "sha256": "5fabc1ccf498994090e979927644609ec75792861e409f699ef55bd3f4f9ab8a",
+      "sha256": "782c8b5b64b61130f74491c1c5a38a349c2083a73a11d975b929921034da9ac5",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-zsh-theme.rasi",
-      "sha256": "e2cc7e28c92ed146427d14a7dfdda87bd6229104a9f6490a063f31ee673bc1c4",
+      "sha256": "e024ae8dcd5782a4fa0f0cf4eaaf8d212328f92f9405c79f68c9c962d0782590",
       "mode": 420
     },
     {
@@ -385,12 +395,12 @@
     },
     {
       "path": ".config/hypr/rofi/dwm-config-horiz.rasi",
-      "sha256": "b9aebe3015069de6674c20373c661c036672eef56159766f7b7b98808c6070f3",
+      "sha256": "3aa8c4b13f6ef4ac01b9baebfd2b1489cbfe43f3ca7cc823a19f60c01385f223",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/dwm-config-vert.rasi",
-      "sha256": "c848a37a911e6d54f5edb7db6c95876250db24ff49b75e9d96adf6ac33cb924a",
+      "sha256": "7dc81bb8b52db26261be6239a1ae589f3abd68ccc16474d156585c62d3651cc8",
       "mode": 420
     },
     {
@@ -420,7 +430,7 @@
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "382c8e9e945ae2a61c14ee066f666de1719a0e377959bb06ef57870544fe6337",
+      "sha256": "dff4b31a315ac99cfb3556e1221271c5d73a49064bd188dd464df9728f3fd426",
       "mode": 420
     },
     {
@@ -565,12 +575,12 @@
     },
     {
       "path": ".config/hypr/waybar/modules",
-      "sha256": "fc88654b2dc31e6c7a64cd70a24adcf437e06f0bfa3cb6aa034bfd13fb603d45",
+      "sha256": "84ef15502a18e12d682619d5ddf50b40248d47f9a436742d5594b577c3640cd2",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/modulescustom",
-      "sha256": "fb97db8a4747237123619d940a9865f9f363d06cadb5da9f48063ecd9876703a",
+      "sha256": "d6c9f6dc116b226ee05db537a73742929af38665e39d673e97bde447e6f092d4",
       "mode": 420
     },
     {
@@ -609,117 +619,147 @@
       "mode": 420
     },
     {
-      "path": ".config/nox/notifications/config.json",
-      "sha256": "12b903d6d6b1e57a9c2f02a7be55bba5c012a6d311412635a799a964fefec6cf",
+      "path": ".config/mpv/README.md",
+      "sha256": "abca9697e14024ec917e0d6ca6bef4aac096999bc93b4e35d05428ea72964ad9",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/arch-icons.lua",
+      "sha256": "e9570d0c8dcdfcd1de672f35ee029cc539ec8ac61889a38f22c3934e9cd6db89",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/mpv.conf",
+      "sha256": "59bb7b1e569c9da979d9eb58e31ff0add786d85dc8b6dd986254dbb541d83284",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/script-opts/arch-osc.conf",
+      "sha256": "f7c0e887b5572a5806fcfd2bc70dd148c0c9a7e95df8661e280c96d56b07fc08",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/script-opts/arch-theme.json",
+      "sha256": "5006c69023cf2238ee1fecdbe8f848061429c155a7d94f53f75baf67a248a515",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/scripts/arch-osc.lua",
+      "sha256": "271fefd104f2a57aa7fea8fd5461ced709d3e7c0384299228c50a694fdf7157a",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/config.json",
+      "sha256": "d25077dd78b2e544b3e9fd561e8b3a46d9d98a014d525b33618cdf98342bd33e",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/backup.png",
+      "path": ".config/arch/notifications/icons/backup.png",
       "sha256": "c160fc7b995805dca5f5b612b7652d9f28c3178564b8d82dd21d9d0b118b14b4",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/battery-quarter-solid.svg",
+      "path": ".config/arch/notifications/icons/battery-quarter-solid.svg",
       "sha256": "6f9d019e8d6bcd43731df2f0f06d28c81f4b2de36c45290b1a92ae3dcab58f26",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/battery-status.png",
+      "path": ".config/arch/notifications/icons/battery-status.png",
       "sha256": "f56dd3ec87b2678069d5624f1ce62b13445d875c3c1645243163b79561187a78",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/brightness-100.png",
+      "path": ".config/arch/notifications/icons/brightness-100.png",
       "sha256": "6925f6255f0ea8397074aab4c23ba7ac82ca7a29dfabc0da3a5fab69000f812a",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/brightness-20.png",
+      "path": ".config/arch/notifications/icons/brightness-20.png",
       "sha256": "bd0da558b0e4f8354107ce32a7e65ee744cb271c155bd7cb6a9a05f86a5cf6c3",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/brightness-40.png",
+      "path": ".config/arch/notifications/icons/brightness-40.png",
       "sha256": "ef93376a898d2778f88214ccf739429c86be262dbd110ffc12c48e20261881d1",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/brightness-60.png",
+      "path": ".config/arch/notifications/icons/brightness-60.png",
       "sha256": "a4c520e94d6ccbd8ad592b2b0d485c00150f0b4278fcbbdbf892c947665ff647",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/brightness-80.png",
+      "path": ".config/arch/notifications/icons/brightness-80.png",
       "sha256": "04135476f02389d47243c23e023e79b3bd33c2644700f65181b94e9cd37aad64",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/dropper.png",
+      "path": ".config/arch/notifications/icons/dropper.png",
       "sha256": "03611bbead8b62de1ef179cd37250507e6f04c3145f492855d60ee97d3082044",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/microphone-mute.png",
+      "path": ".config/arch/notifications/icons/microphone-mute.png",
       "sha256": "85c9bc8dfe25a678117c0abbd6f86978660023a3a1cfbfb4fe2ce4aec4b2129d",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/microphone.png",
+      "path": ".config/arch/notifications/icons/microphone.png",
       "sha256": "b8adc3aab1ea73c88422933eb70097474025848d9c1a209a9f326d8796825ebb",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/music.png",
+      "path": ".config/arch/notifications/icons/music.png",
       "sha256": "96a04f67914bbc295abb5970c13154227852f00af2ce3aea0df9f8004a438e3b",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/palette.png",
+      "path": ".config/arch/notifications/icons/palette.png",
       "sha256": "ab60016a48f6e960d9e097c7e9c64b9954d98abf5faee2abc70af2f4721930ce",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/picture.png",
+      "path": ".config/arch/notifications/icons/picture.png",
       "sha256": "ab16422c30f6d1944316519a14387fa0af64ebccdbfe36c86f6167e1aa39bf44",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/timer.png",
+      "path": ".config/arch/notifications/icons/timer.png",
       "sha256": "dabc8f66855cf94aa1d256db9fa708145fc9fe02c4ce4ebcb5c9acfba2e333b5",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/uptime.png",
+      "path": ".config/arch/notifications/icons/uptime.png",
       "sha256": "c08e80e78ae3878741b1f092c67410d783c362ae111eeda865cb558f8e9f4f4b",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/volume-high.png",
+      "path": ".config/arch/notifications/icons/volume-high.png",
       "sha256": "b9f98a40dae05dc224351bbbc1299da067633b344b9d1e2a5f015a93e9d1717f",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/volume-low.png",
+      "path": ".config/arch/notifications/icons/volume-low.png",
       "sha256": "c39ed05c349f435bd7fbb9cd2f6606486f064d68f1fe84899f5a087cfb61a1b1",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/volume-mid.png",
+      "path": ".config/arch/notifications/icons/volume-mid.png",
       "sha256": "bf78ff9a7cf75e9c80ec36d61ec4ef00bc5a7044b125699cc3576804eeadd56e",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/volume-mute.png",
+      "path": ".config/arch/notifications/icons/volume-mute.png",
       "sha256": "f0726cf88c06092cb52026a87d90571c9a8bb869a975ab6969f2b3a0ece9248b",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/icons/vpn.png",
+      "path": ".config/arch/notifications/icons/vpn.png",
       "sha256": "8e22991f9f6d73bcd013e489f0faac562408e0a4df478aceff9a5ea3bb9236cf",
       "mode": 493
     },
     {
-      "path": ".config/nox/notifications/style.css",
+      "path": ".config/arch/notifications/style.css",
       "sha256": "a8b47ff8bf11620b6b559c482f9faf137ed9c4e9af8eaca863f5382c83ff613f",
       "mode": 420
     },
@@ -749,13 +789,29 @@
       "mode": 420
     },
     {
+      "path": ".config/quickshell/app_launcher/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
+    },
+    {
       "path": ".config/quickshell/app_launcher/PopupTheme.qml",
       "link": "../shared/PopupTheme.qml"
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "ede03635de5bf32b400e879efb25b4502eb56007029b06e06904127731c340f4",
+      "sha256": "96d186e7eb0c0064b145b5b38f57d0a622aa988edc85253a8a5be5b0eca20893",
       "mode": 420
+    },
+    {
+      "path": ".config/quickshell/battery_menu/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/battery_menu/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
     },
     {
       "path": ".config/quickshell/battery_menu/PopupTheme.qml",
@@ -764,7 +820,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "97ffef479328849bdaf2ccc06a07250384f80ed9cbbe2a7a1ec8101bcffc754d",
+      "sha256": "ae1fd2e2b827dedefe8d798c5957df3101178b9821b37051ab71f525e3d54b50",
       "mode": 420
     },
     {
@@ -1026,6 +1082,16 @@
       "mode": 420
     },
     {
+      "path": ".config/quickshell/shared/Lucide.js",
+      "sha256": "571d58a1cb68c5b28dafd5f0efcb84bd44d3e1a6798ea8922d8b7bbda4f2a4e8",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/LucideIcon.qml",
+      "sha256": "45a67d6fb279449769db779ea1c731e0d0d68a0fc9333861cd7b8e5624dfdfdb",
+      "mode": 420
+    },
+    {
       "path": ".config/quickshell/shared/PopupTheme.qml",
       "sha256": "0773b77b6888bfd9e7a968d100042eb8ddde48ebf2b708a2ef30b8d72591845e",
       "mode": 420
@@ -1036,13 +1102,29 @@
       "mode": 420
     },
     {
+      "path": ".config/quickshell/ssh_manager/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
+    },
+    {
       "path": ".config/quickshell/ssh_manager/PopupTheme.qml",
       "link": "../shared/PopupTheme.qml"
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "a0bdaad0c24d26315ee82f9f2be0b2dc474cbfc7227d22cec38d82eaa1d6d9c1",
+      "sha256": "1cdea4121028fa840a9df85a132a39b3c2659777adb8f3524b637ec4c8373511",
       "mode": 420
+    },
+    {
+      "path": ".config/quickshell/waybar_calendar/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/waybar_calendar/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
     },
     {
       "path": ".config/quickshell/waybar_calendar/PopupTheme.qml",
@@ -1055,7 +1137,7 @@
     },
     {
       "path": ".config/quickshell/waybar_calendar/shell.qml",
-      "sha256": "03676d826d2ca074331a392c6db24bf97a71b84b6bf9633d3b5d7ab51356e3b9",
+      "sha256": "c228e21dcb42554ae5e80eba94f0aed26fb52fd028b8ee03700acc2a458aa5e6",
       "mode": 420
     },
     {
@@ -1091,18 +1173,6 @@
       "link": "../../../../assets/hyprlock/eclipse-mountains.png"
     },
     {
-      "path": ".config/sddm/theme/assets/power.svg",
-      "link": "../../../../assets/hyprlock/power.svg"
-    },
-    {
-      "path": ".config/sddm/theme/assets/restart.svg",
-      "link": "../../../../assets/hyprlock/restart.svg"
-    },
-    {
-      "path": ".config/sddm/theme/assets/suspend.svg",
-      "link": "../../../../assets/hyprlock/suspend.svg"
-    },
-    {
       "path": ".config/sddm/theme/components/Clock.qml",
       "sha256": "e9093845d1fdeba580273a784fa4ae997e7e93b8a5e1e92a1c0fe39e5bc28578",
       "mode": 420
@@ -1124,12 +1194,17 @@
     },
     {
       "path": ".config/sddm/theme/components/Icon.qml",
-      "sha256": "f491a64dce9d82701dd41589ec8e5c5ec91fa1b1d30725c03a2ce81811bcf2bb",
+      "sha256": "505acaa35074cc851e6eed2892ec89d62307417575a3b06acd733ce006f1ad9a",
       "mode": 420
     },
     {
       "path": ".config/sddm/theme/components/IconButton.qml",
       "sha256": "e3317525eada2f3ebef3e4c131a3f3cf636976225468793f074d7e73f0952dc6",
+      "mode": 420
+    },
+    {
+      "path": ".config/sddm/theme/components/LucidePaths.js",
+      "sha256": "9b85e77edf1eb2dd69620cf3f698ad5445f1d6c012bc1dcc1ac982f7259abcd3",
       "mode": 420
     },
     {
@@ -1139,7 +1214,7 @@
     },
     {
       "path": ".config/sddm/theme/components/PowerControls.qml",
-      "sha256": "d253934d6ef7701ad502db330a9208c42885f232ed1f2e395b1586b1486c8120",
+      "sha256": "619e5ce1326af8298d9f2f6f69ca10a471ee0e027a4e636a8e80d6799f642274",
       "mode": 420
     },
     {
@@ -1300,6 +1375,966 @@
     {
       "path": "assets/hyprlock/suspend.svg",
       "sha256": "b0fd684d581c5647852a58dbf867e5087b5401168d660b3cb24e48007113068e",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/index.theme",
+      "sha256": "d44cf6c3593f1d1689e9b5b08ac39d0b6508d8c0d4dc6c0d8a9fa5648b219313",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-arrow-left-symbolic.svg",
+      "sha256": "733627baaf2a3816b64460dad6c3ac0ccc0ef87faba983c3af103d4694e28520",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-arrow-right-symbolic.svg",
+      "sha256": "9540dc2326de461a58808b91d36b65a11d80bfef39b3553ae9aa093df6259e9b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-battery-charging-symbolic.svg",
+      "sha256": "757b798026539a5879cb8326c155c530d4dced9e4c8e1fba0eff82a5f84e4c6c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-battery-full-symbolic.svg",
+      "sha256": "4fe713c8abff452205cd8439f4b4eec267eb9cd7db475d325a91e7b8c29478c1",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-battery-low-symbolic.svg",
+      "sha256": "8f60dafd20a98d3066017c45728aeee7dbede1dd4513f52b612c095b4ba34a81",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-battery-medium-symbolic.svg",
+      "sha256": "6ea9b6e552cd7df5c5dbe4c46d0c375b096965504a26884ad9d6da221fad2d9e",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-battery-symbolic.svg",
+      "sha256": "feff6a77ff8e74fcee06bb87d0d845df0b565c3726d258e5207820f93d777344",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-bed-symbolic.svg",
+      "sha256": "54508c27b73b67c9288438833af1a13175d6e07be38280c7ad8dbcccb08c04e1",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-bell-off-symbolic.svg",
+      "sha256": "8d7b6a4f2f39ac1ef3099679cc3121a9d5602653a58dd2c25c0d96e0fcc36566",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-bell-ring-symbolic.svg",
+      "sha256": "7cea2e970245ced766bf22108adf39468bbe73515bd8bf81231731633ce585de",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-bell-symbolic.svg",
+      "sha256": "18351bf0414eda2601f3f49f35fa81afc93ddc9d70127d96ea184c2fd3420a7f",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-bluetooth-off-symbolic.svg",
+      "sha256": "c811e6f9adbede921e45532120a28e14fc5d83f47b58b1d70a432bcf41f05889",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-bluetooth-symbolic.svg",
+      "sha256": "c842128e2c9f449e57612dd6f2227eefe406467e2d2164fa8d34aafbcbfb2e24",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-calculator-symbolic.svg",
+      "sha256": "a08446361e7d91010b29f22c047d57f1ce24927761ddb56c4b84c2008bf4a757",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-calendar-days-symbolic.svg",
+      "sha256": "f77dcc4bf5cc75811e3052f923f6a360b268f29aad8f2c9f640d6702b4ccdc09",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-camera-symbolic.svg",
+      "sha256": "40e5ab0bd6c511cce9289fbf17ce7c55093f6412dae28006daedb3f5ab260f82",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-captions-symbolic.svg",
+      "sha256": "bfa26135977124b16f45c5e87739f984189f995bf7d7f2be4086c9d9b8761412",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-check-symbolic.svg",
+      "sha256": "4c1bbf9dc256c5389986b80331e78efa89a7533196c3fb1afd331f0eeec25a72",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-chevron-down-symbolic.svg",
+      "sha256": "ebedf6fa3b79bc6efeeca7839a4065a487bb265be614d9460c34eed976be3d2d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-chevron-left-symbolic.svg",
+      "sha256": "5a6c0733f5ce6d11766ddfc1266f8ddaac5af39cd9dc886adff7a8fcf8f812be",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-chevron-right-symbolic.svg",
+      "sha256": "c56144923c9b869f185464bc3360cf8da6b0d56a28dc396fa637d76372ab42d8",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-circle-check-symbolic.svg",
+      "sha256": "9e54b26a3568fdbe4850facc144682dcdadc93976043dfde3764196d4d145b48",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-circle-dot-symbolic.svg",
+      "sha256": "25f3c84d059b91bbd9ad509ed2149a03a62c95aeb7e59aa69cb2099abed899ab",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-circle-x-symbolic.svg",
+      "sha256": "14cfe003fcc34d4d5a1883dd097998cd6cc78aee43d61b29e8595e5077c878db",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-clipboard-paste-symbolic.svg",
+      "sha256": "74a143d64ad644613c9a11f18966bafe3977a1192da300eb844449cdfb310220",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-clipboard-symbolic.svg",
+      "sha256": "6cf8427d5675aa9666b4e30e140dc71db41a7b7d388a4ea85873bf472af42671",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-clock-symbolic.svg",
+      "sha256": "8096b11f2e8ec0742e368849ce521c6bb90db17ed611a6dd9e1e5473d353fb67",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-cloud-lightning-symbolic.svg",
+      "sha256": "eea2ec1e939e24664e5bf15bfaddbf3df072bb9d4aa56ddaa19409a1496fdda4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-cloud-moon-symbolic.svg",
+      "sha256": "bbc32b5b0bea11e585941e6b954f5a42fd7cb3dd2c67e1ab2a68858a8347c4f2",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-cloud-rain-symbolic.svg",
+      "sha256": "84abe3625fee32b7e051253a0741d16c0512104fcc670b2a13a40cef0cc1dd2b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-cloud-snow-symbolic.svg",
+      "sha256": "57ff168ead87851dd02d3898a07fe65c1962ed0c54d61c56f104694914698d4c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-cloud-sun-symbolic.svg",
+      "sha256": "14c33286cd650629a38239dac0c455bbb468932814708f5e17ae308d13ad3366",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-cloud-symbolic.svg",
+      "sha256": "25cc5b6ad927231523c791db6c0713306fcb67f783b8b0e921601838bcbef0fb",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-copy-symbolic.svg",
+      "sha256": "3351abe222b7a53066bf81c3dd74eb6d4c55676963f59d2b74017f9f5a78213d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-download-symbolic.svg",
+      "sha256": "796d26b55595fd0f557ed8101a0bac791e5401a364494b6e920397399b161292",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-droplets-symbolic.svg",
+      "sha256": "551d45ed351ce78c1a702ab42efcbd64078def9195b8a19d746b7e7639e5f932",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-eighth-notes-symbolic.svg",
+      "sha256": "2d1f3c147c9355fcaf06a13b378b16232f59403259ab96f16015c187df149524",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-ellipsis-symbolic.svg",
+      "sha256": "b76d9194aa0899fdfa2b4a1f162fb101157b3daa2ef44c661d9424b59f7de220",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-external-link-symbolic.svg",
+      "sha256": "f8a2c616f1fed9cf266df28614cf9a0a0211693901e75432be4b0c54e4348071",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-eye-off-symbolic.svg",
+      "sha256": "8047cf33310314838c9492fe15ad6eeb34780811322215d6a3ea07c8be4f9383",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-eye-symbolic.svg",
+      "sha256": "50dc1c3f601fb5e6de70ad8fe0165955e5f4d1213900d12723581546a984681a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-fast-forward-symbolic.svg",
+      "sha256": "274f3da0f0fb3174628893c46fbe0bd578d759e9e4beb77e45c6473fd796794b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-file-input-symbolic.svg",
+      "sha256": "487c3ada8c9957612a6859931f4b22a02a402905fa4196d4f58b0c43c4ee7fab",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-folder-open-symbolic.svg",
+      "sha256": "2d4d02383f9cc67d64e742f5363a51ed7ec25210d816cd598b8334d3f76db9d6",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-headphones-symbolic.svg",
+      "sha256": "76469f57ccdf9874d0d54bdc56e64caf2350e02b0a8d24834f7a79d37e293ede",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-heart-pulse-symbolic.svg",
+      "sha256": "83e13fbff67f2bbf027710eab81e63b59e6fff4326e142302c30309fa0cc9f88",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-image-symbolic.svg",
+      "sha256": "6e58c0ad109d75ccfcb5711ac2eef34017eb1574a58162cd021e03dc6ce23222",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-info-symbolic.svg",
+      "sha256": "8b78a4d0ae052ccebb064f033dc02767a47d8952a27bd5c71bc085007f610b10",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-keyboard-symbolic.svg",
+      "sha256": "9f66842b588a44e94f74ecc234c0c6db7854c5abe3f9305ca6104335e06cf6ea",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-leaf-symbolic.svg",
+      "sha256": "49a45edb49626ed3189396f6ce469ed5a55d4119359c33a17d42b5d718bd70ec",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-list-video-symbolic.svg",
+      "sha256": "a8f1ba7f3bf15cf50cf57b07fafe3eb1da4af18a521925e3fd5d43a2044fdcfe",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-lock-keyhole-symbolic.svg",
+      "sha256": "67226cb461dce7a69f073e32da9356ba51c4be6ea3419065127c5314d7b6fb1a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-lock-symbolic.svg",
+      "sha256": "945fd80fea53c8394f5e59892bb16172e5311cca69b6899e05a46c73afb5cb59",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-log-out-symbolic.svg",
+      "sha256": "fdd1a04f031c9148fd245c8016f45387b3a4d28d4b53e62f1c3939d9d8a73000",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-map-pin-symbolic.svg",
+      "sha256": "5193056ce300213bd7f850f5723a8e848a38122f86ada131449d862de3b0a5e4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-maximize-symbolic.svg",
+      "sha256": "ad52fdb1460a0a043fdf7172d3b25177f21ef122bdc599ddbab1550b770ef225",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-mic-off-symbolic.svg",
+      "sha256": "92ceec134e16e81551832650aacc3b253d7742e904a2d17225669002fefb1362",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-mic-symbolic.svg",
+      "sha256": "eadbe5cb12021a2ab084a2053dbd516f2299df9c517f92a91595f670b3139ca4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-minimize-symbolic.svg",
+      "sha256": "53af8ea188eaf1d4f40ec666fea4158dcd28ac5e50f84cf53e05557d24fbec88",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-monitor-symbolic.svg",
+      "sha256": "abe1f42d3141b63bc23678be91dd43b9c5f3dc53277b7ef164aa139ca5d95af6",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-moon-symbolic.svg",
+      "sha256": "df027060748a5dcc69fa6a28d01796ec79c25cec87c58b77cb3ba9645ccd93c3",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-pause-symbolic.svg",
+      "sha256": "5c43e28938543b75d2a4083d7af603e9e97835a2f06319ec3f38e6f10d180ae7",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-play-symbolic.svg",
+      "sha256": "11a386bac06714015000ac798bbd30171c282ff7447ae5d0788ce477186eb912",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-plug-symbolic.svg",
+      "sha256": "a9f906791cbdea05e330ef1caab90f1dee77acd30b798bea1dde0befcc85bc6d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-plus-symbolic.svg",
+      "sha256": "7fe56645ae4d3736c5bb3153d98f59652611ad64a3d07acca1a27c2ac3223dd1",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-power-symbolic.svg",
+      "sha256": "ebad8508aa5b099b3d8798af3fc0fdb6247fd150d6c1164afa8005e3d1023cf0",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-refresh-cw-symbolic.svg",
+      "sha256": "f0cb201c9090810926c3bd4ebf559684cc833b6df537a567cd6c593bef35781f",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-rewind-symbolic.svg",
+      "sha256": "1fb6dce01ef4dc730d0f76a19316e150916d5fd722eecb45e695b2799d2f3e18",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-rotate-cw-symbolic.svg",
+      "sha256": "e3dc4a55b004221ab8e080ce025577da27f5e59bb89f53375d82e6c16a280859",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-scale-symbolic.svg",
+      "sha256": "ee5f3471aa91d7344e38c168e78b29eb23c0619523f2b2fc72bdddf6cb320668",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-search-symbolic.svg",
+      "sha256": "e45cdf8c198dfd4157dd2a237bcf7f3496c0b39e3bcd73063f4d1a55a7adb281",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-server-symbolic.svg",
+      "sha256": "42e4b087b9a0c3a0e7ab4a0f20bfe8447d33bc4e114804643a3c9dbfa7ee0232",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-settings-symbolic.svg",
+      "sha256": "ae77a5dca1b3137a07e0b6481400e67e4f4c3dccfb722fd430a39869cbd1672d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-shield-check-symbolic.svg",
+      "sha256": "fa142a0d271891223156a5bba02ed8a4101bb1ca5a1fc58df9dfa858ac6dbd61",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-skip-back-symbolic.svg",
+      "sha256": "5b6f7f012b3552d85182344550241eed7ff81a35ba7147731169d2f30171e3dc",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-skip-forward-symbolic.svg",
+      "sha256": "a5eef53d645f47c07d7b725f08cf6ee17c34a6038048e8b650cdb60a7df17145",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-speaker-symbolic.svg",
+      "sha256": "2d1e74f7f78f187a316af1cbb333e8f4925a24f1347cdc587042d6dbc3ced8f4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-sun-dim-symbolic.svg",
+      "sha256": "41f536d38e8fe684f4aed5d4a68e87ac874799bee1851689f29a5ce026e9189a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-sun-symbolic.svg",
+      "sha256": "69902806eda3ae543fbcf45bcea5f045b2e28763fd853b1a96489f42095d1c0c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-sunset-symbolic.svg",
+      "sha256": "4795a39aebd5f2aeb25267f2b44e5d0f470d422cfba11f43b5596b4357eaa584",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-terminal-symbolic.svg",
+      "sha256": "9d1b207fed11555190daa319ac4d50477ce45d7d0c361074ae8b84e55897525e",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-thermometer-symbolic.svg",
+      "sha256": "47cd6208e5f240e45ba70074749c003a38ddf255c1284024d8954c8bbe392234",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-trash-symbolic.svg",
+      "sha256": "236110b9c8191478e3c67288df4d39a3cbb580479476b7b2cc37b1ff33e7a9cc",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-triangle-exclamation-point-symbolic.svg",
+      "sha256": "2eb66e0bb1def5368d18387e24600a65513841b288133e7537dd81c41a99e936",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-usb-symbolic.svg",
+      "sha256": "04343bb2e172cad3b18921c8ed2790d6487fd27d0b8891c09a39803130c14f5d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-volume-1-symbolic.svg",
+      "sha256": "2999d8078fd842d0e3a1556e60916fec500be00e06d3e32558e8b87179033dd2",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-volume-2-symbolic.svg",
+      "sha256": "68b61ba1fddea84b778702bd29aecf9127f37b7b30b327edc3fc0becdd36ce86",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-volume-symbolic.svg",
+      "sha256": "bf1ec7d4c92129a088f1b906f461700b66c4c311bda9dcae13031c6f5a1e9928",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-volume-x-symbolic.svg",
+      "sha256": "a0c67f11ba01f34f392bafe9c13b2e2930791b65b2d6df060a9b385408b01ae2",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-wifi-off-symbolic.svg",
+      "sha256": "7b9bbef22c053b42b5e8427cfd7a237dba84a51405b201fad43c2e3d8022747b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-wifi-symbolic.svg",
+      "sha256": "673e641caf10beacb2b01b0a65c14e4b0edcbd053badcab7bf599b3db5df3ce4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-wind-symbolic.svg",
+      "sha256": "2439261393000c135da7bd48bf50b4052b52509a357cdfe68deddfa98b311ca4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-x-symbolic.svg",
+      "sha256": "34d13f342a9a7a96586e67dc8a25b3469b6163c7cd70c8f1d4814180a5460122",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-zap-symbolic.svg",
+      "sha256": "a65e95ec71ff300f5215316449b81b3eda10d2866e10ff1fb0815b845c77b13c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/LICENSE",
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/arrow-left.svg",
+      "sha256": "c5f4b88076108eb1a0d95336e1aa7e7bb1419a3a92af96f6247d88cd3456f933",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/arrow-right.svg",
+      "sha256": "288397fdb73bb4f783cf9eabb726ff47357df1d4e3f1201dd748090579f108b9",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/battery-charging.svg",
+      "sha256": "6a95bf102235d7070121bb8eb21a4836fa7ea9f0dbe8327eadbdf94253acdcbd",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/battery-full.svg",
+      "sha256": "9ef66bd46e676bbcf1e8befca8e904b93be9214abccea4f8a4d20432a0c5ccf8",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/battery-low.svg",
+      "sha256": "a158265a07d3ea60134de7ca88c023ebbe35d9af9c724c410ed251f248987a52",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/battery-medium.svg",
+      "sha256": "f8a79b837f96c801ffc394d1d154c5a792823e3bb506bb98a4379b0647067e0a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/battery.svg",
+      "sha256": "bb339d7dafcf3a3750151788624ba5e5f685a921d2bc4662ca15396e59750903",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/bed.svg",
+      "sha256": "5be6d421e2ab4d7c6ecb953754a9f7cf35ced313dcfd0216087aa892125366ee",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/bell-off.svg",
+      "sha256": "14ad2775c3a594f09a79c195531778ae51302f847a9c558f720340d1e450bd6a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/bell-ring.svg",
+      "sha256": "57d5f12e0f4f89dfeb909ccbac79e6a822cf9d4bcff5111d74a00c3565828f70",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/bell.svg",
+      "sha256": "394889e9631fe3a9a63be9a479a95b451b708e432d895978d21d9130b5ee5dbe",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/bluetooth-off.svg",
+      "sha256": "61d26b013859d73ddf585d7b6e460ab2a6f02ca3ec2faf4b646cf9054224c22c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/bluetooth.svg",
+      "sha256": "f2bf3d88cf608834dc389f01b1ee41fdb7bf3656dabef69632c60d5498f3bf29",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/calculator.svg",
+      "sha256": "a6b191250b1ffabdf9fc9536662309f1b0f65336aa681d75bae9f1708baaefd0",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/calendar-days.svg",
+      "sha256": "9330eb8d7c4989e97b6361314abbf02953243c602874725c9e58ceca00da3bd7",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/camera.svg",
+      "sha256": "ebbb3178dd80dfd942770a2237fe7bfc3515c55c7daa9d3666933a656d2790e3",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/captions.svg",
+      "sha256": "dce672b1091a824cf8180dd6abcf4776b01066734d70ffae671d97272f68c176",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/check.svg",
+      "sha256": "7f33acc9a77a61659531044525fc008edebe215bf4dcf1c789c8674ad3277db0",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/chevron-down.svg",
+      "sha256": "66ea878e72ed3488bb3b464c39dfdccee8d1f78e560dccea40e5e12da0e87e87",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/chevron-left.svg",
+      "sha256": "83b0681aa38bf55e9d52a1e4b4cced624abe1fe7678ecafda133a574f1161d93",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/chevron-right.svg",
+      "sha256": "2758143d7b2434e4aa7307dfd34405c87909ff4052f21b5f3f40d45224b4f19b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/circle-check.svg",
+      "sha256": "9711e045a5999f8a3b0782eb88e09b04e0559bc7b379dcc0a4ae645223e10345",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/circle-dot.svg",
+      "sha256": "c263f6a08a089c06ad40f408ad5da9100359ab52d379e6c571cd7c5bd74eaa87",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/circle-x.svg",
+      "sha256": "bcd8788901e6f29e1b231a81ba5e707d083d06cb4848a28f29407fab4f8e0b64",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/clipboard-paste.svg",
+      "sha256": "fbfdae8928ff79d885b40cca1d11867d390adac5fda92c144946cd6aad1c4250",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/clipboard.svg",
+      "sha256": "d9b433e6a571d96a035ddb83d2ff52c4f85925ffcba9e584cf371d0dfa90875d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/clock.svg",
+      "sha256": "e9d3e3acf4d1c280fcf8092293439dc0a4756a908ceb859de144b12451cd1cb9",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/cloud-lightning.svg",
+      "sha256": "9966e87d16d255878fd34efa1174cf1756fb5755c1f63e7ff1df4db5d2fefc36",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/cloud-moon.svg",
+      "sha256": "8233994cbdc0b3dfb5d234be026d4d038c731a020da4b5a65851fde0e956ee6c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/cloud-rain.svg",
+      "sha256": "4230ba9d28d0a02c088ec0b21079b63aed9f2b7ee8493588adf34ee144bc307b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/cloud-snow.svg",
+      "sha256": "cdbb307c38c6f6781dd8169bc92c28cae16b4fb77d6c5d88898dd92698ad2dbc",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/cloud-sun.svg",
+      "sha256": "8412d8ad76b5cbe125fba208c87d97b5d7b05506514203f821819072dbc49062",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/cloud.svg",
+      "sha256": "dbc7ed03240659b66d88b7a54c46bca564f432b165c91f934adfdd0b3a9eef11",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/copy.svg",
+      "sha256": "ea80e566c7a12628a447cb53179b19aea4f60b9143e2becd0d0f20bf260e5718",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/download.svg",
+      "sha256": "3daeee13ded5a3afa2198b1bb4e2262d163922f97d96ac6ff9953e8ed4fe039d",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/droplets.svg",
+      "sha256": "041688154cec3d7a12489ffd8406729e48ecd13dcd25789f926005aab4c5e3e0",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/eighth-notes.svg",
+      "sha256": "528230f1df292eff5cdd6d20f80e80123676ca1efcc043e51b11e25222f7a4e9",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/ellipsis.svg",
+      "sha256": "4f495cc72013ffdfec677f03b33a150f7b4dd741979283fd6853a09024bca112",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/external-link.svg",
+      "sha256": "3891241b8c3bfc3a8a930078f26ffc5a7e9763da6d0162ace2050b28d4c1d1fe",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/eye-off.svg",
+      "sha256": "93c18877be6efe819cb942a2345717b5dcd279e55878ed12cbad15181bfac557",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/eye.svg",
+      "sha256": "5bf90197dd7629cad64a2e48d1186a71559deb6121207d10e3dc5b19ebaffdcf",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/fast-forward.svg",
+      "sha256": "c98610ef43162ca32661429bbee8c263049a8277cefbceed932be46e986f682c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/file-input.svg",
+      "sha256": "286250ae0adb2ac33d72b3a48bfacc7a69e48926e9b8258e1e2dac29315f4476",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/folder-open.svg",
+      "sha256": "ee57452b40e71df310214091dd9da1941a397c83197b8ff8d7ae66dd4242578b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/headphones.svg",
+      "sha256": "7719585dafa921805aefc21fc3262bbcc621507610a653b84e1632236650b35a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/heart-pulse.svg",
+      "sha256": "103d6b99ac9ab53c5861317673880ae5d6e2491efa7a40e8b89ecac449842df2",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/image.svg",
+      "sha256": "619c9db58c879dce6250376ba67d9c9102ca6dbb3b1efb9294c9f180e22273a5",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/info.svg",
+      "sha256": "bc977a64eb96f3e9c1041ffd09a3fceb70e3e65c02b571f76064062ed31f3cb9",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/keyboard.svg",
+      "sha256": "f509925ca81964ed06251ad4702e989bb81a566ffc74d15c2226b4f07ded67be",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/leaf.svg",
+      "sha256": "b50bb1441cd702381dd6b66195bf1058af0db42e90c7f63ce8160e01d18ab604",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/list-video.svg",
+      "sha256": "f6d062a395d0e39d7639a76815f4f1a92017774c55c76b88e4d0dbd933ef47a3",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/lock-keyhole.svg",
+      "sha256": "fc0b8b7590d1d9e9bb0112c5c2e15a78ade0bfeca6d6f8c79fbbe149236d74be",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/lock.svg",
+      "sha256": "d2cfe60cac8deaef36442b5c8218c1e61abe18222784b2a370ea090d13fca840",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/log-out.svg",
+      "sha256": "f24b5b45c05a3acc346af8095408f6ba197ff58ea1641a4f2cb25a9702d2c0ac",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/manifest.json",
+      "sha256": "d58ae945f85852074aa4ae45141b43208003db5487c5d4f4293a54980cfc83d7",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/map-pin.svg",
+      "sha256": "16f1042a62f1bda20ebab8bfc1cb79c0be285c980dea6c2c733a17902631405b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/maximize.svg",
+      "sha256": "1f790856b0de805ab62e871609f1990b89d227d472022e57a11fde015aad4826",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/mic-off.svg",
+      "sha256": "bcb5a033b4ecd182ec8d0d0945810ccc5147219b1a21c017b47fd4d5ae3a8320",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/mic.svg",
+      "sha256": "9b940cd735d1ffa270ba670c4e677d9a09400f3fa81d6b3f405b12a3b67a59a8",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/minimize.svg",
+      "sha256": "7daa304bc3dccac1f100304e66a41139662cc6c0ba3eba67480d97466a9ce02b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/monitor.svg",
+      "sha256": "d1a443233345724859de8e4fb48968ba91e885e12ddbd710701548bd91b39428",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/moon.svg",
+      "sha256": "205b959e940d5841f0ce1d09c933153da9d9c94130a54d5cc0c68c2af1d403da",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/pause.svg",
+      "sha256": "f122ec4ea7f5693a0b1baafa9c708b53980dc87b4aacb297c6e6f71c1a4c115c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/play.svg",
+      "sha256": "d7c34786135922a92b6896f6c2384ceeb0346afbf6041dc79982011411409833",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/plug.svg",
+      "sha256": "11ba780e4b6f15d37906a8a73537144b59720333d7a9fc8048a437d0389422f8",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/plus.svg",
+      "sha256": "7f6af73bf1ff6c4bca3f18351c8d1bdec6749c0c2530c4de5da85d520c21df17",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/power.svg",
+      "sha256": "1e6b84a659aa43f826cdd8df0a63d349720004e2ccb10c33e415a990a311aa05",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/refresh-cw.svg",
+      "sha256": "2e10dd403c85a24f163d59fc6151aa21147fe9402e1305dfc8979208caee8944",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/revision",
+      "sha256": "e4f6f3bfdeabebf693012744b064b2f3fd27e1a60f2c2e28faa8a176b83ad3fe",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/rewind.svg",
+      "sha256": "ef1ccc6c71ffb5d32db1ec49f04e0aa332770212a6b4d05638ef319b7eaa22d8",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/rotate-cw.svg",
+      "sha256": "ddcfe6d87240475946935e77411cd4d15a06f3d28a9b921bafed224ebe953668",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/scale.svg",
+      "sha256": "a7faa238b153311b18aaffb14ade8989128eaac35a92482edb7a7ee04c7333de",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/search.svg",
+      "sha256": "283d371c2e433817bb9c0c8310caa6c77fa4177c0f4f1168d9c83b97af7389dc",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/server.svg",
+      "sha256": "f7bea54b609dc488f3b848995014041846b2443fd2a880653e9e583d7a034f61",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/settings.svg",
+      "sha256": "0ae27fd0f81999229e3127ac96c5b32edfea448e291d509e76212b917551d66b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/shield-check.svg",
+      "sha256": "8d4fcdbde5bba4abb1a2f6fe53e37ceb6343a1d5449a9d88f6f97c1971d26c4e",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/skip-back.svg",
+      "sha256": "901579624a7d28036a39b3b8bd9e6da0e8cf771a79c67836d8a52b3e2287c031",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/skip-forward.svg",
+      "sha256": "f6bdc4b8d453332bafcf1366a48d5ece4bd4f15eced97c85c3676bd22c5cadf9",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/speaker.svg",
+      "sha256": "89b12199bd24d0a1eac77bfcefc300625262016060ecdfc0092324cbf7eda7ce",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/sun-dim.svg",
+      "sha256": "7217d7a23ed76894013adc36651a65b4c809ca8fa0f3b965e36a3d2314cb91ae",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/sun.svg",
+      "sha256": "a3955c8b0425fcc5c9ba12d2bdd77fe53b2cd5dd05e7742a56f342e996fb2ef8",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/sunset.svg",
+      "sha256": "2c454778d0707490e2bb4852c75f48933f77a5e9675618b58a8a1ca2818cd8f2",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/terminal.svg",
+      "sha256": "4f9b6488b237757d5cb615ccd07502fa99774826839e2a99017784bdb2596f1a",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/thermometer.svg",
+      "sha256": "3f21cd08d563fdeb5523c7bff3b38cf0b3eadb67e55e0cdf2bdd8f458b1c403b",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/trash.svg",
+      "sha256": "27299f69ad7c6272be64b1b8e2d48cbd6dcf0ef0d4f92827a1affa945c91700e",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/triangle-exclamation-point.svg",
+      "sha256": "4866f38b8560d410f21e3226413e0b77997b6dfbb6931fadfe0a0d5aef9ffeb4",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/usb.svg",
+      "sha256": "6d3feae2abc694973d7dc8000a7016688306b82530426288c163257ac90d3e21",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/volume-1.svg",
+      "sha256": "e8520e1c57f8bf84579ecacf5463cd3ac55ab1597e62b2844ecd95d753233bf2",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/volume-2.svg",
+      "sha256": "fb404f9c128a0579de67b399177631e5edb3502fdc247ceb30e8b15754b46071",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/volume-x.svg",
+      "sha256": "f382e421b7aae01172989f2b749ee87e44c0c82c16970b13a9ad5a323b613be0",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/volume.svg",
+      "sha256": "d2062d9512891894f25ad9f7be9ec8546ab45125814aebacdc6122f6f56ae65c",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/wifi-off.svg",
+      "sha256": "318b290106e55c3505933f434d3663524206c7a44165a89508774fba4fdbaadd",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/wifi.svg",
+      "sha256": "5c4c795d014fa95d1e1038362df44a0f0f32ded9cb08c833ae72419ebadc9a91",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/wind.svg",
+      "sha256": "eb35f6f00125b779a993c21ee761432faf8fc3210272c94448f63e2196d419b7",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/x.svg",
+      "sha256": "4a9cdab38fbb96162e7dace28e33f4ca0e49d8963a6162abc3d4691b7d675117",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/lucide/zap.svg",
+      "sha256": "49f6813cc6f15731294eff8122a294659b9a67c664c78cdfdc88d4a975d43161",
       "mode": 420
     },
     {

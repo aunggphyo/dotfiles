@@ -49,7 +49,7 @@ inputbar {
 }
 textbox-search {
     width: 22px;
-    str: "";
+    str: "􀁈";
     font: "JetBrainsMono Nerd Font 16";
     text-color: @popup-muted;
     expand: false;

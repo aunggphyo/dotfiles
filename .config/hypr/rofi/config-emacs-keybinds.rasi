@@ -8,7 +8,7 @@ mainbox {
 
 entry {
   expand: true;
-  placeholder: " ⌨️  Search Emacs Keybinds";
+  placeholder: " 􀀯  Search Emacs Keybinds";
 }
 
 listview {

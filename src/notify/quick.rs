@@ -49,12 +49,14 @@ fn devices(value: &Value, input: bool) -> Vec<Device> {
                 props["device.form_factor"].as_str(),
                 input,
             ) {
-                (Some("bluetooth"), _, _, _) | (_, Some("bluez5"), _, _) => "󰂯",
-                (Some("usb"), _, _, _) => "󰕓",
-                (_, _, _, true) => "󰍬",
-                (_, _, Some("headphone" | "headset"), _) => "󰋋",
-                _ if name.contains("hdmi") => "󰡁",
-                _ => "󰓃",
+                (Some("bluetooth"), _, _, _) | (_, Some("bluez5"), _, _) => {
+                    crate::icons::glyph("bluetooth")
+                }
+                (Some("usb"), _, _, _) => crate::icons::glyph("usb"),
+                (_, _, _, true) => crate::icons::glyph("mic"),
+                (_, _, Some("headphone" | "headset"), _) => crate::icons::glyph("headphones"),
+                _ if name.contains("hdmi") => crate::icons::glyph("monitor"),
+                _ => crate::icons::glyph("speaker"),
             };
             Some(Device {
                 name: name.into(),
@@ -82,7 +84,11 @@ impl DeviceSelector {
         let button = gtk4::Button::new();
         button.add_css_class("device-selector");
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-        let icon = gtk4::Label::new(Some(if input { "󰍬" } else { "󰓃" }));
+        let icon = gtk4::Label::new(Some(if input {
+            crate::icons::glyph("mic")
+        } else {
+            crate::icons::glyph("speaker")
+        }));
         let label = gtk4::Label::new(Some("Unavailable"));
         label.set_hexpand(true);
         label.set_max_width_chars(1);
@@ -90,7 +96,7 @@ impl DeviceSelector {
         label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         row.append(&icon);
         row.append(&label);
-        row.append(&gtk4::Label::new(Some("⌄")));
+        row.append(&gtk4::Label::new(Some(crate::icons::glyph("chevron-down"))));
         button.set_child(Some(&row));
         let popover = gtk4::Popover::new();
         popover.add_css_class("quick-device-menu");
@@ -225,7 +231,7 @@ impl DeviceSelector {
                             content.append(&gtk4::Label::new(Some(device.icon)));
                             content.append(&name);
                             content.append(&gtk4::Label::new(Some(if selected == device.name {
-                                "✓"
+                                crate::icons::glyph("check")
                             } else {
                                 ""
                             })));
@@ -802,7 +808,7 @@ mod tests {
         let inputs = devices(&value, true);
         assert_eq!(inputs.len(), 2);
         assert_eq!(inputs[0].description, "USB microphone");
-        assert_eq!(inputs[1].icon, "󰂯");
+        assert_eq!(inputs[1].icon, crate::icons::glyph("bluetooth"));
         assert_eq!(devices(&value, false).len(), 3);
     }
 }

@@ -190,7 +190,7 @@ impl CardHandle {
         actions_box.add_css_class("notification-alt-actions");
         footer_scroll.set_child(Some(&actions_box));
 
-        let close_button = Button::from_icon_name("window-close-symbolic");
+        let close_button = Button::from_icon_name(crate::icons::symbolic("window-close-symbolic"));
         close_button.set_halign(Align::End);
         close_button.set_valign(Align::Center);
         close_button.set_tooltip_text(Some("Dismiss"));
@@ -345,7 +345,7 @@ impl CardHandle {
         self.img_app_icon.clear();
         self.img_app_icon.set_visible(false);
 
-        let fallback = param.fallback_icon();
+        let fallback = crate::icons::symbolic(param.fallback_icon());
         self.img.set_icon_name(Some(fallback));
         self.img.set_visible(true);
 
@@ -431,7 +431,7 @@ impl CardHandle {
         let footer_start = GtkBox::new(Orientation::Horizontal, 5);
         footer_start.set_hexpand(true);
         if param.category == "screenshot.saved" {
-            let check = Label::new(Some(""));
+            let check = Label::new(Some(crate::icons::glyph("circle-check")));
             check.add_css_class("saved-check");
             footer_start.append(&check);
             footer_start.append(&Label::new(Some("Saved locally")));
@@ -442,15 +442,12 @@ impl CardHandle {
         let theme = IconTheme::for_display(&display);
         let id = param.id;
         for action in &param.actions {
-            let icon_name = recognized_action_icon(&action.label).or_else(|| {
-                (param.action_icons && theme.has_icon(&action.id)).then_some(action.id.as_str())
-            });
+            let icon_name = recognized_action_icon(&action.label)
+                .map(crate::icons::symbolic)
+                .or_else(|| {
+                    (param.action_icons && theme.has_icon(&action.id)).then_some(action.id.as_str())
+                });
             let btn = match icon_name {
-                Some("external-link-symbolic") if !theme.has_icon("external-link-symbolic") => {
-                    let button = Button::new();
-                    button.set_child(Some(&Label::new(Some(""))));
-                    button
-                }
                 Some(icon) if theme.has_icon(icon) => Button::from_icon_name(icon),
                 _ => Button::with_label(&action.label),
             };
@@ -769,12 +766,13 @@ impl HardwareRow {
             callback(level, muted);
         }
         self.icon.set_label(match (self.kind, muted, level) {
-            (Hardware::Volume, true, _) => "󰖁",
-            (Hardware::Volume, _, 0..=30) => "󰕿",
-            (Hardware::Volume, _, 31..=60) => "󰖀",
-            (Hardware::Microphone, true, _) => "󰍭",
-            (Hardware::Brightness, _, 0..=30) => "󰃞",
-            (Hardware::Brightness, _, 70..) => "󰃠",
+            (Hardware::Volume, true, _) => crate::icons::glyph("volume-x"),
+            (Hardware::Volume, _, 0) => crate::icons::glyph("volume"),
+            (Hardware::Volume, _, 0..=30) => crate::icons::glyph("volume-1"),
+            (Hardware::Volume, _, 31..=60) => crate::icons::glyph("volume-2"),
+            (Hardware::Microphone, true, _) => crate::icons::glyph("mic-off"),
+            (Hardware::Brightness, _, 0..=30) => crate::icons::glyph("sun-dim"),
+            (Hardware::Brightness, _, 70..) => crate::icons::glyph("sun"),
             _ => &self.default_icon,
         });
     }
@@ -863,7 +861,7 @@ impl ControlCenterWidgets {
         dnd_switch.set_valign(Align::Center);
         dnd_switch.update_property(&[accessible::Property::Label(&cfg.dnd_text)]);
         dnd_switch.set_tooltip_text(Some(&cfg.dnd_text));
-        dnd_box.append(&Label::new(Some("")));
+        dnd_box.append(&Label::new(Some(crate::icons::glyph("moon"))));
         dnd_box.append(&dnd_label);
         dnd_box.append(&dnd_switch);
         root.append(&dnd_box);
@@ -900,7 +898,9 @@ impl ControlCenterWidgets {
         artwork.set_size_request(cfg.mpris_image_size, cfg.mpris_image_size);
         artwork.add_css_class("artwork");
         artwork.set_overflow(Overflow::Hidden);
-        artwork.set_child(Some(&Image::from_icon_name("image-x-generic-symbolic")));
+        artwork.set_child(Some(&Image::from_icon_name(crate::icons::symbolic(
+            "image-x-generic-symbolic",
+        ))));
         let mpris_art = Picture::new();
         mpris_art.set_content_fit(gtk4::ContentFit::Cover);
         artwork.add_overlay(&mpris_art);
@@ -942,10 +942,13 @@ impl ControlCenterWidgets {
         mpris_controls.set_valign(Align::Center);
         mpris_overlay.append(&mpris_controls);
 
-        let prev_btn = Button::from_icon_name("media-skip-backward-symbolic");
-        let mpris_play_btn = Button::from_icon_name("media-playback-start-symbolic");
+        let prev_btn =
+            Button::from_icon_name(crate::icons::symbolic("media-skip-backward-symbolic"));
+        let mpris_play_btn =
+            Button::from_icon_name(crate::icons::symbolic("media-playback-start-symbolic"));
         mpris_play_btn.add_css_class("widget-mpris-play");
-        let next_btn = Button::from_icon_name("media-skip-forward-symbolic");
+        let next_btn =
+            Button::from_icon_name(crate::icons::symbolic("media-skip-forward-symbolic"));
         mpris_controls.append(&prev_btn);
         mpris_controls.append(&mpris_play_btn);
         mpris_controls.append(&next_btn);
@@ -1009,7 +1012,7 @@ impl ControlCenterWidgets {
         clear_btn.update_property(&[accessible::Property::Label("Clear all notifications")]);
         let cb_clear = on_action.clone();
         clear_btn.connect_clicked(move |_| cb_clear(UiAction::ClearAll));
-        title_box.append(&Label::new(Some("")));
+        title_box.append(&Label::new(Some(crate::icons::glyph("bell"))));
         title_box.append(&title_label);
         title_box.append(&count);
         title_box.append(&clear_btn);
@@ -1056,7 +1059,7 @@ impl ControlCenterWidgets {
         placeholder.add_css_class("control-center-list-placeholder");
         placeholder.set_vexpand(true);
         placeholder.set_valign(Align::Center);
-        let bell = Image::from_icon_name("notifications-disabled-symbolic");
+        let bell = Image::from_icon_name(crate::icons::symbolic("notifications-disabled-symbolic"));
         bell.set_pixel_size(24);
         placeholder.append(&bell);
         let primary = Label::new(Some("No notifications"));
@@ -1390,7 +1393,8 @@ impl ControlCenterWidgets {
                     } else {
                         "media-playback-start-symbolic"
                     };
-                    cc.mpris_play_btn.set_icon_name(play_icon);
+                    cc.mpris_play_btn
+                        .set_icon_name(crate::icons::symbolic(play_icon));
                     cc.set_artwork(snap.art_url);
                     cc.mpris_progress.set_sensitive(snap.track_id.is_some());
                     cc.update_mpris_timeline(snap.position_us, snap.length_us);
@@ -1578,6 +1582,7 @@ impl NotifyUi {
         let user_provider = CssProvider::new();
 
         if let Some(display) = gdk::Display::default() {
+            crate::icons::setup(&display);
             gtk4::style_context_add_provider_for_display(
                 &display,
                 &user_provider,
@@ -1748,7 +1753,7 @@ impl NotifyUi {
             self.user_provider.load_from_path(&path);
         } else {
             self.user_provider.load_from_string(
-                &include_str!("../../.config/nox/notifications/style.css").replace(
+                &include_str!("../../.config/arch/notifications/style.css").replace(
                     r#"@import url("../../hypr/waybar/popup.css");"#,
                     include_str!("../../.config/hypr/waybar/popup.css"),
                 ),
@@ -1982,7 +1987,7 @@ mod quick_settings_tests {
         provider.connect_parsing_error(move |_, _, error| {
             collected.borrow_mut().push(error.to_string())
         });
-        provider.load_from_path(crate::common::repo().join(".config/nox/notifications/style.css"));
+        provider.load_from_path(crate::common::repo().join(".config/arch/notifications/style.css"));
         let display = gdk::Display::default().unwrap();
         gtk4::style_context_add_provider_for_display(
             &display,

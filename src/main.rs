@@ -4,6 +4,7 @@ mod common;
 mod controls;
 mod desktop;
 mod fingerprint;
+mod icons;
 mod install;
 mod notify;
 mod snapshot;
@@ -66,6 +67,7 @@ arch
 │   ├── --update\tRefresh mirrors with Reflector
 │   └── --install\tSeed mirror list and set ParallelDownloads
 ├── doctor\tCheck dependencies and session status
+├── icons\tGenerate icon assets with the development feature
 ├── check\tValidate snapshot and configuration syntax
 ├── update\tCapture active desktop into this checkout
 ├── seal\tRefresh snapshot checksums after config edits
@@ -91,6 +93,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("install-calendar" | "--install-calendar") => waybar::calendar::install(rest),
         Some("battery-menu") => waybar::battery::main(rest),
         Some("desktop" | "--desktop") => desktop::main(rest),
+        Some("icons") => icons::main(rest),
         Some("commands") => workflows::list(rest),
         Some("airplanemode") => controls::airplanemode(rest),
         Some("brightness") => brightness::main(rest),

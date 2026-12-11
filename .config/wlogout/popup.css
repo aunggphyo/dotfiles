@@ -1,3 +1,7 @@
 @import url("../hypr/waybar/popup.css");
-window { opacity: 1; }
-button { border-radius: 8px; }
+window {
+  opacity: 1;
+}
+button {
+  border-radius: 8px;
+}

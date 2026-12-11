@@ -181,12 +181,24 @@ fn fetch((lat, lon): Coordinates, place: &str, lang: &str, units: &str, now: f64
 
 fn icon(code: i64, day: bool) -> &'static str {
     let (day_icon, night_icon) = match code {
-        0 => ("󰖙", "󰖔"),
-        1 | 2 | 3 | 45 | 48 => ("", ""),
-        51 | 53 | 55 | 61 | 63 | 65 | 80 | 81 | 82 => ("", ""),
-        56 | 57 | 66 | 67 | 71 | 73 | 75 | 77 | 85 | 86 => ("", ""),
-        95 | 96 | 99 => ("", ""),
-        _ => ("", ""),
+        0 => (crate::icons::glyph("sun"), crate::icons::glyph("moon")),
+        1 | 2 | 3 | 45 | 48 => (
+            crate::icons::glyph("cloud-sun"),
+            crate::icons::glyph("cloud-moon"),
+        ),
+        51 | 53 | 55 | 61 | 63 | 65 | 80 | 81 | 82 => (
+            crate::icons::glyph("cloud-rain"),
+            crate::icons::glyph("cloud-rain"),
+        ),
+        56 | 57 | 66 | 67 | 71 | 73 | 75 | 77 | 85 | 86 => (
+            crate::icons::glyph("cloud-snow"),
+            crate::icons::glyph("cloud-snow"),
+        ),
+        95 | 96 | 99 => (
+            crate::icons::glyph("cloud-lightning"),
+            crate::icons::glyph("cloud-lightning"),
+        ),
+        _ => (crate::icons::glyph("cloud"), crate::icons::glyph("cloud")),
     };
     if day { day_icon } else { night_icon }
 }
@@ -248,7 +260,7 @@ fn hourly_precip(forecast: &Value) -> String {
     if values.is_empty() {
         String::new()
     } else {
-        format!(" (next 6h) {}", values.join(" "))
+        format!("􀀞 (next 6h) {}", values.join(" "))
     }
 }
 
@@ -286,7 +298,7 @@ fn render(cache: &Value, coords: Coordinates, place: &str) -> (Value, String) {
     let range = if low.is_empty() || high.is_empty() {
         String::new()
     } else {
-        format!("  {low}\t\t  {high}")
+        format!("􀁒  {low}\t\t􀁒  {high}")
     };
 
     let wind = get_measurement("wind_speed_10m");
@@ -311,7 +323,10 @@ fn render(cache: &Value, coords: Coordinates, place: &str) -> (Value, String) {
     } else {
         place
     };
-    let location = format!("{}  {place}", env_or("WEATHER_LOC_ICON", "📍"));
+    let location = format!(
+        "{}  {place}",
+        env_or("WEATHER_LOC_ICON", crate::icons::glyph("map-pin"))
+    );
     let markup = matches!(
         env_or("WEATHER_TOOLTIP_MARKUP", "0")
             .to_lowercase()
@@ -359,13 +374,16 @@ fn render(cache: &Value, coords: Coordinates, place: &str) -> (Value, String) {
         .collect::<Vec<_>>()
         .join("\n")
     };
-    let mut simple = format!("{place}\n{icon}  {status}\n  {temp} ({feels})\n");
-    for (icon, value) in [("", &wind), ("", &humidity)] {
+    let mut simple = format!("{place}\n{icon}  {status}\n􀁒  {temp} ({feels})\n");
+    for (icon, value) in [
+        (crate::icons::glyph("wind"), &wind),
+        (crate::icons::glyph("droplets"), &humidity),
+    ] {
         if !value.is_empty() {
             simple.push_str(&format!("{icon} {} \n", spaced(value)));
         }
     }
-    simple.push_str(&format!(" {} {aqi}\n", spaced(&visibility)));
+    simple.push_str(&format!("􀀦 {} {aqi}\n", spaced(&visibility)));
     (
         json!({"text": text, "alt": status, "tooltip": tooltip,
         "class": format!("wmo-{code} {}", if day { "day" } else { "night" })}),
@@ -416,7 +434,7 @@ pub fn main() -> Result<()> {
     } else {
         println!(
             "{}",
-            json!({"text": "  N/A", "alt": "Unavailable", "tooltip": "Weather unavailable", "class": "unavailable"})
+            json!({"text": "􀀛  N/A", "alt": "Unavailable", "tooltip": "Weather unavailable", "class": "unavailable"})
         );
         return Ok(());
     };

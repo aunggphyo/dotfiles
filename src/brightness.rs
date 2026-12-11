@@ -260,7 +260,7 @@ pub fn main(args: &[String]) -> Result<()> {
         crate::controls::notify_level(
             "Brightness",
             "",
-            Path::new("display-brightness-symbolic"),
+            &crate::icons::path("sun"),
             output.parse()?,
             "brightness_notif",
         );

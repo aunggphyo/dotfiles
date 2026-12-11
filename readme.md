@@ -41,13 +41,20 @@ Use `arch --help` for CLI options and `arch commands` to list desktop commands.
 
 Notifications use the native Rust/GTK4 backend, `arch notifyd`, managed by
 `arch-notify.service`. Preferences, styling, and icons live in
-`~/.config/nox/notifications/`. Waybar uses `custom/notifications`.
+`~/.config/arch/notifications/`. Waybar uses `custom/notifications`.
 Reload preferences and styling with `arch notify-client -R -rs`.
+`arch install --apply` migrates the former notification directory with a backup,
+preserving extra local files. Until then, the old location remains readable.
 
 ## SSH Manager
 
 - **OpenSSH keys** stay in their original files, typically under `~/.ssh/` or at an `IdentityFile` path in your SSH configuration.
 - **Vault data** lives in `~/.local/share/arch-ssh/hosts-v1.json`, or `$XDG_DATA_HOME/arch-ssh/hosts-v1.json` when `XDG_DATA_HOME` is an absolute path. Saved passwords and imported private keys are encrypted within that file.
+
+## Documentation
+
+- [Shared radius system](docs/radius_system.md)
+- [Lucide icon registry, generation and deployment](docs/lucide-icons.md)
 
 ## License and credits
 

@@ -1051,8 +1051,8 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
     for name in [
         ".local/bin/arch",
         ".config/systemd/user/arch-notify.service",
-        ".config/nox/notifications/config.json",
-        ".config/nox/notifications/style.css",
+        ".config/arch/notifications/config.json",
+        ".config/arch/notifications/style.css",
         ".config/hypr/waybar/config",
         ".config/hypr/waybar/modulescustom",
         ".config/hypr/waybar/modulesgroups",
@@ -1072,7 +1072,7 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         serde_json::from_slice(&fs::read(target.join(name)).unwrap()).unwrap()
     };
     assert_eq!(
-        json(".config/nox/notifications/config.json")["control-center-height"],
+        json(".config/arch/notifications/config.json")["control-center-height"],
         450
     );
     assert_eq!(
@@ -1109,11 +1109,11 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
             .contains("@@DOTFILES_HOME@@")
     );
     fs::write(target.join("keep-user-file"), "user content").unwrap();
-    let config = target.join(".config/nox/notifications/config.json");
+    let config = target.join(".config/arch/notifications/config.json");
     fs::write(&config, r#"{"control-center-height":426}"#).unwrap();
     success(run(home, &args));
     assert_eq!(
-        json(".config/nox/notifications/config.json")["control-center-height"],
+        json(".config/arch/notifications/config.json")["control-center-height"],
         450
     );
     assert_eq!(
@@ -1125,7 +1125,7 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
             .unwrap()
             .flatten()
             .any(|entry| {
-                fs::read_to_string(entry.path().join(".config/nox/notifications/config.json"))
+                fs::read_to_string(entry.path().join(".config/arch/notifications/config.json"))
                     .ok()
                     .as_deref()
                     == Some(r#"{"control-center-height":426}"#)

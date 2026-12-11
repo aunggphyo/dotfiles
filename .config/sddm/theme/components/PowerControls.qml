@@ -10,7 +10,6 @@ Row {
         width: 64
         height: 40
         iconSize: 24
-        iconSource: "../assets/power.svg"
         glyph: "power"
         text: qsTr("Shutdown")
         enabled: bar.greeter.canPowerOff
@@ -33,7 +32,6 @@ Row {
         width: 64
         height: 40
         iconSize: 24
-        iconSource: "../assets/restart.svg"
         glyph: "reboot"
         text: qsTr("Reboot")
         enabled: bar.greeter.canReboot
@@ -56,7 +54,6 @@ Row {
         width: 64
         height: 40
         iconSize: 24
-        iconSource: "../assets/suspend.svg"
         glyph: "suspend"
         text: qsTr("Suspend")
         enabled: bar.greeter.canSuspend

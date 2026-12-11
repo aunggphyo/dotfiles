@@ -157,9 +157,26 @@ pub fn relative(base: &Path, target: &Path) -> PathBuf {
     result
 }
 
+// Read compatibility until the next applied install migrates the old directory.
+pub fn notification_file(config: &Path, name: &str) -> PathBuf {
+    let current = config.join("arch/notifications").join(name);
+    let legacy = config.join("nox/notifications").join(name);
+    if !current.exists() && legacy.is_file() {
+        legacy
+    } else {
+        current
+    }
+}
+
 pub fn repository_path(home_relative: &Path) -> PathBuf {
     if home_relative == Path::new(".zshrc") {
         PathBuf::from(".config/zsh/.zshrc")
+    } else if let Ok(rest) = home_relative.strip_prefix(".config/nox/notifications") {
+        Path::new(".config/arch/notifications").join(rest)
+    } else if let Ok(rest) = home_relative.strip_prefix(".config/arch/icons") {
+        Path::new("assets/icons").join(rest)
+    } else if let Ok(rest) = home_relative.strip_prefix(".local/share/fonts") {
+        Path::new(".config/arch/fonts").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix(".config/hypr/lock-assets") {
         Path::new("assets/hyprlock").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix("Pictures/wallpapers") {
@@ -174,6 +191,10 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
 pub fn installation_path(repo_relative: &Path) -> PathBuf {
     if repo_relative == Path::new(".config/zsh/.zshrc") {
         PathBuf::from(".zshrc")
+    } else if let Ok(rest) = repo_relative.strip_prefix("assets/icons") {
+        Path::new(".config/arch/icons").join(rest)
+    } else if let Ok(rest) = repo_relative.strip_prefix(".config/arch/fonts") {
+        Path::new(".local/share/fonts").join(rest)
     } else if let Ok(rest) = repo_relative.strip_prefix("assets/hyprlock") {
         Path::new(".config/hypr/lock-assets").join(rest)
     } else if let Ok(rest) = repo_relative.strip_prefix("assets/wallpapers") {

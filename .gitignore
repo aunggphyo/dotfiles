@@ -4,3 +4,6 @@ Install-Logs/
 .DS_Store
 /target/
 /outline.env
+
+# Runtime authentication state can be created by graphical validation.
+/.config/pulse/

@@ -223,6 +223,7 @@ pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Resul
         }
         if item.existed {
             let saved = backup.join(&item.path);
+            mkdir(dest.parent().unwrap())?;
             if is_link(&saved) {
                 symlink(fs::read_link(&saved)?, &dest)?;
             } else {
@@ -235,6 +236,74 @@ pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Resul
 #[cfg(test)]
 pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Result<Option<PathBuf>> {
     install_snapshot(repo, target, apply, portable, None)
+}
+
+// Run inside the installation journal: old files remain recoverable even when
+// the new snapshot supplies replacements. Untracked local files are retained.
+fn migrate_notifications(
+    target: &Path,
+    backup: &Path,
+    journal: &mut Vec<JournalEntry>,
+) -> Result<()> {
+    let legacy = target.join(".config/nox/notifications");
+    check_parents(target, &legacy.join(".probe"))?;
+    let mut directories = HashSet::new();
+    for source in walk(&legacy)? {
+        check_parents(target, &source)?;
+        let relative = source.strip_prefix(&legacy)?;
+        let destination = target.join(".config/arch/notifications").join(relative);
+        check_parents(target, &destination)?;
+        if destination.is_dir() && !is_link(&destination) {
+            return fail(format!(
+                "Expected file, found directory: {}",
+                destination.display()
+            ));
+        }
+        if !exists(&destination) {
+            journal.push(JournalEntry {
+                path: destination
+                    .strip_prefix(target)?
+                    .to_str()
+                    .ok_or("Non-UTF8 destination")?
+                    .into(),
+                existed: false,
+            });
+            mkdir(destination.parent().unwrap())?;
+            if is_link(&source) {
+                symlink(fs::read_link(&source)?, &destination)?;
+            } else {
+                copy(&source, &destination)?;
+            }
+        }
+        let old_relative = source.strip_prefix(target)?;
+        let saved = backup.join(old_relative);
+        mkdir(saved.parent().unwrap())?;
+        if is_link(&source) {
+            symlink(fs::read_link(&source)?, &saved)?;
+        } else {
+            copy(&source, &saved)?;
+        }
+        journal.push(JournalEntry {
+            path: old_relative.to_str().ok_or("Non-UTF8 legacy path")?.into(),
+            existed: true,
+        });
+        fs::remove_file(&source)?;
+        for parent in source.parent().unwrap().ancestors() {
+            directories.insert(parent.to_owned());
+            if parent == legacy {
+                break;
+            }
+        }
+    }
+    let mut directories: Vec<_> = directories.into_iter().collect();
+    directories.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
+    for dir in directories {
+        // Nonempty directories are preserved, including unrelated user files.
+        let _ = fs::remove_dir(dir);
+    }
+    let _ = fs::remove_dir(&legacy);
+    let _ = fs::remove_dir(target.join(".config/nox"));
+    Ok(())
 }
 
 fn install_snapshot(
@@ -261,6 +330,18 @@ fn install_snapshot(
             "saved per-output monitor settings"
         }
     );
+    if files
+        .iter()
+        .any(|item| item.path.starts_with("assets/icons/"))
+    {
+        println!("Icons: assets/icons/ -> .config/arch/icons/");
+    }
+    if files
+        .iter()
+        .any(|item| item.path.starts_with(".config/arch/fonts/"))
+    {
+        println!("Fonts: .config/arch/fonts/ -> .local/share/fonts/");
+    }
     if !apply {
         println!(
             "No files changed. Add --apply to install; --portable-monitor for another machine."
@@ -368,11 +449,33 @@ fn install_snapshot(
                 fs::set_permissions(dest, fs::Permissions::from_mode(item.mode.unwrap()))?;
             }
         }
+        if files
+            .iter()
+            .any(|item| item.path.starts_with(".config/arch/notifications/"))
+        {
+            migrate_notifications(target, &backup, &mut journal)?;
+        }
         write_json(&backup.join("restore.json"), &journal)
     })();
     if let Err(error) = outcome {
         rollback(target, &backup, &journal)?;
         return Err(error);
+    }
+    // The source font lives under .config; only an applied install places it in
+    // the user's font directory. Do not touch font caches during previews or a
+    // deployment to another home.
+    if target == home()?
+        && files
+            .iter()
+            .any(|item| item.path.starts_with(".config/arch/fonts/"))
+        && which("fc-cache")
+    {
+        let status = Command::new("fc-cache")
+            .arg(target.join(".local/share/fonts"))
+            .status()?;
+        if !status.success() {
+            eprintln!("Font files installed; fc-cache returned {status}");
+        }
     }
     println!(
         "Backup: {}\nLog out and select Hyprland to start the restored desktop.",

@@ -159,7 +159,21 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
-    add(home, ".config/nox/notifications/icons", &mut selected)?;
+    // Capture pre-migration homes under the canonical Arch repository paths.
+    let notification_icons = if home.join(".config/arch/notifications/icons").exists() {
+        ".config/arch/notifications/icons"
+    } else {
+        ".config/nox/notifications/icons"
+    };
+    add(home, notification_icons, &mut selected)?;
+    for name in ["config.json", "style.css"] {
+        let path = notification_file(&home.join(".config"), name);
+        if path.is_file() {
+            selected.insert(path);
+        }
+    }
+    add(home, ".config/arch/icons", &mut selected)?;
+    add(home, ".local/share/fonts/ArchLucide.ttf", &mut selected)?;
 
     for name in [
         "hyprland.lua",
@@ -205,8 +219,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/qml_color.json",
         "quickshell/config.json",
         "sddm",
-        "nox/notifications/config.json",
-        "nox/notifications/style.css",
+        "mpv",
         "systemd/user/arch-notify.service",
         "wlogout/layout",
         "wlogout/style.css",
@@ -217,6 +230,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "cava/config",
         "swappy/config",
         "fontconfig/conf.d/60-desktop-font.conf",
+        "fontconfig/conf.d/61-arch-lucide.conf",
         "ghostty/config",
         "ghostty/wallust.conf",
         "fcitx5/config",
@@ -346,7 +360,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
-    for p in walk(&home.join(".config/nox/notifications/icons"))? {
+    for p in walk(&home.join(notification_icons))? {
         if p.is_file() && !excluded(&p) {
             candidates.push(p);
         }

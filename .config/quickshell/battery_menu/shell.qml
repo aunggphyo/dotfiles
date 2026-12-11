@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls
@@ -25,9 +26,9 @@ ShellRoot {
     readonly property color secondary: root.theme.muted
     readonly property color accent: root.theme.accent
     readonly property var allProfiles: [
-        { id: "performance", icon: "", label: "Performance" },
-        { id: "balanced", icon: "", label: "Balanced" },
-        { id: "power-saver", icon: "", label: "Power Saver" }
+        { id: "performance", icon: "zap", label: "Performance" },
+        { id: "balanced", icon: "scale", label: "Balanced" },
+        { id: "power-saver", icon: "leaf", label: "Power Saver" }
     ]
     readonly property var profiles: {
         const avail = root.info.available_profiles || []
@@ -37,13 +38,13 @@ ShellRoot {
 
     function iconFor() {
         const p = Math.max(0, Math.min(100, Number(info.percentage || 0)))
-        const icons = ["󰂎","󰁺","󰁻","󰁼","󰁽","󰁾","󰁿","󰂀","󰂁","󰂂","󰁹"]
+        const icons = ["battery","battery-low","battery-low","battery-low","battery-medium","battery-medium","battery-medium","battery-medium","battery-full","battery-full","battery-full"]
         return icons[Math.floor(p / 10)]
     }
     function statusIcon() {
-        if (info.state === "charging") return "󰂄"
-        if (info.state === "plugged") return ""
-        return "󰁹"
+        if (info.state === "charging") return "battery-charging"
+        if (info.state === "plugged") return "plug"
+        return "battery-full"
     }
     function batteryTimeLabel() {
         if (info.state === "full") return "Full"
@@ -222,12 +223,12 @@ ShellRoot {
                         Layout.fillWidth: true
                         spacing: 10
                         Layout.alignment: Qt.AlignVCenter
-                        Label { Layout.alignment: Qt.AlignVCenter; text: root.iconFor(); font.pixelSize: 18; color: root.primary }
+                        Icons.LucideIcon { Layout.alignment: Qt.AlignVCenter; text: root.iconFor(); font.pixelSize: 18; color: root.primary }
                         Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: Number(root.info.percentage || 0) + "%"; font.pixelSize: 16; font.weight: Font.DemiBold }
                         RowLayout {
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 6
-                            Label {
+                            Icons.LucideIcon {
                                 text: root.statusIcon()
                                 font.pixelSize: 13
                                 color: (root.info.state === "charging" || root.info.state === "plugged") ? "#8fa88b" : root.secondary
@@ -311,7 +312,7 @@ ShellRoot {
                                     onHoveredChanged: {
                                         if (hovered) { tipDelay.restart() } else { tipDelay.stop(); tipBubble.visible = false }
                                     }
-                                    contentItem: Label {
+                                    contentItem: Icons.LucideIcon {
                                         text: modeBtn.modelData.icon
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
@@ -346,7 +347,7 @@ ShellRoot {
                     Layout.leftMargin: 14; Layout.rightMargin: 14
                     Layout.topMargin: 12; Layout.bottomMargin: 12
                     spacing: 8
-                    Label { text: "󰁹"; font.pixelSize: 13; color: root.secondary }
+                    Icons.LucideIcon { text: "heart-pulse"; font.pixelSize: 13; color: root.secondary }
                     Label { Layout.fillWidth: true; text: "Battery health"; color: root.secondary; font.pixelSize: 11 }
                     Label { text: Math.round(Number(root.info.health || 0)) + "%"; color: root.secondary; font.pixelSize: 11 }
                 }

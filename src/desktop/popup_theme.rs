@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-// Shared Nox radius tokens (macOS-inspired compact hierarchy).
+// Shared Arch radius tokens (macOS-inspired compact hierarchy).
 const RADIUS_XS: u32 = 4;
 const RADIUS_COMPACT: u32 = 5;
 const RADIUS_SM: u32 = 6;
@@ -85,8 +85,16 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
         }
     }
     rofi.push_str(&format!("    popup-panel: {PANEL}px;\n    popup-row: {ROW}px;\n    popup-control: {CONTROL}px;\n    popup-radius-xs: {RADIUS_XS}px;\n    popup-radius-compact: {RADIUS_COMPACT}px;\n    popup-radius-sm: {RADIUS_SM}px;\n    popup-radius-md: {RADIUS_MD}px;\n    popup-radius-lg: {RADIUS_LG}px;\n    popup-radius-xl: {RADIUS_XL}px;\n    popup-radius-full: {RADIUS_FULL}px;\n    popup-outline: {OUTLINE}px;\n}}\n"));
+    let mut mpv_defaults = theme.clone();
+    let mpv_fields = mpv_defaults.as_object_mut().expect("popup theme object");
+    mpv_fields.remove("rofi");
+    mpv_fields.remove("sources");
+    let mpv_defaults = serde_json::to_string_pretty(&mpv_defaults)? + "\n";
     let mut defaults = theme.clone();
     let fields = defaults.as_object_mut().expect("popup theme object");
+    for name in ["neutral", "blue", "green", "amber", "red"] {
+        fields.shift_remove(&format!("volume_{name}"));
+    }
     fields.remove("rofi");
     fields.remove("sources");
     let defaults = serde_json::to_string_pretty(&defaults)? + "\n";
@@ -112,6 +120,7 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
     );
     for (name, contents) in [
         ("quickshell/shared/popup_defaults.json", defaults),
+        ("mpv/script-opts/arch-theme.json", mpv_defaults),
         ("wlogout/popup.css", logout),
         ("hypr/rofi/popup-tokens.rasi", rofi),
         ("hypr/waybar/popup.css", gtk),
@@ -364,6 +373,25 @@ fn theme(path: &Path) -> Result<Value> {
         let [r, g, b, a] = rgba(&expression, &colors, &mut Vec::new())?.map(byte);
         result[name] = json!(format!("#{a:02x}{r:02x}{g:02x}{b:02x}"));
     }
+    // Consume the same semantic palette as Arch hardware volume notifications.
+    // The embedded source also supports theme generation before installation.
+    let notification_style = path
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .map(|config| crate::common::notification_file(config, "style.css"));
+    let notification_css = notification_style
+        .and_then(|path| fs::read_to_string(path).ok())
+        .unwrap_or_else(|| include_str!("../../.config/arch/notifications/style.css").into());
+    let volume_colors: Colors = definitions
+        .captures_iter(&notification_css)
+        .map(|c| (c[1].into(), c[2].into()))
+        .collect();
+    for name in ["neutral", "blue", "green", "amber", "red"] {
+        let [r, g, b, a] =
+            rgba(&format!("@volume-{name}"), &volume_colors, &mut Vec::new())?.map(byte);
+        result[format!("volume_{name}")] = json!(format!("#{a:02x}{r:02x}{g:02x}{b:02x}"));
+    }
     let color = |name: &str| {
         let [r, g, b, a] = values[name];
         format!(
@@ -506,6 +534,33 @@ mod tests {
     }
 
     #[test]
+    fn mpv_volume_palette_follows_local_notification_tokens() {
+        let dir = tempfile::tempdir().unwrap();
+        let waybar = dir.path().join("hypr/waybar");
+        let notifications = dir.path().join("arch/notifications");
+        fs::create_dir_all(&waybar).unwrap();
+        fs::create_dir_all(&notifications).unwrap();
+        fs::write(
+            waybar.join("style.css"),
+            fs::read_to_string(crate::common::repo().join(".config/hypr/waybar/style.css"))
+                .unwrap(),
+        )
+        .unwrap();
+        fs::write(waybar.join("popup.css"), "").unwrap();
+        fs::write(waybar.join("radius.css"), "").unwrap();
+        fs::write(
+            notifications.join("style.css"),
+            include_str!("../../.config/arch/notifications/style.css")
+                .replace("#a6c49b", "#123456"),
+        )
+        .unwrap();
+        assert_eq!(
+            theme(&waybar.join("style.css")).unwrap()["volume_green"],
+            "#ff123456"
+        );
+    }
+
+    #[test]
     fn radius_mappings_are_shared_and_sync_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
         let style = crate::common::repo().join(".config/hypr/waybar/style.css");
@@ -530,6 +585,7 @@ mod tests {
             "hypr/rofi/popup-tokens.rasi",
             "quickshell/shared/popup_defaults.json",
             "sddm/theme/components/Radius.qml",
+            "mpv/script-opts/arch-theme.json",
         ];
         let before = files.map(read);
         let waybar = read("hypr/waybar/radius.css");
@@ -546,8 +602,22 @@ mod tests {
         let defaults: Value = serde_json::from_str(&read(files[4])).unwrap();
         assert_eq!(defaults["compactRadius"], defaults["radiusCompact"]);
         assert_eq!(defaults["surface"], t["surface"]);
+        let mpv: Value = serde_json::from_str(&read("mpv/script-opts/arch-theme.json")).unwrap();
+        for (key, value) in defaults.as_object().unwrap() {
+            assert_eq!(&mpv[key], value);
+        }
+        assert_eq!(mpv["volume_green"], "#ffa6c49b");
+        assert_eq!(mpv["volume_neutral"], "#ff777777");
         assert_eq!(defaults["fontFamily"], t["fontFamily"]);
+        fs::write(dir.path().join("mpv/mpv.conf"), "osc=no\nhwdec=auto\n").unwrap();
+        fs::write(
+            dir.path().join("mpv/script-opts/arch-osc.conf"),
+            "seek_step=15\n",
+        )
+        .unwrap();
         sync_styles(dir.path(), &t).unwrap();
+        assert_eq!(read("mpv/mpv.conf"), "osc=no\nhwdec=auto\n");
+        assert_eq!(read("mpv/script-opts/arch-osc.conf"), "seek_step=15\n");
         assert_eq!(before, files.map(read));
     }
 }

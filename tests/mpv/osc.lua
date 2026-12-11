@@ -1,0 +1,150 @@
+-- Native Lua harness. Run from the repo: lua tests/mpv/osc.lua
+local root='.config/mpv/'
+local file=assert(io.open(root..'script-opts/arch-theme.json')); local json=file:read('*a'); file:close()
+local theme={}
+for k,v in json:gmatch('"([%w_]+)"%s*:%s*"([^"\n]*)"') do theme[k]=v end
+for k,v in json:gmatch('"([%w_]+)"%s*:%s*([%d%.]+)') do theme[k]=tonumber(v) end
+local now,w,h,mx,my=0,1000,600,0,0
+local props={pause=true,volume=100,mute=false,duration=120,['time-pos']=0,seekable=true,
+    ['display-hidpi-scale']=1,['loop-file']='no',['video-aspect-override']=-1,
+    ['track-list']={{type='sub',id=1,lang='en',selected=true},{type='sub',id=2,lang='fr'},
+        {type='audio',id=1,selected=true},{type='audio',id=2}},playlist={}}
+local bindings,areas,enabled,observers,events,messages,clock={},{},{},{},{},{},{}
+local updates=0
+local overlay={update=function() updates=updates+1 end,remove=function(self) self.data='' end}
+local commands={}
+local enabled_flags={}
+local function advance(dt)
+    local finish=now+dt
+    for _=1,10000 do
+        local next_timer
+        for _,t in ipairs(clock) do if not t.dead and t.at<=finish and (not next_timer or t.at<next_timer.at) then next_timer=t end end
+        if not next_timer then now=finish; return end
+        now=next_timer.at; next_timer.dead=true; next_timer.fn()
+    end
+    error('Timer loop')
+end
+local function update(k,v)
+    props[k]=v
+    for _,fn in ipairs(observers[k] or {}) do fn(k,v) end
+end
+local mp={msg={error=error},get_property_native=function(k,d) local v=props[k]; if v==nil then return d else return v end end,
+    get_osd_size=function() return w,h end,get_mouse_pos=function() return mx,my end,get_time=function() return now end,
+    create_osd_overlay=function() return overlay end,find_config_file=function(p) return root..p end,
+    add_timeout=function(dt,fn) local t={at=now+dt,fn=fn,kill=function(self) self.dead=true end}; clock[#clock+1]=t; return t end,
+    set_key_bindings=function(list,name,flags) assert(flags=='force'); bindings[name]=list end,
+    enable_key_bindings=function(name,flags) assert(flags~='force'); enabled[name]=true; enabled_flags[name]=flags end,
+    disable_key_bindings=function(name) enabled[name]=false end,
+    set_mouse_area=function(x,y,x2,y2,name) areas[name]={x=x,y=y,x2=x2,y2=y2} end,
+    observe_property=function(k,_,fn) observers[k]=observers[k] or {}; table.insert(observers[k],fn) end,
+    register_event=function(k,fn) events[k]=fn end,register_script_message=function(k,fn) messages[k]=fn end,
+    set_property_native=update,set_property=update}
+mp.commandv=function(cmd,key,value)
+    commands[#commands+1]={cmd,key,value}
+    if cmd=='cycle' then update(key,not props[key]) elseif cmd=='seek' then update('time-pos',key) end
+end
+package.preload.mp=function() return mp end
+package.preload['mp.options']=function() return {read_options=function() end} end
+package.preload['mp.utils']=function() return {parse_json=function() return theme end} end
+assert(loadfile(root..'scripts/arch-osc.lua'))(); advance(0.1)
+local function key(group,name,event)
+    for _,b in ipairs(assert(bindings[group])) do if b[1]==name then
+        local fn=b[event=='down' and 3 or event=='up' and 4 or 2]; if fn then fn() end; return
+    end end
+    error('Missing binding '..name)
+end
+local function move(x,y)
+    mx,my=x,y; key('arch-motion','mouse_move'); advance(0.04)
+end
+local function click(x,y)
+    move(x,y); key('arch-input','MBTN_LEFT','down'); key('arch-input','MBTN_LEFT','up'); advance(0.04)
+end
+local function panel() return assert(areas['arch-input']) end
+assert(enabled_flags['arch-motion']=='allow-vo-dragging','Paused cursor must stay visible')
+local p=panel()
+assert(p.x==280 and p.x2==720,'440px centered panel')
+assert(p.y2-p.y==70 and h-p.y2==16,'Compact height and bottom offset')
+-- Independent center stays fixed for volume changes and longer timestamp formats.
+for _,v in ipairs({0,5,95,100}) do
+    update('volume',v); advance(.04)
+    click(500, p.y+23); assert(props.pause==false); click(500,p.y+23); assert(props.pause==true)
+    assert(panel().x==280 and panel().x2==720)
+end
+-- Check compact play bounds, the gaps beside it, and both seek buttons.
+click(514.9,p.y+23); assert(not props.pause)
+click(514.9,p.y+23); assert(props.pause)
+click(515.1,p.y+23); assert(props.pause,'The 8px gap must not activate play')
+update('time-pos',60); click(535,p.y+23); assert(props['time-pos']==70)
+click(465,p.y+23); assert(props['time-pos']==60)
+click(p.x2-23,p.y+23); assert(props.fullscreen)
+click(p.x2-23,p.y+23); assert(not props.fullscreen)
+move(p.x+26,p.y+23); key('arch-volume','WHEEL_UP'); assert(props.volume==100)
+update('volume',5); key('arch-volume','WHEEL_DOWN'); assert(props.volume==0)
+key('arch-volume','WHEEL_DOWN'); assert(props.volume==0)
+update('volume',65); click(p.x+26,p.y+23); assert(props.mute and props.volume==65)
+click(p.x+26,p.y+23); assert(not props.mute and props.volume==65)
+-- Icon tooltip delay, immediate cancellation, and per-target reset.
+move(500,p.y+23); advance(.70); assert(not overlay.data:find('}Play\n',1,true))
+advance(.12); assert(overlay.data:find('}Play\n',1,true))
+move(535,p.y+23); advance(.70); assert(not overlay.data:find('}Forward 10s\n',1,true))
+advance(.12); assert(overlay.data:find('}Forward 10s\n',1,true))
+-- Continuous seek, including segment gaps and dragging beyond the panel.
+local left=p.x+12+36+8; local right=p.x2-12-36-8
+move(left+(right-left)*.371,p.y+53)
+key('arch-input','MBTN_LEFT','down'); advance(.04)
+assert(overlay.data:find(string.format(',%.3f)',p.y-16),1,true),'Timeline tooltip stays above the compact panel')
+assert(math.abs(props['time-pos']-44.52)<.001,'Seek must not snap to a segment')
+move(990,100); key('arch-input','MBTN_LEFT','up'); advance(.04)
+assert(props['time-pos']==120 and panel().x==280)
+update('time-pos',0); advance(.04)
+local function fills() local _,n=overlay.data:gsub('\\clip%(',''); return n end
+assert(fills()==0)
+update('time-pos',1); advance(.04); assert(fills()==1)
+update('time-pos',120); advance(.04); assert(fills()==40)
+update('seekable',false); click(left,p.y+53); assert(props['time-pos']==120)
+update('seekable',true)
+-- Subtitle selection, only one popup, outside click, and Escape scoping.
+click(p.x2-89,p.y+23); assert(enabled['arch-menu-keys'])
+local menu=areas['arch-scroll']; assert(menu.x>=0 and menu.y>=0 and menu.x2<=w and menu.y2<=h)
+click(menu.x+30,menu.y+36+2*28+13); assert(props.sid==2 and props['sub-visibility'])
+assert(not enabled['arch-menu-keys'])
+click(p.x2-89,p.y+23); menu=areas['arch-scroll']; click(menu.x+30,menu.y+49); assert(props.sid=='no')
+click(p.x2-89,p.y+23); click(p.x2-45,p.y+23)
+assert(overlay.data:find('}Settings\n',1,true),'Switch popups with one click')
+assert(enabled['arch-menu-keys']); key('arch-menu-keys','ESC'); advance(.04)
+assert(not enabled['arch-menu-keys'])
+-- Settings write the existing speed, loop-file, and aspect properties.
+local function setting_row(index)
+    click(p.x2-45,p.y+23)
+    local r=areas['arch-scroll']; click(r.x+30,r.y+49+(index-1)*28)
+end
+setting_row(1); menu=areas['arch-scroll']; click(menu.x+30,menu.y+49+5*28); assert(props.speed==1.5)
+setting_row(4); assert(props['loop-file']=='inf'); setting_row(4); assert(props['loop-file']=='no')
+setting_row(5); menu=areas['arch-scroll']; click(menu.x+30,menu.y+49+28); assert(props['video-aspect-override']==16/9)
+-- Long playlists can scroll to an item beyond the first page.
+for i=1,80 do props.playlist[i]={filename='item-'..i,current=i==1} end
+click(p.x2-67,p.y+23); for _=1,35 do key('arch-scroll','WHEEL_DOWN') end; advance(.04)
+menu=areas['arch-scroll']; click(menu.x+30,menu.y+49); assert(props['playlist-pos']==35)
+-- Auto-hide only during playback away from controls; no permanent animation timer.
+update('pause',false); move(0,0); advance(2.3); assert(not enabled['arch-input'])
+assert(enabled_flags['arch-motion']:find('allow%-hide%-cursor'),'Playing cursor may auto-hide')
+local hidden=overlay.data; update('time-pos',40); advance(.2); assert(overlay.data==hidden)
+move(10,10); advance(.2); assert(enabled['arch-input'])
+move(p.x+8,p.y+8); advance(3); assert(enabled['arch-input'])
+update('pause',true); move(0,0); advance(3); assert(enabled['arch-input'])
+local settled=updates; advance(60); assert(updates==settled,'Paused UI must not redraw continuously')
+for _=1,1000 do update('volume',props.volume) end
+advance(.1); assert(updates==settled,'Unchanged state must not update the overlay')
+update('duration',7201); advance(.04); assert(overlay.data:find('2:00:01',1,true)); assert(panel().x==280)
+for _,scale in ipairs({1,1.25,1.5,2}) do
+    update('display-hidpi-scale',scale)
+    for _,size in ipairs({{320,200},{480,270},{1920,1080},{3840,2160}}) do
+        w,h=size[1],size[2]; update('osd-dimensions',{}); advance(.04)
+        p=panel(); assert(math.abs((p.x+p.x2)/2-w/2)<.001)
+        local vol=areas['arch-volume']; local actual_scale=(vol.x2-vol.x)/65
+        assert(vol.x2<=(p.x+p.x2)/2-47*actual_scale,'Volume must never overlap rewind')
+        assert(p.x>=0 and p.x2<=w and p.y>=0 and p.y2<=h)
+    end
+end
+events.shutdown(); for _,v in pairs(enabled) do assert(not v) end
+print('PASS: alignment, volume, mute, tooltips, continuous seeking, segments, menus, playlist scrolling, auto-hide, long timestamps, scaling, cleanup')

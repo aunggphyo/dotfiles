@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Opt-in graphical integration check: python3 tests/mpv/live.py.
+Requires an existing graphical session, mpv, and ffmpeg. No packages are installed.
+The player opens temporarily and enters fullscreen during the checks.
+"""
+import subprocess, socket, json, time, os, tempfile, shutil
+from pathlib import Path
+root = str(Path(__file__).resolve().parents[2])
+os.chdir(root)
+workspace = tempfile.TemporaryDirectory(prefix='arch-mpv-test-')
+fixture = workspace.name
+for lang, line in [('en', 'Arch subtitle fixture'), ('fr', 'Sous-titre Arch')]:
+    Path(fixture, lang + '.srt').write_text('1\n00:00:00,000 --> 00:00:19,000\n' + line + '\n')
+
+def ffmpeg(*args):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', *args], check=True)
+ffmpeg('-f', 'lavfi', '-i', 'color=c=0x344555:s=960x540:r=10:d=20', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=20', '-f', 'lavfi', '-i', 'sine=frequency=660:duration=20', '-i', fixture + '/en.srt', '-i', fixture + '/fr.srt', '-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s', '-map', '4:s', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-c:s', 'srt', fixture + '/short.mkv')
+ffmpeg('-f', 'lavfi', '-i', 'color=c=0x344555:s=32x32:r=1:d=7201', '-c:v', 'libx264', '-preset', 'ultrafast', fixture + '/long.mkv')
+ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=440:duration=10', fixture + '/audio.wav')
+proc = subprocess.Popen(['mpv', '--config-dir=' + root + '/.config/mpv', '--idle=yes', '--pause=yes', '--input-terminal=no', '--input-cursor=no', '--geometry=1280x720', '--input-ipc-server=' + fixture + '/ipc.sock', '--log-file=' + fixture + '/mpv.log', '--title=Arch-OSC-Validation', '--ao=null', '--keep-open=yes', fixture + '/short.mkv'], stdout=open(fixture + '/stdout.log', 'w'), stderr=subprocess.STDOUT)
+try:
+    for _ in range(80):
+        try:
+            s = socket.socket(socket.AF_UNIX)
+            s.connect(fixture + '/ipc.sock')
+            break
+        except OSError:
+            time.sleep(0.05)
+    f = s.makefile()
+    serial = 0
+
+    def cmd(*args):
+        global serial
+        serial += 1
+        s.sendall((json.dumps({'command': list(args), 'request_id': serial}) + '\n').encode())
+        while True:
+            r = json.loads(f.readline())
+            if r.get('request_id') == serial:
+                assert r['error'] == 'success', (args, r)
+                return r.get('data')
+
+    def get(p):
+        return cmd('get_property', p)
+
+    def setp(p, v):
+        cmd('set_property', p, v)
+        time.sleep(0.06)
+    time.sleep(0.5)
+
+    def layout():
+        d = get('osd-dimensions')
+        sc = get('display-hidpi-scale')
+        sc = min(sc, d['w'] / 340, d['h'] / 240)
+        w, h = (d['w'] / sc, d['h'] / sc)
+        pw = max(min(256, w - 16), min(440, w * 0.78))
+        return (sc, w, h, (w - pw) / 2, h - 86, pw)
+
+    def move(x, y):
+        sc, *_ = layout()
+        cmd('mouse', round(x * sc), round(y * sc))
+        time.sleep(0.06)
+
+    def click(x, y):
+        move(x, y)
+        cmd('keypress', 'MBTN_LEFT')
+        time.sleep(0.32)
+    sc, w, h, x, y, pw = layout()
+    print('layout', sc, w, h, x, y, pw, flush=True)
+    assert get('osc') is False
+    for vol in [0, 5, 95, 100]:
+        setp('volume', vol)
+        click(w / 2, y + 23)
+        assert get('pause') is False
+        click(w / 2, y + 23)
+        assert get('pause') is True
+    setp('volume', 65)
+    click(x + 26, y + 23)
+    assert get('mute') is True and get('volume') == 65
+    click(x + 26, y + 23)
+    assert get('mute') is False and get('volume') == 65
+    move(x + 26, y + 23)
+    cmd('keypress', 'WHEEL_UP')
+    time.sleep(0.1)
+    assert get('volume') == 70
+    tl = x + 56
+    tr = x + pw - 56
+    click(tl + (tr - tl) * 0.371, y + 53)
+    assert abs(get('time-pos') - get('duration') * 0.371) < 0.15, get('time-pos')
+    move(tl + (tr - tl) * 0.123, y + 53)
+    cmd('keydown', 'MBTN_LEFT')
+    move(tl + (tr - tl) * 0.789, y + 53)
+    cmd('keyup', 'MBTN_LEFT')
+    time.sleep(0.2)
+    assert abs(get('time-pos') - get('duration') * 0.789) < 0.15
+    setp('pause', True)
+    setp('sub-visibility', False)
+    cmd('screenshot-to-file', os.environ.get('ARCH_MPV_TEST_SCREENSHOT', fixture + '/window.png'), 'window')
+    click(x + pw - 23, y + 23)
+    assert get('fullscreen') is True
+    time.sleep(0.3)
+    sc, w, h, x, y, pw = layout()
+    assert pw == 440
+    click(x + pw - 89, y + 23)
+    my = y - 128 - 10
+    mx = min(max(x + pw - 89 - 320 + 22, 8), w - 328)
+    click(mx + 30, my + 36 + 2 * 28 + 13)
+    assert get('sid') == 2, get('sid')
+    click(x + pw - 45, y + 23)
+    my = y - 184 - 10
+    mx = min(max(x + pw - 45 - 320 + 22, 8), w - 328)
+    click(mx + 30, my + 36 + 28 + 13)
+    my = y - 128 - 10
+    click(mx + 30, my + 36 + 2 * 28 + 13)
+    assert get('aid') == 2, get('aid')
+    for i in range(79):
+        cmd('loadfile', fixture + '/short.mkv', 'append')
+    click(x + pw - 67, y + 23)
+    move(x + pw - 190, y - 80)
+    for i in range(10):
+        cmd('keypress', 'WHEEL_DOWN')
+    time.sleep(0.1)
+    count = min(80, int((y - 20 - 44) // 28))
+    my = max(8, y - (44 + count * 28) - 10)
+    mx = min(max(x + pw - 67 - 320 + 22, 8), w - 328)
+    click(mx + 30, my + 49)
+    assert get('playlist-pos') == 10, get('playlist-pos')
+    cmd('loadfile', fixture + '/long.mkv', 'replace')
+    time.sleep(0.4)
+    setp('pause', True)
+    cmd('seek', 4567.123, 'absolute+exact')
+    time.sleep(0.25)
+    assert get('duration') >= 7200 and abs(get('time-pos') - 4567.123) < 1
+    cmd('loadfile', fixture + '/audio.wav', 'replace')
+    time.sleep(0.3)
+    assert not any((t['type'] == 'video' for t in get('track-list')))
+    click(x + pw - 23, y + 23)
+    assert get('fullscreen') is False
+    # Resize only this temporary player; preserve compositor and other windows.
+    if shutil.which('hyprctl') and os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+        time.sleep(0.2)
+        clients = json.loads(subprocess.check_output(['hyprctl', '-j', 'clients']))
+        client = next(c for c in clients if c['pid'] == proc.pid)
+        for width, height in [(320, 400), (1000, 600)]:
+            subprocess.run(['hyprctl', 'eval',
+                f"hl.dispatch(hl.dsp.window.resize({{window='address:{client['address']}', x={width}, y={height}, exact=true}}))"],
+                check=True, stdout=subprocess.DEVNULL)
+            time.sleep(0.25)
+            sc, w, h, x, y, pw = layout()
+            assert abs((x + pw / 2) - w / 2) < 0.001
+            assert (pw < 320) if width == 320 else (pw == 440)
+            for vol in [0, 5, 95, 100]:
+                setp('volume', vol)
+                click(w / 2, y + 23)
+                assert get('pause') is False
+                click(w / 2, y + 23)
+                assert get('pause') is True
+            if pw < 320:
+                click(x + pw - 23, y + 23)
+                assert any(b['section'] == 'arch-menu-keys' and b['priority'] >= 0
+                    for b in get('input-bindings'))
+                cmd('keypress', 'ESC')
+                time.sleep(0.1)
+            print('PASS resized player:', width, height, 'panel width:', round(pw, 2), flush=True)
+    cmd('seek', 0, 'absolute+exact')
+    setp('pause', False)
+    move(0, 0)
+    time.sleep(2.3)
+    assert all(b['priority'] < 0 for b in get('input-bindings') if b['section'] == 'arch-input')
+    move(10, 10)
+    time.sleep(0.2)
+    assert any(b['priority'] >= 0 for b in get('input-bindings') if b['section'] == 'arch-input')
+    setp('pause', True)
+    print('PASS live mpv: 0/5/95/100 volume, pause, mute preservation, wheel, continuous click/drag seeks, subtitles, audio tracks, scrolling playlist, long media, audio-only, windowed/fullscreen', flush=True)
+finally:
+    if proc.poll() is None:
+        try:
+            cmd('quit')
+        except Exception:
+            proc.terminate()
+    proc.wait(timeout=5)
+    log = Path(fixture, 'mpv.log').read_text()
+    assert 'Lua error' not in log and 'stack traceback' not in log, 'mpv Lua error; inspect ' + fixture
+    workspace.cleanup()

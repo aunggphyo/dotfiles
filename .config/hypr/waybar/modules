@@ -8,8 +8,8 @@
   },
   "clock": {
     "interval": 60,
-    "format": "\uf017 {:%I:%M %p}",
-    "format-alt": "\uf017 {:L%H:%M  \uf073 %Y, %d %B, %A}",
+    "format": "􀀚 {:%I:%M %p}",
+    "format-alt": "􀀚 {:L%H:%M  􀀍 %Y, %d %B, %A}",
     "tooltip": false,
     "on-click": "$HOME/.local/bin/arch calendar",
     "format-alt-click": "click-right"

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
 import QtQuick.Controls
@@ -84,26 +85,21 @@ ShellRoot {
         implicitHeight: 28
         hoverEnabled: true
         Accessible.name: description
-        contentItem: Label {
-            text: control.text
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+        contentItem: Item {
+            Label { anchors.centerIn: parent; visible: !control.text.startsWith("chevron-"); text: control.text }
+            Icons.LucideIcon { anchors.centerIn: parent; visible: control.text.startsWith("chevron-"); text: visible ? control.text : ""; color: root.primary; font.pixelSize: 14 }
         }
         background: Rectangle {
             radius: root.theme.controlRadius
             color: control.hovered || control.down ? root.theme.hoverBorder : root.theme.hover
         }
     }
-    component CalendarIcon: Item {
+    component CalendarIcon: Icons.LucideIcon {
+        text: "calendar-days"
+        color: root.secondary
+        font.pixelSize: 16
         implicitWidth: 16
         implicitHeight: 16
-        Rectangle {
-            x: 1; y: 3; width: 14; height: 12; radius: root.theme.badgeRadius
-            color: "transparent"; border.width: 1; border.color: root.secondary
-        }
-        Rectangle { x: 2; y: 6; width: 12; height: 1; color: root.secondary }
-        Rectangle { x: 4; y: 1; width: 1; height: 4; color: root.secondary }
-        Rectangle { x: 11; y: 1; width: 1; height: 4; color: root.secondary }
     }
 
     PanelWindow {
@@ -220,8 +216,8 @@ ShellRoot {
                                 text: Qt.formatDate(root.month, "MMMM yyyy")
                                 font.weight: Font.DemiBold; font.pixelSize: 12
                             }
-                            Action { text: "‹"; implicitWidth: 24; implicitHeight: 24; description: "Previous month"; onClicked: root.changeMonth(-1) }
-                            Action { text: "›"; implicitWidth: 24; implicitHeight: 24; description: "Next month"; onClicked: root.changeMonth(1) }
+                            Action { text: "chevron-left"; implicitWidth: 24; implicitHeight: 24; description: "Previous month"; onClicked: root.changeMonth(-1) }
+                            Action { text: "chevron-right"; implicitWidth: 24; implicitHeight: 24; description: "Next month"; onClicked: root.changeMonth(1) }
                         }
                         GridLayout {
                             Layout.fillWidth: true
