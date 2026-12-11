@@ -15,7 +15,7 @@ mainbox {
 }
 inputbar {
     children: [ entry ];
-    padding: 17px 16px;
+    padding: @header-inset-16;
     border: 0 0 1px;
     border-color: @popup-border;
 }
@@ -40,7 +40,7 @@ listview {
     dynamic: true;
     scrollbar: false;
     spacing: 0;
-    padding: 0 8px 8px;
+    padding: @content-inset-8;
 }
 element {
     padding: 10px 8px;
@@ -75,7 +75,7 @@ textbox-application-type selected.active {
 footer {
     children: [ textbox-navigation, textbox-open, textbox-enter, textbox-divider, textbox-close, textbox-escape ];
     background-color: @popup-surface;
-    padding: 9px 12px;
+    padding: @footer-inset-12;
     margin: 0;
     border: 1px 0 0;
     border-color: @popup-border;

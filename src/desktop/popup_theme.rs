@@ -11,6 +11,9 @@ use std::{
 // The SSH Manager's card, selectable rows, controls and nested dialogs.
 const ROW: u32 = 8;
 const CONTROL: u32 = 6;
+const HEADER_Y: u32 = 16;
+const FOOTER_Y: u32 = 12;
+const CONTENT_Y: u32 = 12;
 const OUTLINE: u32 = 1;
 
 fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
@@ -56,6 +59,18 @@ fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
          menu > arrow.top {{ border-radius: {radius}px {radius}px 0 0; }}\n\
          menu > arrow.bottom {{ border-radius: 0 0 {radius}px {radius}px; }}\n"
     ));
+    // Rasi padding references resolve as a whole. Keep each menu's horizontal inset.
+    for (role, vertical, insets) in [
+        ("header", HEADER_Y, &[14, 16, 18, 20][..]),
+        ("footer", FOOTER_Y, &[12, 20][..]),
+        ("content", CONTENT_Y, &[0, 8, 12][..]),
+    ] {
+        for inset in insets {
+            rofi.push_str(&format!(
+                "    {role}-inset-{inset}: {vertical}px {inset}px;\n"
+            ));
+        }
+    }
     rofi.push_str(&format!("    popup-panel: {radius}px;\n    popup-row: {ROW}px;\n    popup-control: {CONTROL}px;\n    popup-outline: {OUTLINE}px;\n}}\n"));
     let mut defaults = theme.clone();
     let fields = defaults.as_object_mut().expect("popup theme object");
@@ -281,8 +296,8 @@ fn theme(path: &Path) -> Result<Value> {
     let mut result = json!({
         "panelRadius":radius,"rowRadius":ROW,"controlRadius":CONTROL,"outline":OUTLINE,
         "fontFamily":family,"fontBold":bold,"radius":radius,"opacity":opacity,"borderWidth":border_width,
-        "searchPaddingY":8,"sectionPaddingX":16,"footerPaddingY":4,"iconGap":12,
-        "listPaddingY":4,"listPaddingX":8,"rowPaddingY":4,"rowPaddingX":8,"sources":sources
+        "searchPaddingY":HEADER_Y,"sectionPaddingX":16,"footerPaddingY":FOOTER_Y,"iconGap":12,
+        "listPaddingY":CONTENT_Y,"listPaddingX":8,"rowPaddingY":4,"rowPaddingX":8,"sources":sources
     });
     for (name, token) in [
         ("surface", "waybar_surface"),
@@ -322,14 +337,8 @@ fn theme(path: &Path) -> Result<Value> {
     let border = color("border");
     let muted = color("muted");
     let accent = color("accent");
-    let search_padding = format!(
-        "{}px {}px",
-        result["searchPaddingY"], result["sectionPaddingX"]
-    );
-    let footer_padding = format!(
-        "{}px {}px",
-        result["footerPaddingY"], result["sectionPaddingX"]
-    );
+    let search_padding = format!("{}px {}px", result["searchPaddingY"], 20);
+    let footer_padding = format!("{}px {}px", result["footerPaddingY"], 20);
     result["rofi"] = json!([
         format!("* {{ text-color: {text}; border-color: {border}; font: {}; }}",font(11)),
         format!("window {{ background-color: {}; border: {OUTLINE}px; border-color: {border}; border-radius: {radius}px; }}",color("surface")),
@@ -354,10 +363,7 @@ pub fn rofi_theme(style: &Path) -> Result<String> {
         .as_str()
         .ok_or("Missing Rofi theme tokens")?
         .to_owned();
-    // These menus use the roomier Spotlight header/footer proportions.
-    Ok(format!(
-        "{appearance}\ninputbar {{ padding: 16px 20px; }}\nfooter {{ padding: 12px 20px; }}"
-    ))
+    Ok(appearance)
 }
 
 pub fn main(args: &[String]) -> Result<()> {

@@ -30,7 +30,7 @@ listview {
   columns: 2;
   lines: 7;
   fixed-height: false;
-  margin: 10px;
+  margin: 0 10px;
   scrollbar: true;
   spacing: 6px;
   cycle: true;

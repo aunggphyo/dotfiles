@@ -8,6 +8,15 @@
     popup-hoverText: #f0f0f2ff;
     popup-hoverBorder: #38383aff;
     popup-accent: #f0f0f2ff;
+    header-inset-14: 16px 14px;
+    header-inset-16: 16px 16px;
+    header-inset-18: 16px 18px;
+    header-inset-20: 16px 20px;
+    footer-inset-12: 12px 12px;
+    footer-inset-20: 12px 20px;
+    content-inset-0: 12px 0px;
+    content-inset-8: 12px 8px;
+    content-inset-12: 12px 12px;
     popup-panel: 5px;
     popup-row: 8px;
     popup-control: 6px;

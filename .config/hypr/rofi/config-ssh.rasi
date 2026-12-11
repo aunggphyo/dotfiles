@@ -14,7 +14,7 @@ listview {
     lines: 8;
     spacing: 4px;
     margin: 0;
-    padding: 8px;
+    padding: @content-inset-8;
 }
 element {
     children: [ textbox-server, element-text, textbox-terminal ];

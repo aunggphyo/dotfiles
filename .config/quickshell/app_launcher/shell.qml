@@ -206,8 +206,8 @@ ShellRoot {
                     Layout.minimumHeight: 24
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
-                    Layout.topMargin: 11
-                    Layout.bottomMargin: 11
+                    Layout.topMargin: root.theme.searchPaddingY
+                    Layout.bottomMargin: root.theme.searchPaddingY
                     spacing: root.theme.iconGap || 12
 
                     Text {
@@ -264,8 +264,6 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 1
-                    Layout.rightMargin: 1
                     Layout.preferredHeight: 1
                     color: root.borderColor
                 }
@@ -284,8 +282,8 @@ ShellRoot {
                     Layout.preferredHeight: maxRows * rowHeight + (maxRows - 1) * spacing
                     Layout.leftMargin: root.theme.listPaddingX || 8
                     Layout.rightMargin: root.theme.listPaddingX || 8
-                    Layout.topMargin: 6
-                    Layout.bottomMargin: 6
+                    Layout.topMargin: root.theme.listPaddingY
+                    Layout.bottomMargin: root.theme.listPaddingY
                     clip: true
                     model: root.results
                     currentIndex: -1
@@ -375,8 +373,6 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 1
-                    Layout.rightMargin: 1
                     Layout.preferredHeight: 1
                     color: root.borderColor
                 }
@@ -387,8 +383,8 @@ ShellRoot {
                     Layout.minimumHeight: 20
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
-                    Layout.topMargin: 8
-                    Layout.bottomMargin: 8
+                    Layout.topMargin: root.theme.footerPaddingY
+                    Layout.bottomMargin: root.theme.footerPaddingY
                     spacing: 8
 
                     RowLayout {

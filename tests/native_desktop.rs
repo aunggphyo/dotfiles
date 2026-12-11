@@ -447,9 +447,8 @@ exit 1"#,
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .collect();
         let theme = &args[args.iter().position(|a| a == "-theme-str").unwrap() + 1];
-        assert!(
-            theme.ends_with("inputbar { padding: 16px 20px; }\nfooter { padding: 12px 20px; }")
-        );
+        assert!(theme.contains("inputbar { padding: 16px 20px; }"));
+        assert!(theme.contains("footer { padding: 12px 20px;"));
         assert!(theme.contains("element selected.normal"));
         assert!(theme.contains(if accent == "#f02468" {
             "rgba(240, 36, 104"

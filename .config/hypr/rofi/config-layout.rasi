@@ -7,16 +7,16 @@ window {
   location: north;
   anchor: north;
   y-offset: 18%;
-  padding: 8px;
+  padding: 0;
   border-radius: @popup-panel;
 }
 mainbox {
   children: [ "inputbar", "listview", "footer" ];
-  spacing: 8px;
+  spacing: 0;
 }
 inputbar {
   children: [ "textbox-search", "entry" ];
-  padding: 14px 16px;
+  padding: @header-inset-16;
   spacing: 14px;
   border: 0px 0px 1px;
   border-color: @popup-border;
@@ -33,7 +33,7 @@ listview {
   fixed-height: false;
   dynamic: true;
   margin: 0px;
-  padding: 0px;
+  padding: @content-inset-8;
   scrollbar: false;
   spacing: 4px;
   cycle: true;

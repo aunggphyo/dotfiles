@@ -305,12 +305,12 @@
     },
     {
       "path": ".config/hypr/rofi/config-Animations.rasi",
-      "sha256": "59c03d68646d51615ef34c8dc8a276950cf89e4e9b66d0b9d8165216eb325daa",
+      "sha256": "30ccaf6fde8efbd22162068e3fae01f2edaf232c7beff1a0997545825a362bb4",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-Monitors.rasi",
-      "sha256": "fe04890c70e928c8960f5119372e1ce3a258cf67a24a24eac494fe61cec2e62c",
+      "sha256": "c2e06e8ec25ed654f475069e0f80acda899da5eec17cf40d6c07c8005c3174c6",
       "mode": 420
     },
     {
@@ -340,7 +340,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-ghostty-theme.rasi",
-      "sha256": "b0f0b1181cfb1445915ab5082ffa52f87b3591bb5d94473c32aea705f10c6221",
+      "sha256": "1d8b5f5a02c4b156edc78c6d1f00a4c60214026e96c4eecfb34f147b382484f7",
       "mode": 420
     },
     {
@@ -350,12 +350,12 @@
     },
     {
       "path": ".config/hypr/rofi/config-kitty-theme.rasi",
-      "sha256": "94f42804e00291c47baec7a27d35de016cadd10836fe87824dbb819de1bbe18f",
+      "sha256": "3553353e16da3782ac4409a32e994ad19624ecdaca1bed4d60887377adc40b89",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-layout.rasi",
-      "sha256": "beb232d61b81790fc5fe8f987c3fc9901121d9f0c990b2f2b13106824c5974b8",
+      "sha256": "550b169fff43f0d4ab92a315c784280ba3166bc80e0cc7507315be96ec0ac3db",
       "mode": 420
     },
     {
@@ -365,12 +365,12 @@
     },
     {
       "path": ".config/hypr/rofi/config-rofi-Beats.rasi",
-      "sha256": "6f174b53fb45fc01e2cd17c4d4a23f42c4096a394464cbbba8cb9fad2f5026be",
+      "sha256": "a022dab42e84f48448d5c231c1aee4e1b4dd3d0f9b24d8d9d28f3b749c5348b6",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-rofi-theme.rasi",
-      "sha256": "e6656d0af98003feca5a59caec63e5d2cc91a59130c743d845f79ba377527b1a",
+      "sha256": "41f12617875dcb3fd82485fd895d7f1a59b9f57c9ee8c43a1eba9d70176afed9",
       "mode": 420
     },
     {
@@ -385,7 +385,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-ssh.rasi",
-      "sha256": "b1e8eaf657f8e6433689621e18f3e7eb8743bd479edd0fe0508ca626a86b03f4",
+      "sha256": "b66d0f3af6e12db89af19004f78a59bf7f67233b593f8b7b69e006605df0e930",
       "mode": 420
     },
     {
@@ -395,22 +395,22 @@
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "fdcf34e8884bc5744de0a0f8f50e75b5cb615446673b91a0741e21634a47d912",
+      "sha256": "e96937d4246d58dbd1491b5fec95a2ee80c2b507060024e03c67c79192093087",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-waybar-layout.rasi",
-      "sha256": "123f00c9e350ef18286e4c1dc4710b33ddbb741b420a9339ae420621b3168c94",
+      "sha256": "276a18e4a3c8d5c17886818f55ad7cd1bc522908917839bdda356f6d1e03c3a4",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-waybar-style.rasi",
-      "sha256": "7bb279af83ccb1af81b3f7e6cc2d50baa5c94bbc5d73f786aa3b564225acd2bb",
+      "sha256": "5fabc1ccf498994090e979927644609ec75792861e409f699ef55bd3f4f9ab8a",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/config-zsh-theme.rasi",
-      "sha256": "88c1d94c1a2f7b57c6d56a66bed6d47649db58b71e0eb474c0c1fd0c537db9a8",
+      "sha256": "2cf3fbd47bd8998027b7574cd6a91b5521ca96cbab47ac556477f51c81637fdd",
       "mode": 420
     },
     {
@@ -440,17 +440,17 @@
     },
     {
       "path": ".config/hypr/rofi/menu.rasi",
-      "sha256": "38f6aa8d46f9ce32317efea0d863656d08b71578199ff306ab5436e1e2cafd4f",
+      "sha256": "8ad6774eab327ee0a786eede2d37b55aa03ee9e29dd47cddad215988ab89b385",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/spotlight.rasi",
-      "sha256": "5cdc09d3af21ceba25bb3050e53bbfad07b115d35c086bb30eef8b1a4c12c986",
+      "sha256": "73aed20b0de53ebc2f064ea82821985d34869faf53c466e170220aca3eb5efae",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "813bf42e1ca7a18f8f1b27e6cc618d2b66022261ef6bfe5393a305f17f08dea3",
+      "sha256": "0e864cbffb9bc2ebce0195d0e31c923708008460a0276074ff5bc956339fff50",
       "mode": 420
     },
     {
@@ -665,7 +665,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "c93683018ce7602214a2a1aa394aa255d8607a59893fd909db2cc4893538329e",
+      "sha256": "c26bb51c2d18f6a079e54c75165249918de5bfe781172e336d59a54517dfd5bd",
       "mode": 420
     },
     {
@@ -920,7 +920,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "cc7abf053eaafda154adec31b4c4a917aeec47ca3d0fa921da212c081e1cc053",
+      "sha256": "9fae723f87ffdaa1af6c17935b7d324a1316ba1c6a59c1aa7bdc14808bb0845e",
       "mode": 420
     },
     {
@@ -935,7 +935,7 @@
     },
     {
       "path": ".config/quickshell/web_search/shell.qml",
-      "sha256": "85e168cb478b4e6e83f20ddc8811157a290acc213ddddec5fd4c7ad6cad54274",
+      "sha256": "64db279c771ab5a0e5a43a1aa31e432e6b96682b8412053e18cf3b7aa73265ec",
       "mode": 420
     },
     {
@@ -1250,7 +1250,7 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "695da895837b204c94541bb8f29290c690cf8ffab344db85bd3fe375d5c182f2",
+      "sha256": "c4fca0627fdc75499e790c0deed7244283ba327f244f0165f6ac94e0a91a4a05",
       "mode": 420
     },
     {
@@ -1284,7 +1284,7 @@
     },
     {
       "path": ".config/quickshell/shared/PopupDefaults.js",
-      "sha256": "6477683f5cdf28ac3d6ca8d6e03972324814671db6e6912e788f33c3e073af0d",
+      "sha256": "0285fd2be45c1c5d02f1bfe1f8e3c239f44b07b35398996e90a532dff0e2c5fd",
       "mode": 420
     },
     {

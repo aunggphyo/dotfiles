@@ -26,7 +26,7 @@ listbox {
 
 /* ---- Inputbar ---- */
 inputbar {
-  padding: 14px;
+  padding: @header-inset-14;
   border-radius: @popup-control;
 }
 

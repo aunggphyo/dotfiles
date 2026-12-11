@@ -27,7 +27,7 @@ listview {
   columns: 2;
   lines: 3;
   fixed-height: false;
-  margin: 10px;
+  margin: 0 10px;
   scrollbar: true;
   cycle: true;
 }

@@ -679,8 +679,8 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.leftMargin: 20
                     Layout.rightMargin: 20
-                    Layout.topMargin: 16
-                    Layout.bottomMargin: 16
+                    Layout.topMargin: root.theme.searchPaddingY
+                    Layout.bottomMargin: root.theme.searchPaddingY
                     spacing: 10
 
                     // Locked header
@@ -815,8 +815,6 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 1
-                    Layout.rightMargin: 1
                     Layout.preferredHeight: 1
                     color: root.borderColor
                 }
@@ -883,8 +881,8 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
-                    Layout.topMargin: 8
-                    Layout.bottomMargin: 8
+                    Layout.topMargin: root.theme.listPaddingY
+                    Layout.bottomMargin: root.theme.listPaddingY
                     implicitHeight: root.filteredHosts.length > 0
                         ? Math.min(8, root.filteredHosts.length) * 56 + (Math.min(8, root.filteredHosts.length) - 1) * 4
                         : 76
@@ -1488,8 +1486,6 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 1
-                    Layout.rightMargin: 1
                     Layout.preferredHeight: 1
                     color: root.borderColor
                 }
@@ -1499,8 +1495,8 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.leftMargin: 20
                     Layout.rightMargin: 20
-                    Layout.topMargin: 12
-                    Layout.bottomMargin: 12
+                    Layout.topMargin: root.theme.footerPaddingY
+                    Layout.bottomMargin: root.theme.footerPaddingY
                     spacing: 8
 
                     Text {

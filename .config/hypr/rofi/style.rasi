@@ -35,7 +35,7 @@ window {
 
 mainbox {
     children: [ inputbar, message, listview, footer ];
-    spacing: 5px;
+    spacing: 0;
 }
 
 inputbar {
@@ -43,7 +43,7 @@ inputbar {
     expand: false;
     children: [ textbox-search, entry ];
     spacing: 12px;
-    padding: 15px 18px 10px;
+    padding: @header-inset-18;
     border: 0 0 1px;
     border-color: @popup-border;
 }
@@ -75,7 +75,7 @@ listview {
     scrollbar: false;
     spacing: 3px;
     margin: 0 8px;
-    padding: 0;
+    padding: @content-inset-0;
     border: 0;
 }
 element {
@@ -110,8 +110,8 @@ footer {
     orientation: horizontal;
     expand: false;
     children: [ textbox-navigation, textbox-open ];
-    padding: 9px 20px 11px;
-    margin: 5px 0 0;
+    padding: @footer-inset-20;
+    margin: 0;
     border: 1px 0 0;
     border-color: @popup-border;
     spacing: 10px;
@@ -131,7 +131,8 @@ textbox-open {
     border: 1px;
     border-color: @popup-border;
     border-radius: @popup-control;
-    padding: 5px 10px;
+    padding: 4px 10px;
+    vertical-align: 0.5;
     expand: false;
 }
 message { padding: 0 20px; }

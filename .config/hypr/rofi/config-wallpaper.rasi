@@ -20,7 +20,7 @@ mainbox {
 }
 
 inputbar {
-    padding: 16px 20px;
+    padding: @header-inset-20;
     margin: 0;
     spacing: 12px;
     border: 0 0 1px;
@@ -46,7 +46,7 @@ listview {
     fixed-columns: true;
     fixed-height: false;
     spacing: 12px;
-    padding: 12px;
+    padding: @content-inset-12;
     margin: 0;
     border: 0;
 }
@@ -102,7 +102,7 @@ box-thumbnail selected.urgent {
 }
 
 footer {
-    padding: 12px 20px;
+    padding: @footer-inset-20;
     margin: 0;
     border: 1px 0 0;
     spacing: 12px;
