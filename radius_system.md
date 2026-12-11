@@ -51,7 +51,7 @@ Backups of the previous active files, binary and installed greeter components ar
 - Hyprlock's existing avatar circles, vector power glyphs and baked password-frame artwork remain unchanged. The password frame has an embedded capsule shape; it cannot consume a live numeric radius without changing its assets. Third-party GTK/Qt/Kvantum application themes likewise retain their own asset geometry; compositor clipping remains 12px for ordinary windows.
 - No separate OSD implementation exists beyond native notification cards/progress, so no new OSD was created.
 - Existing Quickshell startup warnings about asynchronous theme values, the Qt/Quickshell package version mismatch, and an existing Hyprview initial-layout `zIndex` warning are outside this radius change. Live surfaces rendered after initialization.
-- The legacy `swaync-client` endpoint is unavailable in this session; the active native Rust notification service was successfully reloaded through its own client. Service ownership was preserved.
+- The native Rust notification service reloads through `arch notify-client -R -rs`.
 - The login manager was not restarted during the session. Greeter behavior was validated using the project's Qt test harness; installed files will be used at the next greeter launch.
 
 ## Modified files for this task
@@ -87,7 +87,7 @@ Backups of the previous active files, binary and installed greeter components ar
 - `.config/sddm/theme/components/Radius.qml`
 - `.config/sddm/theme/components/Selector.qml`
 - `.config/sddm/theme/components/qmldir`
-- `.config/swaync/style.css`
+- `.config/nox/notifications/style.css`
 - `.config/wlogout/popup.css`
 - `snapshot.json`
 - `src/desktop/popup_theme.rs`

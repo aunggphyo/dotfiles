@@ -57,8 +57,8 @@ for _, namespace in ipairs({ "rofi", "logout_dialog" }) do
   })
 end
 
--- SwayNC owns its reveal transition; avoid a second compositor fade.
-for _, namespace in ipairs({ "swaync-control-center", "swaync-notification-window" }) do
+-- Nox notifications owns its reveal transition; avoid a second compositor fade.
+for _, namespace in ipairs({ "nox-notification-center", "nox-notification-popup" }) do
   apply_layer_rule({
     name = "menu-motion-" .. namespace,
     match = { namespace = namespace },

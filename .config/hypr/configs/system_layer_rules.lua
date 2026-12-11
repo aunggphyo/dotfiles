@@ -80,7 +80,7 @@ apply_layer_rule({
 apply_layer_rule({
   name = "system-layer-layerrule-007",
   match = {
-    namespace = "swaync-notification-window",
+    namespace = "nox-notification-popup",
   },
   blur = true,
   ignore_alpha = 0,

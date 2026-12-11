@@ -32,9 +32,9 @@
     "tooltip": true,
     "tooltip-format": "Left Click: Logout Menu"
   },
-  "custom/swaync": {
+  "custom/notifications": {
     "tooltip": true,
-    "tooltip-format": "Left Click: Launch Notification Center\nRight Click: Do not Disturb",
+    "tooltip-format": "Left Click: Launch Notification Center\nRight Click: Do not Disturb\nScroll: Volume",
     "format": "{} {icon} ",
     "format-icons": {
       "notification": "\uf0a2<span foreground='#E06C75'><sup>\uf444</sup></span>",
@@ -50,6 +50,8 @@
     "exec": "$HOME/.local/bin/arch notify-client -swb",
     "on-click": "$HOME/.local/bin/arch notify-client -t",
     "on-click-right": "$HOME/.local/bin/arch notify-client -d",
+    "on-scroll-up": "$HOME/.local/bin/arch volume --inc",
+    "on-scroll-down": "$HOME/.local/bin/arch volume --dec",
     "escape": true
   },
   "custom/separator#blank": {

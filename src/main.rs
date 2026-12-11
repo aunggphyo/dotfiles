@@ -100,7 +100,6 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("audio-visualizer") if rest.is_empty() => waybar::audio::main(),
         Some("notifyd") => notify::daemon(rest),
         Some("notify-client") => notify::client(rest),
-        Some("swaync-service") => notify::daemon(rest),
         Some("__screenshot-notify") => workflows::screenshot_notification(rest),
         Some("install-binary") => toolkit::install_binary(rest),
         Some("__ssh-session") => workflows::ssh::connection::session(rest),

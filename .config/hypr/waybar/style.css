@@ -112,7 +112,7 @@ window#waybar.empty {
 #custom-cava_mviz,
 #custom-hypr_layout,
 #custom-power,
-#custom-swaync {
+#custom-notifications {
   background-color: @waybar_surface;
   color: @waybar_text;
 }
@@ -305,7 +305,7 @@ tooltip {
 
 #clock:hover,
 #custom-power:hover,
-#custom-swaync:hover,
+#custom-notifications:hover,
 #custom-fcitx_language:hover,
 #tray > *:hover,
 #tray > *:hover image {
@@ -325,7 +325,7 @@ window#waybar.empty {
 #custom-cava_mviz,
 #custom-hypr_layout,
 #custom-power,
-#custom-swaync,
+#custom-notifications,
 #connectivity {
   background-color: @waybar_surface;
 }

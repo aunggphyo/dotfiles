@@ -117,7 +117,7 @@ pub const OFFICIAL: &[&str] = &[
     "findutils",     // Find files and batch commands with find and xargs
     "coreutils",     // Supply basic shell commands for files, paths, and text
     "diffutils",     // Compare files with diff and cmp
-    "which",         // Waybar's swaync exec-if check
+    "which",         // Shell tool discovery
 
     /*** Networking and firewall ***/
     "networkmanager",         // Manage Wi-Fi, Ethernet, and network connections
@@ -147,7 +147,7 @@ pub const OFFICIAL: &[&str] = &[
     "playerctl",           // Installed Waybar dependency; arch uses MPRIS directly
     "cava",                // Generate the spectrum data used by the Waybar audio visualizer
     "mpv",                 // Default desktop audio and video player
-    "mpv-mpris",           // expose MPV playback to playerctl and SwayNC
+    "mpv-mpris",           // expose MPV playback to playerctl and Nox notifications
     "yt-dlp",              // MPV playback of online music URLs
 
     /*** Documents, messaging, and calculator ***/

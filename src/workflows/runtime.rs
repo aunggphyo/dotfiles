@@ -118,7 +118,7 @@ pub fn notify_transient(title: &str, body: &str) {
             "-a",
             "Arch",
             "-h",
-            "boolean:SWAYNC_BYPASS_DND:true",
+            "boolean:nox-bypass-dnd:true",
             "-h",
             "string:x-canonical-private-synchronous:arch-power-mode",
             "--",

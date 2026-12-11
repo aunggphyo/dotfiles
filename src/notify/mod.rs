@@ -1,6 +1,7 @@
 //! Native Rust desktop notification daemon and Waybar/control client.
 pub mod dbus;
 pub mod model;
+mod segmented;
 pub mod ui;
 
 use crate::{

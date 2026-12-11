@@ -159,7 +159,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
-    add(home, ".config/swaync/icons", &mut selected)?;
+    add(home, ".config/nox/notifications/icons", &mut selected)?;
 
     for name in [
         "hyprland.lua",
@@ -205,10 +205,9 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/qml_color.json",
         "quickshell/config.json",
         "sddm",
-        "swaync/config.json",
-        "swaync/style.css",
+        "nox/notifications/config.json",
+        "nox/notifications/style.css",
         "systemd/user/arch-notify.service",
-        "systemd/user/swaync.service.d",
         "wlogout/layout",
         "wlogout/style.css",
         "wlogout/popup.css",
@@ -347,7 +346,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
-    for p in walk(&home.join(".config/swaync/icons"))? {
+    for p in walk(&home.join(".config/nox/notifications/icons"))? {
         if p.is_file() && !excluded(&p) {
             candidates.push(p);
         }

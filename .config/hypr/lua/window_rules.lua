@@ -72,9 +72,9 @@ apply_window_rule({
 })
 
 apply_window_rule({
-  name = "tag-notifications-swaync",
+  name = "tag-nox-notifications",
   match = {
-    class = "^(swaync-control-center|swaync-notification-window|swaync-client|class)$",
+    class = "^(nox-notification-center|nox-notification-popup)$",
   },
   tag = "+notif",
 })

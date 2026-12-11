@@ -227,17 +227,6 @@ pub fn parallel_downloads(original: &str) -> Result<String> {
     Ok(lines.join("\n") + "\n")
 }
 
-pub fn media_build(args: &[String]) -> Result<()> {
-    if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
-        println!(
-            "Usage: arch build-media-progress\nNotifications and media timeline are built natively into `arch notifyd`."
-        );
-        return Ok(());
-    }
-    println!("Notifications and the media timeline are built natively into `arch notifyd`.");
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,4 +1,4 @@
-@import url("../hypr/waybar/popup.css");
+@import url("../../hypr/waybar/popup.css");
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark palette matched to Waybar and Spotlight. */
 :root {
@@ -217,3 +217,21 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   background: @popup_hoverBorder;
   color: @popup_hoverText;
 }
+
+/* Hardware feedback shares one thin segmented indicator and semantic palette. */
+@define-color volume-neutral #777777;
+@define-color volume-blue #89b4fa;
+@define-color volume-green #a6c49b;
+@define-color volume-amber #e5c890;
+@define-color volume-red #e78284;
+.segmented-control { color: @popup_text; }
+.volume-neutral, .notification .card-percent.volume-neutral { color: @volume-neutral; }
+.volume-blue, .notification .card-percent.volume-blue { color: @volume-blue; }
+.volume-green, .notification .card-percent.volume-green { color: @volume-green; }
+.volume-amber, .notification .card-percent.volume-amber { color: @volume-amber; }
+.volume-red, .notification .card-percent.volume-red { color: @volume-red; }
+.segmented-control:focus-visible { outline: 1px solid @popup_muted; outline-offset: 2px; }
+.notification.hardware-osd .notification-default-action { padding: 8px 12px; min-height: 0; }
+.notification.hardware-osd .text-box { margin-right: 0; }
+.notification.hardware-osd .card-icon { border-radius: 8px; }
+.notification.hardware-osd { border-radius: 12px; }

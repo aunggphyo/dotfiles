@@ -22,6 +22,13 @@ arch install --config --apply
 
 Use `arch --help` for CLI options and `arch commands` to list desktop commands.
 
+## Notifications
+
+Nox notifications use the native Rust/GTK4 backend, `arch notifyd`, managed by
+`arch-notify.service`. Preferences, styling, and icons live in
+`~/.config/nox/notifications/`. Waybar uses `custom/notifications`.
+Reload preferences and styling with `arch notify-client -R -rs`.
+
 ## SSH Manager
 
 - **OpenSSH keys** stay in their original files, typically under `~/.ssh/` or at an `IdentityFile` path in your SSH configuration.

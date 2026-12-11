@@ -260,7 +260,7 @@ fn brightness_help_and_validation_need_no_external_tools() {
 }
 
 #[test]
-fn volume_handles_pamixer_false_status_and_precise_boost_arguments() {
+fn volume_handles_pamixer_false_status_and_grid_aliases() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     script(
@@ -277,7 +277,7 @@ fn volume_handles_pamixer_false_status_and_precise_boost_arguments() {
     success(run(home, &["volume", "inc-precise"]));
     assert_eq!(
         fs::read_to_string(home.join("request")).unwrap().trim(),
-        "-i 1 --allow-boost --set-limit 150"
+        "--allow-boost --set-limit 150 --set-volume 45"
     );
     let notification = fs::read_to_string(home.join("volume-notification")).unwrap();
     assert!(notification.lines().any(|arg| arg == "int:value:42"));
@@ -314,7 +314,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 88);
+    assert_eq!(entries.len(), 87);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -407,7 +407,6 @@ fn commands_include_helpers_outside_hypr_and_libraries_are_explicit() {
         "apply-whitesur",
         "mirrors",
         "updatemirrors",
-        "build-media-progress",
         "rainbowborders-backup",
     ] {
         assert!(success(run(home, &[name, "--help"])).contains("Usage: arch"));

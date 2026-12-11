@@ -23,7 +23,7 @@ fn icon(name: &str) -> Result<PathBuf> {
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .unwrap_or(home()?.join(".config"))
-        .join("swaync/icons")
+        .join("nox/notifications/icons")
         .join(format!("{name}.png")))
 }
 
@@ -44,11 +44,14 @@ pub(crate) fn notify_level(
             "-h",
             &format!("string:x-canonical-private-synchronous:{group}"),
             "-h",
-            "boolean:SWAYNC_BYPASS_DND:true",
+            "boolean:nox-bypass-dnd:true",
             "-i",
         ])
         .arg(image);
     command.args(["-h", &format!("int:value:{value}")]);
+    if matches!(group, "volume_notif" | "microphone_notif") {
+        command.args(["-h", &format!("boolean:nox-muted:{}", message == "Muted")]);
+    }
     let _ = command.args([title, message]).output();
 }
 
@@ -92,12 +95,12 @@ pub(crate) fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
     let muted = mute_state(mic)?;
     let level = mixer(mic, &["--get-volume"])?.parse()?;
     let image = if mic {
-        if muted || level == 0 {
+        if muted {
             "microphone-mute"
         } else {
             "microphone"
         }
-    } else if muted || level == 0 {
+    } else if muted {
         "volume-mute"
     } else if level <= 30 {
         "volume-low"
@@ -109,13 +112,24 @@ pub(crate) fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
     Ok((level, muted, image))
 }
 
+/// Move to the adjacent 5% grid point, including from external off-grid values.
+pub(crate) const OUTPUT_VOLUME_MAX: u32 = 150;
+
+pub(crate) fn stepped_level(level: u32, increase: bool, maximum: u32) -> u32 {
+    if increase {
+        (level / 5 * 5).saturating_add(5).min(maximum)
+    } else {
+        (level.div_ceil(5).saturating_sub(1) * 5).min(maximum)
+    }
+}
+
 pub const VOLUME_TREE: &str = "├── get\tShow speaker volume or mute status
 ├── get-icon\tPrint the speaker status icon path
 ├── toggle\tMute or unmute speakers
 ├── inc\tRaise speaker volume by 5 percentage points
 ├── dec\tLower speaker volume by 5 percentage points
-├── inc-precise\tRaise speaker volume by 1 percentage point
-├── dec-precise\tLower speaker volume by 1 percentage point
+├── inc-precise\tAlias for inc (5 percentage points)
+├── dec-precise\tAlias for dec (5 percentage points)
 ├── get-mic\tShow microphone level or mute status
 ├── get-mic-icon\tPrint the microphone status icon path
 ├── toggle-mic\tMute or unmute the microphone
@@ -147,6 +161,17 @@ pub fn volume(args: &[String]) -> Result<()> {
     ) {
         return fail(help);
     }
+    // Serialize simultaneous keyboard/scroll read-modify-write operations.
+    let runtime = env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or(home()?.join(".local/state/arch/locks"));
+    std::fs::create_dir_all(&runtime)?;
+    let lock = std::fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(runtime.join("arch-volume.lock"))?;
+    lock.lock()?;
     let mic = action.contains("mic");
     let (level, muted, image) = volume_state(mic)?;
     if matches!(action, "get-icon" | "get-mic-icon") {
@@ -154,7 +179,7 @@ pub fn volume(args: &[String]) -> Result<()> {
         return Ok(());
     }
     if matches!(action, "get" | "get-mic") {
-        if muted || level == 0 {
+        if muted {
             println!("Muted");
         } else {
             println!("{level} %");
@@ -163,27 +188,39 @@ pub fn volume(args: &[String]) -> Result<()> {
     }
     if matches!(action, "toggle" | "toggle-mic") {
         mixer(mic, &[if muted { "-u" } else { "-m" }])?;
-    } else if muted {
-        mixer(mic, &["-u"])?;
     } else {
-        let amount = if action.ends_with("precise") {
-            "1"
+        let next = stepped_level(
+            level,
+            action.contains("inc"),
+            if mic { 100 } else { OUTPUT_VOLUME_MAX },
+        );
+        let value = next.to_string();
+        if mic {
+            mixer(true, &["--set-volume", &value])?;
         } else {
-            "5"
-        };
-        let mut options = vec![if action.contains("inc") { "-i" } else { "-d" }, amount];
-        if !mic && action.contains("inc") {
-            options.extend(["--allow-boost", "--set-limit", "150"]);
+            mixer(
+                false,
+                &[
+                    "--allow-boost",
+                    "--set-limit",
+                    &OUTPUT_VOLUME_MAX.to_string(),
+                    "--set-volume",
+                    &value,
+                ],
+            )?;
         }
-        mixer(mic, &options)?;
+        if muted {
+            mixer(mic, &["-u"])?;
+        }
     }
+
     let (level, muted, image) = volume_state(mic)?;
     if let Ok(image) = icon(image) {
         notify_level(
             if mic { "Microphone" } else { "Volume" },
             if muted { "Muted" } else { "" },
             &image,
-            if muted { 0 } else { level },
+            level,
             if mic {
                 "microphone_notif"
             } else {
@@ -331,4 +368,32 @@ pub fn airplanemode(args: &[String]) -> Result<()> {
         ])
         .output();
     Ok(())
+}
+
+#[cfg(test)]
+mod volume_tests {
+    use super::*;
+    #[test]
+    fn adjacent_grid_steps_are_bounded_and_directional() {
+        for level in 0..=100 {
+            let up = stepped_level(level, true, 100);
+            let down = stepped_level(level, false, 100);
+            assert!(up <= 100 && up.is_multiple_of(5) && up >= level);
+            assert!(down.is_multiple_of(5) && down <= level);
+            if level < 100 {
+                assert!(up > level);
+            }
+            if level > 0 {
+                assert!(down < level);
+            }
+        }
+        assert_eq!(stepped_level(42, true, 100), 45);
+        assert_eq!(stepped_level(42, false, 100), 40);
+        assert_eq!(stepped_level(150, true, 100), 100);
+        assert_eq!(stepped_level(150, false, 100), 100);
+        assert_eq!(stepped_level(100, true, OUTPUT_VOLUME_MAX), 105);
+        assert_eq!(stepped_level(147, true, OUTPUT_VOLUME_MAX), 150);
+        assert_eq!(stepped_level(150, true, OUTPUT_VOLUME_MAX), 150);
+        assert_eq!(stepped_level(150, false, OUTPUT_VOLUME_MAX), 145);
+    }
 }

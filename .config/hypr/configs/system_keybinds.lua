@@ -743,14 +743,14 @@ bind(
 bind(
   "ALT",
   "xf86audioraisevolume",
-  exec_cmd("$HOME/.local/bin/arch volume --inc-precise"),
-  { description = "volume up precise", locked = true, repeating = true }
+  exec_cmd("$HOME/.local/bin/arch volume --inc"),
+  { description = "volume up", locked = true, repeating = true }
 )
 bind(
   "ALT",
   "xf86audiolowervolume",
-  exec_cmd("$HOME/.local/bin/arch volume --dec-precise"),
-  { description = "volume down precise", locked = true, repeating = true }
+  exec_cmd("$HOME/.local/bin/arch volume --dec"),
+  { description = "volume down", locked = true, repeating = true }
 )
 bind(
   "",

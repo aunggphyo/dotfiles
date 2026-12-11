@@ -132,7 +132,7 @@ impl NotifyConfig {
         let Some(cfg_dir) = config_dir() else {
             return Self::default();
         };
-        let path = cfg_dir.join("swaync/config.json");
+        let path = cfg_dir.join("nox/notifications/config.json");
         let Ok(raw) = fs::read_to_string(path) else {
             return Self::default();
         };
@@ -232,7 +232,7 @@ impl NotifyConfig {
                 cfg.volume_label = s.into();
             }
             if let Some(s) = wc
-                .get("slider#microphone")
+                .get("microphone")
                 .and_then(|w| w.get("label"))
                 .and_then(Value::as_str)
             {
@@ -283,6 +283,7 @@ pub struct NotificationParam {
     pub bypass_dnd: bool,
     pub transient: bool,
     pub progress: Option<i32>,
+    pub muted: bool,
     pub image_path: Option<String>,
     pub image_data: Option<RawImageData>,
     pub action_icons: bool,
@@ -326,7 +327,9 @@ impl NotificationParam {
         let sync_tag = hint_str(&hints, "x-canonical-private-synchronous")
             .or_else(|| hint_str(&hints, "synchronous"))
             .filter(|s| !s.is_empty());
-        let bypass_dnd = hint_bool(&hints, "SWAYNC_BYPASS_DND") || urgency == Urgency::Critical;
+        let bypass_dnd = hint_bool(&hints, "nox-bypass-dnd")
+            || hint_bool(&hints, "SWAYNC_BYPASS_DND")
+            || urgency == Urgency::Critical;
         let transient = hint_bool(&hints, "transient");
         let action_icons = hint_bool(&hints, "action-icons");
         let progress = hint_int(&hints, "value").filter(|&v| v >= 0);
@@ -355,11 +358,24 @@ impl NotificationParam {
             bypass_dnd,
             transient,
             progress,
+            muted: hint_bool(&hints, "nox-muted") || raw_body.trim() == "Muted",
             image_path,
             image_data,
             action_icons,
             expire_timeout,
         })
+    }
+
+    pub fn is_hardware_osd(&self) -> bool {
+        matches!(
+            self.sync_tag.as_deref(),
+            Some(
+                "volume_notif"
+                    | "microphone_notif"
+                    | "brightness_notif"
+                    | "keyboard_brightness_notif"
+            )
+        )
     }
 
     pub fn visible_body(&self) -> Option<&str> {
@@ -397,14 +413,14 @@ impl NotificationParam {
             match tag {
                 "volume_notif" => {
                     return match self.progress {
-                        Some(0) => "audio-volume-muted-symbolic",
+                        _ if self.muted => "audio-volume-muted-symbolic",
                         Some(v) if v < 34 => "audio-volume-low-symbolic",
                         Some(v) if v < 67 => "audio-volume-medium-symbolic",
                         _ => "audio-volume-high-symbolic",
                     };
                 }
                 "microphone_notif" => {
-                    return if self.progress == Some(0) {
+                    return if self.muted {
                         "microphone-sensitivity-muted-symbolic"
                     } else {
                         "audio-input-microphone-symbolic"
@@ -591,6 +607,7 @@ impl NotificationStore {
     }
 
     pub fn upsert(&mut self, mut param: NotificationParam) -> UpsertResult {
+        param.transient |= param.is_hardware_osd();
         let id = if param.id != 0
             && (self.transient_popups.contains(&param.id)
                 || self.history.iter().any(|n| n.id == param.id))
@@ -729,18 +746,31 @@ impl NotificationStore {
 
 pub fn css_path() -> Option<PathBuf> {
     if let Some(dir) = config_dir() {
-        let p = dir.join("swaync/style.css");
+        let p = dir.join("nox/notifications/style.css");
         if p.is_file() {
             return Some(p);
         }
     }
-    let repo_css = crate::common::repo().join(".config/swaync/style.css");
+    let repo_css = crate::common::repo().join(".config/nox/notifications/style.css");
     repo_css.is_file().then_some(repo_css)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_notification_config_preserves_module_settings() {
+        let cfg =
+            NotifyConfig::from_json(include_str!("../../.config/nox/notifications/config.json"))
+                .unwrap();
+        assert_eq!(cfg.control_center_width, 380);
+        assert_eq!(cfg.notification_window_width, 340);
+        assert_eq!(cfg.mic_label, "󰍬");
+        assert_eq!(cfg.timeout_low, 3);
+        let css = include_str!("../../.config/nox/notifications/style.css");
+        assert!(css.contains("../../hypr/waybar/popup.css"));
+    }
 
     fn sample(summary: &str) -> NotificationParam {
         NotificationParam {
@@ -759,6 +789,7 @@ mod tests {
             bypass_dnd: false,
             transient: false,
             progress: None,
+            muted: false,
             image_path: None,
             image_data: None,
             action_icons: false,
@@ -770,18 +801,34 @@ mod tests {
     fn synchronous_tag_replaces_existing_card_without_duplicates() {
         let mut store = NotificationStore::new(NotifyConfig::default());
         let mut p1 = sample("Volume");
-        p1.sync_tag = Some("volume_notif".into());
+        p1.sync_tag = Some("download_progress".into());
         p1.progress = Some(40);
         let r1 = store.upsert(p1);
         assert_eq!(store.count(), 1);
 
         let mut p2 = sample("Volume");
-        p2.sync_tag = Some("volume_notif".into());
+        p2.sync_tag = Some("download_progress".into());
         p2.progress = Some(65);
         let r2 = store.upsert(p2);
         assert_eq!(r1.id, r2.id);
         assert_eq!(store.count(), 1);
         assert_eq!(store.find(r1.id).unwrap().progress, Some(65));
+    }
+
+    #[test]
+    fn hardware_osd_is_transient_even_without_sender_hint() {
+        let mut store = NotificationStore::new(NotifyConfig::default());
+        for tag in ["volume_notif", "microphone_notif", "brightness_notif"] {
+            let mut item = sample("Hardware");
+            item.sync_tag = Some(tag.into());
+            let first = store.upsert(item.clone());
+            assert!(store.find(first.id).is_none());
+            assert_eq!(store.upsert(item.clone()).id, first.id);
+            assert_eq!(store.count(), 0);
+            store.panel_open = true;
+            assert!(!store.upsert(item).show_popup);
+            store.panel_open = false;
+        }
     }
 
     #[test]

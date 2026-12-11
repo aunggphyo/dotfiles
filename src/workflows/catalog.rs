@@ -47,13 +47,6 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| hardware::keyboard_light(args),
     },
     Workflow {
-        name: "build-media-progress",
-        former_path: "swaync/build-media-progress.sh",
-        usage: "--source LOCAL_CHECKOUT",
-        summary: "Build and activate the SwayNC media timeline",
-        handler: |args| system::media_build(args),
-    },
-    Workflow {
         name: "changeblur",
         former_path: "hypr/scripts/changeblur.sh",
         usage: "[--toggle | --inc | --dec | --off | --low | --medium | --high | --ultra]",

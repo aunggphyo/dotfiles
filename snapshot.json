@@ -93,7 +93,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "1409444e1a28ca840fae4bab72691ad0880f1537780fac07bb991e3f78b3a599",
+      "sha256": "6f73d003e949599d9347a31d4720b431cae6ce300f1dabbb66e652878b06566a",
       "mode": 420
     },
     {
@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/configs/system_layer_rules.lua",
-      "sha256": "9dfa5e99fa73204f217663f8c06dfee60c119ed7488ab27cebd7279672c7bf44",
+      "sha256": "7232ab127aadadd7a51a13a3b19088deca407cb301a8dc06702c277fc1773bf7",
       "mode": 420
     },
     {
@@ -123,7 +123,7 @@
     },
     {
       "path": ".config/hypr/hypridle.conf",
-      "sha256": "c2814a3d5da4d0a19c8f51e60657fe8bffe66224bd604c5cf73784c240e03430",
+      "sha256": "af48c22ea9305447243fbb0027e99483a4ec79f818b12897d2d6eb2b44384146",
       "mode": 420
     },
     {
@@ -168,7 +168,7 @@
     },
     {
       "path": ".config/hypr/lua/layer_rules.lua",
-      "sha256": "00683a766071dc9013636284cbf5d4f89d2acc6792137efff4f531537eb67e59",
+      "sha256": "1e324532ab4f781540ed24fe1a72119d657b2ed195fdfecf13de42d399073ebd",
       "mode": 420
     },
     {
@@ -233,7 +233,7 @@
     },
     {
       "path": ".config/hypr/lua/window_rules.lua",
-      "sha256": "c3d5d5a21b07b1d976ccba055ddd950b3e291560611ec811975acca736fecac4",
+      "sha256": "c7fd0b9d3aac6a4fb1a218b80245243d3ac4991b66d18786cfe552138fd765c7",
       "mode": 420
     },
     {
@@ -480,7 +480,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_layer_rules.lua",
-      "sha256": "eea3a6ca53c30dda6fe8d34f8c4669f872e3ffdace6804ba31b430d05009cfb0",
+      "sha256": "2ba391c496fee7d1ca6438ae3e5613d2a8b5adf99d0c860807639495962fcd18",
       "mode": 420
     },
     {
@@ -539,11 +539,6 @@
       "mode": 420
     },
     {
-      "path": ".config/hypr/wallust/templates/colors-swaync.css",
-      "sha256": "970d96aed0cbb234f3ba0a29db2ea09e48d66bdf926f5c2729e231c1ca85b7f0",
-      "mode": 420
-    },
-    {
       "path": ".config/hypr/wallust/templates/colors-waybar.css",
       "sha256": "45e3ae4a35576b5a36d9ec366909edb7be001d0213361304cf9ea5e3ac249c0b",
       "mode": 420
@@ -560,7 +555,7 @@
     },
     {
       "path": ".config/hypr/wallust/wallust.toml",
-      "sha256": "fe9b0be01be18461c5470ad409f94ab56f3aeade63ddf8b4b9a90a202c083b70",
+      "sha256": "2cc074d65c990cb3c254e3bd06b9f508f80b8f3389e36f1e09128bfef3a90f3f",
       "mode": 420
     },
     {
@@ -585,12 +580,12 @@
     },
     {
       "path": ".config/hypr/waybar/modulescustom",
-      "sha256": "877924e95356dbf000f2eff071db4a2cd36659ee3a6595f10ef2ae8446753dc8",
+      "sha256": "528ef3274ce738aedc1b097c77f5ab59e1a21d5d97f652f19520e83aa115da1d",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/modulesgroups",
-      "sha256": "ad00eb2e6e404d3ffaaa932286f21f623ffd96656ceb1242817cbed142cb5240",
+      "sha256": "80c64b36d2538c5d1ec61f84fb20c8b8cff8c5900ddaa8c744e858baecb49d16",
       "mode": 420
     },
     {
@@ -605,7 +600,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "f4ff2ee27a5c7afb1c331bb0bf70b20372a767b03f08fe3079770bbcd502ce58",
+      "sha256": "fe08d44749be5b31b2bceafad4602b26c66bc4a4e1dfb720a7a4a98329da0006",
       "mode": 420
     },
     {
@@ -621,6 +616,121 @@
     {
       "path": ".config/kdeglobals",
       "sha256": "e99195c334ce662e4a8c03f5cedf8b882f52bffd025b8946c158f4e8f706a1bb",
+      "mode": 420
+    },
+    {
+      "path": ".config/nox/notifications/config.json",
+      "sha256": "022df91953ab4ad42e05a9adb89f122720e4a7a9abec07f6b61288584b4e2706",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/backup.png",
+      "sha256": "c160fc7b995805dca5f5b612b7652d9f28c3178564b8d82dd21d9d0b118b14b4",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/battery-quarter-solid.svg",
+      "sha256": "6f9d019e8d6bcd43731df2f0f06d28c81f4b2de36c45290b1a92ae3dcab58f26",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/battery-status.png",
+      "sha256": "f56dd3ec87b2678069d5624f1ce62b13445d875c3c1645243163b79561187a78",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/brightness-100.png",
+      "sha256": "6925f6255f0ea8397074aab4c23ba7ac82ca7a29dfabc0da3a5fab69000f812a",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/brightness-20.png",
+      "sha256": "bd0da558b0e4f8354107ce32a7e65ee744cb271c155bd7cb6a9a05f86a5cf6c3",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/brightness-40.png",
+      "sha256": "ef93376a898d2778f88214ccf739429c86be262dbd110ffc12c48e20261881d1",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/brightness-60.png",
+      "sha256": "a4c520e94d6ccbd8ad592b2b0d485c00150f0b4278fcbbdbf892c947665ff647",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/brightness-80.png",
+      "sha256": "04135476f02389d47243c23e023e79b3bd33c2644700f65181b94e9cd37aad64",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/dropper.png",
+      "sha256": "03611bbead8b62de1ef179cd37250507e6f04c3145f492855d60ee97d3082044",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/microphone-mute.png",
+      "sha256": "85c9bc8dfe25a678117c0abbd6f86978660023a3a1cfbfb4fe2ce4aec4b2129d",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/microphone.png",
+      "sha256": "b8adc3aab1ea73c88422933eb70097474025848d9c1a209a9f326d8796825ebb",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/music.png",
+      "sha256": "96a04f67914bbc295abb5970c13154227852f00af2ce3aea0df9f8004a438e3b",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/palette.png",
+      "sha256": "ab60016a48f6e960d9e097c7e9c64b9954d98abf5faee2abc70af2f4721930ce",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/picture.png",
+      "sha256": "ab16422c30f6d1944316519a14387fa0af64ebccdbfe36c86f6167e1aa39bf44",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/timer.png",
+      "sha256": "dabc8f66855cf94aa1d256db9fa708145fc9fe02c4ce4ebcb5c9acfba2e333b5",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/uptime.png",
+      "sha256": "c08e80e78ae3878741b1f092c67410d783c362ae111eeda865cb558f8e9f4f4b",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/volume-high.png",
+      "sha256": "b9f98a40dae05dc224351bbbc1299da067633b344b9d1e2a5f015a93e9d1717f",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/volume-low.png",
+      "sha256": "c39ed05c349f435bd7fbb9cd2f6606486f064d68f1fe84899f5a087cfb61a1b1",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/volume-mid.png",
+      "sha256": "bf78ff9a7cf75e9c80ec36d61ec4ef00bc5a7044b125699cc3576804eeadd56e",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/volume-mute.png",
+      "sha256": "f0726cf88c06092cb52026a87d90571c9a8bb869a975ab6969f2b3a0ece9248b",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/icons/vpn.png",
+      "sha256": "8e22991f9f6d73bcd013e489f0faac562408e0a4df478aceff9a5ea3bb9236cf",
+      "mode": 493
+    },
+    {
+      "path": ".config/nox/notifications/style.css",
+      "sha256": "f59c58116d29d40424e012a01cf085c244aba205f822b929457f91339f1dcca7",
       "mode": 420
     },
     {
@@ -1088,128 +1198,8 @@
       "mode": 420
     },
     {
-      "path": ".config/swaync/config.json",
-      "sha256": "1f5994fed5b71118be9c71fd0006f726a5ae6b5a2768d036c4e2ca88ad4b338b",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/backup.png",
-      "sha256": "c160fc7b995805dca5f5b612b7652d9f28c3178564b8d82dd21d9d0b118b14b4",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/battery-quarter-solid.svg",
-      "sha256": "6f9d019e8d6bcd43731df2f0f06d28c81f4b2de36c45290b1a92ae3dcab58f26",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/battery-status.png",
-      "sha256": "f56dd3ec87b2678069d5624f1ce62b13445d875c3c1645243163b79561187a78",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/brightness-100.png",
-      "sha256": "6925f6255f0ea8397074aab4c23ba7ac82ca7a29dfabc0da3a5fab69000f812a",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/brightness-20.png",
-      "sha256": "bd0da558b0e4f8354107ce32a7e65ee744cb271c155bd7cb6a9a05f86a5cf6c3",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/brightness-40.png",
-      "sha256": "ef93376a898d2778f88214ccf739429c86be262dbd110ffc12c48e20261881d1",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/brightness-60.png",
-      "sha256": "a4c520e94d6ccbd8ad592b2b0d485c00150f0b4278fcbbdbf892c947665ff647",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/brightness-80.png",
-      "sha256": "04135476f02389d47243c23e023e79b3bd33c2644700f65181b94e9cd37aad64",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/dropper.png",
-      "sha256": "03611bbead8b62de1ef179cd37250507e6f04c3145f492855d60ee97d3082044",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/microphone-mute.png",
-      "sha256": "85c9bc8dfe25a678117c0abbd6f86978660023a3a1cfbfb4fe2ce4aec4b2129d",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/microphone.png",
-      "sha256": "b8adc3aab1ea73c88422933eb70097474025848d9c1a209a9f326d8796825ebb",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/music.png",
-      "sha256": "96a04f67914bbc295abb5970c13154227852f00af2ce3aea0df9f8004a438e3b",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/palette.png",
-      "sha256": "ab60016a48f6e960d9e097c7e9c64b9954d98abf5faee2abc70af2f4721930ce",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/picture.png",
-      "sha256": "ab16422c30f6d1944316519a14387fa0af64ebccdbfe36c86f6167e1aa39bf44",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/timer.png",
-      "sha256": "dabc8f66855cf94aa1d256db9fa708145fc9fe02c4ce4ebcb5c9acfba2e333b5",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/uptime.png",
-      "sha256": "c08e80e78ae3878741b1f092c67410d783c362ae111eeda865cb558f8e9f4f4b",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/volume-high.png",
-      "sha256": "b9f98a40dae05dc224351bbbc1299da067633b344b9d1e2a5f015a93e9d1717f",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/volume-low.png",
-      "sha256": "c39ed05c349f435bd7fbb9cd2f6606486f064d68f1fe84899f5a087cfb61a1b1",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/volume-mid.png",
-      "sha256": "bf78ff9a7cf75e9c80ec36d61ec4ef00bc5a7044b125699cc3576804eeadd56e",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/volume-mute.png",
-      "sha256": "f0726cf88c06092cb52026a87d90571c9a8bb869a975ab6969f2b3a0ece9248b",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/icons/vpn.png",
-      "sha256": "8e22991f9f6d73bcd013e489f0faac562408e0a4df478aceff9a5ea3bb9236cf",
-      "mode": 493
-    },
-    {
-      "path": ".config/swaync/style.css",
-      "sha256": "5cdf2a478f11ab46dcfe5ebdbef2121a40fbffd77925b956db1aed5eb78335b2",
-      "mode": 420
-    },
-    {
       "path": ".config/systemd/user/arch-notify.service",
       "sha256": "596b6a1a63dd8a5a479fd54523180a63a5c6cbff1b0e733f604e7294101e310d",
-      "mode": 420
-    },
-    {
-      "path": ".config/systemd/user/swaync.service.d/media-progress.conf",
-      "sha256": "98740e189640f2d0b442d16cfb740b95b9727b0a545e07e04b9e676a3b3d1c33",
       "mode": 420
     },
     {
@@ -1254,7 +1244,7 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "b50d715d021415e84f7ab0a79e5bdefd6d6945f7a87de8ff35af5a3ea9aa04c8",
+      "sha256": "271b88e0c34a92317ed402d29443d9dc31e7bacec1df69310595cc1f27abf54c",
       "mode": 420
     },
     {

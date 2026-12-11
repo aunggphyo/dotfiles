@@ -382,6 +382,20 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read(target.join(".config/zed/settings.json")).unwrap(),
         fs::read(repo().join(".config/zed/settings.json")).unwrap()
     );
+    for path in ["config.json", "style.css", "icons/volume-high.png"] {
+        assert!(
+            target
+                .join(".config/nox/notifications")
+                .join(path)
+                .is_file()
+        );
+    }
+    assert!(!target.join(".config/swaync").exists());
+    assert!(
+        !target
+            .join(".config/systemd/user/swaync.service.d")
+            .exists()
+    );
     assert!(crate::workflows::lookup("fcitxlanguage").is_some());
     assert!(
         !target

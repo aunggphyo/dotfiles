@@ -72,7 +72,7 @@ apply_layer_rule({
 apply_layer_rule({
   name = "layerrule-007",
   match = {
-    namespace = "swaync-control-center",
+    namespace = "nox-notification-center",
   },
   blur = true,
   ignore_alpha = 0,
@@ -81,7 +81,7 @@ apply_layer_rule({
 apply_layer_rule({
   name = "layerrule-008",
   match = {
-    namespace = "swaync-notification-window",
+    namespace = "nox-notification-popup",
   },
   blur = true,
   ignore_alpha = 0,

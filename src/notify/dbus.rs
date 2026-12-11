@@ -266,11 +266,12 @@ impl Daemon {
     ) {
         match method {
             "Notify" => {
-                let Some(param) = NotificationParam::from_dbus_args(params) else {
+                let Some(mut param) = NotificationParam::from_dbus_args(params) else {
                     invocation.return_error(gio::DBusError::InvalidArgs, "Invalid Notify args");
                     return;
                 };
                 let count = self.store.borrow().count();
+                param.transient |= param.is_hardware_osd();
                 let transient = param.transient;
                 let res = self.store.borrow_mut().upsert(param.clone());
                 let mut final_param = param;

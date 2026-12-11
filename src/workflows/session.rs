@@ -435,9 +435,7 @@ pub fn refresh(bar: bool) -> Result<()> {
     }
     if status("systemctl", &["--user", "cat", "arch-notify.service"]) {
         run("systemctl", &["--user", "start", "arch-notify.service"])?
-    } else if status("systemctl", &["--user", "cat", "swaync.service"]) {
-        run("systemctl", &["--user", "start", "swaync.service"])?
-    } else if !status("pgrep", &["-f", "arch (notifyd|swaync-service)"]) {
+    } else if !status("pgrep", &["-f", "arch notifyd"]) {
         launch("arch", &["notifyd"])?
     }
     let arch = std::env::current_exe()

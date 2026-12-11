@@ -3,6 +3,7 @@ use super::model::{
     NotificationParam, NotifyConfig, PositionX, PositionY, RawImageData, SurfaceLayer, css_path,
     recognized_action_icon, safe_pango_markup,
 };
+use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use crate::{brightness, bus};
 use gio::glib::{self, ControlFlow, SourceId, VariantDict};
 use gtk4::{
@@ -41,6 +42,7 @@ struct CardHandle {
     body: Label,
     progress_row: GtkBox,
     progress_bar: ProgressBar,
+    segmented: SegmentedControl,
     percentage: Label,
     body_image: Picture,
     image_revision: Cell<u64>,
@@ -68,12 +70,18 @@ impl CardHandle {
             clamp.set_width_request(cfg.notification_window_width);
         }
         clamp.add_css_class("notification-background");
+        if param.is_hardware_osd() {
+            clamp.set_width_request(340);
+        }
 
         let overlay = gtk4::Overlay::new();
 
         let notification_box = GtkBox::new(Orientation::Vertical, 0);
         notification_box.set_overflow(Overflow::Hidden);
         notification_box.add_css_class("notification");
+        if param.is_hardware_osd() {
+            notification_box.add_css_class("hardware-osd");
+        }
         clamp.append(&notification_box);
         notification_box.append(&overlay);
 
@@ -150,6 +158,8 @@ impl CardHandle {
         progress_bar.set_valign(Align::Center);
         progress_bar.add_css_class("card-track");
         progress_row.append(&progress_bar);
+        let segmented = SegmentedControl::new(false, 0.0, 100.0);
+        progress_row.append(&segmented.widget);
 
         let percentage = Label::new(None);
         percentage.set_xalign(1.0);
@@ -200,6 +210,7 @@ impl CardHandle {
             body,
             progress_row,
             progress_bar,
+            segmented,
             percentage,
             body_image,
             image_revision: Cell::default(),
@@ -280,6 +291,37 @@ impl CardHandle {
             self.body.set_visible(false);
         }
 
+        let osd = param.is_hardware_osd();
+        self.notification_box
+            .set_css_classes(&["notification", param.urgency.css_class()]);
+        if osd {
+            self.notification_box.add_css_class("hardware-osd");
+        }
+        if param.sync_tag.as_deref() != Some("volume_notif") {
+            clear_volume_style(&self.segmented.widget);
+            clear_volume_style(&self.img);
+            clear_volume_style(&self.percentage);
+        }
+        self.segmented.widget.set_visible(osd);
+        self.progress_bar.set_visible(!osd);
+        if osd {
+            self.body.set_visible(false);
+            self.segmented
+                .set_upper(if param.sync_tag.as_deref() == Some("volume_notif") {
+                    f64::from(crate::controls::OUTPUT_VOLUME_MAX)
+                } else {
+                    100.0
+                });
+            self.segmented
+                .set_value(f64::from(param.progress.unwrap_or(0)));
+            self.segmented.set_muted(param.muted);
+            if param.sync_tag.as_deref() == Some("volume_notif") {
+                let level = param.progress.unwrap_or(0).max(0) as u32;
+                style_volume(&self.segmented.widget, level, param.muted);
+                style_volume(&self.img, level, param.muted);
+                style_volume(&self.percentage, level, param.muted);
+            }
+        }
         if let Some(pct) = param.progress {
             self.progress_bar
                 .set_fraction((f64::from(pct) / 100.0).clamp(0.0, 1.0));
@@ -307,6 +349,9 @@ impl CardHandle {
         self.img.set_icon_name(Some(fallback));
         self.img.set_visible(true);
 
+        if param.is_hardware_osd() {
+            return;
+        }
         let mut has_art = false;
         if let Some(raw) = &param.image_data {
             if let Some(tex) = texture_from_raw(raw, 20) {
@@ -512,6 +557,14 @@ enum Hardware {
 }
 
 impl Hardware {
+    fn maximum(self) -> u32 {
+        if matches!(self, Self::Volume) {
+            crate::controls::OUTPUT_VOLUME_MAX
+        } else {
+            100
+        }
+    }
+
     fn read(self) -> Option<(u32, bool)> {
         match self {
             Self::Brightness => brightness::read_percent().ok().map(|n| (n, false)),
@@ -527,12 +580,16 @@ impl Hardware {
         }
         let mut cmd = Command::new("pamixer");
         match self {
-            Self::Volume => cmd.args(["--allow-boost", "--set-limit", "150"]),
+            Self::Volume => cmd.args([
+                "--allow-boost",
+                "--set-limit",
+                &crate::controls::OUTPUT_VOLUME_MAX.to_string(),
+            ]),
             _ => cmd.arg("--default-source"),
         };
         if !cmd
             .arg("--set-volume")
-            .arg(level.to_string())
+            .arg(level.min(self.maximum()).to_string())
             .status()?
             .success()
         {
@@ -542,11 +599,13 @@ impl Hardware {
     }
 }
 
+type HardwareStateCallback = Rc<dyn Fn(u32, bool)>;
+
 struct HardwareRow {
     kind: Hardware,
     root: GtkBox,
     icon: Label,
-    scale: Scale,
+    scale: SegmentedControl,
     percent: Label,
     muted: Cell<bool>,
     mute_revision: Cell<u64>,
@@ -556,6 +615,7 @@ struct HardwareRow {
     writing: Cell<bool>,
     pending: Cell<Option<u32>>,
     default_icon: String,
+    on_state: RefCell<Option<HardwareStateCallback>>,
 }
 
 impl HardwareRow {
@@ -593,19 +653,15 @@ impl HardwareRow {
         } else {
             0.0
         };
-        let max = if matches!(kind, Hardware::Volume) {
-            150.0
-        } else {
-            100.0
-        };
-        let scale = Scale::with_range(Orientation::Horizontal, min, max, 1.0);
-        scale.update_property(&[accessible::Property::Label(name)]);
-        scale.set_hexpand(true);
+        let scale = SegmentedControl::new(true, min, f64::from(kind.maximum()));
+        scale
+            .widget
+            .update_property(&[accessible::Property::Label(name)]);
         let percent = Label::new(None);
         percent.add_css_class("percentage");
         percent.set_width_request(36);
         percent.set_xalign(1.0);
-        root.append(&scale);
+        root.append(&scale.widget);
         root.append(&percent);
         parent.append(&root);
         let row = Rc::new(Self {
@@ -622,6 +678,7 @@ impl HardwareRow {
             writing: Cell::default(),
             pending: Cell::default(),
             default_icon: default_icon.into(),
+            on_state: RefCell::default(),
         });
         let weak = Rc::downgrade(&row);
         row.scale.connect_value_changed(move |scale| {
@@ -645,7 +702,16 @@ impl HardwareRow {
                             .await
                             .ok()
                             .flatten();
-                    row.scale.set_tooltip_text(error.as_deref());
+                    row.scale.widget.set_tooltip_text(error.as_deref());
+                    // Read back device rounding and failed writes from the system.
+                    if let Ok(Some((level, muted))) = gio::spawn_blocking(move || kind.read()).await
+                        && row.pending.get().is_none()
+                    {
+                        row.syncing.set(true);
+                        row.scale.set_value(f64::from(level));
+                        row.render(level, muted);
+                        row.syncing.set(false);
+                    }
                 }
                 row.writing.set(false);
             });
@@ -670,10 +736,15 @@ impl HardwareRow {
             loop {
                 let revision = row.mute_revision.get();
                 let state =
-                    gio::spawn_blocking(move || crate::controls::mute_state(mic).ok()).await;
+                    gio::spawn_blocking(move || crate::controls::volume_state(mic).ok()).await;
                 if revision == row.mute_revision.get() {
-                    if let Ok(Some(muted)) = state {
-                        row.render_icon(row.scale.value().round() as u32, muted);
+                    if let Ok(Some((level, muted, _))) = state
+                        && !row.writing.get()
+                    {
+                        row.syncing.set(true);
+                        row.scale.set_value(f64::from(level));
+                        row.render(level, muted);
+                        row.syncing.set(false);
                     }
                     break;
                 }
@@ -684,6 +755,15 @@ impl HardwareRow {
 
     fn render_icon(&self, level: u32, muted: bool) {
         self.muted.set(muted);
+        self.scale.set_muted(muted);
+        if matches!(self.kind, Hardware::Volume) {
+            style_volume(&self.scale.widget, level, muted);
+            style_volume(&self.icon, level, muted);
+            style_volume(&self.percent, level, muted);
+        }
+        if let Some(callback) = self.on_state.borrow().as_ref() {
+            callback(level, muted);
+        }
         self.icon.set_label(match (self.kind, muted, level) {
             (Hardware::Volume, true, _) => "󰖁",
             (Hardware::Volume, _, 0..=30) => "󰕿",
@@ -740,7 +820,7 @@ impl ControlCenterWidgets {
             .build();
         window.add_css_class("arch-notify-surface");
         window.init_layer_shell();
-        window.set_namespace(Some("swaync-control-center"));
+        window.set_namespace(Some("nox-notification-center"));
         window.set_layer(match cfg.control_center_layer {
             SurfaceLayer::Overlay => Layer::Overlay,
             SurfaceLayer::Top => Layer::Top,
@@ -938,7 +1018,8 @@ impl ControlCenterWidgets {
         root.append(&notifications_box);
 
         let history_scroll = ScrolledWindow::new();
-        history_scroll.set_propagate_natural_height(true);
+        history_scroll.set_propagate_natural_height(false);
+        history_scroll.set_vexpand(true);
         history_scroll.set_hscrollbar_policy(gtk4::PolicyType::Never);
         // External keeps the native vertical adjustment and input controllers,
         // without creating a visible scrollbar or allocating a gutter.
@@ -969,6 +1050,8 @@ impl ControlCenterWidgets {
 
         let placeholder = GtkBox::new(Orientation::Vertical, 8);
         placeholder.add_css_class("control-center-list-placeholder");
+        placeholder.set_vexpand(true);
+        placeholder.set_valign(Align::Center);
         let bell = Image::from_icon_name("notifications-disabled-symbolic");
         bell.set_pixel_size(24);
         placeholder.append(&bell);
@@ -1047,7 +1130,7 @@ impl ControlCenterWidgets {
 
     fn set_work_area(&self, height: i32) {
         let usable = height - self.window.margin(Edge::Top) - self.window.margin(Edge::Bottom);
-        self.available_height.set(usable.max(0) * 4 / 5);
+        self.available_height.set(usable.max(0) * 3 / 4);
         self.fit_history();
     }
 
@@ -1154,9 +1237,12 @@ impl ControlCenterWidgets {
             }
             child = widget.next_sibling();
         }
-        self.history_scroll.set_max_content_height(
-            (self.available_height.get().min(self.height_limit.get()) - fixed).max(1),
-        );
+        // Use the same work-area limit for the initial and populated panel.
+        // History scrolls inside this space instead of growing the window.
+        let height = self.available_height.get().min(self.height_limit.get());
+        self.window.set_height_request(height);
+        self.history_scroll
+            .set_max_content_height((height - fixed).max(1));
     }
 
     fn watch_audio(self: &Rc<Self>) {
@@ -1185,6 +1271,28 @@ impl ControlCenterWidgets {
             }
             if cc.audio_events.borrow().as_ref() == Some(&child) {
                 cc.audio_events.take();
+            }
+        });
+    }
+
+    // Backlight sysfs does not reliably emit change notifications. Retain the
+    // existing visible-panel refresh for it; audio uses pactl events instead.
+    fn refresh_brightness(self: &Rc<Self>) {
+        let row = self.backlight.clone();
+        if row.writing.get() || row.syncing.get() {
+            return;
+        }
+        let revision = row.revision.get();
+        glib::spawn_future_local(async move {
+            if let Ok(Some((level, muted))) =
+                gio::spawn_blocking(|| Hardware::Brightness.read()).await
+                && row.revision.get() == revision
+                && !row.writing.get()
+            {
+                row.syncing.set(true);
+                row.scale.set_value(f64::from(level));
+                row.render(level, muted);
+                row.syncing.set(false);
             }
         });
     }
@@ -1470,7 +1578,7 @@ impl NotifyUi {
             .build();
         popup_window.add_css_class("arch-notify-surface");
         popup_window.init_layer_shell();
-        popup_window.set_namespace(Some("swaync-notification-window"));
+        popup_window.set_namespace(Some("nox-notification-popup"));
         popup_window.set_keyboard_mode(KeyboardMode::None);
 
         let popup_list = ListBox::new();
@@ -1496,6 +1604,27 @@ impl NotifyUi {
         ui.apply_window_geometry(&cfg);
         ui.reload_css();
         ui.setup_mpris_watchers();
+        // Keep visible OSD feedback synchronized without creating notifications or
+        // extending their lifetime when another application changes audio.
+        for (row, tag) in [
+            (&ui.control_center.volume, "volume_notif"),
+            (&ui.control_center.mic, "microphone_notif"),
+        ] {
+            let weak = Rc::downgrade(&ui);
+            row.on_state.replace(Some(Rc::new(move |level, muted| {
+                if let Some(ui) = weak.upgrade() {
+                    for card in ui.popup_cards.borrow().values() {
+                        let mut param = card.current_param.borrow().clone();
+                        if param.sync_tag.as_deref() == Some(tag) {
+                            param.progress = Some(level as i32);
+                            param.muted = muted;
+                            card.update(param, &ui.config.borrow(), &ui.on_action);
+                        }
+                    }
+                }
+            })));
+        }
+        ui.control_center.watch_audio();
         ui
     }
 
@@ -1582,7 +1711,7 @@ impl NotifyUi {
             };
             if ui.control_center.window.is_visible() {
                 ui.control_center.watch_audio();
-                ui.control_center.refresh_hardware();
+                ui.control_center.refresh_brightness();
                 let mut state = ui.control_center.mpris_state.borrow_mut();
                 if let Some(s) = state.as_mut()
                     && s.status == "Playing"
@@ -1602,8 +1731,8 @@ impl NotifyUi {
             self.user_provider.load_from_path(&path);
         } else {
             self.user_provider.load_from_string(
-                &include_str!("../../.config/swaync/style.css").replace(
-                    r#"@import url("../hypr/waybar/popup.css");"#,
+                &include_str!("../../.config/nox/notifications/style.css").replace(
+                    r#"@import url("../../hypr/waybar/popup.css");"#,
                     include_str!("../../.config/hypr/waybar/popup.css"),
                 ),
             );
@@ -1682,9 +1811,6 @@ impl NotifyUi {
             self.control_center.window.present();
         } else {
             panel.set_visible(false);
-            if let Some(child) = self.control_center.audio_events.take() {
-                child.force_exit();
-            }
             self.control_center.work_areas.borrow_mut().clear();
             for backdrop in self.backdrops.borrow_mut().drain(..) {
                 backdrop.close();
