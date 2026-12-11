@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects
-import QtQml.Models
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -24,6 +23,7 @@ ShellRoot {
     readonly property color secondary: theme.muted || "transparent"
     readonly property int borderWidth: 1
     readonly property color borderColor: theme.border || "transparent"
+    readonly property color hoverBorder: theme.hoverBorder || borderColor
     readonly property color highlight: theme.hover || "transparent"
     readonly property color highlightText: theme.hoverText || "transparent"
     readonly property color accent: theme.accent || "transparent"
@@ -184,14 +184,18 @@ ShellRoot {
 
     PanelWindow {
         id: panel
+        readonly property double displayScale: Hyprland.focusedMonitor?.scale || 1
+        readonly property int cardWidth: Math.min(
+            Math.round((screen?.width || 1400) * 0.8),
+            displayScale > 1.25 ? 680 : 700
+        )
 
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
         // Map once during preload so the first shortcut reuses the Wayland surface.
         visible: root.themeReady
-        // The card is 640px; the surrounding transparent area holds its shadow.
-        implicitWidth: 640 + 32
-        // Keep the Wayland surface stable while the centered card resizes.
-        implicitHeight: layout.implicitHeight + 32
+        // The surrounding transparent area holds the soft drop shadow without reallocating the surface.
+        implicitWidth: cardWidth + 36
+        implicitHeight: layout.implicitHeight + 36
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -209,43 +213,28 @@ ShellRoot {
             visible: root.opened
             anchors.fill: card
             radius: card.radius
-            blur: 14
-            offset: Qt.vector2d(0, 4)
-            color: "#40000000"
-        }
-
-        Rectangle {
-            id: roundedMask
-            width: card.width
-            height: card.height
-            radius: card.radius
-            color: "white"
-            layer.enabled: true
-            visible: false
+            blur: 18
+            offset: Qt.vector2d(0, 6)
+            color: "#48000000"
         }
 
         Rectangle {
             id: card
             visible: root.opened
             anchors.centerIn: parent
-            width: 640
+            width: panel.cardWidth
             height: implicitHeight
             implicitHeight: layout.implicitHeight - (resultList.maxRows - resultList.visibleRows) * (resultList.rowHeight + resultList.spacing)
             Behavior on height {
                 enabled: root.opened && panel.visible && search.activeFocus
-                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
             }
-            radius: 16
+            clip: true
+            radius: 13
             color: root.popupSurface
             border.width: root.borderWidth
             border.color: root.borderColor
-
             opacity: root.theme.opacity ?? 1
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                maskEnabled: true
-                maskSource: roundedMask
-            }
 
             ColumnLayout {
                 id: layout
@@ -256,11 +245,11 @@ ShellRoot {
                     id: headerRow
                     Layout.fillWidth: true
                     Layout.minimumHeight: 24
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: 16
-                    Layout.bottomMargin: 16
-                    spacing: root.theme.iconGap || 0
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.topMargin: 11
+                    Layout.bottomMargin: 11
+                    spacing: root.theme.iconGap || 12
 
                     Text {
                         Layout.alignment: Qt.AlignVCenter
@@ -316,6 +305,8 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 1
+                    Layout.rightMargin: 1
                     Layout.preferredHeight: 1
                     color: root.borderColor
                 }
@@ -323,24 +314,25 @@ ShellRoot {
                 ListView {
                     id: resultList
                     readonly property int iconSize: 40
-                    readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * (root.theme.rowPaddingY || 0)
-                    readonly property int maxRows: 8
+                    readonly property int rowPaddingY: 2
+                    readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * rowPaddingY
+                    readonly property int maxRows: 6
                     readonly property int visibleRows: Math.min(maxRows, Math.max(1, root.results.length))
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: rowHeight
                     Layout.preferredHeight: maxRows * rowHeight + (maxRows - 1) * spacing
-                    Layout.leftMargin: root.theme.listPaddingX || 0
-                    Layout.rightMargin: root.theme.listPaddingX || 0
-                    Layout.topMargin: 8
-                    Layout.bottomMargin: 8
+                    Layout.leftMargin: root.theme.listPaddingX || 8
+                    Layout.rightMargin: root.theme.listPaddingX || 8
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 6
                     clip: true
                     model: root.results
                     currentIndex: -1
                     keyNavigationEnabled: false
                     boundsBehavior: Flickable.StopAtBounds
-                    spacing: 4
+                    spacing: 2
 
                     Text {
                         anchors.centerIn: parent
@@ -359,16 +351,18 @@ ShellRoot {
                         readonly property bool selected: index === root.selectedIndex
                         width: ListView.view.width
                         height: resultList.rowHeight
-                        radius: 8
-                        color: selected || hover.hovered ? root.highlight : "transparent"
+                        radius: 7
+                        color: selected ? root.highlight : "transparent"
+                        border.width: selected ? 1 : 0
+                        border.color: selected ? root.hoverBorder : "transparent"
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: root.theme.rowPaddingX || 0
-                            anchors.rightMargin: root.theme.rowPaddingX || 0
-                            anchors.topMargin: root.theme.rowPaddingY || 0
-                            anchors.bottomMargin: root.theme.rowPaddingY || 0
-                            spacing: root.theme.iconGap || 0
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            anchors.topMargin: resultList.rowPaddingY
+                            anchors.bottomMargin: resultList.rowPaddingY
+                            spacing: root.theme.iconGap || 12
 
                             Image {
                                 Layout.preferredWidth: resultList.iconSize
@@ -412,6 +406,7 @@ ShellRoot {
                         HoverHandler {
                             id: hover
                             cursorShape: Qt.PointingHandCursor
+                            onHoveredChanged: if (hovered) root.selectedIndex = row.index
                         }
                         TapHandler {
                             onTapped: root.openApp(row.index)
@@ -421,6 +416,8 @@ ShellRoot {
 
                 Rectangle {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 1
+                    Layout.rightMargin: 1
                     Layout.preferredHeight: 1
                     color: root.borderColor
                 }
@@ -429,32 +426,85 @@ ShellRoot {
                     id: footerRow
                     Layout.fillWidth: true
                     Layout.minimumHeight: 20
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: 12
-                    Layout.bottomMargin: 12
-                    spacing: 0
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 8
+                    spacing: 8
 
-                    Text {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: "↑ ↓ Navigate · Esc Close"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.weight: root.fontWeight
-                        font.pixelSize: 12
+                        spacing: 6
+
+                        Repeater {
+                            model: [
+                                { keys: ["↑", "↓"], label: "Navigate", sep: true },
+                                { keys: ["Esc"], label: "Close", sep: false }
+                            ]
+                            delegate: RowLayout {
+                                id: shortcutGroup
+                                required property var modelData
+                                spacing: 5
+                                Layout.alignment: Qt.AlignVCenter
+
+                                Repeater {
+                                    model: shortcutGroup.modelData.keys
+                                    delegate: Rectangle {
+                                        id: cap
+                                        required property string modelData
+                                        implicitWidth: capText.implicitWidth + 10
+                                        implicitHeight: capText.implicitHeight + 4
+                                        radius: 5
+                                        color: root.highlight
+                                        border.width: 1
+                                        border.color: root.borderColor
+                                        Layout.alignment: Qt.AlignVCenter
+
+                                        Text {
+                                            id: capText
+                                            anchors.centerIn: parent
+                                            text: cap.modelData
+                                            color: root.secondary
+                                            font.family: root.fontFamily
+                                            font.weight: root.fontWeight
+                                            font.pixelSize: 12
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    text: shortcutGroup.modelData.label
+                                    color: root.secondary
+                                    font.family: root.fontFamily
+                                    font.weight: root.fontWeight
+                                    font.pixelSize: 12
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+
+                                Text {
+                                    visible: shortcutGroup.modelData.sep
+                                    text: "·"
+                                    color: root.secondary
+                                    font.family: root.fontFamily
+                                    font.weight: root.fontWeight
+                                    font.pixelSize: 12
+                                    Layout.leftMargin: 2
+                                    Layout.rightMargin: 2
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                            }
+                        }
                     }
 
                     Button {
                         id: openButton
-                        text: "Open ↵"
                         focusPolicy: Qt.NoFocus
                         padding: 0
-                        leftPadding: 12
-                        rightPadding: 12
-                        topPadding: 4
-                        bottomPadding: 4
+                        leftPadding: 8
+                        rightPadding: 6
+                        topPadding: 3
+                        bottomPadding: 3
                         topInset: 0
                         bottomInset: 0
                         leftInset: 0
@@ -462,24 +512,42 @@ ShellRoot {
                         Layout.minimumHeight: 0
                         Layout.alignment: Qt.AlignVCenter
                         enabled: root.results.length > 0
-                        font.family: root.fontFamily
-                        font.weight: root.fontWeight
-                        font.pixelSize: 12
                         onClicked: root.openApp(root.selectedIndex)
-                        contentItem: Text {
-                            text: openButton.text
-                            font: openButton.font
-                            color: openButton.hovered ? root.highlightText : (openButton.enabled ? root.foreground : root.secondary)
-                            verticalAlignment: Text.AlignVCenter
-                            horizontalAlignment: Text.AlignHCenter
+                        contentItem: RowLayout {
+                            spacing: 6
+                            Text {
+                                text: "Open"
+                                font.family: root.fontFamily
+                                font.weight: root.fontWeight
+                                font.pixelSize: 12
+                                color: openButton.hovered ? root.highlightText : (openButton.enabled ? root.foreground : root.secondary)
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Rectangle {
+                                implicitWidth: enterCapText.implicitWidth + 10
+                                implicitHeight: enterCapText.implicitHeight + 4
+                                radius: 5
+                                color: root.highlight
+                                border.width: 1
+                                border.color: openButton.hovered || openButton.enabled ? root.hoverBorder : root.borderColor
+                                Text {
+                                    id: enterCapText
+                                    anchors.centerIn: parent
+                                    text: "↵"
+                                    color: openButton.hovered ? root.highlightText : (openButton.enabled ? root.foreground : root.secondary)
+                                    font.family: root.fontFamily
+                                    font.weight: root.fontWeight
+                                    font.pixelSize: 12
+                                }
+                            }
                         }
                         background: Rectangle {
-                            color: openButton.hovered ? root.highlight : root.popupSurface
+                            color: openButton.hovered ? root.highlight : "transparent"
                             implicitWidth: 0
                             implicitHeight: 0
                             radius: 6
-                            border.width: root.borderWidth
-                            border.color: root.borderColor
+                            border.width: openButton.hovered ? 1 : 0
+                            border.color: root.hoverBorder
                         }
                     }
                 }
