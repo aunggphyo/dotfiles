@@ -154,9 +154,9 @@ ShellRoot {
         screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
         // Remap on open so hotplug and focus changes cannot strand the preloaded surface.
         visible: root.opened && root.themeReady
-        // The surrounding transparent area holds the soft drop shadow without reallocating the surface.
+        // Keep room for the soft drop shadow as the result count changes.
         implicitWidth: cardWidth + 36
-        implicitHeight: layout.implicitHeight + 36
+        implicitHeight: card.implicitHeight + 36
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -186,7 +186,7 @@ ShellRoot {
             anchors.centerIn: parent
             width: panel.cardWidth
             height: implicitHeight
-            implicitHeight: layout.implicitHeight - (resultList.maxRows - resultList.visibleRows) * (resultList.rowHeight + resultList.spacing)
+            implicitHeight: layout.implicitHeight
             Behavior on height {
                 enabled: root.opened && panel.visible && search.activeFocus
                 NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
@@ -274,7 +274,7 @@ ShellRoot {
                 ListView {
                     id: resultList
                     readonly property int iconSize: 40
-                    readonly property int rowPaddingY: 2
+                    readonly property int rowPaddingY: 6
                     readonly property int rowHeight: Math.ceil(Math.max(iconSize, applicationFontMetrics.height)) + 2 * rowPaddingY
                     readonly property int maxRows: 8
                     readonly property int visibleRows: Math.min(maxRows, Math.max(1, root.results.length))
@@ -282,7 +282,7 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: rowHeight
-                    Layout.preferredHeight: maxRows * rowHeight + (maxRows - 1) * spacing
+                    Layout.preferredHeight: visibleRows * rowHeight + (visibleRows - 1) * spacing
                     Layout.leftMargin: root.theme.listPaddingX || 8
                     Layout.rightMargin: root.theme.listPaddingX || 8
                     Layout.topMargin: root.theme.listPaddingY

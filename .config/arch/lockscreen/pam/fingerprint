@@ -1,0 +1,3 @@
+# Native PAM fingerprint conversation; password authentication uses /etc/pam.d/login.
+auth required pam_fprintd.so
+account required pam_unix.so

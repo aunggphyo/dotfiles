@@ -6,6 +6,7 @@ mod desktop;
 mod fingerprint;
 mod icons;
 mod install;
+mod lockscreen;
 mod notify;
 mod snapshot;
 #[cfg(test)]
@@ -92,6 +93,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("calendar" | "--calendar") => waybar::calendar::main(rest),
         Some("install-calendar" | "--install-calendar") => waybar::calendar::install(rest),
         Some("__tooltip-guard") => waybar::tooltips::helper(rest),
+        Some("__session-lock") => lockscreen::main(rest),
         Some("battery-menu") => waybar::battery::main(rest),
         Some("desktop" | "--desktop") => desktop::main(rest),
         Some("icons") => icons::main(rest),

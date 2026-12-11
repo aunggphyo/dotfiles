@@ -16,6 +16,7 @@ Item {
     property int verticalAlignment: Text.AlignVCenter
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string iconName: Registry.resolve(text)
+    property url source: iconName ? "file://" + configHome + "/arch/icons/lucide/" + iconName + ".svg" : ""
     implicitWidth: Math.ceil(metrics.advanceWidth("M"))
     implicitHeight: Math.ceil(metrics.height)
     FontMetrics { id: metrics; font: root.font }
@@ -23,7 +24,7 @@ Item {
         anchors.centerIn: parent
         width: root.font.pixelSize
         height: width
-        source: root.iconName ? "file://" + root.configHome + "/arch/icons/lucide/" + root.iconName + ".svg" : ""
+        source: root.source
         sourceSize: Qt.size(width * Math.max(1, root.Screen.devicePixelRatio), height * Math.max(1, root.Screen.devicePixelRatio))
         fillMode: Image.PreserveAspectFit
         cache: true

@@ -133,7 +133,7 @@
     },
     {
       "path": ".config/hypr/hypridle.conf",
-      "sha256": "af48c22ea9305447243fbb0027e99483a4ec79f818b12897d2d6eb2b44384146",
+      "sha256": "c01d5805f87fa36dada6319a68411529b00800e6d9a61982bc041960c79ac476",
       "mode": 420
     },
     {
@@ -802,7 +802,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "96d186e7eb0c0064b145b5b38f57d0a622aa988edc85253a8a5be5b0eca20893",
+      "sha256": "4af7e7bd0a17cc6c129a39d3a6e7afc3524085e46886dcb9b37013dc9c9a27ba",
       "mode": 420
     },
     {
@@ -1088,7 +1088,7 @@
     },
     {
       "path": ".config/quickshell/shared/LucideIcon.qml",
-      "sha256": "45a67d6fb279449769db779ea1c731e0d0d68a0fc9333861cd7b8e5624dfdfdb",
+      "sha256": "910b927031b1f9cb5849db0dcb4af92f441f8ae4af6fc18d2f9ccb76b6c00ccb",
       "mode": 420
     },
     {
@@ -2345,6 +2345,48 @@
     {
       "path": ".config/systemd/user/waybar.service.d/tooltips.conf",
       "sha256": "d10f1e41bb892bcefc69a08a55d6b4d706db1a6bb01855924b1b2c528bb28dbb",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/lockscreen/pam/fingerprint",
+      "sha256": "1fb7a18e4cb19a5f99f7c51e41c02eae85f087cd4f93462ebec876e106cc7de5",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/PopupTheme.qml",
+      "link": "../shared/PopupTheme.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/shell.qml",
+      "sha256": "417d982ec967f6829e42305511e5ecbd523512f7c448e66c3a72f1abe75d3e78",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/workspace-layout/dwindle.svg",
+      "sha256": "515c682c997cb67d782830ce20d8bfb885d101fbf870a89a21b1587aff22bb99",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/workspace-layout/master.svg",
+      "sha256": "e9e8a30b2dba917c736f16c46cee41152cc014700d1cf535e245a5d6094706f0",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/workspace-layout/monocle.svg",
+      "sha256": "eef1a4f094e918f9c1b8df78131ce87b0af6b93a9427a90461964e5e43acbfc3",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/workspace-layout/scrolling.svg",
+      "sha256": "8dde6063544fbe95f4d2ac101697367cff8c9e7e4f23e3800b43eae1941a2e1f",
       "mode": 420
     }
   ]

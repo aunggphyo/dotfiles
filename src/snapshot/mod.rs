@@ -207,6 +207,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     }
     add(home, ".zshrc", &mut selected)?;
     add(home, ".config/hypr/lock-assets", &mut selected)?;
+    add(home, ".config/arch/lockscreen", &mut selected)?;
     for root in [
         "quickshell/overview",
         "quickshell/waybar_calendar",
@@ -214,6 +215,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/shared",
         "quickshell/battery_menu",
         "quickshell/app_launcher",
+        "quickshell/workspace_layout",
         "quickshell/ssh_manager",
         "quickshell/web_search",
         "quickshell/qml_color.json",

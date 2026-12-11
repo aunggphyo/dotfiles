@@ -287,7 +287,7 @@ pub fn lockscreen() -> Result<()> {
         run("loginctl", &["lock-session"])?
     } else {
         if !status("pgrep", &["-x", "hyprlock"]) {
-            launch("hyprlock", &["-q"])?
+            background(&["__session-lock"])?;
         }
         let _ = run("loginctl", &["lock-session"]);
     }

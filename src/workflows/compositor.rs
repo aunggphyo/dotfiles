@@ -239,14 +239,8 @@ pub fn layout_module(args: &[String]) -> Result<()> {
         return Ok(());
     }
     if a == "menu" {
-        if let Some(i) = menu(
-            "Workspace layout",
-            &LAYOUTS.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
-            "config-layout.rasi",
-        )? {
-            set_layout(LAYOUTS[i], false)?
-        }
-        return Ok(());
+        let path = config()?.join("quickshell/workspace_layout/shell.qml");
+        return launch("qs", &["-d", "-n", "-p", &path.to_string_lossy()]);
     }
     change_layout(&[a.into()])
 }

@@ -517,6 +517,14 @@ fn normal_installer_includes_calendar() {
     )
     .unwrap();
     assert!(rules.contains("name = \"waybar-calendar\""));
+    assert!(
+        temp.path()
+            .join(".config/arch/lockscreen/pam/fingerprint")
+            .is_file()
+    );
+    assert!(!temp.path().join(".config/quickshell/lockscreen").exists());
+    let idle = fs::read_to_string(temp.path().join(".config/hypr/hypridle.conf")).unwrap();
+    assert!(idle.contains("lock_cmd = $HOME/.local/bin/arch __session-lock"));
     crate::install::rollback(temp.path(), &backup, &journal).unwrap();
     assert_eq!(fs::read(&module).unwrap(), b"previous module");
 }

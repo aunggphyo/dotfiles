@@ -53,6 +53,24 @@ fn save(home: &Path, name: &str, contents: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, contents).unwrap();
 }
+
+#[test]
+fn workspace_layout_menu_opens_quickshell_without_changing_layout() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(home, "qs", r#"printf '%s\n' "$@" > "$HOME/menu-args""#);
+    tool(home, "hyprctl", "exit 9");
+    success(run(home, &["hyprlayoutmodule", "--menu"]));
+    assert_eq!(
+        fs::read_to_string(home.join("menu-args")).unwrap(),
+        format!(
+            "-d\n-n\n-p\n{}\n",
+            home.join("config/quickshell/workspace_layout/shell.qml")
+                .display()
+        )
+    );
+}
+
 fn fixture(home: &Path, external_active: bool) {
     let live = json!([{"name":"eDP-1","width":1920,"height":1080,"refreshRate":60.,"scale":1.,"transform":0,"x":0,"y":0,"disabled":false,"focused":true},{"name":"DP-1","width":1920,"height":1080,"refreshRate":60.,"scale":1.,"transform":0,"x":0,"y":0,"disabled":!external_active}]);
     save(home, "monitors.json", &live.to_string());
