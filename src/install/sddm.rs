@@ -213,6 +213,73 @@ fn deploy(source: &Path, root: &Path, select: bool) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn clean_backups(root: &Path, preview: bool) -> Result<()> {
+    let mut dirs = Vec::new();
+    let themes = root.join("usr/share/sddm/themes");
+    if let Ok(entries) = fs::read_dir(&themes) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if name.starts_with(".eclipse-backup-")
+                && fs::symlink_metadata(&path)
+                    .is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink())
+            {
+                check_parents(root, &path)?;
+                dirs.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    let etc = root.join("etc");
+    if let Ok(entries) = fs::read_dir(&etc) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if name.starts_with("sddm.conf.eclipse-backup.")
+                && fs::symlink_metadata(&path)
+                    .is_ok_and(|m| m.is_file() && !m.file_type().is_symlink())
+            {
+                check_parents(root, &path)?;
+                files.push(path);
+            }
+        }
+    }
+    dirs.sort();
+    files.sort();
+    if dirs.is_empty() && files.is_empty() {
+        return Ok(());
+    }
+    if preview {
+        for path in dirs.iter().chain(&files) {
+            println!("Would remove {}", path.display());
+        }
+        return Ok(());
+    }
+    if root == Path::new("/") && !rustix::process::geteuid().is_root() {
+        let status = Command::new("sudo")
+            .arg(std::env::current_exe()?)
+            .args(["clean", "--sddm-backups"])
+            .status()?;
+        if !status.success() {
+            return fail("SDDM backup cleanup failed");
+        }
+        return Ok(());
+    }
+    for dir in dirs {
+        fs::remove_dir_all(&dir)?;
+        println!("Deleted {}", dir.display());
+    }
+    for file in files {
+        fs::remove_file(&file)?;
+        println!("Deleted {}", file.display());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

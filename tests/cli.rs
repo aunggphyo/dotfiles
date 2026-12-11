@@ -14,6 +14,7 @@ fn run(home: &Path, args: &[&str]) -> Output {
         .env("PATH", home.join("tools"))
         .env("ARCH_RFKILL_SYSFS", home.join("radios"))
         .env("ARCH_RFKILL_DEVICE", home.join("device"))
+        .env("ARCH_SDDM_ROOT", home)
         .env_remove("ARCH_REPO")
         .output()
         .unwrap()
@@ -113,8 +114,25 @@ fn clean_scopes_are_independent_and_default_removes_both() {
         let home = temp.path();
         let state = home.join(".local/state/arch");
         let backups = state.join("backups/binary-old");
+        let calendar_backup = home.join(".config/hypr/calendar-backups/run-1");
+        let zsh_backup = home.join(".zshrc.arch-backup.1234");
+        let zsh_theme_backup = home.join(".zshrc.arch-theme-backup");
+        let sddm_backup = home.join("usr/share/sddm/themes/.eclipse-backup-abc");
+        let sddm_keep = home.join("usr/share/sddm/themes/eclipse-mountain");
+        let sddm_conf_backup = home.join("etc/sddm.conf.eclipse-backup.xyz");
+        let sddm_conf_keep = home.join("etc/sddm.conf");
         fs::create_dir_all(&backups).unwrap();
+        fs::create_dir_all(&calendar_backup).unwrap();
+        fs::create_dir_all(&sddm_backup).unwrap();
+        fs::create_dir_all(&sddm_keep).unwrap();
+        fs::create_dir_all(sddm_conf_backup.parent().unwrap()).unwrap();
         fs::write(backups.join("arch"), "previous binary").unwrap();
+        fs::write(calendar_backup.join("Modules"), "old").unwrap();
+        fs::write(&zsh_backup, "old zshrc").unwrap();
+        fs::write(&zsh_theme_backup, "old theme").unwrap();
+        fs::write(home.join(".zshrc"), "active zshrc").unwrap();
+        fs::write(&sddm_conf_backup, "old sddm").unwrap();
+        fs::write(&sddm_conf_keep, "active sddm").unwrap();
         fs::write(state.join("settings.json"), "user settings").unwrap();
         script(
             home,
@@ -124,15 +142,25 @@ fn clean_scopes_are_independent_and_default_removes_both() {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_arch"));
         cmd.arg("clean")
             .env("HOME", home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("PATH", home.join("tools"))
             .env("ARCH_RFKILL_SYSFS", home.join("radios"))
             .env("ARCH_RFKILL_DEVICE", home.join("device"))
+            .env("ARCH_SDDM_ROOT", home)
             .env("ARCH_REPO", home);
         if let Some(scope) = scope {
             cmd.arg(scope);
         }
         success(cmd.output().unwrap());
         assert_eq!(backups.exists(), scope == Some("--build"));
+        assert_eq!(calendar_backup.exists(), scope == Some("--build"));
+        assert_eq!(zsh_backup.exists(), scope == Some("--build"));
+        assert_eq!(zsh_theme_backup.exists(), scope == Some("--build"));
+        assert_eq!(sddm_backup.exists(), scope == Some("--build"));
+        assert_eq!(sddm_conf_backup.exists(), scope == Some("--build"));
+        assert!(home.join(".zshrc").exists());
+        assert!(sddm_keep.exists());
+        assert!(sddm_conf_keep.exists());
         assert_eq!(home.join("cargo-args").exists(), scope != Some("--backups"));
         if scope != Some("--backups") {
             assert_eq!(

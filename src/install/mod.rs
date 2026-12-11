@@ -82,11 +82,18 @@ pub fn clean(args: &[String]) -> Result<()> {
     const HELP: &str = "Usage: arch clean [--backups | --build] [--dry-run]
 
 clean                      Remove backups and Cargo build artifacts
-├── --backups              Remove only ~/.local/state/arch/backups
+├── --backups              Remove backups (state, calendar, shell, SDDM)
 ├── --build                Remove only Cargo build artifacts
 └── --dry-run              Preview without deleting anything
 
 Without a scope flag, both are removed. Installed binaries and configuration are kept.";
+    let sddm_root = std::env::var_os("ARCH_SDDM_ROOT")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"));
+    if args == ["--sddm-backups"] {
+        return sddm::clean_backups(&sddm_root, false);
+    }
     let mut backups = false;
     let mut build = false;
     let mut preview = false;
@@ -119,6 +126,68 @@ Without a scope flag, both are removed. Installed binaries and configuration are
                 Err(err) => return Err(err.into()),
             }
         }
+
+        let config_root = std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| target.join(".config"));
+        let calendar_backups = config_root.join("hypr/calendar-backups");
+        if config_root.starts_with(&target) {
+            check_parents(&target, &calendar_backups.join(".probe"))?;
+        }
+        if preview {
+            if exists(&calendar_backups) {
+                println!("Would remove {}", calendar_backups.display());
+            }
+        } else {
+            match fs::remove_dir_all(&calendar_backups) {
+                Ok(()) => println!("Deleted {}", calendar_backups.display()),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => (),
+                Err(err) => return Err(err.into()),
+            }
+        }
+
+        let mut rc_dirs = vec![target.clone()];
+        if let Some(zdotdir) = std::env::var_os("ZDOTDIR")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.starts_with(&target) && p != &target)
+        {
+            rc_dirs.push(zdotdir);
+        }
+        let mut shell_backups = Vec::new();
+        for dir in rc_dirs {
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+                        continue;
+                    };
+                    let is_shell_backup = name.starts_with(".zshrc.arch-backup.")
+                        || name.starts_with(".bashrc.arch-backup.")
+                        || name == ".zshrc.arch-theme-backup";
+                    if is_shell_backup
+                        && fs::symlink_metadata(&path)
+                            .is_ok_and(|m| m.is_file() && !m.file_type().is_symlink())
+                    {
+                        check_parents(&target, &path)?;
+                        shell_backups.push(path);
+                    }
+                }
+            }
+        }
+        shell_backups.sort();
+        for path in shell_backups {
+            if preview {
+                println!("Would remove {}", path.display());
+            } else {
+                fs::remove_file(&path)?;
+                println!("Deleted {}", path.display());
+            }
+        }
+
+        sddm::clean_backups(&sddm_root, preview)?;
     }
     if build {
         let project = repo();
