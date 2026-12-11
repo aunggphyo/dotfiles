@@ -4,11 +4,14 @@ pub(crate) use capture::screenshot_notification;
 mod catalog;
 mod compositor;
 mod displays;
+mod file_watch;
 mod hardware;
 mod menus;
 mod runtime;
+pub(crate) use runtime::hypr;
 mod services;
 mod session;
+pub(crate) mod startup;
 pub(crate) mod system;
 mod wallpaper;
 
@@ -49,6 +52,16 @@ pub fn execute(entry: &Workflow, args: &[String]) -> Result<()> {
         .take_while(|s| s.as_str() != "--")
         .any(|s| matches!(s.as_str(), "--help" | "-h"))
     {
+        if matches!(entry.name, "audio" | "volume") {
+            return (entry.handler)(&["--help".into()]);
+        }
+        if entry.name == "display" {
+            println!(
+                "Usage: arch display {}\n\narch display\n├── --get             Show focused monitor scale\n└── --scale FACTOR    Set session scale (1.2 = 120%)",
+                entry.usage
+            );
+            return Ok(());
+        }
         println!(
             "Usage: arch {} {}\n{}\nImplementation: Rust",
             entry.name, entry.usage, entry.summary

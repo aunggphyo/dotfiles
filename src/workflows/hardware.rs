@@ -56,6 +56,16 @@ pub fn keyboard_light(args: &[String]) -> Result<()> {
     crate::brightness::keyboard::control(action)
 }
 
+const POWER: &str = "org.freedesktop.UPower.PowerProfiles";
+const POWER_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
+const UPOWER: &str = "org.freedesktop.UPower";
+const DEVICE: &str = "org.freedesktop.UPower.Device";
+const BATTERY_PATH: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
+
+fn profiles(bus: &gio::DBusConnection) -> Result<gio::glib::VariantDict> {
+    crate::bus::properties(bus, POWER, POWER_PATH, POWER)
+}
+
 pub fn power_profile(args: &[String]) -> Result<()> {
     let action = action(
         args,
@@ -70,7 +80,12 @@ pub fn power_profile(args: &[String]) -> Result<()> {
         ],
     )?;
     let _lock = lock("power-profile")?;
-    let current = output("powerprofilesctl", &["get"])?;
+    use gio::glib::variant::ToVariant;
+    let bus = crate::bus::connect(gio::BusType::System)?;
+    let props = profiles(&bus)?;
+    let current = props
+        .lookup::<String>("ActiveProfile")?
+        .ok_or("No active power profile")?;
     if matches!(action, "get" | "status") {
         println!("{current}");
         return Ok(());
@@ -81,9 +96,15 @@ pub fn power_profile(args: &[String]) -> Result<()> {
         match current.trim() {
             "power-saver" => "balanced",
             "balanced"
-                if output("powerprofilesctl", &["list"])?.lines().any(|l| {
-                    l.trim_start_matches([' ', '*', '\t'])
-                        .starts_with("performance:")
+                if props.lookup_value("Profiles", None).is_some_and(|list| {
+                    list.iter().any(|item| {
+                        gio::glib::VariantDict::new(Some(&item))
+                            .lookup::<String>("Profile")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            == Some("performance")
+                    })
                 }) =>
             {
                 "performance"
@@ -91,44 +112,34 @@ pub fn power_profile(args: &[String]) -> Result<()> {
             _ => "power-saver",
         }
     };
-    run("powerprofilesctl", &["set", next])?;
+    crate::bus::call(
+        &bus,
+        POWER,
+        POWER_PATH,
+        "org.freedesktop.DBus.Properties",
+        "Set",
+        Some(&(POWER, "ActiveProfile", next.to_variant()).to_variant()),
+    )?;
     notify("Power mode", next);
     Ok(())
 }
 
-pub fn battery() -> Result<()> {
-    let Ok(out) = output(
-        "busctl",
-        &[
-            "--system",
-            "--json=short",
-            "call",
-            "org.freedesktop.UPower",
-            "/org/freedesktop/UPower/devices/DisplayDevice",
-            "org.freedesktop.DBus.Properties",
-            "GetAll",
-            "s",
-            "org.freedesktop.UPower.Device",
-        ],
-    ) else {
-        return Ok(());
-    };
-    let data: serde_json::Value = serde_json::from_str(&out)?;
-    let d = &data["data"][0];
-    if d["Type"]["data"] != 2 || d["IsPresent"]["data"] != true {
-        return Ok(());
+fn battery_json(bus: &gio::DBusConnection) -> Result<serde_json::Value> {
+    let d = crate::bus::properties(bus, UPOWER, BATTERY_PATH, DEVICE)?;
+    if d.lookup::<u32>("Type")? != Some(2) || d.lookup::<bool>("IsPresent")? != Some(true) {
+        return Ok(json!({"text":""}));
     }
-    let capacity = d["Percentage"]["data"]
-        .as_f64()
-        .unwrap_or(0.)
+    let capacity = d
+        .lookup::<f64>("Percentage")?
+        .unwrap_or_default()
         .round()
         .clamp(0., 100.) as usize;
-    let state = d["State"]["data"].as_u64().unwrap_or(0);
+    let state = d.lookup::<u32>("State")?.unwrap_or_default();
     let (class, label, time) = match state {
         1 => (
             "charging",
             "Charging",
-            d["TimeToFull"]["data"].as_u64().unwrap_or(0),
+            d.lookup::<i64>("TimeToFull")?.unwrap_or(0),
         ),
         4 => ("full", "Full", 0),
         5 => ("plugged", "Plugged", 0),
@@ -136,7 +147,7 @@ pub fn battery() -> Result<()> {
         2 | 6 => (
             "discharging",
             "On battery",
-            d["TimeToEmpty"]["data"].as_u64().unwrap_or(0),
+            d.lookup::<i64>("TimeToEmpty")?.unwrap_or(0),
         ),
         _ => ("unknown", "Battery", 0),
     };
@@ -154,16 +165,51 @@ pub fn battery() -> Result<()> {
     } else if capacity >= 95 {
         classes.push("good")
     }
-    let profile = output("powerprofilesctl", &["get"]).unwrap_or_else(|_| "Unavailable".into());
+    let profile = profiles(bus)
+        .ok()
+        .and_then(|p| p.lookup::<String>("ActiveProfile").ok().flatten())
+        .unwrap_or_else(|| "Unavailable".into());
     let duration = if time > 0 {
         format!(" · {} h {} min", time / 3600, time / 60 % 60)
     } else {
         String::new()
     };
-    println!(
-        "{}",
-        json!({"text":format!("{icon} {capacity}%"),"class":classes,"tooltip":format!("{label}{duration} · {:.1} W\rPower mode: {profile}\rClick to switch power mode",d["EnergyRate"]["data"].as_f64().unwrap_or(0.))})
-    );
+    Ok(
+        json!({"text":format!("{icon} {capacity}%"),"class":classes,"tooltip":format!("{label}{duration} · {:.1} W\rPower mode: {profile}\rClick to switch power mode",d.lookup::<f64>("EnergyRate")?.unwrap_or_default())}),
+    )
+}
+pub fn battery(args: &[String]) -> Result<()> {
+    let bus = crate::bus::connect(gio::BusType::System)?;
+    if args.is_empty() {
+        if let Ok(value) = battery_json(&bus) {
+            println!("{value}");
+        }
+        return Ok(());
+    }
+    if args != ["--watch"] {
+        return fail("Usage: arch waybar-battery [--watch]");
+    }
+    let update = {
+        let bus = bus.clone();
+        move || {
+            println!(
+                "{}",
+                battery_json(&bus).unwrap_or_else(|_| json!({"text":""}))
+            )
+        }
+    };
+    let _battery =
+        crate::bus::watch_properties(&bus, Some(UPOWER), BATTERY_PATH, DEVICE, update.clone());
+    let _profile =
+        crate::bus::watch_properties(&bus, Some(POWER), POWER_PATH, POWER, update.clone());
+    let refresh = update.clone();
+    let _owners = crate::bus::watch_owners(&bus, move |name| {
+        if name == POWER || name == UPOWER {
+            refresh();
+        }
+    });
+    update();
+    gio::glib::MainLoop::new(None, false).run();
     Ok(())
 }
 
@@ -316,7 +362,7 @@ pub fn gamemode(args: &[String]) -> Result<()> {
         )?;
         let _ = run(super::wallpaper::backend(), &["kill"]);
     } else {
-        run("hyprctl", &["reload"])?;
+        hypr_command(&["reload"])?;
         own(&["wallpaperdaemon"])?;
         own(&["refresh"])?;
     }

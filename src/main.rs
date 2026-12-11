@@ -1,4 +1,5 @@
 mod brightness;
+mod bus;
 mod common;
 mod controls;
 mod desktop;
@@ -16,6 +17,46 @@ const HELP: &str = "Arch — Minimal. Native. Fast.
 Usage: arch <command> [options]
 
 arch
+├── settings                Open desktop settings
+├── display                 Open display settings
+│   ├── --get               Show focused monitor scale
+│   └── --scale FACTOR      Set session scale (1.2 = 120%)
+├── brightness              Control display brightness
+│   ├── --get               Show current brightness
+│   ├── --set PERCENT       Set brightness percentage
+│   ├── --inc [STEP]        Increase brightness
+│   ├── --dec [STEP]        Decrease brightness
+│   ├── --list              List backlight devices
+│   └── --json              Output brightness as JSON
+├── volume                  Control audio
+{volume_tree}
+├── audio                   Audio tools
+│   └── --visualizer        Render Cava input as Waybar JSON
+├── airplanemode            Control Wi-Fi radio blocking
+│   ├── --toggle            Toggle Wi-Fi radio blocking
+│   ├── --on                Block Wi-Fi radios
+│   ├── --off               Unblock Wi-Fi radios
+│   └── --status            Show Wi-Fi radio blocking status
+├── fingerprint             Register, verify and remove fingerprints
+│   ├── --register          Register a finger; --finger NAME selects it
+│   ├── --list              List registered fingerprints
+│   ├── --verify            Test a fingerprint
+│   ├── --delete            Delete --finger NAME or --all
+│   └── --fingers           List finger names
+├── calendar                Toggle the calendar
+│   └── grid YEAR ZERO_BASED_MONTH
+├── weather                 Print cached weather as Waybar JSON
+├── desktop                 App discovery, themes and workspace helpers
+│   ├── launcher-apps | rofi-apps | launch-app ID
+│   ├── desktop-apps CATEGORY TERMINAL
+│   ├── workspace-layout PATH WORKSPACE MONITOR LAYOUT
+│   ├── popup-theme | wallpaper-list DIR MAP
+│   ├── render-background SOURCE DEST RADIUS THEME OVERLAY
+│   ├── url-encode VALUE
+│   └── weather             Print cached weather as Waybar JSON
+├── commands                List registered workflows
+│   └── --json              Print the catalog as JSON
+├── run NAME                Run a registered native workflow
 ├── install                 Install desktop components
 │   ├── --sddm              Install and select the SDDM theme
 │   ├── --binary            Preview CLI installation; --apply installs it
@@ -25,31 +66,6 @@ arch
 │   ├── --dry-run           Preview desktop installation
 │   └── --apply             Apply desktop installation with backups
 ├── doctor                  Check dependencies and session status
-├── desktop                 App discovery, themes and workspace helpers
-├── commands                List native desktop workflows; --json for JSON
-├── airplanemode            Control Wi-Fi radio blocking
-│   ├── --toggle            Toggle Wi-Fi radio blocking
-│   ├── --on                Block Wi-Fi radios
-│   ├── --off               Unblock Wi-Fi radios
-│   └── --status            Show Wi-Fi radio blocking status
-├── brightness              Control display brightness
-│   ├── --get               Show current brightness
-│   ├── --set PERCENT       Set brightness percentage
-│   ├── --inc [STEP]        Increase brightness
-│   ├── --dec [STEP]        Decrease brightness
-│   ├── --list              List backlight devices
-│   └── --json              Output brightness as JSON
-├── fingerprint             Register, verify and remove fingerprints
-│   ├── --register          Register a finger; --finger NAME selects it
-│   ├── --list              List registered fingerprints
-│   ├── --verify            Test a fingerprint
-│   ├── --delete            Delete --finger NAME or --all
-│   └── --fingers           List finger names
-├── volume                  Audio controls; --help lists actions
-├── weather                 Print cached weather as Waybar JSON
-├── audio-visualizer        Render Cava input as Waybar JSON
-├── calendar                Toggle calendar; grid YEAR ZERO_BASED_MONTH
-├── run NAME                Run a registered native workflow
 ├── check                   Validate snapshot and configuration syntax
 ├── update                  Capture active desktop into this checkout
 ├── seal                    Refresh snapshot checksums after config edits
@@ -59,6 +75,7 @@ arch
     └── --dry-run           Preview cleanup
 
 Examples:
+  arch display --scale 1.2
   arch install --sddm
   arch install --binary --apply
   arch airplanemode --toggle
@@ -83,6 +100,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("swaync-service") => workflows::system::swaync_service(rest),
         Some("__screenshot-notify") => workflows::screenshot_notification(rest),
         Some("install-binary") => toolkit::install_binary(rest),
+        Some("__session-start") => workflows::startup::start(rest),
         Some("doctor") if rest.is_empty() => toolkit::doctor(),
         Some("run") => toolkit::workflow(rest),
         Some("install" | "--install") => install::main(rest),
@@ -97,7 +115,12 @@ fn dispatch(args: &[String]) -> common::Result<()> {
             Ok(())
         }
         Some("--help" | "-h" | "help") | None if rest.is_empty() => {
-            println!("{HELP}");
+            let tree = controls::VOLUME_TREE
+                .lines()
+                .map(|line| format!("│   {line}"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            println!("{}", HELP.replace("{volume_tree}", &tree));
             Ok(())
         }
         Some(name) if workflows::lookup(name).is_some() => {

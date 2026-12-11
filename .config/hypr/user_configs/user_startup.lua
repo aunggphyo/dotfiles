@@ -15,7 +15,7 @@
 -- How it works:
 -- 1. Add command strings to the `startup_commands` table below (or call `exec_once("command")`).
 -- 2. `exec_once` ensures commands run once per Hyprland session and prevents re-execution on config reload.
--- 3. Startup logs for each command are written to /tmp/hypr-lua-user-startup-<cmd>.log for easy debugging.
+-- 3. Startup logs for each command are written to the current Hyprland instance runtime directory for easy debugging.
 --
 -- =============================================================================
 -- EXAMPLES OF COMMON STARTUP APPS & DAEMONS
@@ -72,7 +72,7 @@ do
       if f then
         f:close()
         local loaded_ok, loaded_helpers = pcall(dofile, helper_path)
-        if loaded_ok and type(loaded_helpers) == "table" and loaded_helpers.exec_once then
+        if loaded_ok and type(loaded_helpers) == "table" and loaded_helpers.launch then
           user_startup_helper = loaded_helpers
           break
         end
@@ -85,7 +85,6 @@ do
   end
 end
 
-local exec_once = user_startup_helper.exec_once
 
 -- Add custom startup commands:
 local startup_commands = {
@@ -97,13 +96,11 @@ local startup_commands = {
   -- on startup and after every monitor event, and it is the only thing that
   -- calls arch displayprofile - so do NOT add that command here as well, or
   -- two controllers would apply layouts at the same time.
-  "$HOME/.local/bin/arch monitorwatcher",
+  { "$HOME/.local/bin/arch", "monitorwatcher" },
 }
 
 local function run_startup_commands()
-  for _, cmd in ipairs(startup_commands) do
-    exec_once(cmd)
-  end
+  user_startup_helper.launch(startup_commands, "user")
 end
 
 if hl and hl.on then

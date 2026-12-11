@@ -223,7 +223,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "f0cf758cb9aae3890b2777609899bb374b89b6a5118f9701e0c22873b1ff4b21",
+      "sha256": "8d8d6a487427f3c6437be59cff19cb5de0d82c10395260fea29e6be84d66fb63",
       "mode": 420
     },
     {
@@ -258,7 +258,7 @@
     },
     {
       "path": ".config/hypr/lua/user_startup_helper.lua",
-      "sha256": "02d5859a5bd30984d7606fd21072e7d5610da0e5afaa494067cd364277f3466a",
+      "sha256": "677485e8d98e98f5320dc29817ae6e707a5d7f000a851a3a50e8c02065441b6a",
       "mode": 420
     },
     {
@@ -520,7 +520,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_startup.lua",
-      "sha256": "40df48277d65694d04c01fbbee5aa7c47d6eaff089a246c4b8b80cc117e232e5",
+      "sha256": "f40018f49dc20fa57ab74efc3456b7b82d2334f2330684f90b97f1b67cdda8f8",
       "mode": 420
     },
     {
@@ -595,12 +595,12 @@
     },
     {
       "path": ".config/hypr/waybar/Modules",
-      "sha256": "ef86749706c4d29d8adcda2f502bd768e8e99631cc0ee90440c8e0d193e9f431",
+      "sha256": "6aa32f683363413fa416d70824b356f6fd9d29ea525a47fbdf3fc9ce04cd721c",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/ModulesCustom",
-      "sha256": "7f237c5098f726e0f69fe85a4c58c0bb909dd11e700a6bddf71bafd4caba91b4",
+      "sha256": "0d2f8ffb4ce51633e9026b72394cbe21e1927feaf9f707571fec36ad35dc6e75",
       "mode": 420
     },
     {
@@ -760,7 +760,7 @@
     },
     {
       "path": ".config/quickshell/overview/services/HyprlandData.qml",
-      "sha256": "cdc103edd59707444bd3262ba778cedefbc32018af0faf9c2264f6f51205b3aa",
+      "sha256": "0ab0bd0b239512fcf4b1ff3310acf20b1d39861343602c63908bf6870523b7fb",
       "mode": 420
     },
     {

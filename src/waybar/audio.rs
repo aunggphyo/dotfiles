@@ -2,41 +2,11 @@ use crate::common::Result;
 use serde_json::json;
 use std::{
     io::{self, BufRead, Write},
-    process::Command,
     sync::{Arc, Mutex},
     thread,
-    time::Duration,
 };
 
-#[derive(Clone, Default)]
-struct Player {
-    status: String,
-    name: String,
-    artist: String,
-    title: String,
-}
-
-fn select_player(output: &str) -> Player {
-    let players: Vec<_> = output
-        .lines()
-        .filter_map(|line| {
-            let fields: Vec<_> = line.splitn(4, '\t').collect();
-            (fields.len() == 4).then(|| Player {
-                status: fields[0].into(),
-                name: fields[1].into(),
-                artist: fields[2].into(),
-                title: fields[3].into(),
-            })
-        })
-        .collect();
-    players
-        .iter()
-        .find(|p| p.status == "Playing")
-        .or_else(|| players.iter().find(|p| p.status == "Paused"))
-        .or_else(|| players.first())
-        .cloned()
-        .unwrap_or_default()
-}
+use super::mpris::{self, Player};
 
 fn spectrum(line: &str) -> ([usize; 8], bool) {
     let mut levels = [0; 8];
@@ -47,34 +17,38 @@ fn spectrum(line: &str) -> ([usize; 8], bool) {
     (levels, audible)
 }
 
+pub fn command(args: &[String]) -> Result<()> {
+    const HELP: &str = "Usage: arch audio --visualizer\n\narch audio\n└── --visualizer        Render Cava input as Waybar JSON";
+    match args {
+        [flag] if flag == "--visualizer" => main(),
+        [] => {
+            println!("{HELP}");
+            Ok(())
+        }
+        [flag] if flag == "--help" || flag == "-h" => {
+            println!("{HELP}");
+            Ok(())
+        }
+        _ => crate::common::fail(HELP),
+    }
+}
+
 pub fn main() -> Result<()> {
+    render(io::stdin().lock())
+}
+
+pub fn render(input: impl BufRead) -> Result<()> {
     let state = Arc::new(Mutex::new(Player::default()));
-    let worker = Arc::clone(&state);
+    let worker = state.clone();
     thread::spawn(move || {
-        loop {
-            let player = Command::new("timeout")
-                .args([
-                    "2",
-                    "playerctl",
-                    "--all-players",
-                    "metadata",
-                    "--format",
-                    "{{status}}\t{{playerName}}\t{{artist}}\t{{title}}",
-                ])
-                .output()
-                .ok()
-                .filter(|out| out.status.success())
-                .map(|out| select_player(&String::from_utf8_lossy(&out.stdout)))
-                .unwrap_or_default();
-            *worker.lock().unwrap() = player;
-            thread::sleep(Duration::from_secs(1));
+        if let Err(e) = mpris::watch(move |player| *worker.lock().unwrap() = player) {
+            eprintln!("arch: media metadata unavailable: {e}");
         }
     });
-
     let bars = ["⢀", "⢄", "⢆", "⢇", "⢏", "⢟", "⢿", "⣿"];
     let mut output = io::BufWriter::new(io::stdout().lock());
     // Render each spectrum sample from Cava at 30 FPS.
-    for line in io::stdin().lock().lines() {
+    for line in input.lines() {
         let (levels, audible) = spectrum(&line?);
         let player = state.lock().unwrap().clone();
         let active = audible || player.status == "Playing";
@@ -112,13 +86,5 @@ mod tests {
     fn bounds_malformed_spectrum_and_detects_silence() {
         assert_eq!(spectrum("0;0;0;0;0;0;0;0;"), ([0; 8], false));
         assert_eq!(spectrum("1;99;bad;3;"), ([1, 7, 0, 3, 0, 0, 0, 0], true));
-    }
-
-    #[test]
-    fn prefers_playing_player_over_paused_player() {
-        let player = select_player("Paused\tfirst\tArtist\tOld\nPlaying\tsecond\tOther\tNew");
-        assert_eq!(player.name, "second");
-        assert_eq!(player.title, "New");
-        assert!(select_player("").status.is_empty());
     }
 }

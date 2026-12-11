@@ -9,7 +9,7 @@ use std::{
     env, fs,
     path::{Path, PathBuf},
     process::Command,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, SystemTime},
 };
 fn one() -> f64 {
     1.
@@ -854,6 +854,57 @@ pub fn menu_main() -> Result<()> {
         }
     }
 }
+pub fn display(args: &[String]) -> Result<()> {
+    let requested = match args {
+        [] => return arrange(),
+        [flag] if flag == "--get" => None,
+        [flag, factor] if flag == "--scale" => {
+            let scale: f64 = factor
+                .parse()
+                .map_err(|_| "Expected a positive scale factor, e.g. 1.2")?;
+            if !scale.is_finite() || scale <= 0. {
+                return fail("Expected a positive scale factor, e.g. 1.2");
+            }
+            Some(scale)
+        }
+        _ => return fail("Usage: arch display [--get | --scale FACTOR]"),
+    };
+    let live = monitors()?;
+    let focused = live
+        .iter()
+        .find(|m| m["focused"] == true && m["disabled"] != true)
+        .ok_or("No focused active monitor")?;
+    let port = strv(focused, "name");
+    let current = focused["scale"]
+        .as_f64()
+        .ok_or("Monitor did not report its scale")?;
+    let scale = requested.unwrap_or(current);
+    if scale == current {
+        println!("{port}: {current}×");
+        return Ok(());
+    }
+
+    eval(&format!(
+        "hl.monitor({{ output = {}, scale = {scale} }})",
+        lua(port)
+    ))?;
+    for _ in 0..10 {
+        if monitors()?.iter().any(|m| {
+            strv(m, "name") == port
+                && m["scale"]
+                    .as_f64()
+                    .is_some_and(|actual| (actual - scale).abs() < 0.0001)
+        }) {
+            println!("{port}: {scale}×");
+            return Ok(());
+        }
+        sleep(100);
+    }
+    fail(format!(
+        "Hyprland did not apply the requested scale on {port}"
+    ))
+}
+
 pub fn arrange() -> Result<()> {
     let dir = state_dir()?;
     fs::create_dir_all(&dir)?;
@@ -1073,52 +1124,94 @@ pub fn watcher(args: &[String]) -> Result<()> {
                 .is_ok_and(|p| Path::new(&format!("/proc/{p}")).exists())
         }) || status("pgrep", &["-f", "/usr/bin/nwg-displays"])
     };
-    if !paused()
-        && let Err(e) = controller(&["auto".into()])
-    {
-        eprintln!("arch: initial display selection: {e}")
+    enum Change {
+        Monitor(bool),
+        Import,
+        Stop,
     }
-    let mut imported = SystemTime::now();
-    let mut pending: Option<(Instant, bool)> = None;
-    event_loop(|line| {
-        if let Some(line) = line {
-            if line.starts_with("monitoradded") || line.starts_with("monitorremoved") {
-                pending = Some((Instant::now(), true));
-            } else if line.starts_with("configreloaded") {
-                let hardware = pending.is_some_and(|(_, hardware)| hardware);
-                pending = Some((Instant::now(), hardware));
+    let dir = config()?.join("hypr");
+    let path = dir.join("monitors.conf");
+    let mut watch = super::file_watch::DirectoryWatch::new()?;
+    watch.add(&dir, false)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let files = tx.clone();
+    std::thread::spawn(move || {
+        let result = (|| -> Result<()> {
+            loop {
+                watch.wait(None)?;
+                let mut dirty = false;
+                watch.drain(|p, _| dirty |= p.as_os_str().is_empty() || p == path)?;
+                if dirty && files.send(Change::Import).is_err() {
+                    return Ok(());
+                }
             }
+        })();
+        if let Err(error) = result {
+            eprintln!("arch: monitor file watcher: {error}");
         }
-        if let Some((time, hardware)) = pending
-            && time.elapsed() > Duration::from_millis(1500)
-        {
-            pending = None;
-            if !paused() && (hardware || !config_newer()?) {
-                for attempt in 0..3 {
-                    match controller(&[if hardware { "auto" } else { "reapply" }.into()]) {
-                        Ok(()) => break,
-                        Err(error) => {
-                            eprintln!("arch: display selection: {error}");
-                            if attempt < 2 {
-                                sleep(500)
+        let _ = files.send(Change::Stop);
+    });
+    std::thread::spawn(move || {
+        let _ = events(|line| {
+            if line.starts_with("monitoradded") || line.starts_with("monitorremoved") {
+                tx.send(Change::Monitor(true))?;
+            } else if line.starts_with("configreloaded") {
+                tx.send(Change::Monitor(false))?;
+            }
+            Ok(())
+        });
+        let _ = tx.send(Change::Stop);
+    });
+    if !paused()
+        && let Err(error) = controller(&["auto".into()])
+    {
+        eprintln!("arch: initial display selection: {error}");
+    }
+    let mut pending = None;
+    let mut import = false;
+    let path = config()?.join("hypr/monitors.conf");
+    loop {
+        let change = if pending.is_some() || import {
+            match rx.recv_timeout(Duration::from_millis(1500)) {
+                Ok(event) => Some(event),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
+                Err(_) => break,
+            }
+        } else {
+            Some(rx.recv()?)
+        };
+        match change {
+            Some(Change::Stop) => break,
+            Some(Change::Import) => import = true,
+            Some(Change::Monitor(hardware)) => pending = Some(pending.unwrap_or(false) || hardware),
+            None if paused() => continue,
+            None => {
+                if let Some(hardware) = pending.take()
+                    && (hardware || !config_newer()?)
+                {
+                    for attempt in 0..3 {
+                        match controller(&[if hardware { "auto" } else { "reapply" }.into()]) {
+                            Ok(()) => break,
+                            Err(error) => {
+                                eprintln!("arch: display selection: {error}");
+                                if attempt < 2 {
+                                    sleep(500);
+                                }
                             }
                         }
                     }
                 }
+                if std::mem::take(&mut import)
+                    && path.is_file()
+                    && let Err(error) =
+                        controller(&["import-nwg".into(), path.to_string_lossy().into()])
+                {
+                    eprintln!("arch: import: {error}");
+                }
             }
         }
-        let path = config()?.join("hypr/monitors.conf");
-        if !paused()
-            && let Ok(modified) = fs::metadata(&path).and_then(|m| m.modified())
-            && modified > imported
-        {
-            imported = modified;
-            if let Err(error) = controller(&["import-nwg".into(), path.to_string_lossy().into()]) {
-                eprintln!("arch: import: {error}")
-            }
-        }
-        Ok(())
-    })
+    }
+    Ok(())
 }
 
 #[cfg(test)]

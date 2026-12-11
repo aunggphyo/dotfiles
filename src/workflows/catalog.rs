@@ -26,6 +26,13 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| system::whitesur(args),
     },
     Workflow {
+        name: "audio",
+        former_path: "",
+        usage: "--visualizer",
+        summary: "Render Cava input as Waybar JSON",
+        handler: crate::waybar::audio::command,
+    },
+    Workflow {
         name: "brightness",
         former_path: "hypr/scripts/brightness.sh",
         usage: "[--get | --set PERCENT | --inc [STEP] | --dec [STEP] | --list | --json]",
@@ -89,6 +96,13 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| hardware::power_profile(args),
     },
     Workflow {
+        name: "display",
+        former_path: "",
+        usage: "[--get | --scale FACTOR]",
+        summary: "Open display settings or change the focused monitor scale",
+        handler: displays::display,
+    },
+    Workflow {
         name: "displayprofile",
         former_path: "hypr/scripts/displayprofile.sh",
         usage: "[--auto | --reapply | --list | --monitors-json | --waybar-config | --config-newer | -- NAME | capture -- NAME | set-default -- NAME | delete -- NAME | label -- TEXT | import-nwg FILE | --dry-run]",
@@ -126,9 +140,9 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "fcitxlanguage",
         former_path: "hypr/scripts/fcitxlanguage.sh",
-        usage: "",
+        usage: "[--watch | --toggle]",
         summary: "Print focused input language as Waybar JSON",
-        handler: |_args| compositor::language(),
+        handler: compositor::language,
     },
     Workflow {
         name: "float-all-windows",
@@ -446,6 +460,13 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| session::hyprview(args, true),
     },
     Workflow {
+        name: "settings",
+        former_path: "",
+        usage: "",
+        summary: "Open desktop quick settings",
+        handler: menus::quick_settings,
+    },
+    Workflow {
         name: "sounds",
         former_path: "hypr/scripts/sounds.sh",
         usage: "[--screenshot | --volume | --error]",
@@ -563,9 +584,9 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "waybar-battery",
         former_path: "hypr/scripts/waybar-battery.sh",
-        usage: "",
+        usage: "[--watch]",
         summary: "Print battery and power profile as Waybar JSON",
-        handler: |_args| hardware::battery(),
+        handler: hardware::battery,
     },
     Workflow {
         name: "waybarcava",

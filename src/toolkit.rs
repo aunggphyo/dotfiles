@@ -71,7 +71,6 @@ pub fn doctor() -> Result<()> {
         ("pamixer", "volume"),
         ("notify-send", "notifications"),
         ("cava", "audio visualization"),
-        ("playerctl", "media metadata"),
         ("curl", "weather requests"),
         ("luac", "Lua validation"),
         ("zsh", "shell configuration validation"),

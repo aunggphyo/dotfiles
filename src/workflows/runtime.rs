@@ -137,13 +137,25 @@ pub fn lua(s: &str) -> String {
     out
 }
 pub fn eval(code: &str) -> Result<()> {
-    let out = output("hyprctl", &["eval", code])?;
+    hypr_command(&["eval", code])
+}
+pub fn hypr_command(args: &[&str]) -> Result<()> {
+    let out = match socket(false) {
+        Ok(path) => socket_reply(&path, &format!("/{}", args.join(" ")))?,
+        Err(_) => output("hyprctl", args)?,
+    };
     if !out.is_empty() && out.trim() != "ok" {
         return fail(format!("Hyprland rejected the operation: {out}"));
     }
     Ok(())
 }
 pub fn hypr(args: &[&str]) -> Result<Value> {
+    if let Ok(path) = socket(false) {
+        return Ok(serde_json::from_str(&socket_reply(
+            &path,
+            &format!("j/{}", args.join(" ")),
+        )?)?);
+    }
     Ok(serde_json::from_str(&output(
         "hyprctl",
         &[["-j"].as_slice(), args].concat(),
@@ -162,6 +174,7 @@ pub fn socket(event: bool) -> Result<PathBuf> {
         if path.exists() {
             return Ok(path);
         }
+        return fail("No socket for the selected Hyprland instance");
     }
     if let Ok(entries) = fs::read_dir(root) {
         for e in entries {
@@ -174,25 +187,36 @@ pub fn socket(event: bool) -> Result<PathBuf> {
     fail("No live Hyprland IPC socket")
 }
 pub fn request(command: &str) -> Result<Value> {
-    let mut stream = UnixStream::connect(socket(false)?)?;
+    Ok(serde_json::from_str(&socket_reply(
+        &socket(false)?,
+        command,
+    )?)?)
+}
+pub(super) fn socket_reply(path: &Path, command: &str) -> Result<String> {
+    let mut stream = UnixStream::connect(path)?;
     stream.set_read_timeout(Some(Duration::from_secs(3)))?;
     stream.set_write_timeout(Some(Duration::from_secs(3)))?;
     stream.write_all(command.as_bytes())?;
     stream.shutdown(std::net::Shutdown::Write)?;
     let mut reply = String::new();
     stream.read_to_string(&mut reply)?;
-    Ok(serde_json::from_str(&reply)?)
+    Ok(reply)
 }
 static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static EVENT_WAKE: std::sync::OnceLock<UnixStream> = std::sync::OnceLock::new();
 extern "C" fn stop(_signal: i32) {
     RUNNING.store(false, std::sync::atomic::Ordering::Relaxed);
+    if let Some(wake) = EVENT_WAKE.get() {
+        // A nonblocking write wakes poll even when another thread caught the signal.
+        let _ = rustix::io::write(wake, &[1]);
+    }
 }
 pub fn handle_signals() {
     unsafe extern "C" {
         fn signal(signal: i32, handler: usize) -> usize;
     }
     // SAFETY: Linux/POSIX signal(), using a process-lifetime C ABI handler that
-    // performs only a lock-free atomic store. No allocation or I/O in the handler.
+    // uses only a lock-free flag and async-signal-safe write on a preopened fd.
     unsafe {
         signal(2, stop as *const () as usize);
         signal(15, stop as *const () as usize);
@@ -211,71 +235,67 @@ impl Drop for ChildGuard {
     }
 }
 
-/// Keep partial socket lines across read timeouts, reconnect after a compositor
-/// restart, and deliver idle ticks for debouncing/import checks.
-pub fn event_loop(mut event: impl FnMut(Option<&str>) -> Result<()>) -> Result<()> {
+/// Read compositor events without idle wakeups. Keep incomplete records until
+/// the next read and reconnect if the compositor replaces its socket.
+pub fn events(mut event: impl FnMut(&str) -> Result<()>) -> Result<()> {
+    use rustix::event::{PollFd, PollFlags, poll};
+    let (wake, sender) = UnixStream::pair()?;
+    sender.set_nonblocking(true)?;
+    EVENT_WAKE
+        .set(sender)
+        .map_err(|_| "Duplicate compositor event listener")?;
     handle_signals();
     while running() {
         let mut stream = match socket(true).and_then(|path| Ok(UnixStream::connect(path)?)) {
             Ok(stream) => stream,
             Err(error) => {
                 eprintln!("arch: Hyprland event socket: {error}");
-                event(None)?;
                 sleep(500);
                 continue;
             }
         };
-        stream.set_read_timeout(Some(Duration::from_millis(500)))?;
         let mut buffered = Vec::new();
         let mut chunk = [0_u8; 4096];
         while running() {
-            match stream.read(&mut chunk) {
-                Ok(0) => {
-                    if !buffered.is_empty() {
-                        event(Some(&String::from_utf8_lossy(&buffered)))?;
-                    }
-                    event(None)?;
-                    break;
-                }
-                Ok(n) => {
-                    buffered.extend_from_slice(&chunk[..n]);
-                    while let Some(index) = buffered.iter().position(|b| *b == b'\n') {
-                        let line = String::from_utf8_lossy(&buffered[..index]);
-                        event(Some(line.trim_end_matches('\r')))?;
-                        buffered.drain(..=index);
-                    }
-                    if buffered.len() > 1024 * 1024 {
-                        return fail("Hyprland event exceeds 1 MiB");
-                    }
-                }
-                Err(e)
-                    if matches!(
-                        e.kind(),
-                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                    ) =>
-                {
-                    event(None)?
-                }
-                Err(error) => {
-                    eprintln!("arch: event connection closed: {error}");
-                    break;
+            let mut fds = [
+                PollFd::new(&stream, PollFlags::IN),
+                PollFd::new(&wake, PollFlags::IN),
+            ];
+            match poll(&mut fds, None) {
+                Err(rustix::io::Errno::INTR) => continue,
+                result => {
+                    result?;
                 }
             }
+            if !running() {
+                return Ok(());
+            }
+            let n = match stream.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    eprintln!("arch: event connection closed: {e}");
+                    break;
+                }
+            };
+            buffered.extend_from_slice(&chunk[..n]);
+            while let Some(index) = buffered.iter().position(|b| *b == b'\n') {
+                event(String::from_utf8_lossy(&buffered[..index]).trim_end_matches('\r'))?;
+                buffered.drain(..=index);
+            }
+            if buffered.len() > 1024 * 1024 {
+                return fail("Hyprland event exceeds 1 MiB");
+            }
+        }
+        if !buffered.is_empty() {
+            event(&String::from_utf8_lossy(&buffered))?;
         }
         if running() {
-            sleep(500)
+            sleep(500);
         }
     }
     Ok(())
-}
-pub fn events(mut event: impl FnMut(&str) -> Result<()>) -> Result<()> {
-    event_loop(|line| {
-        if let Some(line) = line {
-            event(line)
-        } else {
-            Ok(())
-        }
-    })
 }
 pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> {
     let theme_path = config()?.join("hypr/rofi").join(theme);

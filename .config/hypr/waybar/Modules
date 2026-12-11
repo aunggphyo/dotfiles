@@ -1,9 +1,9 @@
 {
   "custom/battery": {
-    "exec": "\"$HOME/.local/bin/arch\" waybar-battery",
+    "exec": "\"$HOME/.local/bin/arch\" waybar-battery --watch",
     "return-type": "json",
-    "interval": 3,
-    "exec-on-event": true,
+    "restart-interval": 3,
+    "exec-on-event": false,
     "on-click": "\"$HOME/.local/bin/arch\" cycle-power-profile"
   },
   "clock": {

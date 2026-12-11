@@ -20,6 +20,8 @@ fn command(home: &Path) -> Command {
         .env("XDG_CACHE_HOME", home.join("cache"))
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_RUNTIME_DIR", home)
+        .env("XDG_DATA_HOME", home.join("data"))
+        .env("XDG_DATA_DIRS", home.join("data"))
         .env("PATH", home.join("tools"))
         .env(
             "DP_STORE_FILE",
@@ -646,4 +648,95 @@ fn screenshot_save_failure_never_starts_clipboard_or_success_feedback() {
     );
     assert!(!home.join("unsafe-feedback").exists());
     assert_eq!(fs::read_to_string(dir).unwrap(), "preserve me");
+}
+
+#[test]
+fn startup_batches_preserve_argv_and_share_readiness_across_lists() {
+    use std::{
+        io::{Read, Write},
+        os::unix::net::UnixListener,
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let instance = home.join("hypr/test");
+    fs::create_dir_all(&instance).unwrap();
+    let _display = UnixListener::bind(home.join("wayland-9")).unwrap();
+    let ipc = UnixListener::bind(instance.join(".socket.sock")).unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut client, _) = ipc.accept().unwrap();
+        let mut request = String::new();
+        client.read_to_string(&mut request).unwrap();
+        assert_eq!(request, "j/monitors");
+        client.write_all(br#"[{"name":"panel"}]"#).unwrap();
+    });
+    tool(home, "record", r#"printf '%s\n' "$@" >> "$HOME/started""#);
+    for group in ["system", "system", "user"] {
+        let status = command(home)
+            .env("HYPRLAND_INSTANCE_SIGNATURE", "test")
+            .env("WAYLAND_DISPLAY", "wayland-9")
+            .args([
+                "__session-start",
+                group,
+                "2",
+                "record",
+                "literal $() with spaces",
+            ])
+            .output()
+            .unwrap();
+        success(status);
+    }
+    server.join().unwrap();
+    for _ in 0..50 {
+        if fs::read_to_string(home.join("started"))
+            .unwrap_or_default()
+            .lines()
+            .count()
+            == 2
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(
+        fs::read_to_string(home.join("started")).unwrap(),
+        "literal $() with spaces\nliteral $() with spaces\n"
+    );
+}
+
+#[test]
+fn scale_uses_selected_command_socket_and_propagates_compositor_rejections() {
+    use std::{
+        io::{Read, Write},
+        os::unix::net::UnixListener,
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    fs::create_dir_all(home.join("hypr/test")).unwrap();
+    let listener = UnixListener::bind(home.join("hypr/test/.socket.sock")).unwrap();
+    let server = std::thread::spawn(move || {
+        for (expected, reply) in [
+            (
+                "j/monitors all",
+                r#"[{"focused":true,"name":"panel","scale":1}]"#,
+            ),
+            (
+                "/eval hl.monitor({ output = \"panel\", scale = 1.2 })",
+                "rejected",
+            ),
+        ] {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut cmd = String::new();
+            stream.read_to_string(&mut cmd).unwrap();
+            assert_eq!(cmd, expected);
+            stream.write_all(reply.as_bytes()).unwrap();
+        }
+    });
+    let result = command(home)
+        .env("HYPRLAND_INSTANCE_SIGNATURE", "test")
+        .args(["display", "--scale", "1.2"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("rejected"));
+    server.join().unwrap();
 }

@@ -5,7 +5,6 @@ use std::{
     env, fs,
     io::{self, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
 };
 
 // GIO supplies XDG visibility, desktop-file precedence, localized names and icons.
@@ -135,18 +134,19 @@ fn sorted_applications() -> Vec<Application> {
 }
 
 pub fn launch(id: &str) -> Result<()> {
-    if let Some(filename) = applications()
-        .into_iter()
-        .find(|app| app.id == id)
-        .and_then(|app| app.filename)
-    {
-        Command::new("setsid")
-            .args(["gio", "launch"])
-            .arg(filename)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+    use gio::prelude::AppInfoExt;
+    if let Some(app) = gio::DesktopAppInfo::new(id).filter(|app| app.should_show()) {
+        app.launch_uris_as_manager(
+            &[],
+            gio::AppLaunchContext::NONE,
+            gio::glib::SpawnFlags::SEARCH_PATH
+                | gio::glib::SpawnFlags::STDOUT_TO_DEV_NULL
+                | gio::glib::SpawnFlags::STDERR_TO_DEV_NULL,
+            Some(Box::new(|| {
+                let _ = rustix::process::setsid();
+            })),
+            None,
+        )?;
     }
     Ok(())
 }

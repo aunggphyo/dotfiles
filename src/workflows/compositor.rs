@@ -267,42 +267,63 @@ pub fn keyboard(args: &[String]) -> Result<()> {
         return Ok(());
     }
     for k in keyboards {
-        run(
-            "hyprctl",
-            &[
-                "switchxkblayout",
-                strv(k, "name"),
-                &((i + 1) % layouts.len()).to_string(),
-            ],
-        )?
+        hypr_command(&[
+            "switchxkblayout",
+            strv(k, "name"),
+            &((i + 1) % layouts.len()).to_string(),
+        ])?
     }
     notify("Keyboard layout", layouts[(i + 1) % layouts.len()]);
     Ok(())
 }
-pub fn language() -> Result<()> {
-    let info = output(
-        "gdbus",
-        &[
-            "call",
-            "--session",
-            "--dest",
-            "org.fcitx.Fcitx5",
-            "--object-path",
-            "/controller",
-            "--method",
-            "org.fcitx.Fcitx.Controller1.CurrentInputMethodInfo",
-        ],
+const FCITX: &str = "org.fcitx.Fcitx5";
+const CONTROLLER: &str = "org.fcitx.Fcitx.Controller1";
+
+fn language_json(bus: &gio::DBusConnection) -> Value {
+    let info = crate::bus::call(
+        bus,
+        FCITX,
+        "/controller",
+        CONTROLLER,
+        "CurrentInputMethodInfo",
+        None,
     )
+    .ok()
+    .and_then(|reply| reply.child_value(0).get::<String>())
     .unwrap_or_default();
-    let (class, tip) = if info.starts_with("('keyboard-mm',") {
+    let (class, tip) = if info == "keyboard-mm" {
         ("mm", "Myanmar · Click to switch language")
-    } else if info.starts_with("('keyboard-us',") {
+    } else if info == "keyboard-us" {
         ("en", "English (US) · Click to switch language")
     } else {
         ("unknown", "Input method unavailable")
     };
-    println!("{}", json!({"text":"\u{200b}","class":class,"tooltip":tip}));
-    Ok(())
+    json!({"text":"\u{200b}","class":class,"tooltip":tip})
+}
+pub fn language(args: &[String]) -> Result<()> {
+    if args.is_empty() {
+        let state = crate::bus::connect(gio::BusType::Session).map(|bus| language_json(&bus)).unwrap_or_else(|_| json!({"text":"\u{200b}","class":"unknown","tooltip":"Input method unavailable"}));
+        println!("{state}");
+        return Ok(());
+    }
+    let bus = crate::bus::connect(gio::BusType::Session)?;
+    if args == ["--toggle"] {
+        crate::bus::call(&bus, FCITX, "/controller", CONTROLLER, "Toggle", None)?;
+        return Ok(());
+    }
+    if args != ["--watch"] {
+        return fail("Usage: arch fcitxlanguage [--watch | --toggle]");
+    }
+    // Fcitx's controller does not signal all external input method switches.
+    let mut previous = Value::Null;
+    loop {
+        let state = language_json(&bus);
+        if state != previous {
+            println!("{state}");
+            previous = state;
+        }
+        sleep(1000);
+    }
 }
 pub fn watch(args: &[String]) -> Result<()> {
     let a = action(args, "layout", &["layout", "keyboard"])?;
@@ -310,7 +331,7 @@ pub fn watch(args: &[String]) -> Result<()> {
         if a == "layout" {
             layout_module(&[])
         } else {
-            language()
+            language(&[])
         }
     };
     render()?;
@@ -468,10 +489,7 @@ fn restore_window(toggle: bool) -> Result<()> {
     let i = (layouts.iter().position(|s| *s == current).unwrap_or(0) + usize::from(toggle))
         % layouts.len();
     for keyboard in array(&devices["keyboards"]) {
-        run(
-            "hyprctl",
-            &["switchxkblayout", strv(keyboard, "name"), &i.to_string()],
-        )?
+        hypr_command(&["switchxkblayout", strv(keyboard, "name"), &i.to_string()])?
     }
     if toggle {
         map.insert(address.into(), layouts[i].into());

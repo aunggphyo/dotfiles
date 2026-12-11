@@ -149,7 +149,7 @@ pub const OFFICIAL: &[&str] = &[
     "wireplumber",         // Manage PipeWire devices and routing policy
     "pamixer",             // Audio backend called by arch volume
     "pavucontrol",         // Adjust audio streams and devices from a GUI
-    "playerctl",           // Control MPRIS media players from the bar and keybinds
+    "playerctl",           // Installed Waybar dependency; arch uses MPRIS directly
     "cava",                // Generate the spectrum data used by the Waybar audio visualizer
     "mpv",                 // arch rofibeats: online music playback
     "mpv-mpris",           // expose MPV playback to playerctl and SwayNC

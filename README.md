@@ -29,6 +29,12 @@ installations into another home do not reload the current desktop.
 See [SDDM instructions](.config/sddm/README.md) and [package list](src/install/packages.rs).
 Desktop actions require their supporting tools. Set `ARCH_REPO` if the checkout moves.
 
+## Desktop settings
+
+Run `arch settings` for desktop Quick Settings or `arch display` to open the monitor layout editor. Use `arch display --get` to read the focused monitor’s scale. Run `arch display --scale 1.2` to apply 1.2× scaling for the current session. For a saved layout, adjust and save the monitor configuration in the editor.
+
+The overview reads Hyprland state on demand. The monitor and Lua watchers use inotify for configuration changes. Waybar streams battery and power-profile changes from the system bus, reads Fcitx over a persistent session-bus connection, and renders Cava output in the process that owns Cava. Wi-Fi blocking uses the Linux rfkill interface.
+
 ## Runtime dependencies
 
 Rust handles JSON, arithmetic, file traversal, configuration edits, URL encoding,
@@ -45,7 +51,7 @@ An `arch` command implemented in Rust can still need an external backend:
 | --- | --- |
 | Launcher, search, overview, calendar | Quickshell / Qt; GLib/GIO for application discovery |
 | Other interactive menus | Rofi |
-| Volume, media, spectrum | pamixer, PulseAudio tools, playerctl, Cava, PipeWire |
+| Volume, media, spectrum | pamixer, PulseAudio tools, Cava, PipeWire; MPRIS over GIO for metadata and playback |
 | Network, Bluetooth, fingerprints | NetworkManager, BlueZ, fprintd and their clients |
 | Wallpaper, colors, image processing | awww, Wallust, ImageMagick; mpvpaper for optional video wallpapers |
 | Display arrangement, GTK settings | nwg-displays, nwg-look |

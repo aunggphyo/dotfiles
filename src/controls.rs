@@ -108,9 +108,22 @@ fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
     Ok((level, muted, image))
 }
 
+pub const VOLUME_TREE: &str = "├── get                 Show speaker volume or mute status
+├── get-icon            Print the speaker status icon path
+├── toggle              Mute or unmute speakers
+├── inc                 Raise speaker volume by 5 percentage points
+├── dec                 Lower speaker volume by 5 percentage points
+├── inc-precise         Raise speaker volume by 1 percentage point
+├── dec-precise         Lower speaker volume by 1 percentage point
+├── get-mic             Show microphone level or mute status
+├── get-mic-icon        Print the microphone status icon path
+├── toggle-mic          Mute or unmute the microphone
+├── mic-inc             Raise microphone level by 5 percentage points
+└── mic-dec             Lower microphone level by 5 percentage points";
+
 pub fn volume(args: &[String]) -> Result<()> {
-    const HELP: &str = "Usage: arch volume [get|get-icon|inc|dec|inc-precise|dec-precise|toggle|toggle-mic|get-mic|get-mic-icon|mic-inc|mic-dec]";
-    let Some(action) = action(args, HELP)? else {
+    let help = format!("Usage: arch volume [ACTION]\n\narch volume\n{VOLUME_TREE}");
+    let Some(action) = action(args, &help)? else {
         return Ok(());
     };
     if !matches!(
@@ -128,7 +141,7 @@ pub fn volume(args: &[String]) -> Result<()> {
             | "mic-inc"
             | "mic-dec"
     ) {
-        return fail(HELP);
+        return fail(help);
     }
     let mic = action.contains("mic");
     let (level, muted, image) = volume_state(mic)?;
@@ -189,31 +202,27 @@ struct WifiRadio {
 }
 
 fn wifi_radios() -> Result<Vec<WifiRadio>> {
-    let text = output("rfkill", &["--json", "--output", "TYPE,SOFT,HARD"])?;
-    let data: serde_json::Value = serde_json::from_str(&text)?;
-    let devices = data["rfkilldevices"]
-        .as_array()
-        .ok_or("Invalid rfkill device list")?;
-    let blocked = |value: &serde_json::Value| -> Result<bool> {
-        match value.as_str() {
-            Some("blocked") => Ok(true),
-            Some("unblocked") => Ok(false),
-            _ => match value.as_bool() {
-                Some(value) => Ok(value),
-                None => fail("Invalid rfkill block state"),
-            },
+    let root = env::var_os("ARCH_RFKILL_SYSFS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "/sys/class/rfkill".into());
+    let mut radios = Vec::new();
+    for entry in std::fs::read_dir(root)? {
+        let path = entry?.path();
+        if std::fs::read_to_string(path.join("type"))?.trim() != "wlan" {
+            continue;
         }
-    };
-    let radios: Vec<_> = devices
-        .iter()
-        .filter(|device| matches!(device["type"].as_str(), Some("wlan" | "wifi")))
-        .map(|device| {
-            Ok(WifiRadio {
-                soft: blocked(&device["soft"])?,
-                hard: blocked(&device["hard"])?,
-            })
-        })
-        .collect::<Result<_>>()?;
+        let blocked = |field| -> Result<bool> {
+            match std::fs::read_to_string(path.join(field))?.trim() {
+                "1" => Ok(true),
+                "0" => Ok(false),
+                _ => fail("Invalid kernel rfkill block state"),
+            }
+        };
+        radios.push(WifiRadio {
+            soft: blocked("soft")?,
+            hard: blocked("hard")?,
+        });
+    }
     if radios.is_empty() {
         return fail("No Wi-Fi radio was detected");
     }
@@ -273,11 +282,23 @@ pub fn airplanemode(args: &[String]) -> Result<()> {
         "off" => false,
         _ => !radios.iter().any(|radio| radio.soft),
     };
-    output(
-        "rfkill",
-        &[if turn_on { "block" } else { "unblock" }, "wifi"],
-    )?;
-    let radios = wifi_radios()?;
+    use std::io::Write;
+    let device = env::var_os("ARCH_RFKILL_DEVICE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "/dev/rfkill".into());
+    // linux/rfkill.h v1: u32 index, WLAN type, CHANGE_ALL, soft, hard.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(device)?
+        .write_all(&[0, 0, 0, 0, 1, 3, u8::from(turn_on), 0])?;
+    let mut radios = wifi_radios()?;
+    for _ in 0..10 {
+        if radios.iter().all(|radio| radio.soft == turn_on) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        radios = wifi_radios()?;
+    }
     if radios.iter().any(|radio| radio.soft != turn_on) {
         return fail("Wi-Fi software block did not reach the requested state");
     }

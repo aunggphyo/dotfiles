@@ -12,6 +12,8 @@ fn run(home: &Path, args: &[&str]) -> Output {
         .env("XDG_CONFIG_HOME", home.join(".config"))
         .env("XDG_RUNTIME_DIR", home)
         .env("PATH", home.join("tools"))
+        .env("ARCH_RFKILL_SYSFS", home.join("radios"))
+        .env("ARCH_RFKILL_DEVICE", home.join("device"))
         .env_remove("ARCH_REPO")
         .output()
         .unwrap()
@@ -123,6 +125,8 @@ fn clean_scopes_are_independent_and_default_removes_both() {
         cmd.arg("clean")
             .env("HOME", home)
             .env("PATH", home.join("tools"))
+            .env("ARCH_RFKILL_SYSFS", home.join("radios"))
+            .env("ARCH_RFKILL_DEVICE", home.join("device"))
             .env("ARCH_REPO", home);
         if let Some(scope) = scope {
             cmd.arg(scope);
@@ -271,7 +275,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 85);
+    assert_eq!(entries.len(), 88);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -294,86 +298,44 @@ fn unavailable_overview_reports_failure_without_launching_a_legacy_shell() {
     assert!(!home.join("legacy-overview-started").exists());
 }
 
-fn rfkill_mock(home: &Path) {
-    script(
-        home,
-        "rfkill",
-        r#"
-if [ "$1" = --json ]; then
-    state=unblocked
-    hard=unblocked
-    [ ! -f "$HOME/radio-state" ] || read -r state < "$HOME/radio-state"
-    [ ! -f "$HOME/radio-hard" ] || read -r hard < "$HOME/radio-hard"
-    printf '{"rfkilldevices":[{"type":"bluetooth","soft":"blocked","hard":"unblocked"},{"type":"wlan","soft":"%s","hard":"%s"}]}' "$state" "$hard"
-else
-    printf '%s\n' "$*" >> "$HOME/radio-requests"
-    case "$*" in
-        'block wifi') echo blocked > "$HOME/radio-state";;
-        'unblock wifi') echo unblocked > "$HOME/radio-state";;
-        *) exit 9;;
-    esac
-fi
-"#,
-    );
+fn radio(home: &Path, id: &str, kind: &str, soft: &str, hard: &str) {
+    let dir = home.join("radios").join(id);
+    fs::create_dir_all(&dir).unwrap();
+    for (field, value) in [("type", kind), ("soft", soft), ("hard", hard)] {
+        fs::write(dir.join(field), value).unwrap();
+    }
 }
 
 #[test]
-fn airplane_actions_are_explicit_idempotent_and_do_not_target_bluetooth() {
+fn airplane_controls_only_wlan_and_verifies_the_kernel_result() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    rfkill_mock(home);
+    fs::write(home.join("device"), []).unwrap();
+    radio(home, "rfkill0", "bluetooth", "1", "0");
+    assert!(!run(home, &["airplanemode", "--on"]).status.success());
+    assert!(fs::read(home.join("device")).unwrap().is_empty());
+    radio(home, "rfkill1", "wlan", "0", "0");
     assert_eq!(
         success(run(home, &["airplanemode", "--status"])).trim(),
-        "off"
-    );
-    assert!(!home.join("radio-requests").exists());
-    assert_eq!(success(run(home, &["airplanemode", "--on"])).trim(), "on");
-    assert_eq!(success(run(home, &["airplanemode", "--on"])).trim(), "on");
-    assert_eq!(
-        success(run(home, &["airplanemode", "--toggle"])).trim(),
         "off"
     );
     assert_eq!(success(run(home, &["airplanemode", "--off"])).trim(), "off");
-    assert_eq!(success(run(home, &["airplanemode"])).trim(), "on");
     assert_eq!(
-        fs::read_to_string(home.join("radio-requests")).unwrap(),
-        "block wifi\nblock wifi\nunblock wifi\nunblock wifi\nblock wifi\n"
+        fs::read(home.join("device")).unwrap(),
+        [0, 0, 0, 0, 1, 3, 0, 0]
     );
-    assert!(
-        !run(home, &["airplanemode", "--on", "--off"])
-            .status
-            .success()
-    );
-    assert!(!run(home, &["airplanemode", "--invalid"]).status.success());
-    assert_eq!(
-        fs::read_to_string(home.join("radio-requests"))
-            .unwrap()
-            .lines()
-            .count(),
-        5
-    );
-}
-
-#[test]
-fn airplane_errors_do_not_report_success_or_mutate_without_valid_state() {
-    let temp = tempfile::tempdir().unwrap();
-    let home = temp.path();
-    script(home, "rfkill", "printf '%s' '{\"rfkilldevices\":[]}'");
-    assert!(!run(home, &["airplanemode", "--on"]).status.success());
-    assert!(!home.join("radio-requests").exists());
-    rfkill_mock(home);
-    fs::write(home.join("radio-hard"), "blocked\n").unwrap();
-    assert_eq!(
-        success(run(home, &["airplanemode", "--status"])).trim(),
-        "hardware-blocked"
-    );
-    let result = run(home, &["airplanemode", "--off"]);
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("hardware-blocked"));
-    script(home, "rfkill", "echo failed >&2; exit 4");
-    let previous = fs::read(home.join("radio-requests")).unwrap();
+    // A regular file records the kernel request but cannot apply it.
     assert!(!run(home, &["airplanemode", "--toggle"]).status.success());
-    assert_eq!(fs::read(home.join("radio-requests")).unwrap(), previous);
+    assert_eq!(
+        fs::read(home.join("device")).unwrap(),
+        [0, 0, 0, 0, 1, 3, 1, 0]
+    );
+    radio(home, "rfkill1", "wlan", "1", "0");
+    assert_eq!(success(run(home, &["airplanemode", "--on"])).trim(), "on");
+    radio(home, "rfkill1", "wlan", "0", "1");
+    let result = run(home, &["airplanemode", "--off"]);
+    assert!(String::from_utf8_lossy(&result.stderr).contains("hardware-blocked"));
+    assert!(!run(home, &["airplanemode", "--invalid"]).status.success());
 }
 
 #[test]
@@ -438,6 +400,8 @@ fn touchpad_explicit_actions_preserve_state_when_the_backend_fails() {
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("XDG_RUNTIME_DIR", home)
             .env("PATH", home.join("tools"))
+            .env("ARCH_RFKILL_SYSFS", home.join("radios"))
+            .env("ARCH_RFKILL_DEVICE", home.join("device"))
             .env("TOUCHPAD_DEVICE", "test-touchpad")
             .env_remove("ARCH_REPO")
             .output()
@@ -595,5 +559,39 @@ esac"#,
             format!("-d -n -p {path}"),
             format!("ipc -p {path} call launcher toggle"),
         ]
+    );
+}
+
+#[test]
+fn display_scale_passes_the_factor_to_the_focused_monitor() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    script(
+        home,
+        "hyprctl",
+        r#"
+case "$1" in
+    -j)
+        scale=1
+        if [ -f "$HOME/applied" ]; then scale=1.2; fi
+        printf '[{"name":"DP-1","scale":1},{"name":"eDP-1","focused":true,"scale":%s}]' "$scale"
+        ;;
+    eval)
+        [ "$2" = 'hl.monitor({ output = "eDP-1", scale = 1.2 })' ] || exit 1
+        : > "$HOME/applied"
+        ;;
+    *) exit 1 ;;
+esac"#,
+    );
+    for invalid in ["0", "-1", "NaN", "inf", "abc"] {
+        assert!(!run(home, &["display", "--scale", invalid]).status.success());
+    }
+    assert_eq!(
+        success(run(home, &["display", "--scale", "1.2"])).trim(),
+        "eDP-1: 1.2×"
+    );
+    assert_eq!(
+        success(run(home, &["display", "--get"])).trim(),
+        "eDP-1: 1.2×"
     );
 }

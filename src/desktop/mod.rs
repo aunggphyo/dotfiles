@@ -23,6 +23,13 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         [flag] if flag == "--help" || flag == "-h" => main(&[]),
         [command, rest @ ..] if command == "popup-theme" => popup_theme::main(rest),
+        [command] if command == "overview-snapshot" => {
+            println!(
+                "{}",
+                serde_json::json!({"clients": crate::workflows::hypr(&["clients"])?, "monitors": crate::workflows::hypr(&["monitors"])?})
+            );
+            Ok(())
+        }
         [command] if command == "rofi-apps" => apps::rofi(),
         [command] if command == "launcher-apps" => apps::launcher_list(),
         [command, id] if command == "launch-app" => apps::launch(id),

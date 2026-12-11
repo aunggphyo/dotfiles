@@ -105,16 +105,7 @@ pub(crate) fn placement(monitors: &Value, cursor: &Value, layers: &Value) -> Res
     fail("No monitor under the pointer")
 }
 fn query(name: &str) -> Result<Value> {
-    let out = Command::new("timeout")
-        .args(["3", "hyprctl", "-j", name])
-        .output()?;
-    if !out.status.success() {
-        return fail(format!(
-            "hyprctl {name} failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        ));
-    }
-    Ok(serde_json::from_slice(&out.stdout)?)
+    crate::workflows::hypr(&[name])
 }
 pub fn main(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {

@@ -13,15 +13,12 @@ pub fn media(args: &[String]) -> Result<()> {
         &["nxt", "prv", "pause", "stop", "next", "previous"],
     )?;
     let cmd = match a {
-        "nxt" | "next" => "next",
-        "prv" | "previous" => "previous",
-        "stop" => "stop",
-        _ => "play-pause",
+        "nxt" | "next" => "Next",
+        "prv" | "previous" => "Previous",
+        "stop" => "Stop",
+        _ => "PlayPause",
     };
-    run("playerctl", &[cmd])?;
-    let title = output("playerctl", &["metadata", "title"]).unwrap_or_default();
-    let artist = output("playerctl", &["metadata", "artist"]).unwrap_or_default();
-    notify("Playback", &format!("{title} · {artist}"));
+    notify("Playback", &crate::waybar::mpris::control(cmd)?);
     Ok(())
 }
 pub fn keybinds() -> Result<()> {
@@ -337,8 +334,12 @@ pub fn search(args: &[String]) -> Result<()> {
     } else {
         format!("{engine}{encoded}")
     };
-    let browser =
-        output("xdg-mime", &["query", "default", "x-scheme-handler/https"]).unwrap_or_default();
+    use gio::prelude::AppInfoExt;
+    let handler = gio::AppInfo::default_for_uri_scheme("https");
+    let browser = handler
+        .as_ref()
+        .and_then(|app| app.id())
+        .unwrap_or_default();
     if let Ok(clients) = hypr(&["clients"]) {
         let id = browser.trim_end_matches(".desktop").to_lowercase();
         if !id.is_empty()
@@ -357,7 +358,12 @@ pub fn search(args: &[String]) -> Result<()> {
             ));
         }
     }
-    launch("xdg-open", &[&url])
+    if let Some(handler) = handler {
+        handler.launch_uris(&[&url], gio::AppLaunchContext::NONE)?;
+        Ok(())
+    } else {
+        launch("xdg-open", &[&url])
+    }
 }
 
 pub fn clock() -> Result<()> {
@@ -402,7 +408,7 @@ pub fn weather_units() -> Result<()> {
             &format!("WEATHER_UNITS={next}"),
         ],
     )?;
-    run("hyprctl", &["reload"])?;
+    hypr_command(&["reload"])?;
     let _ = background(&["weather"]);
     notify("Weather units", next);
     Ok(())
@@ -650,7 +656,10 @@ pub fn quick_settings(args: &[String]) -> Result<()> {
         ("Toggle Game Mode", "gamemode"),
         ("Change Starship Prompt", "changestarshipprompt"),
         ("Set SDDM Wallpaper", "sddm-wallpaper"),
-        ("Arrange Monitors", "arrange-monitors"),
+        (
+            "Display · Monitor Scale, Resolution and Arrangement",
+            "arrange-monitors",
+        ),
         ("GTK Settings", "nwg-look"),
         ("Qt6 Settings", "qt6ct"),
         ("Qt5 Settings", "qt5ct"),
@@ -728,7 +737,7 @@ fn rainbow_menu() -> Result<()> {
         }
     }
     if i == 0 {
-        run("hyprctl", &["reload"])?
+        hypr_command(&["reload"])?
     } else {
         rainbow_startup()?
     }
