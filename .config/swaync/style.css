@@ -118,8 +118,17 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .widget-mpris-timeline scale { padding: 4px 0; }
 .widget-mpris-timeline scale trough, .widget-mpris-timeline scale highlight { min-height: 3px; }
 .widget-mpris-timeline scale slider { min-width: 3px; min-height: 3px; margin: 0; }
-.widget-notifications { margin: 0 10px; }
-.control-center-list-placeholder { padding-bottom: 12px; }
+.widget-notifications > scrolledwindow { margin: 0 10px; }
+.control-center-list-placeholder {
+  padding: 16px 14px 24px;
+  color: @text-muted;
+}
+.control-center-list-placeholder .empty-primary {
+  font-size: 13px;
+  font-weight: 500;
+}
+.control-center-list-placeholder image,
+.control-center-list-placeholder label:last-child { opacity: 0.75; }
 .notification-row + .notification-row { margin-top: 8px; }
 .body-image { margin-top: 4px; border-radius: 6px; }
 

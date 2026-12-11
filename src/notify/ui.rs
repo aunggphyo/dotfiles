@@ -686,6 +686,9 @@ struct ControlCenterWidgets {
     backlight: Rc<HardwareRow>,
     reading: Cell<bool>,
     count: Label,
+    clear_button: Button,
+    scroll_anchor: RefCell<Option<(ListBoxRow, f64, f64)>>,
+    work_areas: RefCell<HashMap<gdk::Monitor, i32>>,
     root: GtkBox,
     available_height: Cell<i32>,
     height_limit: Cell<i32>,
@@ -904,7 +907,25 @@ impl ControlCenterWidgets {
         let history_scroll = ScrolledWindow::new();
         history_scroll.set_propagate_natural_height(true);
         history_scroll.set_hscrollbar_policy(gtk4::PolicyType::Never);
-        history_scroll.set_vscrollbar_policy(gtk4::PolicyType::Automatic);
+        // External keeps the native vertical adjustment and input controllers,
+        // without creating a visible scrollbar or allocating a gutter.
+        history_scroll.set_vscrollbar_policy(gtk4::PolicyType::External);
+        history_scroll.set_focusable(true);
+        history_scroll.update_property(&[accessible::Property::Label("Notification history")]);
+        // Page history from the panel when a focused control hasn't consumed the key.
+        let page_keys = EventControllerKey::new();
+        page_keys.set_propagation_phase(gtk4::PropagationPhase::Bubble);
+        let adjustment = history_scroll.vadjustment();
+        page_keys.connect_key_pressed(move |_, key, _, _| {
+            let step = match key {
+                gdk::Key::Page_Down => adjustment.page_increment(),
+                gdk::Key::Page_Up => -adjustment.page_increment(),
+                _ => return glib::Propagation::Proceed,
+            };
+            adjustment.set_value(adjustment.value() + step);
+            glib::Propagation::Stop
+        });
+        window.add_controller(page_keys);
         history_scroll.set_margin_bottom(10);
         notifications_box.append(&history_scroll);
 
@@ -913,12 +934,15 @@ impl ControlCenterWidgets {
         history_list.add_css_class("control-center-list");
         history_scroll.set_child(Some(&history_list));
 
-        let placeholder = GtkBox::new(Orientation::Vertical, 0);
+        let placeholder = GtkBox::new(Orientation::Vertical, 8);
         placeholder.add_css_class("control-center-list-placeholder");
-        placeholder.set_vexpand(true);
-        placeholder.set_valign(Align::Center);
-        let ph_label = Label::new(Some("No notifications"));
-        placeholder.append(&ph_label);
+        let bell = Image::from_icon_name("notifications-disabled-symbolic");
+        bell.set_pixel_size(24);
+        placeholder.append(&bell);
+        let primary = Label::new(Some("No notifications"));
+        primary.add_css_class("empty-primary");
+        placeholder.append(&primary);
+        placeholder.append(&Label::new(Some("You're all caught up")));
         notifications_box.append(&placeholder);
 
         let cc = Rc::new(Self {
@@ -943,6 +967,9 @@ impl ControlCenterWidgets {
             backlight,
             reading: Cell::new(false),
             count,
+            clear_button: clear_btn,
+            scroll_anchor: RefCell::default(),
+            work_areas: RefCell::default(),
             root,
             available_height: Cell::new(600),
             height_limit: Cell::new(cfg.control_center_height),
@@ -952,6 +979,20 @@ impl ControlCenterWidgets {
             history_cards: RefCell::new(HashMap::new()),
         });
 
+        let weak = Rc::downgrade(&cc);
+        cc.window.connect_realize(move |window| {
+            if let Some(surface) = window.surface() {
+                let weak = weak.clone();
+                surface.connect_enter_monitor(move |_, monitor| {
+                    if let Some(cc) = weak.upgrade()
+                        && let Some(height) = cc.work_areas.borrow().get(monitor)
+                    {
+                        cc.set_work_area(*height);
+                    }
+                });
+            }
+        });
+        cc.track_history_layout();
         cc.sync_placeholder();
         cc
     }
@@ -960,9 +1001,111 @@ impl ControlCenterWidgets {
         let n = self.history_cards.borrow().len();
         self.count.set_text(&n.to_string());
         let empty = n == 0;
+        self.clear_button.set_visible(!empty);
+        if empty {
+            self.scroll_anchor.take();
+            self.history_scroll.vadjustment().set_value(0.0);
+        }
         self.placeholder.set_visible(empty);
         self.history_scroll.set_visible(!empty);
         self.fit_history();
+    }
+
+    fn set_work_area(&self, height: i32) {
+        let usable = height - self.window.margin(Edge::Top) - self.window.margin(Edge::Bottom);
+        self.available_height.set(usable.max(0) * 4 / 5);
+        self.fit_history();
+    }
+
+    // Capture a row in list coordinates, including its partially scrolled offset.
+    // One anchor covers all mutations batched into the same GTK allocation.
+    fn row_top(&self, row: &ListBoxRow) -> f64 {
+        row.compute_bounds(&self.history_list)
+            .map_or(0.0, |r| f64::from(r.y()))
+    }
+
+    fn remember_anchor(&self) {
+        if !self.history_scroll.is_mapped() || self.scroll_anchor.borrow().is_some() {
+            return;
+        }
+        let value = self.history_scroll.vadjustment().value();
+        if value > 0.0
+            && let Some(row) = self
+                .history_list
+                .row_at_y(value as i32)
+                .or_else(|| self.history_list.row_at_y(value as i32 + 8))
+        {
+            let top = self.row_top(&row);
+            self.scroll_anchor.replace(Some((row, top, value - top)));
+        }
+    }
+
+    fn anchor_before_removal(&self, removed: &ListBoxRow) {
+        self.remember_anchor();
+        let mut anchor = self.scroll_anchor.borrow_mut();
+        if let Some((row, top, offset)) = anchor.as_ref()
+            && row == removed
+        {
+            let value = top + offset;
+            *anchor = row
+                .next_sibling()
+                .or_else(|| row.prev_sibling())
+                .and_downcast::<ListBoxRow>()
+                .map(|neighbor| {
+                    let top = self.row_top(&neighbor);
+                    (neighbor, top, value - top)
+                });
+        }
+    }
+
+    fn track_history_layout(self: &Rc<Self>) {
+        let handlers = Rc::new(RefCell::new(None));
+        let connected = handlers.clone();
+        let weak = Rc::downgrade(self);
+        self.history_scroll.connect_map(move |scroll| {
+            let Some(clock) = scroll.frame_clock() else {
+                return;
+            };
+            let before = weak.clone();
+            let capture = clock.connect_before_paint(move |_| {
+                if let Some(cc) = before.upgrade() {
+                    cc.remember_anchor();
+                }
+            });
+            let after = weak.clone();
+            // Run after GTK allocation but before paint. This also catches late
+            // image loads and changes to the heights of wrapped descriptions.
+            let restore = clock.connect_local("layout", true, move |_| {
+                if let Some(cc) = after.upgrade()
+                    && let Some((row, old_top, offset)) = cc.scroll_anchor.take()
+                    && row.parent().is_some()
+                    && cc.row_top(&row) != old_top
+                {
+                    cc.history_scroll
+                        .vadjustment()
+                        .set_value(cc.row_top(&row) + offset);
+                }
+                None
+            });
+            let cleanup = weak.clone();
+            let finish = clock.connect_after_paint(move |_| {
+                if let Some(cc) = cleanup.upgrade() {
+                    cc.scroll_anchor.take();
+                }
+            });
+            connected.replace(Some((clock, [capture, restore, finish])));
+        });
+        let weak = Rc::downgrade(self);
+        self.history_scroll.connect_unmap(move |_| {
+            if let Some((clock, ids)) = handlers.take() {
+                for id in ids {
+                    clock.disconnect(id);
+                }
+            }
+            if let Some(cc) = weak.upgrade() {
+                cc.scroll_anchor.take();
+            }
+        });
     }
 
     fn fit_history(&self) {
@@ -1431,6 +1574,7 @@ impl NotifyUi {
                 let output = monitor.clone();
                 clear_surface.connect_resize(move |_, _, height| {
                     let display = WidgetExt::display(&cc.window);
+                    cc.work_areas.borrow_mut().insert(output.clone(), height);
                     if cc
                         .window
                         .surface()
@@ -1438,10 +1582,7 @@ impl NotifyUi {
                         .as_ref()
                         .is_none_or(|monitor| monitor == &output)
                     {
-                        cc.available_height.set(
-                            height - cc.window.margin(Edge::Top) - cc.window.margin(Edge::Bottom),
-                        );
-                        cc.fit_history();
+                        cc.set_work_area(height);
                     }
                 });
                 for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
@@ -1461,6 +1602,7 @@ impl NotifyUi {
             self.control_center.window.present();
         } else {
             panel.set_visible(false);
+            self.control_center.work_areas.borrow_mut().clear();
             for backdrop in self.backdrops.borrow_mut().drain(..) {
                 backdrop.close();
             }
@@ -1476,6 +1618,7 @@ impl NotifyUi {
         let id = param.id;
         let cfg = self.config.borrow();
 
+        self.control_center.remember_anchor();
         // Update or prepend history card
         if let Some(card) = self.control_center.history_cards.borrow().get(&id).cloned() {
             card.update(param.clone(), &cfg, &self.on_action);
@@ -1547,6 +1690,7 @@ impl NotifyUi {
     pub fn remove_notification(&self, id: u32) {
         self.hide_popup(id);
         if let Some(card) = self.control_center.history_cards.borrow_mut().remove(&id) {
+            self.control_center.anchor_before_removal(&card.row);
             self.control_center.history_list.remove(&card.row);
         }
         self.control_center.sync_placeholder();
