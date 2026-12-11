@@ -441,7 +441,7 @@ impl NotificationParam {
 
 pub fn recognized_action_icon(label: &str) -> Option<&'static str> {
     match label.trim().to_ascii_lowercase().as_str() {
-        "open" => Some("document-open-symbolic"),
+        "open" => Some("external-link-symbolic"),
         "open folder" => Some("folder-open-symbolic"),
         "copy" => Some("edit-copy-symbolic"),
         "delete" => Some("user-trash-symbolic"),

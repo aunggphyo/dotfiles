@@ -394,11 +394,14 @@ pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
             "3000",
             "--id-fd=1",
             "-A",
+            "folder=Open Folder",
+            "-A",
             "action1=Open",
             "-A",
             "action2=Delete",
             "-i",
             "camera-photo-symbolic",
+            "--category=screenshot.saved",
             "--",
             "Screenshot saved",
             &gio::glib::markup_escape_text(filename),
@@ -412,6 +415,14 @@ pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
     for line in BufReader::new(output).lines() {
         let line = line?;
         match line.trim() {
+            "folder" => {
+                let folder = Path::new(path)
+                    .parent()
+                    .and_then(Path::to_str)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or(".");
+                launch("xdg-open", &[folder])?;
+            }
             "action1" => launch("xdg-open", &[path])?,
             "action2" => fs::remove_file(path)?,
             id if id.parse::<u32>().is_ok() => timing.mark("notification_delivered"),

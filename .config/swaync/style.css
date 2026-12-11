@@ -42,8 +42,11 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   min-height: 1px;
   background: @noti-border-color;
 }
-.widget-dnd, .widget-title, .widget-mpris { padding: 10px 14px; }
-.system-controls { padding: 14px; }
+.widget-dnd, .widget-mpris { padding: 13px 14px; }
+.widget-title { padding: 11px 14px; }
+.widget-dnd > label, .widget-title > label, .widget-mpris-title { font-size: 14px; }
+.system-controls { padding: 12px 14px; }
+.system-controls scale { margin: 0 4px; }
 .control-center button {
   min-width: 20px;
   min-height: 20px;
@@ -75,19 +78,21 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   box-shadow: none;
 }
 .widget-dnd switch image { -gtk-icon-size: 1px; opacity: 0; }
-.hardware-icon { font-size: 18px; }
+.hardware-icon { font-size: 18px; line-height: 1; }
+.system-controls button { min-height: 18px; }
 .percentage, .secondary, .widget-mpris-subtitle, .widget-mpris-timeline label,
 .control-center-list-placeholder label {
   font-size: 12px;
   color: @text-muted;
 }
 .percentage, .widget-mpris-timeline label { font-feature-settings: "tnum"; }
-.artwork { border-radius: 8px; }
-.widget-mpris button { -gtk-icon-size: 16px; }
-.widget-mpris-timeline { margin-top: 6px; }
+.artwork { background: color-mix(in srgb, @noti-bg 65%, black); color: @accent-color; border-radius: 8px; }
+.widget-mpris button { -gtk-icon-size: 14px; }
+.widget-mpris .widget-mpris-play { border: 1px solid @text-color; border-radius: 50%; min-width: 14px; min-height: 14px; -gtk-icon-size: 10px; margin: 2px; }
+.widget-mpris-timeline { margin-top: 10px; }
 .control-center scale {
-  padding: 6px 0;
-  min-height: 8px;
+  padding: 5px 0;
+  min-height: 4px;
 }
 .control-center scale trough, .control-center scale highlight {
   min-height: 4px;
@@ -99,7 +104,7 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   background: @noti-border-active;
   box-shadow: none;
 }
-.control-center scale highlight { background: @accent-color; }
+.control-center scale highlight { background: @text-color; }
 .control-center scale slider {
   min-width: 8px;
   min-height: 8px;
@@ -121,15 +126,16 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 .notification-background .notification {
   margin: 0;
   padding: 0;
-  background: @noti-bg;
+  background: @noti-bg-hover;
   color: @text-color;
-  border: 1px solid @noti-border-color;
+  border: 1px solid @noti-border-hover;
   border-radius: 10px;
   box-shadow: none;
 }
 .notification .notification-default-action,
 .notification .notification-default-action:hover {
   padding: 10px 12px;
+  min-height: 39px;
   margin: 0;
   border: none;
   background: transparent;
@@ -140,8 +146,8 @@ window.arch-notify-surface, window.arch-notify-backdrop,
 }
 .notification .card-icon {
   border-radius: 8px;
-  background: @noti-bg-hover;
-  color: @accent-color;
+  background: @noti-border-hover;
+  color: @text-color;
 }
 .notification.critical .card-icon, .notification .card-icon.error {
   color: @error-color;
@@ -180,13 +186,13 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   border-radius: 2px;
   background: @noti-border-color;
 }
-.card-track progress { background: @accent-color; }
+.card-track progress { background: @text-color; }
 .notification .card-divider {
   min-height: 1px;
   margin: 0;
   padding: 0;
   border: none;
-  background: @noti-border-color;
+  background: @noti-border-hover;
 }
 .notification .notification-alt-actions { padding: 8px 12px; }
 .notification .card-action, .notification-background .close-button {
@@ -202,10 +208,11 @@ window.arch-notify-surface, window.arch-notify-backdrop,
   font-size: 12px;
   font-weight: normal;
 }
-.notification .card-action { -gtk-icon-size: 16px; }
+.notification .card-action { -gtk-icon-size: 16px; min-width: 16px; }
+.saved-check { color: @success-color; }
 .notification-background .close-button {
   -gtk-icon-size: 12px;
-  margin: 7px 6px 0 0;
+  margin-right: 10px;
   color: @text-muted;
 }
 .notification .card-action:hover, .notification-background .close-button:hover {

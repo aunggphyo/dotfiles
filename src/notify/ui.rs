@@ -70,16 +70,16 @@ impl CardHandle {
         clamp.add_css_class("notification-background");
 
         let overlay = gtk4::Overlay::new();
-        clamp.append(&overlay);
 
         let notification_box = GtkBox::new(Orientation::Vertical, 0);
         notification_box.set_overflow(Overflow::Hidden);
         notification_box.add_css_class("notification");
-        overlay.set_child(Some(&notification_box));
+        clamp.append(&notification_box);
+        notification_box.append(&overlay);
 
         let default_action = GtkBox::new(Orientation::Vertical, 0);
         default_action.add_css_class("notification-default-action");
-        notification_box.append(&default_action);
+        overlay.set_child(Some(&default_action));
 
         let content = GtkBox::new(Orientation::Vertical, 4);
         content.add_css_class("notification-content");
@@ -177,13 +177,12 @@ impl CardHandle {
         notification_box.append(&footer_scroll);
 
         let actions_box = GtkBox::new(Orientation::Horizontal, 14);
-        actions_box.set_halign(Align::End);
         actions_box.add_css_class("notification-alt-actions");
         footer_scroll.set_child(Some(&actions_box));
 
         let close_button = Button::from_icon_name("window-close-symbolic");
         close_button.set_halign(Align::End);
-        close_button.set_valign(Align::Start);
+        close_button.set_valign(Align::Center);
         close_button.set_tooltip_text(Some("Dismiss"));
         close_button.update_property(&[accessible::Property::Label("Dismiss")]);
         close_button.add_css_class("close-button");
@@ -268,7 +267,13 @@ impl CardHandle {
 
         if let Some(body_text) = param.visible_body() {
             let markup = safe_pango_markup(body_text);
-            self.body.set_markup(&markup);
+            if param.category == "screenshot.saved" {
+                self.body.set_text("Successfully captured");
+                self.body.set_tooltip_markup(Some(&markup));
+            } else {
+                self.body.set_markup(&markup);
+                self.body.set_tooltip_text(None);
+            }
             self.body.set_visible(true);
         } else {
             self.body.set_text("");
@@ -378,6 +383,16 @@ impl CardHandle {
         if !has_actions {
             return;
         }
+        let footer_start = GtkBox::new(Orientation::Horizontal, 5);
+        footer_start.set_hexpand(true);
+        if param.category == "screenshot.saved" {
+            let check = Label::new(Some(""));
+            check.add_css_class("saved-check");
+            footer_start.append(&check);
+            footer_start.append(&Label::new(Some("Saved locally")));
+            footer_start.set_tooltip_markup(Some(&safe_pango_markup(&param.body)));
+        }
+        self.actions_box.append(&footer_start);
         let display = self.actions_box.display();
         let theme = IconTheme::for_display(&display);
         let id = param.id;
@@ -386,6 +401,11 @@ impl CardHandle {
                 (param.action_icons && theme.has_icon(&action.id)).then_some(action.id.as_str())
             });
             let btn = match icon_name {
+                Some("external-link-symbolic") if !theme.has_icon("external-link-symbolic") => {
+                    let button = Button::new();
+                    button.set_child(Some(&Label::new(Some(""))));
+                    button
+                }
                 Some(icon) if theme.has_icon(icon) => Button::from_icon_name(icon),
                 _ => Button::with_label(&action.label),
             };
@@ -722,7 +742,7 @@ impl ControlCenterWidgets {
         dnd_switch.set_valign(Align::Center);
         dnd_switch.update_property(&[accessible::Property::Label(&cfg.dnd_text)]);
         dnd_switch.set_tooltip_text(Some(&cfg.dnd_text));
-        dnd_box.append(&Label::new(Some("󰖔")));
+        dnd_box.append(&Label::new(Some("")));
         dnd_box.append(&dnd_label);
         dnd_box.append(&dnd_switch);
         root.append(&dnd_box);
@@ -759,7 +779,7 @@ impl ControlCenterWidgets {
         artwork.set_size_request(cfg.mpris_image_size, cfg.mpris_image_size);
         artwork.add_css_class("artwork");
         artwork.set_overflow(Overflow::Hidden);
-        artwork.set_child(Some(&Image::from_icon_name("audio-x-generic-symbolic")));
+        artwork.set_child(Some(&Image::from_icon_name("image-x-generic-symbolic")));
         let mpris_art = Picture::new();
         mpris_art.set_content_fit(gtk4::ContentFit::Cover);
         artwork.add_overlay(&mpris_art);
@@ -797,7 +817,7 @@ impl ControlCenterWidgets {
         mpris_timeline.append(&mpris_progress);
         mpris_timeline.append(&mpris_duration);
 
-        let mpris_controls = GtkBox::new(Orientation::Horizontal, 2);
+        let mpris_controls = GtkBox::new(Orientation::Horizontal, 10);
         mpris_controls.set_valign(Align::Center);
         mpris_overlay.append(&mpris_controls);
 
@@ -846,7 +866,7 @@ impl ControlCenterWidgets {
         }
 
         // 3. Volume, Mic, Backlight sliders
-        let controls = GtkBox::new(Orientation::Vertical, 14);
+        let controls = GtkBox::new(Orientation::Vertical, 8);
         controls.add_css_class("system-controls");
         root.append(&controls);
         let volume = HardwareRow::new(&controls, Hardware::Volume, &cfg.volume_label);
@@ -869,7 +889,7 @@ impl ControlCenterWidgets {
         clear_btn.update_property(&[accessible::Property::Label("Clear all notifications")]);
         let cb_clear = on_action.clone();
         clear_btn.connect_clicked(move |_| cb_clear(UiAction::ClearAll));
-        title_box.append(&Label::new(Some("󰂚")));
+        title_box.append(&Label::new(Some("")));
         title_box.append(&title_label);
         title_box.append(&count);
         title_box.append(&clear_btn);
@@ -1019,8 +1039,13 @@ impl ControlCenterWidgets {
                     } else {
                         &snap.title
                     });
-                    cc.mpris_subtitle.set_text(&snap.artist);
-                    cc.mpris_subtitle.set_visible(!snap.artist.is_empty());
+                    cc.mpris_subtitle.set_text(if !snap.artist.is_empty() {
+                        &snap.artist
+                    } else if snap.status == "Playing" {
+                        "Now playing"
+                    } else {
+                        "Paused"
+                    });
                     let play_icon = if snap.status == "Playing" {
                         "media-playback-pause-symbolic"
                     } else {

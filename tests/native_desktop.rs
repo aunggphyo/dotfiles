@@ -581,6 +581,12 @@ fn screenshot_notification_worker_preserves_open_and_delete_actions() {
         fs::read_to_string(home.join("opened")).unwrap(),
         path.to_str().unwrap()
     );
+    tool(home, "notify-send", "printf '77\\nfolder\\n'");
+    success(run(home, &["__screenshot-notify", path.to_str().unwrap()]));
+    assert_eq!(
+        fs::read_to_string(home.join("opened")).unwrap(),
+        home.to_str().unwrap()
+    );
     tool(home, "notify-send", "printf '78\\naction2\\n'");
     success(run(home, &["__screenshot-notify", path.to_str().unwrap()]));
     assert!(!path.exists());
