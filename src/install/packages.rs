@@ -20,6 +20,8 @@ pub const OFFICIAL: &[&str] = &[
     /*** Authentication and lock screen ***/
     "sddm",             // Graphical login screen and session selection
     "hyprlock",         // Lock the Hyprland session
+    "gnome-keyring",    // Secret Service provider and SDDM PAM unlock module
+    "libsecret",        // Secret Service client library and secret-tool
     "polkit",           // Authorize privileged desktop actions
     "hyprpolkitagent",  // Show Hyprland authentication prompts for privileged actions
     "polkit-kde-agent", // Fallback graphical Polkit authentication agent

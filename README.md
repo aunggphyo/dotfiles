@@ -29,6 +29,22 @@ installations into another home do not reload the current desktop.
 See [SDDM instructions](.config/sddm/README.md) and [package list](src/install/packages.rs).
 Desktop actions require their supporting tools. Set `ARCH_REPO` if the checkout moves.
 
+### Application keyring
+
+The desktop package installer includes GNOME Keyring and libsecret. Proton Pass
+manages personal passwords. Proton Authenticator and other Secret Service clients
+can store application keys through `org.freedesktop.secrets` on the user bus.
+The desktop configuration directs D-Bus activation to Arch's
+`gnome-keyring-daemon.service`, sharing the daemon used by its login socket.
+
+After installation, sign out and sign back into Hyprland through SDDM using your
+account password. Arch's SDDM PAM stack starts GNOME Keyring and unlocks the
+login keyring when its password matches. With autologin, fingerprint-only login,
+or a different keyring password, enter the keyring password when prompted.
+An existing default collection separate from Login can also prompt for its own
+password. After unlocking it, use **Try again** in Proton Authenticator if its
+secure storage error is still open.
+
 ## Desktop settings
 
 Run `arch settings` for desktop Quick Settings or `arch display` to open the monitor layout editor. Use `arch display --get` to read the focused monitor’s scale. Run `arch display --scale 1.2` to apply 1.2× scaling for the current session. For a saved layout, adjust and save the monitor configuration in the editor.
