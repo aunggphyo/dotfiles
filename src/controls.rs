@@ -72,7 +72,7 @@ fn mixer(mic: bool, args: &[&str]) -> Result<String> {
     options.extend_from_slice(args);
     output("pamixer", &options)
 }
-fn mute_state(mic: bool) -> Result<bool> {
+pub(crate) fn mute_state(mic: bool) -> Result<bool> {
     // pamixer returns status 1 for --get-mute when the device is unmuted.
     let mut command = Command::new("pamixer");
     if mic {

@@ -549,6 +549,8 @@ struct HardwareRow {
     scale: Scale,
     percent: Label,
     muted: Cell<bool>,
+    mute_revision: Cell<u64>,
+    reading_mute: Cell<bool>,
     syncing: Cell<bool>,
     revision: Cell<u64>,
     writing: Cell<bool>,
@@ -613,6 +615,8 @@ impl HardwareRow {
             scale,
             percent,
             muted: Cell::default(),
+            mute_revision: Cell::default(),
+            reading_mute: Cell::default(),
             syncing: Cell::default(),
             revision: Cell::default(),
             writing: Cell::default(),
@@ -650,13 +654,41 @@ impl HardwareRow {
     }
 
     fn render(&self, level: u32, muted: bool) {
-        self.muted.set(muted);
         self.percent.set_text(&format!("{level}%"));
+        self.render_icon(level, muted);
+    }
+
+    fn refresh_mute(self: &Rc<Self>) {
+        self.mute_revision
+            .set(self.mute_revision.get().wrapping_add(1));
+        if self.reading_mute.replace(true) {
+            return;
+        }
+        let row = self.clone();
+        let mic = matches!(row.kind, Hardware::Microphone);
+        glib::spawn_future_local(async move {
+            loop {
+                let revision = row.mute_revision.get();
+                let state =
+                    gio::spawn_blocking(move || crate::controls::mute_state(mic).ok()).await;
+                if revision == row.mute_revision.get() {
+                    if let Ok(Some(muted)) = state {
+                        row.render_icon(row.scale.value().round() as u32, muted);
+                    }
+                    break;
+                }
+            }
+            row.reading_mute.set(false);
+        });
+    }
+
+    fn render_icon(&self, level: u32, muted: bool) {
+        self.muted.set(muted);
         self.icon.set_label(match (self.kind, muted, level) {
-            (Hardware::Volume, true, _) | (Hardware::Volume, _, 0) => "󰖁",
-            (Hardware::Volume, _, 1..=30) => "󰕿",
+            (Hardware::Volume, true, _) => "󰖁",
+            (Hardware::Volume, _, 0..=30) => "󰕿",
             (Hardware::Volume, _, 31..=60) => "󰖀",
-            (Hardware::Microphone, true, _) | (Hardware::Microphone, _, 0) => "󰍭",
+            (Hardware::Microphone, true, _) => "󰍭",
             (Hardware::Brightness, _, 0..=30) => "󰃞",
             (Hardware::Brightness, _, 70..) => "󰃠",
             _ => &self.default_icon,
@@ -685,6 +717,7 @@ struct ControlCenterWidgets {
     mic: Rc<HardwareRow>,
     backlight: Rc<HardwareRow>,
     reading: Cell<bool>,
+    audio_events: RefCell<Option<gio::Subprocess>>,
     count: Label,
     clear_button: Button,
     scroll_anchor: RefCell<Option<(ListBoxRow, f64, f64)>>,
@@ -966,6 +999,7 @@ impl ControlCenterWidgets {
             mic,
             backlight,
             reading: Cell::new(false),
+            audio_events: RefCell::default(),
             count,
             clear_button: clear_btn,
             scroll_anchor: RefCell::default(),
@@ -1125,12 +1159,43 @@ impl ControlCenterWidgets {
         );
     }
 
+    fn watch_audio(self: &Rc<Self>) {
+        if self.audio_events.borrow().is_some() {
+            return;
+        }
+        let launcher = gio::SubprocessLauncher::new(gio::SubprocessFlags::STDOUT_PIPE);
+        launcher.setenv("LC_ALL", "C", true);
+        let Ok(child) = launcher.spawn(&["pactl".as_ref(), "subscribe".as_ref()]) else {
+            return;
+        };
+        let stream =
+            gio::DataInputStream::new(&child.stdout_pipe().expect("requested stdout pipe"));
+        self.audio_events.replace(Some(child.clone()));
+        let cc = self.clone();
+        glib::spawn_future_local(async move {
+            while let Ok(Some(line)) = stream.read_line_utf8_future(glib::Priority::DEFAULT).await {
+                // Server changes include switching the default sink or source.
+                let server = line.contains(" on server ");
+                if server || line.contains(" on sink ") {
+                    cc.volume.refresh_mute();
+                }
+                if server || line.contains(" on source ") {
+                    cc.mic.refresh_mute();
+                }
+            }
+            if cc.audio_events.borrow().as_ref() == Some(&child) {
+                cc.audio_events.take();
+            }
+        });
+    }
+
     fn refresh_hardware(self: &Rc<Self>) {
         if self.reading.replace(true) {
             return;
         }
         let cc = self.clone();
         let rows = [cc.volume.clone(), cc.mic.clone(), cc.backlight.clone()];
+        let mute_revisions = rows.each_ref().map(|row| row.mute_revision.get());
         let revisions = rows.each_ref().map(|row| row.revision.get());
         glib::spawn_future_local(async move {
             let values = gio::spawn_blocking(|| {
@@ -1142,7 +1207,9 @@ impl ControlCenterWidgets {
             })
             .await;
             if let Ok(values) = values {
-                for ((row, revision), value) in rows.iter().zip(revisions).zip(values) {
+                for (((row, revision), mute_revision), value) in
+                    rows.iter().zip(revisions).zip(mute_revisions).zip(values)
+                {
                     if row.revision.get() != revision || row.writing.get() {
                         continue;
                     }
@@ -1150,6 +1217,13 @@ impl ControlCenterWidgets {
                         row.root.set_visible(true);
                         row.syncing.set(true);
                         row.scale.set_value(f64::from(level));
+                        let muted = if row.mute_revision.get() == mute_revision
+                            && !row.reading_mute.get()
+                        {
+                            muted
+                        } else {
+                            row.muted.get()
+                        };
                         row.render(level, muted);
                         row.syncing.set(false);
                     } else if matches!(row.kind, Hardware::Brightness) {
@@ -1507,6 +1581,7 @@ impl NotifyUi {
                 return ControlFlow::Break;
             };
             if ui.control_center.window.is_visible() {
+                ui.control_center.watch_audio();
                 ui.control_center.refresh_hardware();
                 let mut state = ui.control_center.mpris_state.borrow_mut();
                 if let Some(s) = state.as_mut()
@@ -1597,11 +1672,15 @@ impl NotifyUi {
                 self.backdrops.borrow_mut().push(backdrop);
             }
             self.hide_all_popups();
+            self.control_center.watch_audio();
             self.control_center.refresh_hardware();
             self.control_center.refresh_mpris();
             self.control_center.window.present();
         } else {
             panel.set_visible(false);
+            if let Some(child) = self.control_center.audio_events.take() {
+                child.force_exit();
+            }
             self.control_center.work_areas.borrow_mut().clear();
             for backdrop in self.backdrops.borrow_mut().drain(..) {
                 backdrop.close();
