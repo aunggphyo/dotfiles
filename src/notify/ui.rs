@@ -558,11 +558,7 @@ enum Hardware {
 
 impl Hardware {
     fn maximum(self) -> u32 {
-        if matches!(self, Self::Volume) {
-            crate::controls::OUTPUT_VOLUME_MAX
-        } else {
-            100
-        }
+        100
     }
 
     fn read(self) -> Option<(u32, bool)> {
@@ -620,9 +616,11 @@ struct HardwareRow {
 
 impl HardwareRow {
     fn new(parent: &GtkBox, kind: Hardware, default_icon: &str) -> Rc<Self> {
-        let root = GtkBox::new(Orientation::Horizontal, 12);
+        let section = GtkBox::new(Orientation::Vertical, 6);
+        let root = GtkBox::new(Orientation::Horizontal, 6);
+        root.add_css_class("quick-control-row");
         let name = match kind {
-            Hardware::Volume => "Volume",
+            Hardware::Volume => "Output",
             Hardware::Microphone => "Microphone",
             Hardware::Brightness => "Brightness",
         };
@@ -661,12 +659,19 @@ impl HardwareRow {
         percent.add_css_class("percentage");
         percent.set_width_request(36);
         percent.set_xalign(1.0);
+        let heading = GtkBox::new(Orientation::Horizontal, 6);
+        let label = Label::new(Some(name));
+        label.set_xalign(0.0);
+        label.set_hexpand(true);
+        heading.append(&label);
+        heading.append(&percent);
+        section.append(&heading);
         root.append(&scale.widget);
-        root.append(&percent);
-        parent.append(&root);
+        section.append(&root);
+        parent.append(&section);
         let row = Rc::new(Self {
             kind,
-            root,
+            root: section,
             icon,
             scale,
             percent,
@@ -738,9 +743,13 @@ impl HardwareRow {
                 let state =
                     gio::spawn_blocking(move || crate::controls::volume_state(mic).ok()).await;
                 if revision == row.mute_revision.get() {
+                    if !row.writing.get() {
+                        row.root.set_sensitive(matches!(state, Ok(Some(_))));
+                    }
                     if let Ok(Some((level, muted, _))) = state
                         && !row.writing.get()
                     {
+                        row.root.set_sensitive(true);
                         row.syncing.set(true);
                         row.scale.set_value(f64::from(level));
                         row.render(level, muted);
@@ -756,11 +765,6 @@ impl HardwareRow {
     fn render_icon(&self, level: u32, muted: bool) {
         self.muted.set(muted);
         self.scale.set_muted(muted);
-        if matches!(self.kind, Hardware::Volume) {
-            style_volume(&self.scale.widget, level, muted);
-            style_volume(&self.icon, level, muted);
-            style_volume(&self.percent, level, muted);
-        }
         if let Some(callback) = self.on_state.borrow().as_ref() {
             callback(level, muted);
         }
@@ -793,6 +797,7 @@ struct ControlCenterWidgets {
     mpris_play_btn: Button,
     mpris_timeline: GtkBox,
     mpris_state: Rc<RefCell<Option<MprisState>>>,
+    quick: Rc<super::quick::QuickSettings>,
     volume: Rc<HardwareRow>,
     mic: Rc<HardwareRow>,
     backlight: Rc<HardwareRow>,
@@ -981,14 +986,13 @@ impl ControlCenterWidgets {
             });
         }
 
-        // 3. Volume, Mic, Backlight sliders
-        let controls = GtkBox::new(Orientation::Vertical, 8);
-        controls.add_css_class("system-controls");
-        root.append(&controls);
-        let volume = HardwareRow::new(&controls, Hardware::Volume, &cfg.volume_label);
-        let mic = HardwareRow::new(&controls, Hardware::Microphone, &cfg.mic_label);
-        let backlight = HardwareRow::new(&controls, Hardware::Brightness, &cfg.backlight_label);
-        root.append(&Separator::new(Orientation::Horizontal));
+        let quick = super::quick::QuickSettings::new(app);
+        let volume = HardwareRow::new(&quick.content, Hardware::Volume, &cfg.volume_label);
+        volume.root.append(&quick.output.button);
+        let mic = HardwareRow::new(&quick.content, Hardware::Microphone, &cfg.mic_label);
+        mic.root.append(&quick.input.button);
+        let backlight =
+            HardwareRow::new(&quick.content, Hardware::Brightness, &cfg.backlight_label);
 
         // 4. Title + Clear All
         let title_box = GtkBox::new(Orientation::Horizontal, 8);
@@ -1078,6 +1082,7 @@ impl ControlCenterWidgets {
             mpris_play_btn,
             mpris_timeline,
             mpris_state,
+            quick,
             volume,
             mic,
             backlight,
@@ -1257,6 +1262,10 @@ impl ControlCenterWidgets {
         let stream =
             gio::DataInputStream::new(&child.stdout_pipe().expect("requested stdout pipe"));
         self.audio_events.replace(Some(child.clone()));
+        self.volume.refresh_mute();
+        self.mic.refresh_mute();
+        self.quick.output.refresh();
+        self.quick.input.refresh();
         let cc = self.clone();
         glib::spawn_future_local(async move {
             while let Ok(Some(line)) = stream.read_line_utf8_future(glib::Priority::DEFAULT).await {
@@ -1264,9 +1273,11 @@ impl ControlCenterWidgets {
                 let server = line.contains(" on server ");
                 if server || line.contains(" on sink ") {
                     cc.volume.refresh_mute();
+                    cc.quick.output.refresh();
                 }
                 if server || line.contains(" on source ") {
                     cc.mic.refresh_mute();
+                    cc.quick.input.refresh();
                 }
             }
             if cc.audio_events.borrow().as_ref() == Some(&child) {
@@ -1289,6 +1300,7 @@ impl ControlCenterWidgets {
                 && row.revision.get() == revision
                 && !row.writing.get()
             {
+                row.root.set_sensitive(true);
                 row.syncing.set(true);
                 row.scale.set_value(f64::from(level));
                 row.render(level, muted);
@@ -1321,6 +1333,7 @@ impl ControlCenterWidgets {
                     if row.revision.get() != revision || row.writing.get() {
                         continue;
                     }
+                    row.root.set_sensitive(value.is_some());
                     if let Some((level, muted)) = value {
                         row.root.set_visible(true);
                         row.syncing.set(true);
@@ -1334,8 +1347,9 @@ impl ControlCenterWidgets {
                         };
                         row.render(level, muted);
                         row.syncing.set(false);
-                    } else if matches!(row.kind, Hardware::Brightness) {
-                        row.root.set_visible(false);
+                    } else {
+                        row.percent.set_text("—");
+                        row.root.set_tooltip_text(Some("Hardware unavailable"));
                     }
                 }
                 cc.fit_history();
@@ -1709,9 +1723,12 @@ impl NotifyUi {
             let Some(ui) = weak_tick.upgrade() else {
                 return ControlFlow::Break;
             };
-            if ui.control_center.window.is_visible() {
+            if ui.control_center.quick.window.is_visible() {
                 ui.control_center.watch_audio();
                 ui.control_center.refresh_brightness();
+                ui.control_center.quick.refresh_fcitx();
+            }
+            if ui.control_center.window.is_visible() {
                 let mut state = ui.control_center.mpris_state.borrow_mut();
                 if let Some(s) = state.as_mut()
                     && s.status == "Playing"
@@ -1750,12 +1767,22 @@ impl NotifyUi {
         self.control_center.dnd_updating.set(false);
     }
 
+    pub fn toggle_quick_settings(&self, monitor: &str, top: i32, left: i32) {
+        self.control_center.quick.toggle(monitor, top, left);
+        if self.control_center.quick.window.is_visible() {
+            (self.on_action)(UiAction::SetPanelOpen(false));
+            self.control_center.watch_audio();
+            self.control_center.refresh_hardware();
+        }
+    }
+
     pub fn set_panel_open(&self, open: bool) {
         let panel = &self.control_center.window;
         if open == panel.is_visible() {
             return;
         }
         if open {
+            self.control_center.quick.close();
             // Catch outside clicks without changing the panel's geometry or
             // intercepting input when it is closed.
             for monitor in WidgetExt::display(panel)
@@ -1922,5 +1949,245 @@ impl NotifyUi {
             self.control_center.history_list.remove(&card.row);
         }
         self.control_center.sync_placeholder();
+    }
+}
+
+#[cfg(test)]
+mod quick_settings_tests {
+    use super::*;
+
+    fn settle() {
+        let context = glib::MainContext::default();
+        let end = std::time::Instant::now() + Duration::from_millis(400);
+        while std::time::Instant::now() < end {
+            while context.pending() {
+                context.iteration(false);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a live Hyprland GTK session and audio server"]
+    fn gtk_quick_settings_geometry_menus_and_dismissal() {
+        gtk4::init().unwrap();
+        let app = Application::builder()
+            .application_id("org.arch.QuickSettingsTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let provider = CssProvider::new();
+        let errors = Rc::new(RefCell::new(Vec::new()));
+        let collected = errors.clone();
+        provider.connect_parsing_error(move |_, _, error| {
+            collected.borrow_mut().push(error.to_string())
+        });
+        provider.load_from_path(crate::common::repo().join(".config/nox/notifications/style.css"));
+        let display = gdk::Display::default().unwrap();
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_USER,
+        );
+        assert!(
+            errors.borrow().is_empty(),
+            "CSS errors: {:?}",
+            errors.borrow()
+        );
+        let cc = ControlCenterWidgets::new(&app, &NotifyConfig::default(), Rc::new(|_| {}));
+        let monitor = display
+            .monitors()
+            .item(0)
+            .unwrap()
+            .downcast::<gdk::Monitor>()
+            .unwrap();
+        let connector = monitor.connector().unwrap();
+        cc.quick.toggle(&connector, 44, 50);
+        cc.refresh_hardware();
+        settle();
+        let quick = &cc.quick;
+        assert_eq!(quick.window.width(), 350);
+        assert_eq!(quick.window.margin(Edge::Top), 44);
+        assert_eq!(quick.window.monitor().as_ref(), Some(&monitor));
+        let height = quick.window.height();
+        let width = quick.window.width();
+        let root = quick.window.child().unwrap();
+        let mut child = root.first_child();
+        let mut separators = 0;
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            if widget.is::<Separator>() {
+                let bounds = widget.compute_bounds(&root).unwrap();
+                assert_eq!((bounds.x(), bounds.width()), (0.0, 350.0));
+                separators += 1;
+            }
+        }
+        assert_eq!(separators, 2);
+        assert_eq!(
+            quick
+                .output
+                .button
+                .compute_bounds(&quick.content)
+                .unwrap()
+                .height(),
+            26.0
+        );
+        let control_row = cc
+            .volume
+            .root
+            .first_child()
+            .unwrap()
+            .next_sibling()
+            .unwrap();
+        // compute_bounds measures the rendered border box, including CSS padding.
+        let anchor_width = quick
+            .output
+            .button
+            .compute_bounds(&quick.content)
+            .unwrap()
+            .width();
+        assert_eq!(
+            anchor_width,
+            control_row.compute_bounds(&quick.content).unwrap().width()
+        );
+        assert_eq!(cc.volume.scale.upper(), 100.0);
+        assert_eq!(cc.mic.scale.upper(), 100.0);
+        quick.output.button.emit_clicked();
+        settle();
+        assert_eq!(
+            (quick.window.width(), quick.window.height()),
+            (width, height)
+        );
+        let popover = quick
+            .output
+            .button
+            .last_child()
+            .unwrap()
+            .downcast::<gtk4::Popover>()
+            .unwrap();
+        assert!(popover.is_visible());
+        let menu_width = popover.width();
+        assert_eq!(
+            menu_width, anchor_width as i32,
+            "floating menu must match anchor border box"
+        );
+        quick.input.button.emit_clicked();
+        settle();
+        assert!(!popover.is_visible());
+        let input_menu = quick
+            .input
+            .button
+            .last_child()
+            .unwrap()
+            .downcast::<gtk4::Popover>()
+            .unwrap();
+        assert!(input_menu.is_visible());
+        assert_eq!(
+            (quick.window.width(), quick.window.height()),
+            (width, height)
+        );
+        cc.quick.toggle(&connector, 44, 50);
+        assert!(!quick.window.is_visible());
+        assert!(!input_menu.is_visible());
+        quick.toggle(&connector, monitor.geometry().height() - height - 5, 50);
+        settle();
+        // A long device list requires opening above this near-bottom anchor.
+        let mut widget = input_menu.child().unwrap();
+        while !widget.is::<ListBox>() {
+            widget = widget.first_child().unwrap();
+        }
+        let list = widget.downcast::<ListBox>().unwrap();
+        for _ in 0..20 {
+            list.append(&Label::new(Some("Additional audio device")));
+        }
+        quick.input.button.emit_clicked();
+        settle();
+        assert_eq!(input_menu.position(), gtk4::PositionType::Top);
+        let controllers = quick.window.observe_controllers();
+        for index in 0..controllers.n_items() {
+            if let Ok(keys) = controllers
+                .item(index)
+                .unwrap()
+                .downcast::<EventControllerKey>()
+            {
+                if keys.name().as_deref() != Some("quick-settings-keys") {
+                    continue;
+                }
+                keys.emit_by_name::<bool>(
+                    "key-pressed",
+                    &[&gdk::Key::Escape, &0u32, &gdk::ModifierType::empty()],
+                );
+                assert!(!input_menu.is_visible());
+                assert!(quick.window.is_visible());
+                keys.emit_by_name::<bool>(
+                    "key-pressed",
+                    &[&gdk::Key::Escape, &0u32, &gdk::ModifierType::empty()],
+                );
+                assert!(!quick.window.is_visible());
+            }
+        }
+        quick.window.close();
+        cc.window.close();
+        gtk4::style_context_remove_provider_for_display(&display, &provider);
+    }
+}
+
+#[cfg(test)]
+mod osd_renderer_tests {
+    use super::*;
+    use glib::variant::ToVariant;
+
+    fn notification(tag: &str) -> NotificationParam {
+        let hints = VariantDict::new(None);
+        hints.insert("x-canonical-private-synchronous", tag);
+        hints.insert("value", 55i32);
+        let args = glib::Variant::tuple_from_iter([
+            "arch".to_variant(),
+            0u32.to_variant(),
+            "".to_variant(),
+            "Brightness".to_variant(),
+            "".to_variant(),
+            Vec::<String>::new().to_variant(),
+            hints.end(),
+            (-1i32).to_variant(),
+        ]);
+        NotificationParam::from_dbus_args(&args).unwrap()
+    }
+
+    #[test]
+    #[ignore = "requires a graphical GTK session"]
+    fn brightness_and_volume_notifications_share_segmented_renderer() {
+        gtk4::init().unwrap();
+        let config = NotifyConfig::default();
+        let action: ActionCallback = Rc::new(|_| {});
+        let card = CardHandle::new(notification("volume_notif"), &config, false, action.clone());
+        for tag in [
+            "volume_notif",
+            "microphone_notif",
+            "brightness_notif",
+            "keyboard_brightness_notif",
+            "screen_brightness",
+            "keyboard_brightness",
+        ] {
+            card.update(notification(tag), &config, &action);
+            assert!(
+                card.segmented.widget.is_visible(),
+                "{tag} must use the shared segmented control"
+            );
+            assert!(
+                !card.progress_bar.is_visible(),
+                "{tag} must hide the solid progress bar"
+            );
+            assert!(card.notification_box.has_css_class("hardware-osd"));
+            assert_eq!(card.segmented.value(), 55.0);
+            assert_eq!(card.percentage.text(), "55%");
+            assert_eq!(
+                card.segmented.upper(),
+                if tag == "volume_notif" { 150.0 } else { 100.0 }
+            );
+        }
+        card.update(notification("download_progress"), &config, &action);
+        assert!(!card.segmented.widget.is_visible());
+        assert!(card.progress_bar.is_visible());
     }
 }

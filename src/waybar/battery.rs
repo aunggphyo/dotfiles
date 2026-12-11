@@ -25,6 +25,16 @@ pub(crate) fn placement(
     cursor: &Value,
     layers: &Value,
 ) -> Result<(String, i64, i64)> {
+    placement_with_size(monitors, cursor, layers, 290.0, 8.0)
+}
+
+pub(crate) fn placement_with_size(
+    monitors: &Value,
+    cursor: &Value,
+    layers: &Value,
+    popup_w: f64,
+    gap: f64,
+) -> Result<(String, i64, i64)> {
     let (cx, cy) = (number(cursor, "x")?, number(cursor, "y")?);
     for m in monitors.as_array().ok_or("Invalid monitor list")? {
         let (x, y, scale) = (number(m, "x")?, number(m, "y")?, number(m, "scale")?);
@@ -59,12 +69,11 @@ pub(crate) fn placement(
                     .total_cmp(&b["y"].as_f64().unwrap())
             })
             .ok_or("No top Waybar found on the clicked monitor")?;
-        let popup_w = 290.0;
         let monitor_w = w / scale;
         let left = ((cx - x) - popup_w / 2.0).clamp(8.0, (monitor_w - popup_w - 8.0).max(8.0));
         return Ok((
             name.into(),
-            (number(bar, "y")? - y + number(bar, "h")? + 8.).round() as i64,
+            (number(bar, "y")? - y + number(bar, "h")? + gap).round() as i64,
             left.round() as i64,
         ));
     }
@@ -134,4 +143,32 @@ pub fn main(args: &[String]) -> Result<()> {
         .env("QT_QPA_PLATFORM", "wayland")
         .exec()
         .into())
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn quick_settings_placement_respects_monitor_origin_rotation_scale_and_gap() {
+        let monitors = json!([
+            {"name":"left", "x":-1920, "y":100, "width":1920, "height":1080, "scale":1.0},
+            {"name":"rotated", "x":0, "y":-200, "width":1200, "height":1920, "scale":1.5, "transform":1}
+        ]);
+        let layers = json!({
+            "left":{"levels":{"2":[{"namespace":"waybar", "x":-1914, "y":103,"w":1908,"h":35}]}},
+            "rotated":{"levels":{"2":[{"namespace":"waybar", "x":6, "y":-197,"w":1268,"h":35}]}}
+        });
+        assert_eq!(
+            placement_with_size(&monitors, &json!({"x":-1900,"y":110}), &layers, 350., 6.).unwrap(),
+            ("left".into(), 44, 8)
+        );
+        assert_eq!(
+            placement_with_size(&monitors, &json!({"x":1270,"y":-180}), &layers, 350., 6.).unwrap(),
+            ("rotated".into(), 44, 922)
+        );
+        assert!(
+            placement_with_size(&monitors, &json!({"x":2000,"y":2000}), &layers, 350., 6.).is_err()
+        );
+    }
 }

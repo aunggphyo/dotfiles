@@ -1,0 +1,808 @@
+//! Compact Quick Settings surfaces and shared anchored device selectors.
+use crate::common::{Result, fail};
+use gtk4::{gdk, gio, glib, prelude::*};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use serde_json::Value;
+use std::{
+    cell::{Cell, RefCell},
+    process::Command,
+    rc::Rc,
+};
+
+fn pactl(args: &[&str]) -> Result<String> {
+    let out = Command::new("pactl")
+        .env("LC_ALL", "C")
+        .args(args)
+        .output()?;
+    if !out.status.success() {
+        return fail(String::from_utf8_lossy(&out.stderr).trim().to_owned());
+    }
+    Ok(String::from_utf8(out.stdout)?.trim().into())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Device {
+    name: String,
+    description: String,
+    icon: &'static str,
+}
+fn devices(value: &Value, input: bool) -> Vec<Device> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| {
+            let name = v["name"].as_str()?;
+            // Monitor sources capture playback rather than microphone input.
+            if input
+                && (name.ends_with(".monitor")
+                    || v["monitor_of_sink"]
+                        .as_u64()
+                        .is_some_and(|n| n != u64::from(u32::MAX)))
+            {
+                return None;
+            }
+            let props = &v["properties"];
+            let icon = match (
+                props["device.bus"].as_str(),
+                props["device.api"].as_str(),
+                props["device.form_factor"].as_str(),
+                input,
+            ) {
+                (Some("bluetooth"), _, _, _) | (_, Some("bluez5"), _, _) => "󰂯",
+                (Some("usb"), _, _, _) => "󰕓",
+                (_, _, _, true) => "󰍬",
+                (_, _, Some("headphone" | "headset"), _) => "󰋋",
+                _ if name.contains("hdmi") => "󰡁",
+                _ => "󰓃",
+            };
+            Some(Device {
+                name: name.into(),
+                description: v["description"].as_str().unwrap_or(name).into(),
+                icon,
+            })
+        })
+        .collect()
+}
+
+pub(super) struct DeviceSelector {
+    pub button: gtk4::Button,
+    popover: gtk4::Popover,
+    list: gtk4::ListBox,
+    scroll: gtk4::ScrolledWindow,
+    label: gtk4::Label,
+    icon: gtk4::Label,
+    input: bool,
+    busy: Cell<bool>,
+    revision: Cell<u64>,
+    state: RefCell<Option<(String, Vec<Device>)>>,
+}
+impl DeviceSelector {
+    fn new(input: bool) -> Rc<Self> {
+        let button = gtk4::Button::new();
+        button.add_css_class("device-selector");
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+        let icon = gtk4::Label::new(Some(if input { "󰍬" } else { "󰓃" }));
+        let label = gtk4::Label::new(Some("Unavailable"));
+        label.set_hexpand(true);
+        label.set_max_width_chars(1);
+        label.set_xalign(0.0);
+        label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        row.append(&icon);
+        row.append(&label);
+        row.append(&gtk4::Label::new(Some("⌄")));
+        button.set_child(Some(&row));
+        let popover = gtk4::Popover::new();
+        popover.add_css_class("quick-device-menu");
+        popover.set_has_arrow(false);
+        popover.set_autohide(true);
+        popover.set_position(gtk4::PositionType::Bottom);
+        popover.set_offset(0, 4);
+        popover.set_parent(&button);
+        let list = gtk4::ListBox::new();
+        list.set_selection_mode(gtk4::SelectionMode::Single);
+        list.set_activate_on_single_click(true);
+        let scroll = gtk4::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::Never)
+            .vscrollbar_policy(gtk4::PolicyType::Automatic)
+            .max_content_height(224)
+            .propagate_natural_height(true)
+            .child(&list)
+            .build();
+        popover.set_child(Some(&scroll));
+        Rc::new(Self {
+            button,
+            popover,
+            list,
+            scroll,
+            label,
+            icon,
+            input,
+            busy: Cell::new(false),
+            revision: Cell::new(0),
+            state: RefCell::default(),
+        })
+    }
+    fn open(&self) {
+        // GTK width() excludes CSS padding and borders; allocation includes them.
+        #[allow(deprecated)]
+        let width = self.button.allocated_width();
+        self.scroll.set_width_request((width - 10).max(1));
+        self.popover.set_width_request(width);
+        let above = self
+            .button
+            .root()
+            .and_downcast::<gtk4::Window>()
+            .is_some_and(|window| {
+                let Some(bounds) = self.button.compute_bounds(&window) else {
+                    return false;
+                };
+                let Some(monitor) = window.monitor() else {
+                    return false;
+                };
+                let menu_height = self
+                    .list
+                    .measure(gtk4::Orientation::Vertical, width - 10)
+                    .1
+                    .min(224)
+                    + 10;
+                window.margin(Edge::Top)
+                    + bounds.y() as i32
+                    + bounds.height() as i32
+                    + 4
+                    + menu_height
+                    > monitor.geometry().height()
+            });
+        self.popover.set_position(if above {
+            gtk4::PositionType::Top
+        } else {
+            gtk4::PositionType::Bottom
+        });
+        self.popover.set_offset(0, if above { -4 } else { 4 });
+        self.popover.popup();
+    }
+    pub fn refresh(self: &Rc<Self>) {
+        self.revision.set(self.revision.get().wrapping_add(1));
+        if self.busy.replace(true) {
+            return;
+        }
+        let s = self.clone();
+        glib::spawn_future_local(async move {
+            loop {
+                let revision = s.revision.get();
+                let input = s.input;
+                let result = gio::spawn_blocking(move || -> std::result::Result<_, String> {
+                    let get = || -> Result<_> {
+                        let selected = pactl(&[if input {
+                            "get-default-source"
+                        } else {
+                            "get-default-sink"
+                        }])?;
+                        let all: Value = serde_json::from_str(&pactl(&[
+                            "--format=json",
+                            "list",
+                            if input { "sources" } else { "sinks" },
+                        ])?)?;
+                        Ok((selected, devices(&all, input)))
+                    };
+                    get().map_err(|e| e.to_string())
+                })
+                .await;
+                if revision != s.revision.get() {
+                    continue;
+                }
+                if let Ok(Ok(state)) = &result {
+                    if s.state.borrow().as_ref() == Some(state) {
+                        break;
+                    }
+                    s.state.replace(Some(state.clone()));
+                } else {
+                    s.state.take();
+                }
+                while let Some(child) = s.list.first_child() {
+                    s.list.remove(&child);
+                }
+                match result {
+                    Ok(Ok((selected, devices))) => {
+                        let current = devices.iter().find(|d| d.name == selected);
+                        s.label
+                            .set_text(current.map_or("Unavailable", |d| &d.description));
+                        if let Some(d) = current {
+                            s.icon.set_text(d.icon);
+                        }
+                        s.button.set_sensitive(!devices.is_empty());
+                        s.button
+                            .set_tooltip_text(current.map(|d| d.description.as_str()));
+                        for device in devices {
+                            let row = gtk4::ListBoxRow::new();
+                            let content = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+                            let name = gtk4::Label::new(Some(&device.description));
+                            name.set_xalign(0.0);
+                            name.set_hexpand(true);
+                            name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+                            // Prevent long names from imposing a natural popup width.
+                            name.set_max_width_chars(1);
+                            content.append(&gtk4::Label::new(Some(device.icon)));
+                            content.append(&name);
+                            content.append(&gtk4::Label::new(Some(if selected == device.name {
+                                "✓"
+                            } else {
+                                ""
+                            })));
+                            if selected == device.name {
+                                row.add_css_class("active");
+                            }
+                            row.set_child(Some(&content));
+                            row.set_tooltip_text(Some(&device.description));
+                            s.list.append(&row);
+                            if selected == device.name {
+                                s.list.select_row(Some(&row));
+                            }
+                            let weak = Rc::downgrade(&s);
+                            row.connect_activate(move |_| {
+                                let Some(s) = weak.upgrade() else {
+                                    return;
+                                };
+                                s.popover.popdown();
+                                let device = device.name.clone();
+                                let s2 = s.clone();
+                                glib::spawn_future_local(async move {
+                                    let result = gio::spawn_blocking(move || {
+                                        select_device(input, &device).map_err(|e| e.to_string())
+                                    })
+                                    .await;
+                                    if let Ok(Err(error)) = result {
+                                        s2.button.set_tooltip_text(Some(&error));
+                                    }
+                                    s2.refresh();
+                                });
+                            });
+                        }
+                    }
+                    _ => {
+                        s.label.set_text("Audio unavailable");
+                        s.button.set_sensitive(false);
+                    }
+                }
+                break;
+            }
+            s.busy.set(false);
+        });
+    }
+}
+impl Drop for DeviceSelector {
+    fn drop(&mut self) {
+        self.popover.unparent();
+    }
+}
+
+fn select_device(input: bool, name: &str) -> Result<()> {
+    select_device_with(input, name, pactl)
+}
+fn select_device_with(
+    input: bool,
+    name: &str,
+    mut run: impl FnMut(&[&str]) -> Result<String>,
+) -> Result<()> {
+    run(&[
+        if input {
+            "set-default-source"
+        } else {
+            "set-default-sink"
+        },
+        name,
+    ])?;
+    let streams: Value = serde_json::from_str(&run(&[
+        "--format=json",
+        "list",
+        if input {
+            "source-outputs"
+        } else {
+            "sink-inputs"
+        },
+    ])?)?;
+    for stream in streams.as_array().into_iter().flatten() {
+        if let Some(index) = stream["index"].as_u64() {
+            // Some streams (e.g. fixed monitor captures) cannot be moved.
+            let _ = run(&[
+                if input {
+                    "move-source-output"
+                } else {
+                    "move-sink-input"
+                },
+                &index.to_string(),
+                name,
+            ]);
+        }
+    }
+    Ok(())
+}
+
+pub(super) struct QuickSettings {
+    pub window: gtk4::Window,
+    pub content: gtk4::Box,
+    pub output: Rc<DeviceSelector>,
+    pub input: Rc<DeviceSelector>,
+    languages: gtk4::Box,
+    language_busy: Cell<bool>,
+    language_revision: Cell<u64>,
+    language_state: RefCell<Option<LanguageState>>,
+    backdrops: RefCell<Vec<gtk4::Window>>,
+    events: RefCell<Option<gio::SocketConnection>>,
+    events_connecting: Cell<bool>,
+}
+impl QuickSettings {
+    pub fn new(app: &gtk4::Application) -> Rc<Self> {
+        let window = gtk4::Window::builder()
+            .application(app)
+            .decorated(false)
+            .resizable(false)
+            .build();
+        window.add_css_class("arch-notify-surface");
+        window.init_layer_shell();
+        window.set_namespace(Some("nox-quick-settings"));
+        window.set_layer(Layer::Overlay);
+        // Margins are relative to the physical output, including Waybar's zone.
+        window.set_exclusive_zone(-1);
+        window.set_keyboard_mode(KeyboardMode::Exclusive);
+        window.set_anchor(Edge::Top, true);
+        window.set_anchor(Edge::Left, true);
+        let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        root.set_width_request(350);
+        root.add_css_class("quick-settings");
+        let header = gtk4::Label::new(Some("Quick Settings"));
+        header.set_xalign(0.0);
+        header.add_css_class("quick-header");
+        root.append(&header);
+        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let language_padding = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        language_padding.add_css_class("quick-content");
+        let languages = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
+        languages.set_homogeneous(true);
+        languages.add_css_class("quick-languages");
+        language_padding.append(&languages);
+        root.append(&language_padding);
+        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let content = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
+        content.add_css_class("quick-content");
+        root.append(&content);
+        window.set_child(Some(&root));
+        let output = DeviceSelector::new(false);
+        let input = DeviceSelector::new(true);
+        let q = Rc::new(Self {
+            window,
+            content,
+            output,
+            input,
+            languages,
+            language_busy: Cell::new(false),
+            language_revision: Cell::new(0),
+            language_state: RefCell::default(),
+            backdrops: RefCell::default(),
+            events: RefCell::default(),
+            events_connecting: Cell::new(false),
+        });
+        for (selector, other) in [(&q.output, &q.input), (&q.input, &q.output)] {
+            let weak = Rc::downgrade(selector);
+            let other = Rc::downgrade(other);
+            selector.button.connect_clicked(move |_| {
+                if let Some(other) = other.upgrade() {
+                    other.popover.popdown();
+                }
+                if let Some(s) = weak.upgrade() {
+                    s.refresh();
+                    s.open();
+                }
+            });
+        }
+        let weak = Rc::downgrade(&q);
+        let keys = gtk4::EventControllerKey::new();
+        keys.set_name(Some("quick-settings-keys"));
+        keys.connect_key_pressed(move |_, key, _, _| {
+            if key == gdk::Key::Escape {
+                if let Some(q) = weak.upgrade() {
+                    if q.output.popover.is_visible() {
+                        q.output.popover.popdown();
+                    } else if q.input.popover.is_visible() {
+                        q.input.popover.popdown();
+                    } else {
+                        q.close();
+                    }
+                }
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        });
+        q.window.add_controller(keys);
+        q.watch_languages();
+        q
+    }
+    pub fn close(&self) {
+        self.output.popover.popdown();
+        self.input.popover.popdown();
+        self.window.set_visible(false);
+        for backdrop in self.backdrops.borrow_mut().drain(..) {
+            backdrop.close();
+        }
+    }
+    pub fn toggle(self: &Rc<Self>, name: &str, top: i32, left: i32) {
+        if self.window.is_visible() {
+            self.close();
+            return;
+        }
+        let display = WidgetExt::display(&self.window);
+        let monitors: Vec<_> = display
+            .monitors()
+            .iter::<gdk::Monitor>()
+            .flatten()
+            .collect();
+        let Some(monitor) = monitors
+            .iter()
+            .find(|m| m.connector().as_deref() == Some(name))
+        else {
+            return;
+        };
+        self.window.set_monitor(Some(monitor));
+        self.window.set_margin(Edge::Top, top);
+        self.window.set_margin(Edge::Left, left);
+        for monitor in monitors {
+            let backdrop = gtk4::Window::new();
+            backdrop.add_css_class("arch-notify-backdrop");
+            let clear = gtk4::DrawingArea::new();
+            clear.set_draw_func(|_, cr, _, _| {
+                cr.set_operator(gtk4::cairo::Operator::Clear);
+                let _ = cr.paint();
+            });
+            backdrop.set_child(Some(&clear));
+            backdrop.init_layer_shell();
+            backdrop.set_namespace(Some("nox-quick-settings-backdrop"));
+            backdrop.set_monitor(Some(&monitor));
+            backdrop.set_layer(Layer::Overlay);
+            backdrop.set_exclusive_zone(-1);
+            backdrop.set_keyboard_mode(KeyboardMode::None);
+            for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+                backdrop.set_anchor(edge, true);
+            }
+            let weak = Rc::downgrade(self);
+            let click = gtk4::GestureClick::new();
+            click.set_button(0);
+            click.connect_released(move |_, _, _, _| {
+                if let Some(q) = weak.upgrade() {
+                    q.close();
+                }
+            });
+            backdrop.add_controller(click);
+            backdrop.present();
+            self.backdrops.borrow_mut().push(backdrop);
+        }
+        self.output.refresh();
+        self.input.refresh();
+        self.refresh_languages();
+        self.watch_languages();
+        self.window.present();
+    }
+    pub fn refresh_languages(self: &Rc<Self>) {
+        self.language_revision
+            .set(self.language_revision.get().wrapping_add(1));
+        if self.language_busy.replace(true) {
+            return;
+        }
+        let q = self.clone();
+        glib::spawn_future_local(async move {
+            loop {
+                let revision = q.language_revision.get();
+                let state = gio::spawn_blocking(language_state).await.ok().flatten();
+                if revision != q.language_revision.get() {
+                    continue;
+                }
+                if *q.language_state.borrow() == state {
+                    break;
+                }
+                while let Some(child) = q.languages.first_child() {
+                    q.languages.remove(&child);
+                }
+                if let Some(state) = &state {
+                    for code in &state.codes {
+                        let (flag, title) = match code.as_str() {
+                            "us" => (Some("🇺🇸"), "EN".to_owned()),
+                            "mm" => (Some("🇲🇲"), "MY".to_owned()),
+                            "" => continue,
+                            other => (None, other.to_uppercase()),
+                        };
+                        let button = gtk4::Button::new();
+                        let label = gtk4::Box::new(gtk4::Orientation::Horizontal, 5);
+                        label.set_halign(gtk4::Align::Center);
+                        if let Some(flag) = flag {
+                            label.append(&gtk4::Label::new(Some(flag)));
+                        }
+                        label.append(&gtk4::Label::new(Some(&title)));
+                        button.set_child(Some(&label));
+                        button.update_property(&[gtk4::accessible::Property::Label(&title)]);
+                        if state.current.as_deref() == Some(code) {
+                            button.add_css_class("active");
+                        }
+                        q.languages.append(&button);
+                        let code = code.to_owned();
+                        let fcitx = state.fcitx;
+                        let weak = Rc::downgrade(&q);
+                        button.connect_clicked(move |button| {
+                            let code = code.clone();
+                            let weak = weak.clone();
+                            let button = button.clone();
+                            glib::spawn_future_local(async move {
+                                let result = gio::spawn_blocking(move || {
+                                    switch_language(&code, fcitx).map_err(|e| e.to_string())
+                                })
+                                .await;
+                                if let Ok(Err(error)) = result {
+                                    button.set_tooltip_text(Some(&error));
+                                }
+                                if let Some(q) = weak.upgrade() {
+                                    q.refresh_languages();
+                                }
+                            });
+                        });
+                    }
+                }
+                q.language_state.replace(state);
+                break;
+            }
+            q.language_busy.set(false);
+        });
+    }
+    pub fn refresh_fcitx(self: &Rc<Self>) {
+        if self
+            .language_state
+            .borrow()
+            .as_ref()
+            .is_none_or(|s| s.fcitx)
+        {
+            self.refresh_languages();
+        }
+    }
+    fn watch_languages(self: &Rc<Self>) {
+        if self.events.borrow().is_some() || self.events_connecting.get() {
+            return;
+        }
+        let Ok(path) = crate::workflows::runtime::socket(true) else {
+            return;
+        };
+        self.events_connecting.set(true);
+        let weak = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let client = gio::SocketClient::new();
+            let result = client
+                .connect_future(&gio::UnixSocketAddress::new(&path))
+                .await;
+            let Some(q) = weak.upgrade() else {
+                return;
+            };
+            q.events_connecting.set(false);
+            let Ok(connection) = result else {
+                return;
+            };
+            q.events.replace(Some(connection.clone()));
+            let stream = gio::DataInputStream::new(&connection.input_stream());
+            drop(q);
+            while let Ok(Some(line)) = stream.read_line_utf8_future(glib::Priority::DEFAULT).await {
+                let Some(q) = weak.upgrade() else {
+                    return;
+                };
+                if line.starts_with("activelayout>>") || line.starts_with("configreloaded>>") {
+                    q.refresh_languages();
+                }
+                if line.starts_with("monitorremoved>>") {
+                    q.close();
+                }
+            }
+            if let Some(q) = weak.upgrade() {
+                q.events.take();
+            }
+        });
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+struct LanguageState {
+    codes: Vec<String>,
+    current: Option<String>,
+    fcitx: bool,
+}
+fn keyboard_language_state(devices: &Value) -> Option<LanguageState> {
+    let keyboards = devices["keyboards"].as_array()?;
+    // Virtual input methods can be the main keyboard with only one layout.
+    let keyboard = keyboards.iter().max_by_key(|k| {
+        (
+            k["layout"].as_str().unwrap_or("").split(',').count(),
+            k["main"] == true,
+        )
+    })?;
+    let codes: Vec<String> = keyboard["layout"]
+        .as_str()?
+        .split(',')
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let current = keyboard["active_layout_index"]
+        .as_u64()
+        .and_then(|i| codes.get(i as usize))
+        .cloned();
+    Some(LanguageState {
+        codes,
+        current,
+        fcitx: false,
+    })
+}
+const FCITX: &str = "org.fcitx.Fcitx5";
+const CONTROLLER: &str = "org.fcitx.Fcitx.Controller1";
+fn fcitx_call(
+    conn: &gio::DBusConnection,
+    method: &str,
+    params: Option<&glib::Variant>,
+) -> Result<glib::Variant> {
+    Ok(conn.call_sync(
+        Some(FCITX),
+        "/controller",
+        CONTROLLER,
+        method,
+        params,
+        None,
+        gio::DBusCallFlags::NO_AUTO_START,
+        2000,
+        gio::Cancellable::NONE,
+    )?)
+}
+fn language_state() -> Option<LanguageState> {
+    let hypr = crate::workflows::hypr(&["devices"])
+        .ok()
+        .and_then(|d| keyboard_language_state(&d));
+    if hypr.as_ref().is_some_and(|s| s.codes.len() > 1) {
+        return hypr;
+    }
+    let fcitx = || -> Option<LanguageState> {
+        use glib::variant::ToVariant;
+        let conn = crate::bus::connect(gio::BusType::Session).ok()?;
+        let group = fcitx_call(&conn, "CurrentInputMethodGroup", None)
+            .ok()?
+            .child_value(0)
+            .get::<String>()?;
+        let info = fcitx_call(&conn, "InputMethodGroupInfo", Some(&(group,).to_variant())).ok()?;
+        let methods = info.child_value(1).get::<Vec<(String, String)>>()?;
+        let codes: Vec<_> = methods
+            .iter()
+            .filter_map(|(id, _)| id.strip_prefix("keyboard-").map(str::to_owned))
+            .collect();
+        if codes.len() < 2 {
+            return None;
+        }
+        let current = fcitx_call(&conn, "CurrentInputMethod", None)
+            .ok()?
+            .child_value(0)
+            .get::<String>()?
+            .strip_prefix("keyboard-")
+            .map(str::to_owned);
+        Some(LanguageState {
+            codes,
+            current,
+            fcitx: true,
+        })
+    };
+    fcitx().or(hypr)
+}
+fn switch_language(code: &str, fcitx: bool) -> Result<()> {
+    if fcitx {
+        use glib::variant::ToVariant;
+        let conn = crate::bus::connect(gio::BusType::Session)?;
+        fcitx_call(
+            &conn,
+            "SetCurrentIM",
+            Some(&(format!("keyboard-{code}"),).to_variant()),
+        )?;
+        return Ok(());
+    }
+    let devices = crate::workflows::hypr(&["devices"])?;
+    for keyboard in devices["keyboards"].as_array().into_iter().flatten() {
+        if let Some(index) = keyboard["layout"]
+            .as_str()
+            .unwrap_or("")
+            .split(',')
+            .position(|s| s.trim() == code)
+            && let Some(name) = keyboard["name"].as_str()
+        {
+            crate::workflows::runtime::hypr_command(&[
+                "switchxkblayout",
+                name,
+                &index.to_string(),
+            ])?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn device_selection_routes_streams_and_tolerates_immovable_streams() {
+        for input in [false, true] {
+            let mut calls = Vec::new();
+            select_device_with(input, "dynamic-device-name", |args| {
+                calls.push(args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+                if args.first() == Some(&"--format=json") {
+                    Ok(r#"[{"index":17},{"index":29}]"#.into())
+                } else if args.get(1) == Some(&"17") {
+                    fail("stream cannot be moved")
+                } else {
+                    Ok(String::new())
+                }
+            })
+            .unwrap();
+            assert_eq!(
+                calls[0],
+                [
+                    if input {
+                        "set-default-source"
+                    } else {
+                        "set-default-sink"
+                    },
+                    "dynamic-device-name"
+                ]
+            );
+            assert_eq!(
+                calls[1][2],
+                if input {
+                    "source-outputs"
+                } else {
+                    "sink-inputs"
+                }
+            );
+            assert_eq!(
+                calls[2],
+                [
+                    if input {
+                        "move-source-output"
+                    } else {
+                        "move-sink-input"
+                    },
+                    "17",
+                    "dynamic-device-name"
+                ]
+            );
+            assert_eq!(calls[3][1], "29");
+        }
+        let mut calls = 0;
+        assert!(
+            select_device_with(false, "missing", |_| {
+                calls += 1;
+                fail("device disconnected")
+            })
+            .is_err()
+        );
+        assert_eq!(calls, 1);
+    }
+    #[test]
+    fn keyboard_layout_indices_are_detected_per_device() {
+        let state = keyboard_language_state(&serde_json::json!({"keyboards": [
+            {"name":"virtual", "main":true, "layout":"us", "active_layout_index":0},
+            {"name":"physical", "main":false, "layout":"mm,us", "active_layout_index":1}
+        ]}))
+        .unwrap();
+        assert_eq!(state.codes, ["mm", "us"]);
+        assert_eq!(state.current.as_deref(), Some("us"));
+        assert!(!state.fcitx);
+        assert!(keyboard_language_state(&serde_json::json!({"keyboards":[]})).is_none());
+    }
+    #[test]
+    fn enumerates_devices_without_fixed_ids_and_excludes_monitor_sources() {
+        let value = serde_json::json!([
+            {"name":"usb-input", "description":"USB microphone", "properties":{"device.bus":"usb"}, "monitor_of_sink":4294967295u64},
+            {"name":"output.monitor", "description":"Monitor"},
+            {"name":"headset", "properties":{"device.api":"bluez5"}}
+        ]);
+        let inputs = devices(&value, true);
+        assert_eq!(inputs.len(), 2);
+        assert_eq!(inputs[0].description, "USB microphone");
+        assert_eq!(inputs[1].icon, "󰂯");
+        assert_eq!(devices(&value, false).len(), 3);
+    }
+}

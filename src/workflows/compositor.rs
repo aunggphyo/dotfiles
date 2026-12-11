@@ -276,71 +276,15 @@ pub fn keyboard(args: &[String]) -> Result<()> {
     notify("Keyboard layout", layouts[(i + 1) % layouts.len()]);
     Ok(())
 }
-const FCITX: &str = "org.fcitx.Fcitx5";
-const CONTROLLER: &str = "org.fcitx.Fcitx.Controller1";
-
-fn language_json(bus: &gio::DBusConnection) -> Value {
-    let info = crate::bus::call(
-        bus,
-        FCITX,
-        "/controller",
-        CONTROLLER,
-        "CurrentInputMethodInfo",
-        None,
-    )
-    .ok()
-    .and_then(|reply| reply.child_value(0).get::<String>())
-    .unwrap_or_default();
-    let (class, tip) = if info == "keyboard-mm" {
-        ("mm", "Myanmar · Click to switch language")
-    } else if info == "keyboard-us" {
-        ("en", "English (US) · Click to switch language")
-    } else {
-        ("unknown", "Input method unavailable")
-    };
-    json!({"text":"\u{200b}","class":class,"tooltip":tip})
-}
-pub fn language(args: &[String]) -> Result<()> {
-    if args.is_empty() {
-        let state = crate::bus::connect(gio::BusType::Session).map(|bus| language_json(&bus)).unwrap_or_else(|_| json!({"text":"\u{200b}","class":"unknown","tooltip":"Input method unavailable"}));
-        println!("{state}");
-        return Ok(());
-    }
-    let bus = crate::bus::connect(gio::BusType::Session)?;
-    if args == ["--toggle"] {
-        crate::bus::call(&bus, FCITX, "/controller", CONTROLLER, "Toggle", None)?;
-        return Ok(());
-    }
-    if args != ["--watch"] {
-        return fail("Usage: arch fcitxlanguage [--watch | --toggle]");
-    }
-    // Fcitx's controller does not signal all external input method switches.
-    let mut previous = Value::Null;
-    loop {
-        let state = language_json(&bus);
-        if state != previous {
-            println!("{state}");
-            previous = state;
-        }
-        sleep(1000);
-    }
-}
 pub fn watch(args: &[String]) -> Result<()> {
-    let a = action(args, "layout", &["layout", "keyboard"])?;
-    let render = || {
-        if a == "layout" {
-            layout_module(&[])
-        } else {
-            language(&[])
-        }
-    };
+    action(args, "layout", &["layout"])?;
+    let render = || layout_module(&[]);
     render()?;
     events(|event| {
         if [
             "workspace",
             "focusedmon",
             "configreloaded",
-            "activelayout",
             "custom>>kool:layout",
         ]
         .iter()

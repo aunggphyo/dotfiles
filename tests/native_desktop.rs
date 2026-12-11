@@ -266,10 +266,14 @@ fn native_event_reader_keeps_partial_lines_across_timeouts_and_stops_on_sigterm(
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let listener = UnixListener::bind(path).unwrap();
     listener.set_nonblocking(true).unwrap();
-    tool(home, "gdbus", "printf \"('keyboard-us', 'English')\\n\"");
+    tool(
+        home,
+        "hyprctl",
+        r#"printf '%s\n' '{"tiledLayout":"dwindle"}'"#,
+    );
     let output = fs::File::create(home.join("events-output")).unwrap();
     let mut child = command(home)
-        .args(["hypreventwatch", "--keyboard"])
+        .args(["hypreventwatch", "--layout"])
         .env("HYPRLAND_INSTANCE_SIGNATURE", "test")
         .stdout(output)
         .stderr(std::process::Stdio::null())
@@ -285,9 +289,9 @@ fn native_event_reader_keeps_partial_lines_across_timeouts_and_stops_on_sigterm(
         std::thread::sleep(Duration::from_millis(20));
     }
     if let Some(mut stream) = connected {
-        stream.write_all(b"activelay").unwrap();
+        stream.write_all(b"work").unwrap();
         std::thread::sleep(Duration::from_millis(650));
-        stream.write_all(b"out>>test,us\n").unwrap();
+        stream.write_all(b"space>>2\n").unwrap();
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
             if fs::read_to_string(home.join("events-output"))

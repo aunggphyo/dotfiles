@@ -1,6 +1,7 @@
 //! Native Rust desktop notification daemon and Waybar/control client.
 pub mod dbus;
 pub mod model;
+mod quick;
 mod segmented;
 pub mod ui;
 
@@ -59,6 +60,7 @@ pub fn client(args: &[String]) -> Result<()> {
         println!(
             "Usage: arch notify-client [OPTIONS]
 Control the native notification daemon or stream Waybar status.
+  --quick-settings        Toggle Quick Settings at the pointer
   -t, --toggle-panel       Toggle the notification center
   -op, --open-panel        Open the notification center
   -cp, --close-panel       Close the notification center
@@ -81,6 +83,19 @@ Control the native notification daemon or stream Waybar status.
     for arg in args {
         match arg.as_str() {
             "-sw" | "--skip-wait" => {}
+            "--quick-settings" => {
+                let (monitor, top, left) = crate::waybar::battery::placement_with_size(
+                    &crate::workflows::hypr(&["monitors"])?,
+                    &crate::workflows::hypr(&["cursorpos"])?,
+                    &crate::workflows::hypr(&["layers"])?,
+                    350.0,
+                    6.0,
+                )?;
+                methods.push((
+                    "ToggleQuickSettings",
+                    Some((monitor, top as i32, left as i32).to_variant()),
+                ));
+            }
             "-t" | "--toggle-panel" => methods.push(("ToggleVisibility", None)),
             "-op" | "--open-panel" => methods.push(("SetVisibility", Some((true,).to_variant()))),
             "-cp" | "--close-panel" => methods.push(("SetVisibility", Some((false,).to_variant()))),

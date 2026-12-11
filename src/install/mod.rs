@@ -599,22 +599,59 @@ pub fn packages(apply: bool, helper: &str, build_home: &Path, sys: &mut impl Sys
     Ok(())
 }
 
-pub(crate) fn reload_hyprland(
+pub(crate) fn activate_desktop(
     apply: bool,
     current_home: bool,
     active_session: bool,
+    installed_arch: &Path,
     system: &mut impl System,
 ) -> Result<()> {
     if !apply || !current_home || !active_session {
         return Ok(());
     }
-    println!("Reloading Hyprland to apply the installed desktop configuration...");
-    system
-        .run("hyprctl", &strings(&["reload"]), None)
-        .map_err(|error| {
-            format!("Configuration was installed, but Hyprland reload failed: {error}")
-        })?;
-    println!("Hyprland configuration reloaded.");
+    let arch = installed_arch.to_str().ok_or("Non-UTF8 CLI path")?;
+    // exec_once startup entries do not run again on a Hyprland reload.
+    // Reload units and replace the daemon so an upgraded CLI also exposes its
+    // new D-Bus methods before the updated Waybar modules start using them.
+    for (stage, command, args) in [
+        (
+            "user service reload",
+            "systemctl",
+            strings(&["--user", "daemon-reload"]),
+        ),
+        (
+            "session environment import",
+            "systemctl",
+            strings(&[
+                "--user",
+                "import-environment",
+                "WAYLAND_DISPLAY",
+                "HYPRLAND_INSTANCE_SIGNATURE",
+                "XDG_CURRENT_DESKTOP",
+            ]),
+        ),
+        (
+            "notification service enable",
+            "systemctl",
+            strings(&["--user", "enable", "arch-notify.service"]),
+        ),
+        (
+            "notification service restart",
+            "systemctl",
+            strings(&["--user", "restart", "arch-notify.service"]),
+        ),
+        ("Hyprland reload", "hyprctl", strings(&["reload"])),
+        (
+            "Waybar restart",
+            arch,
+            strings(&["waybarstartup", "--restart"]),
+        ),
+    ] {
+        system
+            .run(command, &args, None)
+            .map_err(|error| format!("Configuration was installed, but {stage} failed: {error}"))?;
+    }
+    println!("Hyprland, notification service and Waybar updated.");
     Ok(())
 }
 
@@ -859,10 +896,11 @@ Examples:
         let executable = std::env::current_exe()?;
         install_snapshot(&repo, &target, apply, opt.portable, Some(&executable))?;
         // Apply the desktop immediately; optional integrations below may fail.
-        reload_hyprland(
+        activate_desktop(
             apply,
             current_home,
             std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|id| !id.is_empty()),
+            &target.join(crate::desktop::INSTALL_PATH),
             &mut RealSystem,
         )?;
         println!("Install WhiteSur color icons for {}.", target.display());

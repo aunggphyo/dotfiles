@@ -396,12 +396,6 @@ fn current_snapshot_deploys_to_temporary_home() {
             .join(".config/systemd/user/swaync.service.d")
             .exists()
     );
-    assert!(crate::workflows::lookup("fcitxlanguage").is_some());
-    assert!(
-        !target
-            .join(".config/hypr/scripts/fcitxlanguage.sh")
-            .exists()
-    );
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(&target, captured.path()).unwrap();
     let activation = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
@@ -696,11 +690,15 @@ fn cargo_flag_commands_route_and_reject_conflicting_actions() {
 fn waybar_integrates_with_existing_desktop() {
     let groups: serde_json::Value =
         read_json(&repo().join(".config/hypr/waybar/modulesgroups")).unwrap();
-    assert!(
-        groups["group/connectivity"]["modules"]
-            .as_array()
-            .unwrap()
-            .contains(&serde_json::json!("custom/fcitx_language"))
+    assert_eq!(
+        groups["group/connectivity"]["modules"],
+        serde_json::json!(["tray"])
+    );
+    let modules: serde_json::Value =
+        read_json(&repo().join(".config/hypr/waybar/modulescustom")).unwrap();
+    assert_eq!(
+        modules["custom/quick_settings"]["on-click"],
+        "$HOME/.local/bin/arch notify-client --quick-settings"
     );
     let waybar = crate::snapshot::jsonc(
         &fs::read_to_string(repo().join(".config/hypr/waybar/config")).unwrap(),
@@ -708,7 +706,12 @@ fn waybar_integrates_with_existing_desktop() {
     .unwrap();
     assert_eq!(
         waybar["modules-right"],
-        serde_json::json!(["group/connectivity", "group/laptop", "group/status"])
+        serde_json::json!([
+            "group/connectivity",
+            "custom/quick_settings",
+            "group/laptop",
+            "group/status"
+        ])
     );
     let temp = tempfile::tempdir().unwrap();
     install(&repo(), temp.path(), true, false).unwrap();
@@ -764,16 +767,64 @@ fn apply_thunar_preserves_nested_arrays_and_reads_saved_icon_size() {
 }
 
 #[test]
-fn installer_reloads_only_applied_configuration_for_the_current_hyprland_session() {
+fn installer_activates_only_applied_configuration_for_the_current_hyprland_session() {
     for apply in [false, true] {
         for current_home in [false, true] {
             for active_session in [false, true] {
                 let mut system = Fake::default();
-                reload_hyprland(apply, current_home, active_session, &mut system).unwrap();
+                activate_desktop(
+                    apply,
+                    current_home,
+                    active_session,
+                    Path::new("/home/test user/.local/bin/arch"),
+                    &mut system,
+                )
+                .unwrap();
                 if apply && current_home && active_session {
                     assert_eq!(
                         system.commands,
-                        vec![("hyprctl".into(), vec!["reload".into()], None)]
+                        vec![
+                            (
+                                "systemctl".into(),
+                                vec!["--user".into(), "daemon-reload".into()],
+                                None
+                            ),
+                            (
+                                "systemctl".into(),
+                                vec![
+                                    "--user".into(),
+                                    "import-environment".into(),
+                                    "WAYLAND_DISPLAY".into(),
+                                    "HYPRLAND_INSTANCE_SIGNATURE".into(),
+                                    "XDG_CURRENT_DESKTOP".into()
+                                ],
+                                None
+                            ),
+                            (
+                                "systemctl".into(),
+                                vec![
+                                    "--user".into(),
+                                    "enable".into(),
+                                    "arch-notify.service".into()
+                                ],
+                                None
+                            ),
+                            (
+                                "systemctl".into(),
+                                vec![
+                                    "--user".into(),
+                                    "restart".into(),
+                                    "arch-notify.service".into()
+                                ],
+                                None
+                            ),
+                            ("hyprctl".into(), vec!["reload".into()], None),
+                            (
+                                "/home/test user/.local/bin/arch".into(),
+                                vec!["waybarstartup".into(), "--restart".into()],
+                                None
+                            ),
+                        ]
                     );
                 } else {
                     assert!(system.commands.is_empty());
@@ -781,4 +832,50 @@ fn installer_reloads_only_applied_configuration_for_the_current_hyprland_session
             }
         }
     }
+}
+
+#[test]
+fn failed_daemon_upgrade_reports_installed_files_and_keeps_waybar_from_restarting() {
+    struct FailingService {
+        calls: Vec<String>,
+    }
+    impl System for FailingService {
+        fn which(&self, _: &str) -> bool {
+            true
+        }
+        fn is_arch(&self) -> bool {
+            true
+        }
+        fn is_root(&self) -> Result<bool> {
+            Ok(false)
+        }
+        fn run(&mut self, command: &str, args: &[String], _: Option<&Path>) -> Result<()> {
+            self.calls.push(format!("{command} {}", args.join(" ")));
+            if args.iter().any(|s| s == "restart") {
+                fail("service failed")
+            } else {
+                Ok(())
+            }
+        }
+    }
+    let mut system = FailingService { calls: vec![] };
+    let error = activate_desktop(
+        true,
+        true,
+        true,
+        Path::new("/home/user/.local/bin/arch"),
+        &mut system,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("Configuration was installed"));
+    assert!(error.contains("notification service restart failed: service failed"));
+    assert_eq!(system.calls.len(), 4);
+    assert!(
+        system
+            .calls
+            .last()
+            .unwrap()
+            .ends_with("restart arch-notify.service")
+    );
 }

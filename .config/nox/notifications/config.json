@@ -14,6 +14,7 @@
   "timeout-low": 3,
   "timeout-critical": 0,
   "control-center-width": 380,
+  "control-center-height": 450,
   "image-visibility": "always",
   "hide-on-clear": false,
   "hide-on-action": true,

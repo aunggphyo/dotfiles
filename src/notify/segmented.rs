@@ -103,8 +103,12 @@ impl SegmentedControl {
                 let fraction = if mute.get() {
                     0.0
                 } else {
-                    (state.value() / state.upper() * f64::from(SEGMENTS) - f64::from(index))
-                        .clamp(0.0, 1.0)
+                    let filled = state.value() / state.upper() * f64::from(SEGMENTS);
+                    if interactive {
+                        f64::from(u8::from(f64::from(index) < filled.round()))
+                    } else {
+                        (filled - f64::from(index)).clamp(0.0, 1.0)
+                    }
                 };
                 let _ = cr.save();
                 cr.clip();

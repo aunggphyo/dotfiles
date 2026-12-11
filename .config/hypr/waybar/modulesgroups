@@ -2,8 +2,7 @@
   "group/connectivity": {
     "orientation": "horizontal",
     "modules": [
-      "tray",
-      "custom/fcitx_language"
+      "tray"
     ]
   },
   "group/laptop": {

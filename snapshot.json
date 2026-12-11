@@ -560,17 +560,7 @@
     },
     {
       "path": ".config/hypr/waybar/config",
-      "sha256": "05983f12cb18ce6b9a22aeb69a6a519229ed40ce8b5306db9335903eb2bacb10",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/waybar/icons/keyboard-mm.svg",
-      "sha256": "c0bff76098630053fa1846ab170d879f4fa9a475e1214d5bd45e3d759825a292",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/waybar/icons/keyboard-us.svg",
-      "sha256": "ddfbd3fee406b6c9d0be42f21859f7587a90a263e0ab49a14a214421b792d9a7",
+      "sha256": "f30651233c1ccd7ceff17fb2467f9990bfc5607f29041be8656c7b4486b2ab51",
       "mode": 420
     },
     {
@@ -580,12 +570,12 @@
     },
     {
       "path": ".config/hypr/waybar/modulescustom",
-      "sha256": "528ef3274ce738aedc1b097c77f5ab59e1a21d5d97f652f19520e83aa115da1d",
+      "sha256": "fb97db8a4747237123619d940a9865f9f363d06cadb5da9f48063ecd9876703a",
       "mode": 420
     },
     {
       "path": ".config/hypr/waybar/modulesgroups",
-      "sha256": "80c64b36d2538c5d1ec61f84fb20c8b8cff8c5900ddaa8c744e858baecb49d16",
+      "sha256": "fba765d7d9c09bd939ec2886a0efe0349fb0a3ed633810e354dbba2feb04f11b",
       "mode": 420
     },
     {
@@ -600,7 +590,7 @@
     },
     {
       "path": ".config/hypr/waybar/style.css",
-      "sha256": "fe08d44749be5b31b2bceafad4602b26c66bc4a4e1dfb720a7a4a98329da0006",
+      "sha256": "440fcc3090bd8cb10d85c916f8fbdaa817d7bed79fabf817117aa5091703b491",
       "mode": 420
     },
     {
@@ -620,7 +610,7 @@
     },
     {
       "path": ".config/nox/notifications/config.json",
-      "sha256": "022df91953ab4ad42e05a9adb89f122720e4a7a9abec07f6b61288584b4e2706",
+      "sha256": "12b903d6d6b1e57a9c2f02a7be55bba5c012a6d311412635a799a964fefec6cf",
       "mode": 493
     },
     {
@@ -730,7 +720,7 @@
     },
     {
       "path": ".config/nox/notifications/style.css",
-      "sha256": "f59c58116d29d40424e012a01cf085c244aba205f822b929457f91339f1dcca7",
+      "sha256": "a8b47ff8bf11620b6b559c482f9faf137ed9c4e9af8eaca863f5382c83ff613f",
       "mode": 420
     },
     {

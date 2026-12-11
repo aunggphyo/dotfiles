@@ -14,17 +14,32 @@ Run the installer as your normal user. It also installs the Qt 6 SDDM theme unle
 ./install.sh --online
 ```
 
-Open a new terminal and apply the desktop configuration:
+Open a new terminal and install the desktop packages and configuration:
 
 ```sh
-arch install --config --apply
+arch install --apply
 ```
+
+This installs the declared Pacman/AUR packages, enables NetworkManager and
+Bluetooth, backs up and deploys the configuration, and installs the running CLI
+as `~/.local/bin/arch`. In an active Hyprland session it also reloads Hyprland,
+enables/restarts `arch-notify.service`, and restarts Waybar. From a TTY, log in to
+Hyprland afterward to start the desktop.
+
+Use `arch install --dry-run` to preview the full installation. If dependencies
+are already installed, `arch install --config --apply` deploys configuration and
+the CLI without changing packages. SDDM theme installation is handled by
+`./install.sh` or separately by `arch install --sddm`.
+
+After changing Rust source, rebuild/install the CLI with
+`./install.sh --no-sddm` before applying configuration; `arch install` deploys
+the binary that is running and does not compile Rust source.
 
 Use `arch --help` for CLI options and `arch commands` to list desktop commands.
 
 ## Notifications
 
-Nox notifications use the native Rust/GTK4 backend, `arch notifyd`, managed by
+Notifications use the native Rust/GTK4 backend, `arch notifyd`, managed by
 `arch-notify.service`. Preferences, styling, and icons live in
 `~/.config/nox/notifications/`. Waybar uses `custom/notifications`.
 Reload preferences and styling with `arch notify-client -R -rs`.

@@ -112,7 +112,8 @@ window#waybar.empty {
 #custom-cava_mviz,
 #custom-hypr_layout,
 #custom-power,
-#custom-notifications {
+#custom-notifications,
+#custom-quick_settings {
   background-color: @waybar_surface;
   color: @waybar_text;
 }
@@ -225,8 +226,7 @@ label:focus {
 #tray > *,
 #tray > .passive,
 #tray > .active,
-#tray > .needs-attention,
-#custom-fcitx_language {
+#tray > .needs-attention {
   background: @waybar_surface;
   border: 1px solid @waybar_border;
   margin-left: 1px;
@@ -244,31 +244,6 @@ label:focus {
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
   opacity: 1;
-}
-
-/* The group owns the shared module surface; its child paints only the SVG. */
-#custom-fcitx_language {
-  /* Both SVGs share this fixed allocation so changing input never shifts the bar. */
-  font-size: 1px;
-  color: transparent;
-  min-width: 20px;
-  min-height: 27px;
-  margin: 0 0 0 4px;
-  padding: 0;
-  background-color: transparent;
-  border: none;
-  border-radius: 0;
-  background-repeat: no-repeat;
-  background-position: center;
-  text-shadow: none;
-}
-
-#custom-fcitx_language.en {
-  background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-us.svg");
-}
-
-#custom-fcitx_language.mm {
-  background-image: url("file://@@DOTFILES_HOME@@/.config/hypr/waybar/icons/keyboard-mm.svg");
 }
 
 tooltip {
@@ -306,7 +281,7 @@ tooltip {
 #clock:hover,
 #custom-power:hover,
 #custom-notifications:hover,
-#custom-fcitx_language:hover,
+#custom-quick_settings:hover,
 #tray > *:hover,
 #tray > *:hover image {
   color: #8e9bae;
@@ -326,6 +301,7 @@ window#waybar.empty {
 #custom-hypr_layout,
 #custom-power,
 #custom-notifications,
+#custom-quick_settings,
 #connectivity {
   background-color: @waybar_surface;
 }
@@ -388,12 +364,6 @@ window#waybar.empty #window:active,
 
 #custom-battery.charging,
 #custom-battery.plugged {
-  color: #8fa88b;
-}
-
-#custom-fcitx_language.mm,
-#custom-fcitx_language.mm:hover,
-#custom-fcitx_language.mm:hover label {
   color: #8fa88b;
 }
 

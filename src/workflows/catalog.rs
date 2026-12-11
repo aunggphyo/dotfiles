@@ -131,13 +131,6 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| session::dropdown(args),
     },
     Workflow {
-        name: "fcitxlanguage",
-        former_path: "hypr/scripts/fcitxlanguage.sh",
-        usage: "[--watch | --toggle]",
-        summary: "Print focused input language as Waybar JSON",
-        handler: compositor::language,
-    },
-    Workflow {
         name: "float-all-windows",
         former_path: "hypr/scripts/float-all-windows.sh",
         usage: "",
@@ -161,8 +154,8 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "hypreventwatch",
         former_path: "hypr/scripts/hypreventwatch.sh",
-        usage: "[--layout | --keyboard]",
-        summary: "Stream layout or keyboard status from Hyprland events",
+        usage: "[--layout]",
+        summary: "Stream workspace layout status from Hyprland events",
         handler: |args| compositor::watch(args),
     },
     Workflow {

@@ -374,6 +374,8 @@ impl NotificationParam {
                     | "microphone_notif"
                     | "brightness_notif"
                     | "keyboard_brightness_notif"
+                    | "screen_brightness"
+                    | "keyboard_brightness"
             )
         )
     }
@@ -426,7 +428,10 @@ impl NotificationParam {
                         "audio-input-microphone-symbolic"
                     };
                 }
-                "brightness_notif" | "keyboard_brightness_notif" => {
+                "brightness_notif"
+                | "keyboard_brightness_notif"
+                | "screen_brightness"
+                | "keyboard_brightness" => {
                     return "display-brightness-symbolic";
                 }
                 _ => {}
@@ -818,7 +823,14 @@ mod tests {
     #[test]
     fn hardware_osd_is_transient_even_without_sender_hint() {
         let mut store = NotificationStore::new(NotifyConfig::default());
-        for tag in ["volume_notif", "microphone_notif", "brightness_notif"] {
+        for tag in [
+            "volume_notif",
+            "microphone_notif",
+            "brightness_notif",
+            "keyboard_brightness_notif",
+            "screen_brightness",
+            "keyboard_brightness",
+        ] {
             let mut item = sample("Hardware");
             item.sync_tag = Some(tag.into());
             let first = store.upsert(item.clone());

@@ -262,7 +262,7 @@ pub fn main(args: &[String]) -> Result<()> {
             "",
             Path::new("display-brightness-symbolic"),
             output.parse()?,
-            "screen_brightness",
+            "brightness_notif",
         );
     } else if !output.is_empty() {
         println!("{}", output.trim_end());

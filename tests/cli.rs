@@ -314,7 +314,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 87);
+    assert_eq!(entries.len(), 86);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -1016,4 +1016,119 @@ fn ssh_init_initializes_vault_once_and_skips_when_already_configured() {
     assert!(again.status.success());
     assert!(String::from_utf8_lossy(&again.stdout).contains("SSH vault already initialized"));
     assert_eq!(fs::read(&vault_path).unwrap(), before);
+}
+
+#[test]
+fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let target = home.join("desktop with spaces");
+    // Syntax validation itself is covered by arch check; keep this deployment
+    // test independent of which desktop tools the test runner has installed.
+    for validator in ["luac", "zsh", "bash"] {
+        script(home, validator, "exit 0");
+    }
+    let args = [
+        "install",
+        "--config",
+        "--apply",
+        "--target-home",
+        target.to_str().unwrap(),
+    ];
+    let preview = success(run(
+        home,
+        &[
+            "install",
+            "--config",
+            "--dry-run",
+            "--target-home",
+            target.to_str().unwrap(),
+        ],
+    ));
+    assert!(preview.contains("Preview:"));
+    assert!(!target.exists());
+    success(run(home, &args));
+    for name in [
+        ".local/bin/arch",
+        ".config/systemd/user/arch-notify.service",
+        ".config/nox/notifications/config.json",
+        ".config/nox/notifications/style.css",
+        ".config/hypr/waybar/config",
+        ".config/hypr/waybar/modulescustom",
+        ".config/hypr/waybar/modulesgroups",
+        ".config/quickshell/waybar_calendar/shell.qml",
+        ".config/quickshell/app_launcher/shell.qml",
+        ".config/quickshell/ssh_manager/shell.qml",
+        ".config/fcitx5/config",
+        ".config/fcitx5/profile",
+        ".zshrc",
+    ] {
+        assert!(
+            target.join(name).is_file(),
+            "Missing installed file: {name}"
+        );
+    }
+    let json = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&fs::read(target.join(name)).unwrap()).unwrap()
+    };
+    assert_eq!(
+        json(".config/nox/notifications/config.json")["control-center-height"],
+        450
+    );
+    assert_eq!(
+        json(".config/hypr/waybar/modulesgroups")["group/connectivity"]["modules"],
+        serde_json::json!(["tray"])
+    );
+    assert_eq!(
+        json(".config/hypr/waybar/modulescustom")["custom/quick_settings"]["on-click"],
+        "$HOME/.local/bin/arch notify-client --quick-settings"
+    );
+    assert!(
+        fs::read_to_string(target.join(".config/systemd/user/arch-notify.service"))
+            .unwrap()
+            .contains("ExecStart=%h/.local/bin/arch notifyd")
+    );
+    let binary = target.join(".local/bin/arch");
+    assert!(
+        success(
+            Command::new(&binary)
+                .args(["notify-client", "--help"])
+                .output()
+                .unwrap()
+        )
+        .contains("--quick-settings")
+    );
+    assert!(
+        fs::read_to_string(target.join(".zshrc"))
+            .unwrap()
+            .contains("$HOME/.local/bin")
+    );
+    assert!(
+        !fs::read_to_string(target.join(".config/hypr/waybar/style.css"))
+            .unwrap()
+            .contains("@@DOTFILES_HOME@@")
+    );
+    fs::write(target.join("keep-user-file"), "user content").unwrap();
+    let config = target.join(".config/nox/notifications/config.json");
+    fs::write(&config, r#"{"control-center-height":426}"#).unwrap();
+    success(run(home, &args));
+    assert_eq!(
+        json(".config/nox/notifications/config.json")["control-center-height"],
+        450
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("keep-user-file")).unwrap(),
+        "user content"
+    );
+    assert!(
+        fs::read_dir(target.join(".local/state/arch/backups"))
+            .unwrap()
+            .flatten()
+            .any(|entry| {
+                fs::read_to_string(entry.path().join(".config/nox/notifications/config.json"))
+                    .ok()
+                    .as_deref()
+                    == Some(r#"{"control-center-height":426}"#)
+            })
+    );
 }

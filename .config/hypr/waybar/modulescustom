@@ -1,12 +1,8 @@
 {
-  "custom/fcitx_language": {
-    "exec": "$HOME/.local/bin/arch fcitxlanguage --watch",
-    "return-type": "json",
-    "restart-interval": 3,
-    "exec-on-event": false,
-    "format": "{}",
-    "on-click": "$HOME/.local/bin/arch fcitxlanguage --toggle",
-    "on-click-right": "fcitx5-configtool"
+  "custom/quick_settings": {
+    "format": "󰒓",
+    "tooltip-format": "Quick Settings",
+    "on-click": "$HOME/.local/bin/arch notify-client --quick-settings"
   },
   "custom/hypr_layout": {
     "exec": "$HOME/.local/bin/arch hypreventwatch layout",

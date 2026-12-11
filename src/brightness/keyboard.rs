@@ -85,7 +85,7 @@ pub fn control(action: &str) -> Result<()> {
             "",
             Path::new("keyboard-brightness-symbolic"),
             value,
-            "keyboard_brightness",
+            "keyboard_brightness_notif",
         );
     }
     Ok(())

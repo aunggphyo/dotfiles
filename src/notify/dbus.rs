@@ -61,6 +61,11 @@ const NOTIF_XML: &str = r#"
 const CTRL_XML: &str = r#"
 <node>
   <interface name="org.arch.Notify">
+    <method name="ToggleQuickSettings">
+      <arg name="monitor" type="s" direction="in"/>
+      <arg name="top" type="i" direction="in"/>
+      <arg name="left" type="i" direction="in"/>
+    </method>
     <method name="ToggleVisibility"/>
     <method name="SetVisibility">
       <arg name="visible" type="b" direction="in"/>
@@ -324,6 +329,12 @@ impl Daemon {
         invocation: gio::DBusMethodInvocation,
     ) {
         match method {
+            "ToggleQuickSettings" => {
+                if let Some((monitor, top, left)) = params.get::<(String, i32, i32)>() {
+                    self.ui.toggle_quick_settings(&monitor, top, left);
+                }
+                invocation.return_value(None);
+            }
             "ToggleVisibility" => {
                 let next = !self.store.borrow().panel_open;
                 self.set_panel_open(next);
