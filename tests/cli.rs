@@ -268,17 +268,28 @@ fn volume_handles_pamixer_false_status_and_precise_boost_arguments() {
         "pamixer",
         "case \"$*\" in\n  *--get-mute*) echo false; exit 1;;\n  *--get-volume*) echo 42;;\n  *) printf '%s\\n' \"$*\" > \"$HOME/request\";;\nesac",
     );
+    script(
+        home,
+        "notify-send",
+        r#"printf '%s\n' "$@" > "$HOME/volume-notification""#,
+    );
     assert_eq!(success(run(home, &["volume", "get"])).trim(), "42 %");
     success(run(home, &["volume", "inc-precise"]));
     assert_eq!(
         fs::read_to_string(home.join("request")).unwrap().trim(),
         "-i 1 --allow-boost --set-limit 150"
     );
+    let notification = fs::read_to_string(home.join("volume-notification")).unwrap();
+    assert!(notification.lines().any(|arg| arg == "int:value:42"));
+    assert!(notification.contains("x-canonical-private-synchronous:volume_notif"));
+    assert!(!notification.contains("42%"));
     success(run(home, &["volume", "toggle-mic"]));
     assert_eq!(
         fs::read_to_string(home.join("request")).unwrap().trim(),
         "--default-source -m"
     );
+    let notification = fs::read_to_string(home.join("volume-notification")).unwrap();
+    assert!(notification.contains("x-canonical-private-synchronous:microphone_notif"));
     script(home, "pamixer", "echo broken; exit 2");
     assert!(!run(home, &["volume", "inc"]).status.success());
 }

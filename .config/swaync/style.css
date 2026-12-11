@@ -1,98 +1,23 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
-/* Solid palette matched to Waybar. */
-@define-color noti-border-color #383A40;
-@define-color noti-bg #202124;
-@define-color noti-bg-alt #202124;
-@define-color noti-bg-hover #2C2E33;
-@define-color text-color #E8EAED;
-@define-color accent-color #89B4FA;
+/* Graphite Dark palette matched to Waybar and Spotlight. */
+@define-color noti-border-color #2C2C2E;
+@define-color noti-border-hover #38383A;
+@define-color noti-border-active #48484A;
+@define-color noti-bg #1C1C1E;
+@define-color noti-bg-alt #1C1C1E;
+@define-color noti-bg-hover #252527;
+@define-color text-color #D1D1D6;
+@define-color text-hover-color #F0F0F2;
+@define-color text-muted #98989D;
+@define-color accent-color #8e9bae;
+@define-color success-color #8fa88b;
+@define-color warning-color #b5a078;
+@define-color error-color #b87c7c;
 
 * {
   font-family: "JetBrainsMono Nerd Font";
   font-weight: bold;
   font-size: 1rem;
-}
-
-.notification-row,
-.notification-row:focus,
-.notification-row:hover {
-  background: transparent;
-  outline: none;
-}
-
-.notification {
-  background: @noti-bg;
-  padding: 4px 7px 5px;
-  border: 1px solid @noti-border-color;
-  border-radius: 6px;
-}
-
-.notification .notification-default-action,
-.notification .notification-default-action:hover {
-  margin: 0;
-  padding: 3px 4px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.close-button {
-  background: #e06c75;
-  color: @noti-bg;
-  text-shadow: none;
-  padding: 0;
-  border-radius: 6px;
-  margin-top: 5px;
-  margin-right: 5px;
-}
-
-.close-button:hover {
-  box-shadow: none;
-  background: #e06c75;
-  transition: all 0.15s ease-in-out;
-  border: none;
-}
-
-.notification .notification-alt-actions {
-  /* Reserve a compact action strip at the right of the 348px popup. */
-  padding: 2px 4px 1px 238px;
-}
-
-.control-center .notification .notification-alt-actions {
-  /* The control center is 102px wider than a popup. */
-  padding-left: 340px;
-}
-
-.notification .notification-action,
-.notification .notification-action:hover {
-  margin: 0 2px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-}
-
-.notification .notification-action > button,
-.notification .notification-action > button:hover {
-  min-height: 22px;
-  min-width: 22px;
-  padding: 0;
-  font-family: "JetBrainsMono Nerd Font";
-  font-size: 12px;
-  color: @text-color;
-  background: @noti-bg-alt;
-  border: 1px solid @noti-border-color;
-  border-radius: 4px;
-  box-shadow: none;
-}
-
-.notification .notification-action > button:focus-visible {
-  border-color: @accent-color;
-}
-
-.notification-action:only-child > button {
-  margin-left: 0;
 }
 
 .inline-reply {
@@ -124,49 +49,14 @@
 
 .inline-reply-button:hover {
   background: @noti-bg-hover;
-}
-
-/* Slightly rounded notification artwork instead of the default circle. */
-.notification .notification-content .image,
-.notification .notification-content .app-icon {
-  border-radius: 4px;
-}
-
-.body-image {
-  margin-top: 6px;
-  color: @text-color;
-  border-radius: 6px;
-}
-
-.summary {
-  font-size: 1rem;
-  font-weight: bold;
-  background: transparent;
-  color: @text-color;
-  text-shadow: none;
-}
-
-.time {
-  font-size: 1rem;
-  font-weight: bold;
-  background: transparent;
-  color: @text-color;
-  text-shadow: none;
-  margin-right: 18px;
-}
-
-.body {
-  font-size: 1rem;
-  font-weight: bold;
-  background: transparent;
-  color: @text-color;
-  text-shadow: none;
+  color: @text-hover-color;
+  border-color: @noti-border-hover;
 }
 
 scrolledwindow.control-center {
   background: @noti-bg;
   /* Match the 1px outline of the Waybar modules. */
-  border: 1px solid #2c2c2e;
+  border: 1px solid @noti-border-color;
   color: @text-color;
   border-radius: 6px;
 }
@@ -181,25 +71,6 @@ scrolledwindow.control-center {
 
 .floating-notifications {
   background: transparent;
-}
-
-.floating-notifications .notification-background {
-  /* 348px window width minus SwayNC's two 12px outer gutters. */
-  min-width: 324px;
-}
-
-.floating-notifications .summary,
-.floating-notifications .body {
-  font-family: "JetBrainsMono Nerd Font";
-}
-
-.floating-notifications .summary {
-  font-size: 14px;
-}
-
-.floating-notifications .body {
-  font-size: 13px;
-  font-weight: normal;
 }
 
 .blank-window {
@@ -227,7 +98,8 @@ scrolledwindow.control-center {
 /* clear button */
 .widget-title > button:hover {
   background: @noti-bg-hover;
-  color: @text-color;
+  color: @text-hover-color;
+  border-color: @noti-border-hover;
 }
 
 .widget-dnd {
@@ -293,6 +165,7 @@ scrolledwindow.control-center {
 
 .widget-mpris-subtitle {
   font-size: 0.75rem;
+  color: @text-muted;
 }
 
 .widget-menubar > box > .menu-button-bar > button {
@@ -359,8 +232,7 @@ scrolledwindow.control-center {
 }
 
 /* Opaque surfaces, including the media overlay above album artwork. */
-.control-center,
-.notification {
+.control-center {
   background: @noti-bg;
   background-image: none;
   color: @text-color;
@@ -454,7 +326,7 @@ scrolledwindow.control-center {
   padding: 0;
 }
 .control-center .notification-row .notification-background {
-  padding: 6px 5px;
+  padding: 4px 0;
 }
 .control-center .notification-row .notification-background .notification {
   margin: 0;
@@ -491,8 +363,7 @@ scrolledwindow.control-center {
 .widget-volume,
 .widget-slider,
 .widget-backlight,
-.widget-mpris-player,
-.notification {
+.widget-mpris-player {
   border-radius: 8px;
   background: @noti-bg-alt;
   box-shadow: none;
@@ -623,4 +494,106 @@ scrolledwindow.control-center {
   background: transparent;
   box-shadow: none;
   opacity: 0;
+}
+
+
+/* Both SwayNC notification surfaces use the same GTK card template. */
+.notification-row, .notification-row:hover, .notification-row:focus {
+  background: transparent;
+  outline: none;
+}
+.notification-row .notification-background {
+  padding: 4px 0;
+}
+.notification-background .notification {
+  margin: 0;
+  padding: 0;
+  background: @noti-bg;
+  color: @text-color;
+  border: 1px solid @noti-border-color;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.notification .notification-default-action,
+.notification .notification-default-action:hover {
+  padding: 10px 12px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.notification .notification-content {
+  padding: 0;
+}
+.notification .card-icon {
+  border-radius: 8px;
+  background: @noti-bg-hover;
+  color: @accent-color;
+}
+.notification.critical .card-icon, .notification .card-icon.error {
+  color: @error-color;
+}
+.notification .card-icon.warning { color: @warning-color; }
+.notification .card-icon.success { color: @success-color; }
+.notification .notification-content .image,
+.notification .notification-content .app-icon {
+  margin: 0;
+  border-radius: 4px;
+}
+.notification .text-box { margin-right: 20px; }
+.notification .text-box .summary {
+  font-size: 13px;
+  font-weight: 500;
+  color: @text-color;
+}
+.notification .text-box .body, .notification .card-percent {
+  font-size: 12px;
+  font-weight: normal;
+  color: @text-muted;
+}
+.notification .card-percent { font-feature-settings: "tnum"; }
+.notification .notification-content .card-track { margin: 0; }
+.card-track trough, .card-track progress {
+  min-width: 0;
+  min-height: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: @noti-border-color;
+}
+.card-track progress { background: @accent-color; }
+.notification .card-divider {
+  min-height: 1px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: @noti-border-color;
+}
+.notification .notification-alt-actions { padding: 8px 12px; }
+.notification .card-action, .notification-background .close-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 6px;
+  box-shadow: none;
+  background: transparent;
+  color: @text-color;
+  font-size: 12px;
+  font-weight: normal;
+}
+.notification .card-action { -gtk-icon-size: 16px; }
+.notification-background .close-button {
+  -gtk-icon-size: 12px;
+  margin: 7px 6px 0 0;
+  color: @text-muted;
+}
+.notification .card-action:hover, .notification-background .close-button:hover {
+  background: @noti-bg-hover;
+  color: @text-hover-color;
+}
+.notification .card-action:active, .notification-background .close-button:active {
+  background: @noti-border-active;
+  color: @text-hover-color;
 }

@@ -28,10 +28,13 @@ fn icon(name: &str) -> Result<PathBuf> {
 }
 
 // A missing notification daemon must not make a successful hardware change fail.
-fn notify(title: &str, message: &str, image: &str, value: Option<u32>, group: &str) {
-    let Ok(image) = icon(image) else {
-        return;
-    };
+pub(crate) fn notify_level(
+    title: &str,
+    message: &str,
+    image: &std::path::Path,
+    value: u32,
+    group: &str,
+) {
     let mut command = Command::new("notify-send");
     command
         .args([
@@ -45,9 +48,7 @@ fn notify(title: &str, message: &str, image: &str, value: Option<u32>, group: &s
             "-i",
         ])
         .arg(image);
-    if let Some(value) = value {
-        command.args(["-h", &format!("int:value:{value}")]);
-    }
+    command.args(["-h", &format!("int:value:{value}")]);
     let _ = command.args([title, message]).output();
 }
 
@@ -96,7 +97,7 @@ fn volume_state(mic: bool) -> Result<(u32, bool, &'static str)> {
         } else {
             "microphone"
         }
-    } else if muted {
+    } else if muted || level == 0 {
         "volume-mute"
     } else if level <= 30 {
         "volume-low"
@@ -177,18 +178,19 @@ pub fn volume(args: &[String]) -> Result<()> {
         mixer(mic, &options)?;
     }
     let (level, muted, image) = volume_state(mic)?;
-    let message = if muted || level == 0 {
-        "Muted".to_owned()
-    } else {
-        format!("{level}%")
-    };
-    notify(
-        if mic { "Microphone" } else { "Volume" },
-        &message,
-        image,
-        (!muted).then_some(level),
-        "volume_notif",
-    );
+    if let Ok(image) = icon(image) {
+        notify_level(
+            if mic { "Microphone" } else { "Volume" },
+            if muted { "Muted" } else { "" },
+            &image,
+            if muted { 0 } else { level },
+            if mic {
+                "microphone_notif"
+            } else {
+                "volume_notif"
+            },
+        );
+    }
     if !mic && !muted && level > 0 && !action.starts_with("toggle") {
         let _ = crate::workflows::execute(
             crate::workflows::lookup("sounds").expect("native sounds command"),
@@ -316,7 +318,11 @@ pub fn airplanemode(args: &[String]) -> Result<()> {
             "-u",
             "low",
             "-i",
-            "network-wireless-symbolic",
+            if turn_on {
+                "network-wireless-disabled-symbolic"
+            } else {
+                "network-wireless-symbolic"
+            },
             "Airplane mode",
             if turn_on {
                 "On — Wi-Fi blocked"

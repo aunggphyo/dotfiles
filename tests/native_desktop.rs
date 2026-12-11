@@ -475,7 +475,8 @@ while [ ! -f "$HOME/release-background" ]; do /bin/sleep 0.01; done
         home,
         "notify-send",
         r#"for last do :; done
-/bin/cmp "$HOME/expected" "$last" || exit 9
+case "$last" in */*) exit 9 ;; esac
+/bin/cmp "$HOME/expected" "$HOME/Pictures/Screenshots/$last" || exit 9
 printf '42\n'
 : > "$HOME/notification-ready"
 while [ ! -f "$HOME/release-background" ]; do /bin/sleep 0.01; done

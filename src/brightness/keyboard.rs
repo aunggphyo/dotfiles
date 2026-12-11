@@ -40,7 +40,7 @@ fn select(root: &Path, requested: Option<&str>) -> Result<PathBuf> {
     selected.ok_or_else(|| "No keyboard backlight device found in /sys/class/leds; the kernel driver must expose a kbd_backlight LED device".into())
 }
 
-fn execute(root: &Path, requested: Option<&str>, action: &str) -> Result<Option<u32>> {
+fn execute(root: &Path, requested: Option<&str>, action: &str) -> Result<u32> {
     let path = select(root, requested)?;
     let current = read_value(&path.join("brightness"))?;
     let max = read_value(&path.join("max_brightness"))?;
@@ -51,7 +51,7 @@ fn execute(root: &Path, requested: Option<&str>, action: &str) -> Result<Option<
         ));
     }
     if action == "get" {
-        return Ok(Some(percentage(current, max)));
+        return Ok(percentage(current, max));
     }
     let step = if max <= 10 { 1 } else { max.div_ceil(10) };
     let next = match action {
@@ -67,7 +67,7 @@ fn execute(root: &Path, requested: Option<&str>, action: &str) -> Result<Option<
         _ => return fail("Invalid keyboard backlight action"),
     };
     write_value(&path.join("brightness"), next)?;
-    Ok(None)
+    Ok(percentage(next, max))
 }
 
 pub fn control(action: &str) -> Result<()> {
@@ -76,8 +76,17 @@ pub fn control(action: &str) -> Result<()> {
         Err(env::VarError::NotPresent) => None,
         Err(error) => return Err(error.into()),
     };
-    if let Some(value) = execute(Path::new("/sys/class/leds"), requested.as_deref(), action)? {
+    let value = execute(Path::new("/sys/class/leds"), requested.as_deref(), action)?;
+    if action == "get" {
         println!("{value}%");
+    } else {
+        crate::controls::notify_level(
+            "Keyboard brightness",
+            "",
+            Path::new("keyboard-brightness-symbolic"),
+            value,
+            "keyboard_brightness",
+        );
     }
     Ok(())
 }
@@ -106,7 +115,7 @@ mod tests {
             select(root.path(), Some("z::kbd_backlight")).unwrap(),
             other
         );
-        assert_eq!(execute(root.path(), None, "get").unwrap(), Some(33));
+        assert_eq!(execute(root.path(), None, "get").unwrap(), 33);
         for name in ["../escape", "/absolute", "a/b", ".", "..", "a/"] {
             assert!(select(root.path(), Some(name)).is_err());
         }
@@ -124,7 +133,10 @@ mod tests {
             ("inc", 3),
             ("cycle", 0),
         ] {
-            assert_eq!(execute(root.path(), None, action).unwrap(), None);
+            assert_eq!(
+                execute(root.path(), None, action).unwrap(),
+                percentage(expected, 3)
+            );
             assert_eq!(read_value(&path.join("brightness")).unwrap(), expected);
         }
         fs::write(path.join("max_brightness"), u32::MAX.to_string()).unwrap();

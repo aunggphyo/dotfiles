@@ -1,0 +1,809 @@
+diff --git a/data/ui/notification.blp b/data/ui/notification.blp
+index d37a210..0936f0c 100644
+--- a/data/ui/notification.blp
++++ b/data/ui/notification.blp
+@@ -17,166 +17,192 @@ template $SwayNotificationCenterNotification: Adw.Bin {
+       halign: fill;
+       valign: fill;
+ 
+-      child: Overlay base_widget {
+-        hexpand: true;
++      child: Adw.Clamp {
++        maximum-size: 340;
++        tightening-threshold: 340;
+ 
+-        styles [
+-          "notification-background",
+-        ]
+-
+-        $IterBox base_box {
+-          orientation: vertical;
+-          overflow: hidden;
++        Overlay base_widget {
++          hexpand: true;
+ 
+           styles [
+-            "notification",
++            "notification-background",
+           ]
+ 
+-          Box default_action {
++          $IterBox base_box {
+             orientation: vertical;
++            overflow: hidden;
+ 
+             styles [
+-              "notification-default-action",
++              "notification",
+             ]
+ 
+-            Box {
++            Box default_action {
+               orientation: vertical;
+-              spacing: 8;
+ 
+               styles [
+-                "notification-content",
++                "notification-default-action",
+               ]
+ 
+               Box {
+-                // Box with images/icons
+-                Overlay {
+-                  halign: center;
+-                  valign: center;
++                orientation: vertical;
++                spacing: 4;
+ 
+-                  child: Image img {
+-                    valign: center;
+-                    overflow: hidden;
++                styles [
++                  "notification-content",
++                ]
+ 
+-                    styles [
+-                      "image",
+-                    ]
+-                  };
++                Box {
++                  spacing: 10;
++                  // Box with images/icons
++                  Overlay icon_container {
++                    halign: center;
++                    valign: center;
+ 
+-                  [overlay]
+-                  Image img_app_icon {
+-                    halign: end;
+-                    valign: end;
++                    width-request: 36;
++                    height-request: 36;
+                     overflow: hidden;
++                    styles ["card-icon"]
+ 
+-                    styles [
+-                      "app-icon",
+-                    ]
+-                  }
+-                }
++                    child: Image img {
++                      halign: center;
++                      valign: center;
++                      overflow: hidden;
+ 
+-                // Body, summary, and time
+-                Box {
+-                  hexpand: true;
+-                  vexpand: true;
+-                  valign: center;
+-                  orientation: vertical;
++                      styles [
++                        "image",
++                      ]
++                    };
+ 
+-                  styles [
+-                    "text-box",
+-                  ]
++                    [overlay]
++                    Image img_app_icon {
++                      halign: end;
++                      valign: end;
++                      overflow: hidden;
+ 
++                      styles [
++                        "app-icon",
++                      ]
++                    }
++                  }
++
++                  // Body, summary, and time
+                   Box {
+-                    orientation: horizontal;
++                    hexpand: true;
++                    spacing: 4;
+                     valign: center;
++                    orientation: vertical;
+ 
+-                    Label summary {
+-                      justify: left;
+-                      ellipsize: end;
+-                      wrap: false;
+-                      xalign: 0;
+-                      hexpand: true;
++                    styles [
++                      "text-box",
++                    ]
+ 
+-                      styles [
+-                        "summary",
+-                      ]
++                    Box {
++                      orientation: horizontal;
++                      valign: center;
++
++                      Label summary {
++                        justify: left;
++                        ellipsize: end;
++                        wrap: true;
++                        wrap-mode: word_char;
++                        xalign: 0;
++                        hexpand: true;
++
++                        styles [
++                          "summary",
++                        ]
++                      }
++
++                      Label time {
++                        visible: false;
++                        justify: left;
++                        ellipsize: none;
++                        valign: start;
++
++                        styles [
++                          "time",
++                        ]
++                      }
+                     }
+ 
+-                    Label time {
++                    Label body {
++                      ellipsize: end;
+                       justify: left;
+-                      ellipsize: none;
+-                      valign: start;
++                      wrap-mode: word_char;
++                      natural-wrap-mode: word;
++                      lines: 1;
++                      xalign: 0;
++                      yalign: 0;
++                      hexpand: true;
+ 
+                       styles [
+-                        "time",
++                        "body",
+                       ]
+                     }
++                    Box progress_row {
++                      spacing: 8;
++                      ProgressBar progress_bar {
++                        hexpand: true;
++                        valign: center;
++                        styles ["card-track"]
++                      }
++                      Label percentage {
++                        xalign: 1;
++                        width-request: 36;
++                        styles ["card-percent"]
++                      }
++                    }
+                   }
++                }
++
++                Picture body_image {
++                  halign: center;
++                  overflow: hidden;
++                }
++
++                Box inline_reply_box {
++                  styles [
++                    "inline-reply",
++                  ]
+ 
+-                  Label body {
+-                    ellipsize: end;
+-                    justify: left;
+-                    wrap-mode: word_char;
+-                    natural-wrap-mode: word;
+-                    lines: 1;
+-                    xalign: 0;
+-                    yalign: 0;
++                  Entry inline_reply_entry {
++                    input-purpose: free_form;
++                    input-hints: spellcheck | emoji;
+                     hexpand: true;
+ 
+                     styles [
+-                      "body",
++                      "inline-reply-entry",
+                     ]
+                   }
+-                }
+-              }
+-
+-              ProgressBar progress_bar {
+-                orientation: horizontal;
+-              }
+-
+-              Picture body_image {
+-                halign: center;
+-                overflow: hidden;
+-              }
+-
+-              Box inline_reply_box {
+-                styles [
+-                  "inline-reply",
+-                ]
+ 
+-                Entry inline_reply_entry {
+-                  input-purpose: free_form;
+-                  input-hints: spellcheck | emoji;
+-                  hexpand: true;
+-
+-                  styles [
+-                    "inline-reply-entry",
+-                  ]
++                  Button inline_reply_button {
++                    styles [
++                      "inline-reply-button",
++                    ]
++                  }
+                 }
++              }
++            }
+ 
+-                Button inline_reply_button {
+-                  styles [
+-                    "inline-reply-button",
+-                  ]
+-                }
++            Separator footer_separator {
++              orientation: horizontal;
++              styles ["card-divider"]
++            }
++            ScrolledWindow footer {
++              hscrollbar-policy: automatic;
++              vscrollbar-policy: never;
++              propagate-natural-height: true;
++              Box alt_actions_box {
++                spacing: 14;
++                halign: end;
++                styles ["notification-alt-actions"]
+               }
+             }
+           }
+ 
+-          FlowBox alt_actions_box {
+-            orientation: horizontal;
+-            homogeneous: true;
+-            overflow: hidden;
+-            selection-mode: none;
+-            activate-on-single-click: true;
+-
+-            styles [
+-              "notification-alt-actions",
+-            ]
+-          }
++          [overlay]
++          $SwayNotificationCenterNotificationCloseButton close_button {}
+         }
+-
+-        [overlay]
+-        $SwayNotificationCenterNotificationCloseButton close_button {}
+       };
+     };
+   }
+diff --git a/src/notiModel/notiModel.vala b/src/notiModel/notiModel.vala
+index 2310409..8fb3bd7 100644
+--- a/src/notiModel/notiModel.vala
++++ b/src/notiModel/notiModel.vala
+@@ -141,7 +141,7 @@ namespace SwayNotificationCenter {
+                 return priv_value;
+             }
+             private set {
+-                priv_value = value.clamp (0, 100);
++                priv_value = int.max (0, value);
+             }
+         }
+         private int priv_value { private get; private set; }
+@@ -263,7 +263,7 @@ namespace SwayNotificationCenter {
+                         break;
+                     case "value" :
+                         if (hint_value.is_of_type (VariantType.INT32)) {
+-                            this.has_synch = true;
++                            this.has_synch = hint_value.get_int32 () >= 0;
+                             value = hint_value.get_int32 ();
+                         }
+                         break;
+diff --git a/src/notification/notification.vala b/src/notification/notification.vala
+index 637762a..ab17fd2 100644
+--- a/src/notification/notification.vala
++++ b/src/notification/notification.vala
+@@ -15,7 +15,15 @@ namespace SwayNotificationCenter {
+         unowned Gtk.Box default_action;
+ 
+         [GtkChild]
+-        unowned Gtk.FlowBox alt_actions_box;
++        unowned Gtk.Box alt_actions_box;
++        [GtkChild]
++        unowned Gtk.ScrolledWindow footer;
++        [GtkChild]
++        unowned Gtk.Separator footer_separator;
++        [GtkChild]
++        unowned Gtk.Box progress_row;
++        [GtkChild]
++        unowned Gtk.Label percentage;
+ 
+         /** The default_action gesture. Allows clicks while not in swipe gesture. */
+         private Gtk.GestureClick gesture;
+@@ -38,6 +46,8 @@ namespace SwayNotificationCenter {
+         [GtkChild]
+         unowned Gtk.Label body;
+         [GtkChild]
++        unowned Gtk.Overlay icon_container;
++        [GtkChild]
+         unowned Gtk.Image img;
+         [GtkChild]
+         unowned Gtk.Image img_app_icon;
+@@ -266,9 +276,9 @@ namespace SwayNotificationCenter {
+             this.body.set_wrap (true);
+             this.body.set_wrap_mode (Pango.WrapMode.WORD_CHAR);
+             this.body.set_natural_wrap_mode (Gtk.NaturalWrapMode.WORD);
+-            this.body.set_ellipsize (Pango.EllipsizeMode.END);
++            this.body.set_ellipsize (Pango.EllipsizeMode.NONE);
+ 
+-            this.summary.set_wrap (false);
++            this.summary.set_wrap (true);
+             this.summary.set_text (param.summary ?? param.app_name);
+             this.summary.set_ellipsize (Pango.EllipsizeMode.END);
+ 
+@@ -288,10 +298,14 @@ namespace SwayNotificationCenter {
+                     break;
+             }
+ 
+-            if (this.progress_bar.visible = param.has_synch) {
+-                this.progress_bar.set_fraction (param.value * 0.01);
++            progress_row.visible = param.has_synch;
++            if (param.has_synch) {
++                percentage.label = "%d%%".printf (param.value);
++                progress_bar.fraction = int.min (param.value, 100) * 0.01;
+             }
+ 
++            if (param.has_synch) progress_row.set_direction (Gtk.TextDirection.LTR);
++
+             set_body ();
+             set_icon ();
+             set_inline_reply ();
+@@ -308,13 +322,34 @@ namespace SwayNotificationCenter {
+             }
+         }
+ 
++        private Cancellable? image_load;
++
++        private async void load_body_image (File file, Cancellable request) {
++            try {
++                var stream = yield file.read_async (Priority.DEFAULT, request);
++                var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async (
++                    stream, notification_body_image_width, notification_body_image_height, true, request);
++                if (request.is_cancelled () || dismissed) return;
++                body_image.set_paintable (Functions.texture_from_pixbuf (pixbuf));
++                body_image.set_can_shrink (true);
++                body_image.set_content_fit (Gtk.ContentFit.SCALE_DOWN);
++                body_image.width_request = pixbuf.width;
++                body_image.height_request = pixbuf.height;
++                body_image.show ();
++            } catch (Error error) {
++                // Missing or superseded artwork leaves the message intact.
++            }
++        }
++
+         private void set_body () {
+             string text = param.body ?? "";
+ 
+-            this.body.set_lines (this.number_of_body_lines);
++            this.body.set_lines (-1);
+ 
+             // Reset state
++            if (image_load != null) image_load.cancel ();
+             body_image.hide ();
++            body_image.set_paintable (null);
+ 
+             // Removes all image tags and adds them to an array
+             if (text.length > 0) {
+@@ -347,18 +382,9 @@ namespace SwayNotificationCenter {
+                     if (img_paths.length > 0) {
+                         string img = Functions.uri_to_path (img_paths[0]);
+                         File file = File.new_for_path (img);
+-                        if (img.length > 0 && file.query_exists ()) {
+-                            Gdk.Texture texture = Gdk.Texture.from_file (file);
+-                            body_image.set_paintable (texture);
+-                            body_image.set_can_shrink (true);
+-                            body_image.set_content_fit (Gtk.ContentFit.SCALE_DOWN);
+-                            body_image.width_request = notification_body_image_width;
+-                            body_image.height_request = notification_body_image_height;
+-                            // Fixes the Picture taking up too much space:
+-                            // https://gitlab.gnome.org/GNOME/gtk/-/issues/7092
+-                            Gtk.LayoutManager layout = new Gtk.CenterLayout ();
+-                            body_image.set_layout_manager (layout);
+-                            body_image.show ();
++                        if (img.length > 0) {
++                            image_load = new Cancellable ();
++                            load_body_image.begin (file, image_load);
+                         }
+                     }
+                 } catch (Error e) {
+@@ -403,7 +429,8 @@ namespace SwayNotificationCenter {
+                 this.body.set_text (text);
+             }
+ 
+-            this.body.set_visible (this.body.get_text ().length > 0);
++            this.body.set_visible (this.body.get_text ().length > 0 &&
++                                   !(param.has_synch && this.body.get_text ().strip () == percentage.label));
+         }
+ 
+         /** Returns the first code found, else null */
+@@ -432,7 +459,7 @@ namespace SwayNotificationCenter {
+         }
+ 
+         public void click_alt_action (uint index) {
+-            if (!alt_actions_box.visible) {
++            if (!footer.visible) {
+                 return;
+             }
+ 
+@@ -441,12 +468,8 @@ namespace SwayNotificationCenter {
+             for (unowned Gtk.Widget ?child = alt_actions_box.get_first_child ();
+                  child != null;
+                  child = child.get_next_sibling ()) {
+-                if (!(child is Gtk.FlowBoxChild)) {
+-                    continue;
+-                }
+-                unowned Gtk.FlowBoxChild f_child = (Gtk.FlowBoxChild) child;
+                 if (i == index) {
+-                    button = f_child.child;
++                    button = child;
+                     break;
+                 }
+                 i++;
+@@ -494,6 +517,18 @@ namespace SwayNotificationCenter {
+             base_box.remove_css_class ("normal");
+             base_box.remove_css_class ("critical");
+ 
++            string category = param.category ?? "";
++            icon_container.remove_css_class ("success");
++            icon_container.remove_css_class ("warning");
++            icon_container.remove_css_class ("error");
++            if (category == "success" || category.has_suffix (".complete")) {
++                icon_container.add_css_class ("success");
++            } else if (category == "error" || category.has_suffix (".error")) {
++                icon_container.add_css_class ("error");
++            } else if (category == "warning" || category == "battery.low") {
++                icon_container.add_css_class ("warning");
++            }
++
+             switch (param.urgency) {
+                 case UrgencyLevels.LOW :
+                     base_box.add_css_class ("low");
+@@ -543,57 +578,47 @@ namespace SwayNotificationCenter {
+             inline_reply_button.set_label (param.inline_reply.text ?? "Reply");
+         }
+ 
+-        private void set_actions () {
+-            alt_actions_box.set_visible (false);
++        private Gtk.Button action_button (string label, string? supplied_icon = null) {
++            string? icon = null;
++            switch (label.strip ().down ()) {
++                case "open": icon = "document-open-symbolic"; break;
++                case "open folder": icon = "folder-open-symbolic"; break;
++                case "copy": icon = "edit-copy-symbolic"; break;
++                case "delete": icon = "user-trash-symbolic"; break;
++                case "pause": icon = "media-playback-pause-symbolic"; break;
++                case "resume": icon = "media-playback-start-symbolic"; break;
++                case "cancel": icon = "process-stop-symbolic"; break;
++                case "retry": icon = "view-refresh-symbolic"; break;
++                case "dismiss": icon = "window-close-symbolic"; break;
++            }
++            if (supplied_icon != null && Gtk.IconTheme.get_for_display (get_display ()).has_icon (supplied_icon)) {
++                icon = supplied_icon;
++            }
++            Gtk.Button button = icon != null
++                ? new Gtk.Button.from_icon_name (icon)
++                : new Gtk.Button.with_label (label);
++            button.add_css_class ("card-action");
++            button.tooltip_text = label;
++            button.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
++            alt_actions_box.append (button);
++            return button;
++        }
+ 
+-            // Remove all of the old alt actions
+-            for (unowned Gtk.Widget child = alt_actions_box.get_first_child ();
+-                 child != null;
+-                 child = alt_actions_box.get_first_child ()) {
+-                alt_actions_box.remove (child);
++        private void set_actions () {
++            while (alt_actions_box.get_first_child () != null) {
++                alt_actions_box.remove (alt_actions_box.get_first_child ());
+             }
+-            alt_actions_box.set_max_children_per_line (1);
+-
+-            // Check for security codes
+             string ?code = parse_body_codes ();
+-
+-            // Display all of the actions
+-            if (param.actions.length > 0 || code != null) {
+-                alt_actions_box.set_visible (true);
+-
+-                // Add "Copy code" Action if available and copy it to clipboard when clicked
+-                if (code != null && code.length > 0) {
+-                    Gtk.FlowBoxChild flowbox_child = new Gtk.FlowBoxChild ();
+-                    flowbox_child.add_css_class ("notification-action");
+-                    alt_actions_box.append (flowbox_child);
+-
+-                    Gtk.Button action_button = new Gtk.Button.with_label (
+-                        "COPY \"%s\"".printf (code));
+-                    action_button.clicked.connect (() => {
+-                        // Copy to clipboard
+-                        get_clipboard ().set_text (code);
+-                        // Dismiss notification
+-                        action_clicked (null);
+-                    });
+-                    action_button.set_can_focus (false);
+-                    flowbox_child.set_child (action_button);
+-                }
+-
+-                int max_children_per_line = 0;
+-                // Add notification specified actions
+-                foreach (var action in param.actions.data) {
+-                    max_children_per_line++;
+-                    Gtk.FlowBoxChild flowbox_child = new Gtk.FlowBoxChild ();
+-                    flowbox_child.add_css_class ("notification-action");
+-                    alt_actions_box.append (flowbox_child);
+-
+-                    Gtk.Button action_button = new Gtk.Button.with_label (action.text);
+-                    action_button.clicked.connect (() => action_clicked (action));
+-                    action_button.set_can_focus (false);
+-                    flowbox_child.set_child (action_button);
+-                }
+-                alt_actions_box.set_max_children_per_line (max_children_per_line.clamp (1, 7));
++            if (code != null && code.length > 0) {
++                action_button ("COPY \"%s\"".printf (code)).clicked.connect (() => {
++                    get_clipboard ().set_text (code);
++                    action_clicked (null);
++                });
++            }
++            foreach (var action in param.actions.data) {
++                action_button (action.text, param.action_icons ? action.identifier : null).clicked.connect (() => action_clicked (action));
+             }
++            footer_separator.visible = footer.visible = alt_actions_box.get_first_child () != null;
+         }
+ 
+         public void set_time () {
+@@ -602,6 +627,7 @@ namespace SwayNotificationCenter {
+             } else {
+                 this.time.set_text (get_iso8601_time ());
+             }
++            summary.tooltip_text = this.time.label;
+         }
+ 
+         private string get_relative_time () {
+@@ -656,6 +682,8 @@ namespace SwayNotificationCenter {
+                 }
+                 dismissed_by_swipe = by_swipe;
+                 dismissed = true;
++                if (icon_load != null) icon_load.cancel ();
++                if (image_load != null) image_load.cancel ();
+                 noti_daemon.request_dismiss_notification (param, reason);
+             }
+         }
+@@ -687,96 +715,106 @@ namespace SwayNotificationCenter {
+             build_noti ();
+         }
+ 
+-        private void set_icon () {
+-            img.clear ();
+-            img.set_visible (true);
+-            img_app_icon.clear ();
+-            img_app_icon.set_visible (true);
++        // Prefer producer artwork. Categories supply context when artwork is absent.
++        private string fallback_icon () {
++            string category = param.category ?? "";
++            if (category.has_prefix ("battery")) {
++                if (category == "battery.full") return "battery-level-100-charged-symbolic";
++                if (param.has_synch) {
++                    int level = int.min (param.value, 100) / 10 * 10;
++                    string state = category == "battery.charging" && level < 100 ? "-charging" : "";
++                    return "battery-level-%d%s-symbolic".printf (level, state);
++                }
++                return "battery-symbolic";
++            }
++            switch (category) {
++                case "network.connected": return "network-wireless-symbolic";
++                case "network.disconnected": return "network-wireless-offline-symbolic";
++                case "network.disabled": return "network-wireless-disabled-symbolic";
++                case "network.error": return "network-error-symbolic";
++                case "bluetooth.connected": return "bluetooth-active-symbolic";
++                case "bluetooth.disconnected": return "bluetooth-disconnected-symbolic";
++                case "bluetooth.disabled": return "bluetooth-disabled-symbolic";
++                case "bluetooth.error": return "dialog-warning-symbolic";
++                case "device.added": case "device.removed": return "drive-removable-media-symbolic";
++                case "transfer": case "transfer.complete": case "transfer.error": return "folder-download-symbolic";
++                case "clipboard": return "edit-paste-symbolic";
++                case "vpn": return "network-vpn-symbolic";
++                case "ssh": return "utilities-terminal-symbolic";
++                case "success": return "emblem-ok-symbolic";
++                case "error": return "dialog-error-symbolic";
++                case "warning": return "dialog-warning-symbolic";
++            }
++            if (category.has_prefix ("bluetooth")) return "bluetooth-active-symbolic";
++            return param.urgency == UrgencyLevels.CRITICAL
++                ? "dialog-warning-symbolic" : "dialog-information-symbolic";
++        }
+ 
+-            Icon ?app_icon_name = null;
+-            string ?app_icon_uri = null;
+-            if (param.desktop_app_info != null) {
+-                app_icon_name = param.desktop_app_info.get_icon ();
+-            }
+-            if (param.app_icon != null && param.app_icon != "") {
+-                app_icon_uri = param.app_icon;
+-            }
++        private Cancellable? icon_load;
+ 
+-            var image_visibility = ConfigModel.instance.image_visibility;
+-            if (image_visibility == ImageVisibility.NEVER) {
+-                img.set_visible (false);
+-                img_app_icon.set_visible (false);
+-                return;
++        private async void load_file_icon (Gtk.Image target, File file, Cancellable request) {
++            try {
++                var stream = yield file.read_async (Priority.DEFAULT, request);
++                var size = target.pixel_size;
++                var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async (stream, size, size, true, request);
++                if (!request.is_cancelled () && !dismissed) {
++                    target.set_from_paintable (Functions.texture_from_pixbuf (pixbuf));
++                    target.visible = true;
++                }
++            } catch (Error error) {
++                // Retain the fallback while artwork is unavailable.
+             }
++        }
+ 
+-            int notification_icon_size =
+-                ConfigModel.instance.notification_icon_size.clamp (-1, int.MAX);
+-            if (notification_icon_size < 1) {
+-                notification_icon_size = -1;
+-            }
+-            img.set_pixel_size (notification_icon_size);
+-            img.height_request = notification_icon_size;
+-            img.width_request = notification_icon_size;
+-            int app_icon_size = (notification_icon_size / 3).clamp (-1, int.MAX);
+-            if (app_icon_size < 1) {
+-                app_icon_size = -1;
+-            }
+-            img_app_icon.set_pixel_size (app_icon_size);
+-
+-            bool img_path_is_theme_icon = false;
+-            bool img_path_exists = File.new_for_uri (param.image_path ?? "").query_exists ();
+-            if (param.image_path != null && !img_path_exists) {
+-                // Check if it's not a URI
+-                img_path_exists = File.new_for_path (
+-                    param.image_path ?? "").query_exists ();
+-
+-                // Check if it's a freedesktop.org-compliant icon
+-                if (!img_path_exists) {
+-                    unowned Gtk.IconTheme icon_theme =
+-                        Gtk.IconTheme.get_for_display (get_display ());
+-                    img_path_exists = icon_theme.has_icon (param.image_path);
+-                    img_path_is_theme_icon = img_path_exists;
++        private bool set_named_icon (Gtk.Image target, string? name) {
++            if (name == null || name == "") return false;
++            if (Path.is_absolute (name) || name.has_prefix ("file://")) {
++                var file = File.new_for_commandline_arg (name);
++                if (file.is_native ()) {
++                    load_file_icon.begin (target, file, icon_load);
++                    return true;
+                 }
++            } else if (Gtk.IconTheme.get_for_display (get_display ()).has_icon (name)) {
++                target.set_from_icon_name (name);
++                target.visible = true;
++                return true;
+             }
+-            bool app_icon_exists = File.new_for_uri (app_icon_uri ?? "").query_exists ();
+-            if (app_icon_uri != null && !app_icon_exists) {
+-                // Check if it's not a URI
+-                app_icon_exists = File.new_for_path (app_icon_uri ?? "").query_exists ();
+-            }
++            return false;
++        }
+ 
+-            // Set the main image to the provided image
++        private void set_icon () {
++            if (icon_load != null) icon_load.cancel ();
++            icon_load = new Cancellable ();
++            img.clear ();
++            img_app_icon.clear ();
++            img_app_icon.visible = false;
++            var config = ConfigModel.instance;
++            icon_container.visible = config.image_visibility != ImageVisibility.NEVER;
++            if (!icon_container.visible) return;
++            img.pixel_size = config.notification_icon_size;
++            img.width_request = img.height_request = img.pixel_size;
++            img_app_icon.pixel_size = int.max (1, img.pixel_size / 3);
++            img.visible = config.image_visibility == ImageVisibility.ALWAYS;
++            if (img.visible) img.set_from_icon_name (fallback_icon ());
++
++            bool has_art = true;
+             if (param.image_data.is_initialized) {
+                 Functions.set_image_data (param.image_data, img);
+-            } else if (param.image_path != null &&
+-                       param.image_path != "" &&
+-                       img_path_exists) {
+-                Functions.set_image_uri (param.image_path, img,
+-                                         img_path_exists,
+-                                         img_path_is_theme_icon);
+-            } else if (param.icon_data.is_initialized) {
+-                Functions.set_image_data (param.icon_data, img);
+-            }
+-
+-            if (img.storage_type == Gtk.ImageType.EMPTY) {
+-                // Get the app icon
+-                if (app_icon_uri != null) {
+-                    Functions.set_image_uri (app_icon_uri, img,
+-                                             app_icon_exists);
+-                } else if (app_icon_name != null) {
+-                    img.set_from_gicon (app_icon_name);
+-                } else if (image_visibility == ImageVisibility.ALWAYS) {
+-                    // Default icon
+-                    img.set_from_icon_name ("image-missing");
++                img.visible = true;
++            } else if (!set_named_icon (img, param.image_path)) {
++                if (param.icon_data.is_initialized) {
++                    Functions.set_image_data (param.icon_data, img);
++                    img.visible = true;
+                 } else {
+-                    img.set_visible (false);
++                    has_art = false;
+                 }
+-            } else {
+-                // We only set the app icon if the main image is set
+-                if (app_icon_uri != null) {
+-                    Functions.set_image_uri (app_icon_uri, img_app_icon,
+-                                             app_icon_exists);
+-                } else if (app_icon_name != null) {
+-                    img_app_icon.set_from_gicon (app_icon_name);
++            }
++            var target = has_art ? img_app_icon : img;
++            if (!set_named_icon (target, param.app_icon) && param.desktop_app_info != null) {
++                var app_icon = param.desktop_app_info.get_icon ();
++                if (app_icon != null) {
++                    target.set_from_gicon (app_icon);
++                    target.visible = true;
+                 }
+             }
+         }
+diff --git a/src/notificationCloseButton/notificationCloseButton.vala b/src/notificationCloseButton/notificationCloseButton.vala
+index 8de8d68..3012fbf 100644
+--- a/src/notificationCloseButton/notificationCloseButton.vala
++++ b/src/notificationCloseButton/notificationCloseButton.vala
+@@ -22,6 +22,8 @@ namespace SwayNotificationCenter {
+                 halign = Gtk.Align.CENTER,
+                 valign = Gtk.Align.CENTER,
+             };
++            button.tooltip_text = "Dismiss";
++            button.update_property (Gtk.AccessibleProperty.LABEL, button.tooltip_text, -1);
+             button.add_css_class ("close-button");
+             button.add_css_class ("circular");
+             button.clicked.connect (click_cb);

@@ -263,10 +263,11 @@ pub fn media_build(args: &[String]) -> Result<()> {
     let status = Command::new("git")
         .arg("apply")
         .arg(patch)
+        .arg(repo().join(".config/swaync/patches/notification-card.patch"))
         .current_dir(&checkout)
         .status()?;
     if !status.success() {
-        return fail("SwayNC media patch failed");
+        return fail("Could not apply the SwayNC patches");
     }
     let build = workspace.path().join("build");
     let prefix = format!("--prefix={}", home()?.join(".local").display());

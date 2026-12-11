@@ -1,4 +1,4 @@
-//! Display backlight control through the Linux sysfs ABI. No subprocesses.
+//! Display backlight control through the Linux sysfs ABI.
 use crate::common::{Result, fail};
 use std::{
     fs,
@@ -14,7 +14,7 @@ const HELP: &str =
 Default action: --get. Default step: 5 percentage points.
 Percentages are integers from 0 to 100; steps are 1 to 100.
 Writes are clamped to 5–100% (at least one hardware unit).
-The first device in name order is selected. No external commands are used.";
+The first device in name order is selected. Hardware access uses sysfs directly.";
 
 #[derive(Debug, PartialEq)]
 enum Action {
@@ -135,8 +135,10 @@ impl Backlight {
         })
     }
 
-    fn set(&self, percent: u32) -> Result<()> {
-        write_value(&self.path.join("brightness"), raw_value(percent, self.max))
+    fn set(&self, percent: u32) -> Result<String> {
+        let raw = raw_value(percent, self.max);
+        write_value(&self.path.join("brightness"), raw)?;
+        Ok(percentage(raw, self.max).to_string())
     }
 }
 
@@ -198,25 +200,26 @@ fn execute(root: &Path, action: Action) -> Result<String> {
             "class": "backlight"
         }).to_string()),
         // Use the requested level for adjustments: actual_brightness can lag writes.
-        Action::Set(value) => {
-            device.set(value)?;
-            Ok(String::new())
-        }
-        Action::Inc(step) => {
-            device.set(percentage(device.brightness, device.max).saturating_add(step).min(100))?;
-            Ok(String::new())
-        }
-        Action::Dec(step) => {
-            device.set(percentage(device.brightness, device.max).saturating_sub(step))?;
-            Ok(String::new())
-        }
+        Action::Set(value) => device.set(value),
+        Action::Inc(step) => device.set(percentage(device.brightness, device.max).saturating_add(step).min(100)),
+        Action::Dec(step) => device.set(percentage(device.brightness, device.max).saturating_sub(step)),
         Action::Help | Action::List => Ok(String::new()),
     }
 }
 
 pub fn main(args: &[String]) -> Result<()> {
-    let output = execute(Path::new(ROOT), parse(args)?)?;
-    if !output.is_empty() {
+    let action = parse(args)?;
+    let changed = matches!(action, Action::Set(_) | Action::Inc(_) | Action::Dec(_));
+    let output = execute(Path::new(ROOT), action)?;
+    if changed {
+        crate::controls::notify_level(
+            "Brightness",
+            "",
+            Path::new("display-brightness-symbolic"),
+            output.parse()?,
+            "screen_brightness",
+        );
+    } else if !output.is_empty() {
         println!("{}", output.trim_end());
     }
     Ok(())

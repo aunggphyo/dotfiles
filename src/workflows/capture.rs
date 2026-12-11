@@ -356,6 +356,8 @@ fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut Screensho
                 "low",
                 "-a",
                 "Arch",
+                "-i",
+                "edit-copy-symbolic",
                 "Screenshot",
                 "Copied to clipboard",
             ]);
@@ -381,6 +383,10 @@ pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
         return fail("Screenshot notification worker requires one saved path");
     };
     let mut timing = ScreenshotTiming::new();
+    let filename = Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("Screenshot");
     let mut child = Command::new("notify-send")
         .args([
             "-e",
@@ -391,8 +397,11 @@ pub(crate) fn screenshot_notification(args: &[String]) -> Result<()> {
             "action1=Open",
             "-A",
             "action2=Delete",
+            "-i",
+            "camera-photo-symbolic",
+            "--",
             "Screenshot saved",
-            path,
+            &gio::glib::markup_escape_text(filename),
         ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

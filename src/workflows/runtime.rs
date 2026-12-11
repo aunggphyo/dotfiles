@@ -100,9 +100,14 @@ pub fn background(args: &[&str]) -> Result<Child> {
     )
 }
 pub fn notify(title: &str, body: &str) {
+    notify_category(title, body, "");
+}
+pub fn notify_category(title: &str, body: &str, category: &str) {
     let _ = run(
         "notify-send",
-        &["-e", "-u", "low", "-a", "Arch", title, body],
+        &[
+            "-e", "-u", "low", "-a", "Arch", "-c", category, "--", title, body,
+        ],
     );
 }
 pub fn exists(tool: &str) -> bool {
