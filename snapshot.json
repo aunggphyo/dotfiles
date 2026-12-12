@@ -83,7 +83,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "93a826cf4fba6213cd43a0cd69754be96dad3d77f7694a017215d206895ed0b3",
+      "sha256": "1175c97ceff233588d9ed93db423c7c1cf252284737264bb83664be1dac1dd4e",
       "mode": 420
     },
     {
@@ -163,7 +163,7 @@
     },
     {
       "path": ".config/hypr/lua/env.lua",
-      "sha256": "ef5e1c1839475cfd33def98589f0d0cbeeb2ee7840934156598c3e9bb90a2fea",
+      "sha256": "adb59c444f4c5828c1392274a54d1ed8f38ad9b1e56f2a5f05a18aecc04b2864",
       "mode": 420
     },
     {
@@ -2927,6 +2927,11 @@
     {
       "path": ".config/arch/notifications/icons/lucide-languages-symbolic.svg",
       "sha256": "1c8163db5f733f5919bb7244b4a64fd6fee4682fb88db3dec4e0a5e532bd66f7",
+      "mode": 420
+    },
+    {
+      "path": ".config/systemd/user/xdg-desktop-portal-gtk.service.d/chooser.conf",
+      "sha256": "4fab3eb4c35cabeb55a141f5fdd621528062ac5464e3f5d50c28a47e17ef6b49",
       "mode": 420
     }
   ]

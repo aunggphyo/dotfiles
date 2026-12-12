@@ -230,6 +230,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "mpv",
         "systemd/user/arch-notify.service",
         "systemd/user/waybar.service.d/tooltips.conf",
+        "systemd/user/xdg-desktop-portal-gtk.service.d/chooser.conf",
         "wlogout/layout",
         "wlogout/style.css",
         "wlogout/popup.css",

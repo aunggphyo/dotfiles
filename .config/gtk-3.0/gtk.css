@@ -382,3 +382,45 @@ menu > arrow:disabled,
   background-color: transparent;
   color: transparent;
 }
+
+/* Thunar shortcut geometry. Keep the theme's selection fill, without the icon gradient. */
+filechooser placessidebar.sidebar {
+  min-width: 293px;
+  background-image: none;
+  background-color: @theme_base_color;
+}
+
+filechooser placessidebar.sidebar row.sidebar-row {
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  background-image: none;
+}
+
+filechooser placessidebar.sidebar row.sidebar-row > revealer {
+  padding: 0 16px;
+}
+
+filechooser placessidebar.sidebar row.sidebar-row .sidebar-icon {
+  -gtk-icon-style: regular;
+  opacity: 1;
+  padding: 0;
+  margin-right: 4px;
+}
+
+filechooser placessidebar.sidebar row.sidebar-row .sidebar-icon:dir(rtl) {
+  margin: 0 0 0 4px;
+}
+
+filechooser placessidebar .chooser-heading {
+  min-height: 29px;
+  padding: 0 8px;
+  font-weight: bold;
+}
+
+filechooser placessidebar.sidebar row.sidebar-row button.sidebar-button {
+  min-height: 24px;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: 0;
+}

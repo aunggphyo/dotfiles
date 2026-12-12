@@ -53,3 +53,10 @@ if not current_data_dirs:find("/usr/share") then
   end
   hl.env("XDG_DATA_DIRS", new_data_dirs)
 end
+
+-- Direct GTK 3 choosers. The D-Bus activated GTK portal has its own environment.
+local chooser = os.getenv("HOME") .. "/.local/lib/arch/chooser.so"
+local modules = os.getenv("GTK3_MODULES") or ""
+if not (":" .. modules .. ":"):find(":" .. chooser .. ":", 1, true) then
+  hl.env("GTK3_MODULES", modules == "" and chooser or modules .. ":" .. chooser)
+end

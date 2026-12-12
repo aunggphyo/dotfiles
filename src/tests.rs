@@ -538,6 +538,17 @@ fn normal_installer_includes_calendar() {
         temp.path().to_str().unwrap().into(),
     ])
     .unwrap();
+    let chooser = ".local/lib/arch/chooser.so";
+    assert_eq!(
+        fs::read(temp.path().join(chooser)).unwrap(),
+        include_bytes!(concat!(env!("OUT_DIR"), "/chooser.so")).as_slice()
+    );
+    let portal = ".config/systemd/user/xdg-desktop-portal-gtk.service.d/chooser.conf";
+    assert!(
+        fs::read_to_string(temp.path().join(portal))
+            .unwrap()
+            .contains(&format!("GTK3_MODULES=%h/{chooser}"))
+    );
     let popup = ".config/waybar/calendar/shell.qml";
     assert_eq!(
         fs::read(temp.path().join(popup)).unwrap(),

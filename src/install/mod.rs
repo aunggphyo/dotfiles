@@ -14,6 +14,9 @@ use std::{
     process::Command,
 };
 
+const CHOOSER_PATH: &str = ".local/lib/arch/chooser.so";
+const CHOOSER_MODULE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/chooser.so"));
+
 const STATE_DIR: &str = ".local/state/arch";
 
 const SECRETS_PATH: &str = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
@@ -381,10 +384,12 @@ fn install_snapshot(
         }
     });
     if desktop_binary.is_some() && !clean_manager {
-        let module = target.join(crate::waybar::tooltips::INSTALL_PATH);
-        check_parents(target, &module)?;
-        if module.is_dir() && !is_link(&module) {
-            return fail("Waybar tooltip module destination is a directory");
+        for path in [crate::waybar::tooltips::INSTALL_PATH, CHOOSER_PATH] {
+            let module = target.join(path);
+            check_parents(target, &module)?;
+            if module.is_dir() && !is_link(&module) {
+                return fail(format!("GTK module destination is a directory: {path}"));
+            }
         }
     }
     // Older snapshots already supply their own activation file.
@@ -393,7 +398,7 @@ fn install_snapshot(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
         files.len()
-            + if clean_manager { 2 } else { 4 } * usize::from(desktop_binary.is_some())
+            + if clean_manager { 2 } else { 5 } * usize::from(desktop_binary.is_some())
             + usize::from(generate_secrets),
         target.display()
     );
@@ -443,7 +448,7 @@ fn install_snapshot(
         enum Source<'a> {
             Snapshot(&'a Entry),
             Binary(&'a Path),
-            TooltipModule,
+            GtkModule(&'static [u8]),
             TopLauncher,
             CleanupLauncher,
             SecretsService,
@@ -465,7 +470,13 @@ fn install_snapshot(
             .chain(desktop_binary.filter(|_| !clean_manager).map(|_| {
                 (
                     PathBuf::from(crate::waybar::tooltips::INSTALL_PATH),
-                    Source::TooltipModule,
+                    Source::GtkModule(crate::waybar::tooltips::MODULE),
+                )
+            }))
+            .chain(desktop_binary.filter(|_| !clean_manager).map(|_| {
+                (
+                    PathBuf::from(CHOOSER_PATH),
+                    Source::GtkModule(CHOOSER_MODULE),
                 )
             }))
             .chain(desktop_binary.filter(|_| !clean_manager).map(|_| {
@@ -526,9 +537,9 @@ fn install_snapshot(
                     crate::top::launcher::install_cleanup(target)?;
                     continue;
                 }
-                Source::TooltipModule => {
+                Source::GtkModule(bytes) => {
                     let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-                    staged.write_all(crate::waybar::tooltips::MODULE)?;
+                    staged.write_all(bytes)?;
                     staged
                         .as_file()
                         .set_permissions(fs::Permissions::from_mode(0o644))?;
