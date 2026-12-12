@@ -10,10 +10,7 @@ autotests = false
 build = "src/build.rs"
 
 [dependencies]
-gio = { version = "0.21.5", features = ["v2_74"] }
-soup3 = "0.9"
-chrono = "0.4"
-base64 = "0.22"
+gio = "0.21.5"
 gtk4 = { version = "0.10.3", features = ["v4_12"] }
 gtk4-layer-shell = "0.7.1"
 gdk-pixbuf = "0.21.5"

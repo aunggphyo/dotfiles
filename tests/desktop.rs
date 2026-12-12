@@ -15,7 +15,6 @@ use std::{
     time::{Duration, Instant},
 };
 use tempfile::tempdir;
-mod calendar_service;
 mod icons;
 mod mpv;
 mod notifications;
@@ -131,7 +130,6 @@ fn private_session(test: &str, seconds: u32, scenario: fn(&Path)) {
         .env("XDG_RUNTIME_DIR", runtime)
         .env("GIO_USE_VFS", "local")
         .env("PATH", "/usr/bin:/bin")
-        .env("ARCH_CALENDAR_CLIENT_FILE", root.join("client.json"))
         .env("https_proxy", "http://127.0.0.1:1");
     if test.starts_with("notifications::") {
         let home = PathBuf::from(env::var_os("HOME").unwrap());

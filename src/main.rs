@@ -52,9 +52,6 @@ arch
 │   ├── --delete\tDelete --finger NAME or --all
 │   └── --fingers\tList finger names
 ├── calendar\tToggle the calendar
-│   ├── login | cancel | logout --confirm\tManage Google Calendar access
-│   ├── status | sync | settings\tInspect or refresh calendar data
-│   ├── list | today | holidays\tShow calendars and events
 │   └── grid YEAR ZERO_BASED_MONTH\tPrint the calendar grid for a month
 ├── notifyd\tRun the native Rust notification daemon
 ├── notify-client\tControl notifications and stream Waybar status

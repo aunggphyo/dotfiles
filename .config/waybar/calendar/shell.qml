@@ -59,120 +59,6 @@ ShellRoot {
         wanted = false;
         if (!root.sessionTheme) idleUnload.restart();
     }
-
-    // Take the window snapshot before dispatch, including windows on other
-    // workspaces. Only one request may own the popup's focus handoff.
-    property string pendingLink: ""
-    property var beforeOpen: ({})
-    property var browserClasses: []
-    property bool waitingForWindow: false
-
-    function openEvent(url) {
-        if (!wanted || pendingLink || opener.running || waitingForWindow) return;
-        if (!url) {
-            agenda.eventError = "Event link unavailable";
-            return;
-        }
-        agenda.eventError = "";
-        Hyprland.refreshToplevels();
-        const snapshot = {};
-        for (const win of Hyprland.toplevels.values)
-            snapshot[win.address] = { title: win.title, active: win.activated, urgent: win.urgent };
-        beforeOpen = snapshot;
-        pendingLink = url;
-        dispatchDeadline.start();
-        opener.running = true;
-    }
-    function cancelHandoff() {
-        focusDeadline.stop();
-        waitingForWindow = false;
-        browserClasses = [];
-        beforeOpen = {};
-    }
-    onWantedChanged: if (wanted) {
-        pendingLink = "";
-        cancelHandoff();
-        agenda.eventError = "";
-    }
-    // Window identity can arrive after openwindow. Bind to the model so a
-    // late appId or class also completes the handoff without polling.
-    readonly property var browserTarget: {
-        if (!waitingForWindow || panel.visible || wanted) return null;
-        const windows = Hyprland.toplevels.values.filter(win => {
-            const ipc = win.lastIpcObject;
-            return /^[0-9a-f]+$/i.test(win.address) && ipc.mapped !== false
-                && [win.wayland?.appId, ipc.class, ipc.initialClass].some(id =>
-                    id && browserClasses.includes(id.toLowerCase()));
-        });
-        // Prefer the window which received the URL, even if another window
-        // of the same browser had focus before the click.
-        return windows.find(w => !(w.address in beforeOpen))
-            ?? windows.find(w => w.title !== beforeOpen[w.address].title)
-            ?? windows.find(w => w.activated && !beforeOpen[w.address].active)
-            ?? windows.find(w => w.urgent && !beforeOpen[w.address].urgent)
-            ?? (windows.length === 1 ? windows[0] : null);
-    }
-    onBrowserTargetChanged: if (browserTarget) Qt.callLater(root.focusBrowser)
-    function focusBrowser() {
-        const target = browserTarget;
-        if (!target) return;
-        cancelHandoff();
-        if (target.wayland?.minimized) target.wayland.minimized = false;
-        const address = "address:0x" + target.address;
-        Hyprland.dispatch(Hyprland.usingLua
-            ? 'hl.dsp.focus({ window = "' + address + '" })'
-            : "focuswindow " + address);
-    }
-    Timer {
-        id: focusDeadline
-        interval: 10000
-        onTriggered: root.cancelHandoff()
-    }
-    Connections {
-        target: Hyprland
-        enabled: root.waitingForWindow
-        function onRawEvent(event) {
-            if (event.name === "openwindow") Hyprland.refreshToplevels();
-        }
-    }
-    Timer {
-        id: dispatchDeadline
-        interval: 15000
-        onTriggered: {
-            if (!root.pendingLink) return;
-            root.pendingLink = "";
-            opener.running = false;
-            root.cancelHandoff();
-            agenda.eventError = "Could not open event";
-        }
-    }
-    Process {
-        id: opener
-        command: [Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch",
-                  "calendar", "--open-event"]
-        stdinEnabled: true
-        onStarted: write(JSON.stringify(root.pendingLink) + "\n")
-        stdout: StdioCollector {
-            onStreamFinished: {
-                dispatchDeadline.stop();
-                if (!root.pendingLink) return;
-                root.pendingLink = "";
-                let result;
-                try { result = JSON.parse(text); } catch (_) {}
-                if (!result?.dispatched) {
-                    root.cancelHandoff();
-                    agenda.eventError = "Could not open event";
-                    return;
-                }
-                if (!root.wanted) { root.cancelHandoff(); return; }
-                root.browserClasses = result.classes;
-                root.waitingForWindow = true;
-                focusDeadline.start();
-                root.close();
-            }
-        }
-    }
-
     function changeMonth(delta) {
         requestMonth(month.getFullYear(), month.getMonth() + delta);
     }
@@ -236,15 +122,13 @@ ShellRoot {
         anchorDistance: root.popupTop
         bottom: root.popupBottom
         centered: true
-        dynamicHeight: true
-        naturalContentHeight: 240 + agenda.implicitHeight
         WlrLayershell.namespace: "waybar-calendar"
         onDismissed: root.close()
 
         ClippingRectangle {
             contentInsideBorder: false
             id: card
-            width: 484; height: panel.presentationHeight
+            width: 484; height: 280
             color: (root.theme.surface ?? "transparent")
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
@@ -254,7 +138,8 @@ ShellRoot {
             y: panel.cardY
             opacity: panel.fade * (root.theme.opacity ?? 1)
             ColumnLayout {
-                x: 12; y: 12; width: parent.width - 24; height: 219
+                anchors.fill: parent
+                anchors.margins: 12
                 spacing: 8
                 RowLayout {
                     Layout.fillWidth: true
@@ -349,7 +234,10 @@ ShellRoot {
                                     Accessible.ignored: !inMonth
                                     Accessible.name: Qt.formatDate(modelData, "dddd, MMMM d, yyyy")
                                     Accessible.role: Accessible.Button
-                                    onClicked: root.selected = modelData
+                                    onClicked: {
+                                        root.selected = modelData;
+                                        root.requestMonth(modelData.getFullYear(), modelData.getMonth());
+                                    }
                                     contentItem: Label {
                                         text: dateButton.modelData.getDate()
                                         font.pixelSize: 11
@@ -367,34 +255,31 @@ ShellRoot {
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
                                             border.color: root.accent
                                         }
-                                        Row {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            y: parent.height / 2 + 7
-                                            spacing: 2
-                                            Repeater {
-                                                model: dateButton.inMonth ? agenda.dots(dateButton.modelData) : []
-                                                Rectangle {
-                                                    required property string modelData
-                                                    width: 3; height: 3; radius: 1.5
-                                                    color: dateButton.isSelected ? (root.theme.surface ?? "transparent") : modelData
-                                                }
-                                            }
-                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-            Agenda {
-                id: agenda
-                y: 239; width: parent.width; height: Math.max(0, parent.height - y)
-                theme: root.theme
-                selected: root.selected
-                today: root.today
-                opened: root.wanted
-                onEventRequested: url => root.openEvent(url)
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: -12
+                    Layout.rightMargin: -12
+                    implicitHeight: 1
+                    color: (root.theme.border ?? "transparent")
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 20
+                    spacing: 8
+                    CalendarIcon {}
+                    Label {
+                        Layout.fillWidth: true
+                        text: Qt.formatDate(root.selected, "dddd, d MMMM yyyy")
+                        color: root.secondary; font.pixelSize: 10
+                    }
+                    Label { text: "Calendar"; color: root.muted; font.pixelSize: 10 }
+                }
             }
         }
     }

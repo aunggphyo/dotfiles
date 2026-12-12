@@ -1,5 +1,4 @@
 //! On-demand calendar launcher, Gregorian grid and targeted installation.
-mod google;
 use crate::common::{Result, fail, home, repo};
 use serde_json::{Value, json};
 use std::{
@@ -79,7 +78,7 @@ pub(crate) fn placement(
 }
 pub fn main(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        println!("{}", google::HELP);
+        println!("Usage: arch calendar [grid YEAR ZERO_BASED_MONTH]");
         return Ok(());
     }
     if args.first().is_some_and(|a| a == "grid") && args.len() == 3 {
@@ -92,7 +91,7 @@ pub fn main(args: &[String]) -> Result<()> {
         return Ok(());
     }
     if !args.is_empty() {
-        return google::command(args);
+        return fail("Usage: arch calendar [grid YEAR ZERO_BASED_MONTH]");
     }
     let exe = env::current_exe()?;
     let config = config()?;
@@ -163,8 +162,7 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         Err(e) => return Err(e.into()),
     }
-    // Hold the lock in the launcher. Passing it through exec lets the
-    // long-lived calendar service inherit it after the popup exits.
+    // Keep the lock for the lifetime of the standalone popup.
     let status = Command::new("quickshell")
         .args(["-n", "-p"])
         .arg(shell)
@@ -248,9 +246,6 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     ];
     for name in [
         "calendar.js",
-        "ToggleSwitch.qml",
-        "google.svg",
-        "Agenda.qml",
         "shell.qml",
         "PopupTheme.qml",
         "LucideIcon.qml",

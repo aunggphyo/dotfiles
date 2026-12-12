@@ -1251,22 +1251,8 @@
       "mode": 420
     },
     {
-      "path": ".config/waybar/calendar/ToggleSwitch.qml",
-      "link": "../../quickshell/shared/ToggleSwitch.qml"
-    },
-    {
-      "path": ".config/waybar/calendar/google.svg",
-      "sha256": "a5126dc85402220f2db80695a2f78c575659601835d9434adcaf5c0b77cd92fa",
-      "mode": 420
-    },
-    {
-      "path": ".config/waybar/calendar/Agenda.qml",
-      "sha256": "9d3295fb1aaa18369d511cc6de1066386956f7b40d6196e7a031e39c9e18eaac",
-      "mode": 420
-    },
-    {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "89815d64966bdbf8a067ecf33c304bf551609167d01ccc4bf1b7607bf02199c5",
+      "sha256": "2acec84c7f6e674eb3d023190b9405e96ac466b6f4bc1f3c59311dc7e62a2250",
       "mode": 420
     },
     {

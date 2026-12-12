@@ -40,7 +40,7 @@ Use `./install.sh --update` from a local checkout. Running `arch update` alone a
 
 - [Desktop tools](docs/desktop-tools.md)
 - [Clean Manager](docs/cleanup.md)
-- [Google Calendar](docs/calendar.md)
+- [Calendar](docs/calendar.md)
 - [Lock screen](docs/lockscreen.md)
 - [Waybar tooltips](docs/waybar-tooltips.md)
 - [Lucide icons](docs/lucide-icons.md)
