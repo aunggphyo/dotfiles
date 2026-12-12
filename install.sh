@@ -11,8 +11,9 @@ Usage:
 
 Builds the release binary and installs it to ~/.local/bin/arch.
 Installs missing Arch Linux prerequisites with pacman and bootstraps Rust 1.89+ with rustup.
-Local builds use cached Cargo dependencies by default. Use --online to allow downloads.
-Remote builds use a temporary Git checkout and allow Cargo downloads automatically.
+Remote installs use ~/Projects/dotfiles, shallow-cloning it if missing.
+Existing checkouts use cached Cargo dependencies by default. Use --online to allow downloads.
+Fresh remote clones allow Cargo downloads automatically.
 Adds ~/.local/bin to your Zsh/Bash PATH unless --no-path is given.
 Installs and selects the Qt 6 SDDM theme unless --no-sddm is given.
 Run as your normal user. Only package and SDDM installation request root privileges.
@@ -96,7 +97,8 @@ main() {
         exit 1
     fi
 
-    local repo_dir= script_dir prompt_input=/dev/null
+    local repo_dir= script_dir prompt_input=/dev/null projects_dir="$HOME/Projects"
+    local remote_checkout="$projects_dir/dotfiles"
     if ( : </dev/tty ) 2>/dev/null; then
         prompt_input=/dev/tty
     fi
@@ -104,6 +106,15 @@ main() {
         script_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
         if is_checkout "$script_dir"; then
             repo_dir="$script_dir"
+        fi
+    fi
+    if [[ -z "$repo_dir" ]]; then
+        if is_checkout "$remote_checkout"; then
+            repo_dir="$remote_checkout"
+            printf 'Using existing checkout at %s\n' "$repo_dir"
+        elif [[ -e "$remote_checkout" || -L "$remote_checkout" ]]; then
+            printf 'Cannot use %s: it exists and is missing the project build files.\n' "$remote_checkout" >&2
+            exit 1
         fi
     fi
 
@@ -150,22 +161,28 @@ main() {
     fi
 
     if [[ -z "$repo_dir" ]]; then
-        local temp_parent
-        temp_parent="$(cd -P -- "${TMPDIR:-/tmp}" && pwd)"
-        # The EXIT trap also runs after main returns.
-        temp_dir="$(mktemp -d "$temp_parent/arch-install.XXXXXXXX")"
+        mkdir -p -- "$projects_dir"
+        # Stage beside the destination so an interrupted clone leaves it available for retry.
+        temp_dir="$(mktemp -d "$projects_dir/.arch-install.XXXXXXXX")"
         trap 'rm -rf -- "$temp_dir"' EXIT
         trap 'exit 129' HUP
         trap 'exit 130' INT
         trap 'exit 143' TERM
-        repo_dir="$temp_dir/dotfiles"
-        printf 'Cloning the Arch repository...\n'
-        git clone --depth 1 --branch main -- https://github.com/aunggphyo/dotfiles.git "$repo_dir" </dev/null
-        if ! is_checkout "$repo_dir"; then
+        printf 'Cloning the Arch repository to %s...\n' "$remote_checkout"
+        git clone --depth 1 --branch main -- https://github.com/aunggphyo/dotfiles.git "$temp_dir/dotfiles" </dev/null
+        if ! is_checkout "$temp_dir/dotfiles"; then
             printf 'The downloaded repository is missing build files.\n' >&2
             exit 1
         fi
-        offline=()
+        if mv -T --no-clobber -- "$temp_dir/dotfiles" "$remote_checkout" &&
+            [[ ! -d "$temp_dir/dotfiles" ]]; then
+            offline=()
+        fi
+        if ! is_checkout "$remote_checkout"; then
+            printf 'Could not place the checkout at %s.\n' "$remote_checkout" >&2
+            exit 1
+        fi
+        repo_dir="$remote_checkout"
     fi
 
     printf 'Building Arch (release)...\n'
