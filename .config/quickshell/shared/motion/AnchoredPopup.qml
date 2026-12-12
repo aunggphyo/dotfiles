@@ -13,6 +13,7 @@ PanelWindow {
     property int anchorLeft: 0
     property bool bottom: false
     property bool centered: false
+    property bool focusEnabled: true
     property bool dynamicHeight: false
     property real naturalContentHeight: card.implicitHeight
     readonly property int overscan: Shared.PopupMotion.tokens.popupEnterOffset ?? 0
@@ -35,7 +36,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: opened && visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened && visible && focusEnabled ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region {
         x: Math.floor(panel.card.x)
@@ -55,7 +56,7 @@ PanelWindow {
 
     HyprlandFocusGrab {
         windows: [panel]
-        active: panel.opened && panel.visible
+        active: panel.opened && panel.visible && panel.focusEnabled
         onCleared: if (panel.opened) panel.dismissed()
     }
 

@@ -113,7 +113,7 @@
     },
     {
       "path": ".config/hypr/configs/system_layer_rules.lua",
-      "sha256": "b6d4b557f102ba11918b3900232f7b4f8dc5a06703dc3ed5b9e1d4f7522fc18e",
+      "sha256": "0ace43f30798b67de6e6c6af908cb23a83b79604149e425c51a331cd2ee639a1",
       "mode": 420
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "path": ".config/hypr/lua/layer_rules.lua",
-      "sha256": "c0b7e035a3247472619b6f16362a83529b6fce59c77fd0cc20771556d48d3724",
+      "sha256": "c2433f6f5a3d173c77d59cea8069d3223bca05ed82fbbd292bfb6e1ba15fbe64",
       "mode": 420
     },
     {
@@ -585,22 +585,22 @@
     },
     {
       "path": ".config/waybar/modules",
-      "sha256": "84ef15502a18e12d682619d5ddf50b40248d47f9a436742d5594b577c3640cd2",
+      "sha256": "c5a3b8e475299dceb4cf44a0e626e0f380710befbe7a0db60a1084ecd7645ceb",
       "mode": 420
     },
     {
       "path": ".config/waybar/modulescustom",
-      "sha256": "2b747ff365f00366bc10ca4dcd18ad98190dfd79c7d4a8ff43268f4aef0ac333",
+      "sha256": "0c1bfee1121f06fd46142dc176da900543020188d9a27d61182b154302cb1029",
       "mode": 420
     },
     {
       "path": ".config/waybar/modulesgroups",
-      "sha256": "fba765d7d9c09bd939ec2886a0efe0349fb0a3ed633810e354dbba2feb04f11b",
+      "sha256": "bf94a16425d3b95627f59f8af00eba30cc7c0fe60c678058c58ceab6937c9223",
       "mode": 420
     },
     {
       "path": ".config/waybar/popup.css",
-      "sha256": "7b070a09ec6de369b50bb37c2ce30c3fe1bb992f4b3bc32253efbf4960cb1afe",
+      "sha256": "83b0e260db0d24be1e1038d355b405ffa8c7b9c9a7d8872c82a5fedcaf917a80",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "8133f36b8389f463c5d21d00010a3e3480a908857fe000e4da165146217a128a",
+      "sha256": "5d53866d3dd303c44c77bee1b618d5db290bd4d2837169cddd11b62aea0dd65c",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "cee94a005acef19515cc131e37407314d80b49f213bf3e475585ae3435dc9cf3",
+      "sha256": "1b269de7ff315d07af3a5925e5aef32eb192ebbe027c4d01b8e2b0d425f5cd08",
       "mode": 420
     },
     {
@@ -1198,7 +1198,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "f929c9db985896358883d8932a29781773d8d63157a52a409d1ddacd3c520bc3",
+      "sha256": "83168b2856accd2b56a2c537f676946f7c9be98878f5bbc5be38a3510ab66931",
       "mode": 420
     },
     {
@@ -2734,7 +2734,7 @@
     },
     {
       "path": ".config/quickshell/shared/motion/AnchoredPopup.qml",
-      "sha256": "f678f38e3c89363363418201c3a49c742aa8926c2132cb97397ca2ad1f199443",
+      "sha256": "bcfe093c8194f0facea1ce1ef38eb654ad931f1d78cd1968a2416e45f385c5b1",
       "mode": 420
     },
     {
@@ -2880,7 +2880,7 @@
     },
     {
       "path": ".config/quickshell/spotlight_menus/shell.qml",
-      "sha256": "8115ef85b936f9ba68a1cda794fda4008056e170a0eb619a4c5861c875208885",
+      "sha256": "70a2fb969524082694e3615d78350f0d252dd43db35889ae0649300a2b55ca52",
       "mode": 420
     },
     {
@@ -2900,6 +2900,20 @@
     {
       "path": ".config/waybar/calendar/motion",
       "link": "../../quickshell/shared/motion"
+    },
+    {
+      "path": ".config/quickshell/shared/Connectivity.qml",
+      "sha256": "efef28edd3ed96f6afb3d7bdd339c32c2ff3b77d6a26ed8b45667fda9d294bb1",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/ToggleSwitch.qml",
+      "sha256": "2ab0e7281cc3d2443f8705c743a4b53881279dffce5a724a730aaf25466f1142",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/ToggleSwitch.qml",
+      "link": "../shared/ToggleSwitch.qml"
     }
   ]
 }

@@ -30,7 +30,9 @@
   },
   "tray": {
     "icons": {
-      "Fcitx": false
+      "Fcitx": false,
+      "nm-applet": false,
+      "blueman": false
     },
     "icon-size": 20,
     "spacing": 4

@@ -4,7 +4,7 @@ pub(crate) use capture::screenshot_notification;
 mod catalog;
 mod compositor;
 mod displays;
-mod file_watch;
+pub(crate) mod file_watch;
 mod hardware;
 pub(crate) use hardware::{active_power_profile, play_sound_file, sound_path};
 mod menus;

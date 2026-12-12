@@ -1,4 +1,26 @@
 {
+  "custom/network_popup": {
+    "exec": "$HOME/.local/bin/arch connectivity --indicator network",
+    "return-type": "json",
+    "restart-interval": 5,
+    "exec-on-event": false,
+    "format": "{}",
+    "tooltip": true,
+    "tooltip-format": "Network",
+    "on-click": "$HOME/.local/bin/arch connectivity network",
+    "on-click-right": "nm-connection-editor"
+  },
+  "custom/bluetooth_popup": {
+    "exec": "$HOME/.local/bin/arch connectivity --indicator bluetooth",
+    "return-type": "json",
+    "restart-interval": 5,
+    "exec-on-event": false,
+    "format": "{}",
+    "tooltip": true,
+    "tooltip-format": "Bluetooth",
+    "on-click": "$HOME/.local/bin/arch connectivity bluetooth",
+    "on-click-right": "blueman-manager"
+  },
   "custom/quick_settings": {
     "format": "􀁊",
     "align": 0.5,

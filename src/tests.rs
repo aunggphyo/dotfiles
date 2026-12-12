@@ -774,10 +774,18 @@ fn waybar_integrates_with_existing_desktop() {
         read_json(&repo().join(".config/waybar/modulesgroups")).unwrap();
     assert_eq!(
         groups["group/connectivity"]["modules"],
-        serde_json::json!(["tray"])
+        serde_json::json!(["tray", "custom/network_popup", "custom/bluetooth_popup"])
     );
     let modules: serde_json::Value =
         read_json(&repo().join(".config/waybar/modulescustom")).unwrap();
+    let tray: serde_json::Value = read_json(&repo().join(".config/waybar/modules")).unwrap();
+    for (kind, applet) in [("network", "nm-applet"), ("bluetooth", "blueman")] {
+        assert_eq!(tray["tray"]["icons"][applet], false);
+        assert_eq!(
+            modules[format!("custom/{kind}_popup")]["on-click"],
+            format!("$HOME/.local/bin/arch connectivity {kind}")
+        );
+    }
     assert_eq!(
         modules["custom/quick_settings"]["on-click"],
         "$HOME/.local/bin/arch notify-client --quick-settings"

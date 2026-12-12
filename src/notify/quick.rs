@@ -894,6 +894,7 @@ impl QuickSettings {
                     Some(
                         "waybar-calendar"
                             | "waybar-battery-menu"
+                            | "arch-connectivity"
                             | "logout_dialog"
                             | "spotlight"
                             | "arch-spotlight-menus"

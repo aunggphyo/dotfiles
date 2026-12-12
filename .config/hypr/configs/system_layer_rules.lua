@@ -109,7 +109,7 @@ apply_layer_rule({
 apply_layer_rule({
   name = "arch-client-popup-motion",
   match = {
-    namespace = "^(spotlight|arch-spotlight-menus|wallpaper-picker|workspace-layout|ssh-manager|web-search|waybar-battery-menu|nox-quick-settings|nox-notification-center|arch-notify-backdrop|nox-quick-settings-backdrop)$",
+    namespace = "^(spotlight|arch-spotlight-menus|wallpaper-picker|workspace-layout|ssh-manager|web-search|waybar-battery-menu|arch-connectivity|nox-quick-settings|nox-notification-center|arch-notify-backdrop|nox-quick-settings-backdrop)$",
   },
   no_anim = true,
 })

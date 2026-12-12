@@ -2,6 +2,7 @@ mod brightness;
 mod bus;
 mod clean;
 mod common;
+mod connectivity;
 mod controls;
 mod desktop;
 mod fingerprint;
@@ -104,6 +105,8 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("__emoji-catalog") if rest.is_empty() => workflows::emoji_catalog(),
         Some("__session-lock") => lockscreen::main(rest),
         Some("battery-menu") => waybar::battery::main(rest),
+        Some("connectivity") => connectivity::main(rest),
+        Some("__connectivity") if rest.is_empty() => connectivity::serve(),
         Some("desktop" | "--desktop") => desktop::main(rest),
         Some("icons") => icons::main(rest),
         Some("top") => top::main(rest),

@@ -310,6 +310,7 @@ ShellRoot {
             "../battery_menu/shell.qml",
             "../../waybar/calendar/shell.qml",
             "Cleanup.qml",
+            "../shared/Connectivity.qml",
             "../wallpaper_picker/shell.qml"
         ] : []
         delegate: Loader {

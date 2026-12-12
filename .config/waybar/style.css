@@ -848,3 +848,24 @@ menu menuitem:active,
 #connectivity #tray menu menuitem:active {
   transition-duration: 0ms;
 }
+
+/* Preserve the applets' themed icons on the Arch-owned click targets. */
+#custom-network_popup,
+#custom-bluetooth_popup {
+  min-width: 24px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 20px;
+  color: transparent;
+}
+#custom-network_popup.nm-no-connection { background-image: -gtk-icontheme("nm-no-connection"); }
+#custom-network_popup.nm-device-wired { background-image: -gtk-icontheme("nm-device-wired"); }
+#custom-network_popup.nm-device-wwan { background-image: -gtk-icontheme("nm-device-wwan"); }
+#custom-network_popup.nm-signal-0 { background-image: -gtk-icontheme("nm-signal-0"); }
+#custom-network_popup.nm-signal-25 { background-image: -gtk-icontheme("nm-signal-25"); }
+#custom-network_popup.nm-signal-50 { background-image: -gtk-icontheme("nm-signal-50"); }
+#custom-network_popup.nm-signal-75 { background-image: -gtk-icontheme("nm-signal-75"); }
+#custom-network_popup.nm-signal-100 { background-image: -gtk-icontheme("nm-signal-100"); }
+#custom-bluetooth_popup.blueman-tray { background-image: -gtk-icontheme("blueman-tray"); }
+#custom-bluetooth_popup.blueman-disabled { background-image: -gtk-icontheme("blueman-disabled"); }
+#custom-bluetooth_popup.blueman-active { background-image: -gtk-icontheme("blueman-active"); }

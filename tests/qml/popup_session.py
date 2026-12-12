@@ -11,7 +11,7 @@ import time
 
 REPO = Path(__file__).resolve().parents[2]
 MENUS = ("spotlightMenus", "search", "workspaceLayout", "batteryMenu",
-         "calendar", "cleanup", "wallpaper")
+         "calendar", "cleanup", "wallpaper", "connectivity")
 
 
 def wait_for_endpoints(runtime, display, process):
@@ -66,4 +66,4 @@ with tempfile.TemporaryDirectory(prefix="popup session ") as temporary:
             (runtime / f"arch-popup-{display}-{menu}").unlink(missing_ok=True)
     assert not any(error in output for error in
                    ("Failed to load", "Binding loop", "Unable to assign", "TypeError"))
-    print("PASS: all seven menu endpoints initialized in one hidden Quickshell process")
+    print("PASS: all eight menu endpoints initialized in one hidden Quickshell process")

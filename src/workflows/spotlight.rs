@@ -93,6 +93,7 @@ pub fn open(
                 .arg(shell)
                 .env("ARCH_SPOTLIGHT_SOCKET", &path)
                 .env("ARCH_SPOTLIGHT_MENU", kind)
+                .env("ARCH_MENUS_PRELOAD", "1")
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .spawn()?,

@@ -1303,37 +1303,12 @@ ShellRoot {
                             }
                         }
 
-                        CheckBox {
-                            id: lockConnectBox
-                            checked: root.settingsLockOnConnect
-                            onToggled: root.settingsLockOnConnect = checked
-                            padding: 0
-                            spacing: 8
-                            indicator: Rectangle {
-                                implicitWidth: 16
-                                implicitHeight: 16
-                                radius: root.theme.badgeRadius ?? 0
-                                y: parent.height / 2 - height / 2
-                                color: lockConnectBox.checked ? root.accent : root.highlight
-                                border.width: 1
-                                border.color: lockConnectBox.checked ? root.accent : root.borderColor
-                                Spotlight.SpotlightIcon {
-                                    anchors.centerIn: parent
-                                    visible: lockConnectBox.checked
-                                    text: "check"
-                                    color: root.popupSurface
-                                    font.family: root.fontFamily
-                                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
-                                    font.weight: Font.Normal
-                                }
-                            }
-                            contentItem: Text {
-                                leftPadding: lockConnectBox.indicator.width + lockConnectBox.spacing
-                                text: "Lock vault when a connection starts"
-                                color: root.foreground
-                                font.family: root.fontFamily
-                                font.pixelSize: root.metrics.secondaryFontSize ?? 1
-                                        }
+                        Spotlight.ToggleSwitch {
+                            Layout.fillWidth: true
+                            theme: root.theme
+                            text: "Lock vault when a connection starts"
+                            value: root.settingsLockOnConnect
+                            onRequested: enabled => root.settingsLockOnConnect = enabled
                         }
 
                         Spotlight.SpotlightSeparator { theme: root.theme }

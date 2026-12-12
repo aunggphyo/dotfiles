@@ -61,23 +61,41 @@ window.arch-notify-backdrop,
   background: @popup_hover;
 }
 .widget-dnd switch {
-  min-width: 30px;
-  min-height: 14px;
+  min-width: 28px;
+  min-height: 12px;
   padding: 2px;
   border: none;
-  background: @popup_hoverBorder;
+  border-radius: 4px;
+  box-shadow: none;
+  background: @popup_hover;
   color: transparent;
+  transition: background-color 80ms ease-out;
+}
+.widget-dnd switch:hover:not(:checked) {
+  background: @popup_hoverBorder;
+  transition-duration: 60ms;
 }
 .widget-dnd switch:checked {
-  background: @popup_accent;
+  background: #8e9bae;
+}
+.widget-dnd switch:disabled {
+  opacity: 0.4;
+}
+.widget-dnd switch:focus-visible {
+  outline: 1px solid @popup_accent;
+  outline-offset: 1px;
 }
 .widget-dnd switch slider {
-  min-width: 14px;
-  min-height: 14px;
+  min-width: 12px;
+  min-height: 12px;
   margin: 0;
   border: none;
-  background: @popup_hoverText;
+  border-radius: 3px;
+  background: @popup_muted;
   box-shadow: none;
+}
+.widget-dnd switch:checked slider {
+  background: @popup_hoverText;
 }
 .widget-dnd switch image {
   -gtk-icon-size: 1px;

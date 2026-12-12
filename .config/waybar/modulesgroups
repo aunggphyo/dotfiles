@@ -2,7 +2,9 @@
   "group/connectivity": {
     "orientation": "horizontal",
     "modules": [
-      "tray"
+      "tray",
+      "custom/network_popup",
+      "custom/bluetooth_popup"
     ]
   },
   "group/laptop": {

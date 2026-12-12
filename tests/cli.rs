@@ -1613,7 +1613,7 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
     );
     assert_eq!(
         json(".config/waybar/modulesgroups")["group/connectivity"]["modules"],
-        serde_json::json!(["tray"])
+        serde_json::json!(["tray", "custom/network_popup", "custom/bluetooth_popup"])
     );
     assert_eq!(
         json(".config/waybar/modulescustom")["custom/quick_settings"]["on-click"],

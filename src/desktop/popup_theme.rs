@@ -63,7 +63,7 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
          .control-center button, .notification .card-action, .notification-background .close-button, .notification .notification-content .image {{ border-radius: {CONTROL}px; }}\n\
          .notification .notification-content .app-icon {{ border-radius: {RADIUS_XS}px; }}\n\
          .body-image {{ border-radius: {ROW}px; }}\n\
-         .widget-dnd switch, .widget-dnd switch slider, .control-center scale trough, .control-center scale highlight, .control-center scale slider, .card-track trough, .card-track progress {{ border-radius: {RADIUS_FULL}px; }}\n\
+         .control-center scale trough, .control-center scale highlight, .control-center scale slider, .card-track trough, .card-track progress {{ border-radius: {RADIUS_FULL}px; }}\n\
          .notification .notification-default-action {{ border-radius: {PANEL}px; }}\n\
          menu menuitem check, .menu menuitem check, .context-menu menuitem check {{ border-radius: {RADIUS_XS}px; }}\n\
          menu menuitem radio, .menu menuitem radio, .context-menu menuitem radio {{ border-radius: {RADIUS_FULL}px; }}\n\
