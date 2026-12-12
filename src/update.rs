@@ -1,9 +1,10 @@
 use crate::common::{Result, fail, repo};
-use std::process::Command;
+use std::{fs, io::Write, process::Command};
 
 const USAGE: &str = "Usage: arch update [--retry]
 Fetch origin/main and fast-forward a clean main checkout when behind.
 Build the release CLI and run its full desktop install --apply with backups.
+Merge local text settings against the previous checkout. Local conflicts win.
 Use --retry to repeat the build and installation after a failed update.
 Use arch snapshot to rebuild snapshot.json after editing repository files.";
 
@@ -55,6 +56,28 @@ pub fn run(args: &[String]) -> Result<()> {
             "Local changes found. Review git status and save your changes before updating.",
         );
     }
+    // Keep the original revision across a failed build or partial installation.
+    let home = crate::common::home()?.canonicalize()?;
+    let pending = home.join(".local/state/arch/update-base");
+    crate::common::check_parents(&home, &pending)?;
+    let base = match fs::read_to_string(&pending) {
+        Ok(value) => {
+            if !matches!(value.len(), 40 | 64) || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return fail("Invalid saved update revision");
+            }
+            git(&["merge-base", "--is-ancestor", &value, &head])?;
+            value
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let parent = pending.parent().unwrap();
+            fs::create_dir_all(parent)?;
+            let mut file = tempfile::NamedTempFile::new_in(parent)?;
+            file.write_all(head.as_bytes())?;
+            file.persist_noclobber(&pending)?;
+            head.clone()
+        }
+        Err(e) => return Err(e.into()),
+    };
     if head != target {
         git(&["merge", "--ff-only", "--no-overwrite-ignore", &target])?;
     }
@@ -69,10 +92,12 @@ pub fn run(args: &[String]) -> Result<()> {
     let status = Command::new(root.join("target/release/arch"))
         .current_dir(&root)
         .env("ARCH_REPO", &root)
+        .env("ARCH_UPDATE_BASE", base)
         .args(["install", "--apply"])
         .status()?;
     if !status.success() {
         return fail("Installation failed. Run arch update --retry after resolving the error.");
     }
+    fs::remove_file(pending)?;
     Ok(())
 }

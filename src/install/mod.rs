@@ -1,3 +1,4 @@
+mod merge;
 mod packages;
 mod sddm;
 pub(crate) mod thunar;
@@ -346,6 +347,14 @@ fn install_snapshot(
     clean_manager: bool,
 ) -> Result<Option<PathBuf>> {
     let mut files = preflight(repo, target)?;
+    let update = if apply && !clean_manager {
+        std::env::var("ARCH_UPDATE_BASE")
+            .ok()
+            .map(|base| merge::Previous::load(repo, &base))
+            .transpose()?
+    } else {
+        None
+    };
     if clean_manager {
         files.retain(|entry| {
             matches!(
@@ -564,8 +573,27 @@ fn install_snapshot(
                 } else {
                     data
                 };
+                let content = if let Some(previous) = &update
+                    && existed
+                    && !portable
+                    && destination_path.starts_with(".config")
+                    && !is_link(&backup.join(&destination_path))
+                {
+                    let saved = backup.join(&destination_path);
+                    let merged = previous.merge(repo, target, &item.path, &saved, content)?;
+                    if merged == fs::read(&saved)?
+                        && fs::metadata(&saved)?.permissions().mode() & 0o777 == item.mode.unwrap()
+                    {
+                        // Preserve timestamps for desktop tools watching local settings.
+                        journal.pop();
+                        continue;
+                    }
+                    merged
+                } else {
+                    content
+                };
                 let permissions = fs::Permissions::from_mode(item.mode.unwrap());
-                if clean_manager {
+                if clean_manager || update.is_some() {
                     // Quickshell watches this file while the session is active.
                     let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
                     staged.write_all(&content)?;
