@@ -1,5 +1,6 @@
 mod brightness;
 mod bus;
+mod clean;
 mod common;
 mod controls;
 mod desktop;
@@ -74,10 +75,10 @@ arch
 ├── check\tValidate snapshot and configuration syntax
 ├── update\tCapture active desktop into this checkout
 ├── seal\tRefresh snapshot checksums after config edits
-└── clean\tRemove backups and Cargo build artifacts
-    ├── --backups\tRemove backups only
-    ├── --build\tRemove build artifacts only
-    └── --dry-run\tPreview cleanup
+├── clean\tManage desktop history and regenerable cache data
+│   ├── --all\tSelect all cleanup categories
+│   └── --dry-run\tPreview without modifying anything
+└── clean-dev\tManage development backups and build artifacts
 
 Examples:
   arch display --scale 1.2
@@ -95,6 +96,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("calendar" | "--calendar") => waybar::calendar::main(rest),
         Some("install-calendar" | "--install-calendar") => waybar::calendar::install(rest),
         Some("__tooltip-guard") => waybar::tooltips::helper(rest),
+        Some("__cleanup-ui") if rest.is_empty() => clean::serve(),
         Some("__session-lock") => lockscreen::main(rest),
         Some("battery-menu") => waybar::battery::main(rest),
         Some("desktop" | "--desktop") => desktop::main(rest),
@@ -118,7 +120,8 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("doctor") if rest.is_empty() => toolkit::doctor(),
         Some("run") => toolkit::workflow(rest),
         Some("install" | "--install") => install::main(rest),
-        Some("clean") => install::clean(rest),
+        Some("clean") => clean::main(rest),
+        Some("clean-dev") => install::clean(rest),
         Some("update" | "--update" | "backup") => snapshot::main(rest),
         Some("seal" | "--seal") if rest.is_empty() => snapshot::seal(&common::repo()),
         Some("check" | "--check") if rest.is_empty() => {

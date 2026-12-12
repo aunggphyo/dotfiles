@@ -42,6 +42,24 @@ up and deploys the configuration. Use `arch install --dry-run` to preview or
 `arch install --config --apply` to deploy without changing packages.
 If you skipped PATH setup, use `~/.local/bin/arch`.
 
+## Clean desktop history
+
+`arch clean` opens Cleanup Manager. Review a selection before clearing it.
+
+```sh
+arch clean --clipboard --emoji --notifications
+arch clean --all --dry-run
+arch clean --emoji --cache --yes
+arch clean --shell --shell-type zsh --yes --confirm-shell
+```
+
+Clipboard cleanup leaves both active selections in place unless you add
+`--clear-clipboard`. Shell history needs a separate confirmation because
+open shells can write their in-memory history back. Developer backup and
+build maintenance uses `arch clean-dev`.
+
+See [Cleanup Manager](docs/cleanup.md) for storage locations and limits.
+
 ## Documentation
 
 - [Desktop tools](docs/desktop-tools.md)

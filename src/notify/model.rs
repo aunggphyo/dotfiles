@@ -738,6 +738,17 @@ impl NotificationStore {
         ids
     }
 
+    pub fn clear_history(&mut self) -> Vec<u32> {
+        let ids = self
+            .history
+            .drain(..)
+            .map(|notification| notification.id)
+            .collect();
+        self.sync_ids
+            .retain(|_, id| self.transient_popups.contains_key(id));
+        ids
+    }
+
     pub fn get(&self, id: u32) -> Option<&NotificationParam> {
         self.history
             .iter()
@@ -883,6 +894,23 @@ mod tests {
             assert!(!store.upsert(item).show_popup);
             store.panel_open = false;
         }
+    }
+
+    #[test]
+    fn cleanup_removes_history_and_preserves_live_osds_and_dnd() {
+        let mut store = NotificationStore::new(NotifyConfig::default());
+        let notification = store.upsert(sample("History")).id;
+        let mut osd = sample("Volume");
+        osd.sync_tag = Some("volume_notif".into());
+        let transient = store.upsert(osd.clone()).id;
+        store.dnd = true;
+        assert_eq!(store.clear_history(), vec![notification]);
+        assert!(store.dnd);
+        assert_eq!(store.count(), 0);
+        assert!(store.get(transient).is_some());
+        store.dnd = false;
+        assert_eq!(store.upsert(osd).id, transient);
+        assert!(store.clear_history().is_empty());
     }
 
     #[test]

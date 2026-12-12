@@ -18,9 +18,12 @@ pub fn install_binary(args: &[String]) -> Result<()> {
     let dest = home.join(crate::desktop::INSTALL_PATH);
     check_parents(&home, &dest)?;
     let launcher = home.join(crate::top::launcher::PATH);
-    check_parents(&home, &launcher)?;
-    if launcher.is_dir() && !is_link(&launcher) {
-        return fail("Monitor launcher destination is a directory");
+    let cleanup = home.join(crate::top::launcher::CLEANUP_PATH);
+    for path in [&launcher, &cleanup] {
+        check_parents(&home, path)?;
+        if path.is_dir() && !is_link(path) {
+            return fail("Arch launcher destination is a directory");
+        }
     }
     if dest.is_dir() && !is_link(&dest) {
         return fail("Binary destination is a directory");
@@ -38,6 +41,10 @@ pub fn install_binary(args: &[String]) -> Result<()> {
         println!(
             "Would install system monitor launcher -> {}",
             launcher.display()
+        );
+        println!(
+            "Would install Cleanup Manager launcher -> {}",
+            cleanup.display()
         );
         return Ok(());
     }
@@ -67,6 +74,7 @@ pub fn install_binary(args: &[String]) -> Result<()> {
     staged.persist(&dest)?;
     crate::waybar::tooltips::install()?;
     crate::top::launcher::install(&home)?;
+    crate::top::launcher::install_cleanup(&home)?;
     println!("Installed {}", dest.display());
     Ok(())
 }

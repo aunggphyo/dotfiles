@@ -823,7 +823,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "277368e18521030f726c4934e7f85ef28b42d90409ce5faf34fe866abae1a724",
+      "sha256": "aba9703d03c5a53bd8ea0c762ee8950300338aed840d24da401d6edda6553ad8",
       "mode": 420
     },
     {
@@ -2864,8 +2864,13 @@
       "mode": 420
     },
     {
+      "path": ".config/quickshell/spotlight_menus/Cleanup.qml",
+      "sha256": "86517ae752a4d0e000dda1bb490769a639922e7d86b7d437d0c08abdeef18c7f",
+      "mode": 420
+    },
+    {
       "path": ".config/quickshell/spotlight_menus/shell.qml",
-      "sha256": "862ea30498ee88ad2467445cdbe7ca10ea988297a41c87298e3e66ded8c0863c",
+      "sha256": "a1e489895c5a6d85fa5a0673c1f0610a27ad485160f908698d4bfd4aec55d167",
       "mode": 420
     },
     {

@@ -119,6 +119,7 @@ pub fn open(
                     edit("delete", index.map(|index| &rows[index]))?;
                 }
                 "clear" if kind == "clipboard" => edit("clear", None)?,
+                "refresh" if matches!(kind, "clipboard" | "emoji") => {}
                 _ => return fail("Invalid Spotlight menu request"),
             }
             rows = load()?;

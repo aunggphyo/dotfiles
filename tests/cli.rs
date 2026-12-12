@@ -14,7 +14,15 @@ fn run(home: &Path, args: &[&str]) -> Output {
             format!("unix:path={}/no-test-bus", home.display()),
         )
         .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_STATE_HOME", home.join(".local/state"))
+        .env("XDG_CACHE_HOME", home.join(".cache"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
         .env("XDG_RUNTIME_DIR", home)
+        .env("SHELL", "/bin/zsh")
+        .env_remove("HISTFILE")
+        .env_remove("ZDOTDIR")
+        .env_remove("fish_history")
+        .env_remove("CLIPHIST_DB_PATH")
         .env("PATH", home.join("tools"))
         .env("ARCH_RFKILL_SYSFS", home.join("radios"))
         .env("ARCH_RFKILL_DEVICE", home.join("device"))
@@ -144,7 +152,7 @@ fn clean_scopes_are_independent_and_default_removes_both() {
             "printf '%s\\n' \"$@\" > \"$HOME/cargo-args\"",
         );
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_arch"));
-        cmd.arg("clean")
+        cmd.arg("clean-dev")
             .env("HOME", home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("PATH", home.join("tools"))
@@ -186,19 +194,230 @@ fn clean_preview_errors_and_symlink_guard_do_not_delete_files() {
     let backups = home.join(".local/state/arch/backups");
     fs::create_dir_all(&backups).unwrap();
     fs::write(backups.join("saved"), "keep").unwrap();
-    let preview = success(run(home, &["clean", "--dry-run"]));
+    let preview = success(run(home, &["clean-dev", "--dry-run"]));
     assert!(preview.contains("Would remove"));
     assert!(preview.contains("Would run cargo clean"));
-    assert!(!run(home, &["clean", "--invalid"]).status.success());
+    assert!(!run(home, &["clean-dev", "--invalid"]).status.success());
     assert!(backups.join("saved").exists());
     script(home, "cargo", "exit 7");
-    assert!(!run(home, &["clean", "--build"]).status.success());
+    assert!(!run(home, &["clean-dev", "--build"]).status.success());
     assert!(backups.join("saved").exists());
     let outside = home.join("outside");
     fs::rename(&backups, &outside).unwrap();
     symlink(&outside, &backups).unwrap();
-    assert!(!run(home, &["clean", "--backups"]).status.success());
+    assert!(!run(home, &["clean-dev", "--backups"]).status.success());
     assert!(outside.join("saved").exists());
+}
+
+#[test]
+fn desktop_cleanup_requires_confirmation_and_limits_selected_targets() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let state = home.join(".local/state/rofi-emoji");
+    let previews = home.join(".cache/wallpaper-picker");
+    let ssh = home.join(".local/share/arch-ssh");
+    for dir in [&state, &previews, &ssh, &home.join("Pictures")] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let usage = state.join("usage");
+    let thumbnail = previews.join(format!("{}.png", "a".repeat(64)));
+    let unrelated = previews.join("family.png");
+    let vault = ssh.join("vault.enc");
+    let picture = home.join("Pictures/current.png");
+    fs::write(&usage, "😀\t12\n🦀\t1\n").unwrap();
+    fs::write(state.join("favorites"), "🐱").unwrap();
+    for file in [&thumbnail, &unrelated, &picture] {
+        fs::write(file, b"\x89PNG\r\n\x1a\nfixture preview").unwrap();
+    }
+    fs::write(&vault, b"vault fixture").unwrap();
+    script(
+        home,
+        "notify-send",
+        "printf 'done\\n' >> \"$HOME/completions\"",
+    );
+
+    let dry = success(run(home, &["clean", "--emoji", "--cache", "--dry-run"]));
+    assert!(dry.contains("2 entries"));
+    assert!(!dry.contains("SSH history"));
+    assert!(!run(home, &["clean", "--emoji", "--cache"]).status.success());
+    assert!(thumbnail.exists());
+    assert!(!home.join("completions").exists());
+    assert_eq!(fs::read_to_string(&usage).unwrap(), "😀\t12\n🦀\t1\n");
+    assert_eq!(
+        fs::metadata(&usage).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+
+    for flag in ["--launcher", "--search", "--wallpaper", "--ssh"] {
+        let preview = success(run(home, &["clean", flag, "--dry-run"]));
+        assert!(preview.contains("unavailable"), "{preview}");
+    }
+    assert!(!run(home, &["clean", "--backups"]).status.success());
+    let result = success(run(home, &["clean", "--emoji", "--cache", "--yes"]));
+    assert!(result.contains("Emoji history  removed  2 entries"));
+    assert!(result.contains("Cache  removed  1 entries"));
+    assert_eq!(fs::read(&usage).unwrap(), b"");
+    assert_eq!(fs::read_to_string(state.join("favorites")).unwrap(), "🐱");
+    assert_eq!(fs::read(&vault).unwrap(), b"vault fixture");
+    assert!(unrelated.exists() && picture.exists());
+    assert!(!thumbnail.exists());
+    assert_eq!(
+        fs::read_to_string(home.join("completions")).unwrap(),
+        "done\n"
+    );
+    assert!(success(run(home, &["clean", "--emoji", "--cache", "--yes"])).contains("empty"));
+}
+
+#[test]
+fn desktop_cleanup_resolves_shell_history_and_refuses_links() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let state = home.join(".local/state");
+    let fish = home.join(".config/fish");
+    let fish_data = home.join(".local/share/fish");
+    for dir in [&state, &fish, &fish_data] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let bash = state.join("bash-custom-history");
+    let zsh = home.join(".zsh_history");
+    let fish_history = fish_data.join("work_history");
+    fs::write(
+        home.join(".bashrc"),
+        "HISTFILE=\"$HOME/.local/state/bash-custom-history\"\n",
+    )
+    .unwrap();
+    fs::write(home.join(".zshrc"), "HISTFILE=~/.zsh_history\n").unwrap();
+    fs::write(fish.join("config.fish"), "set -g fish_history work\n").unwrap();
+    for path in [&bash, &zsh, &fish_history] {
+        fs::write(path, "fixture command\n").unwrap();
+    }
+    assert!(!run(home, &["clean", "--shell", "--yes"]).status.success());
+    assert!(
+        success(run(home, &["clean", "--shell", "--dry-run"])).contains("in-memory history back")
+    );
+    for (name, target) in [("bash", &bash), ("fish", &fish_history), ("zsh", &zsh)] {
+        success(run(
+            home,
+            &[
+                "clean",
+                "--shell",
+                "--shell-type",
+                name,
+                "--yes",
+                "--confirm-shell",
+            ],
+        ));
+        assert_eq!(fs::read(target).unwrap(), b"");
+    }
+
+    let outside = home.join("credentials.fixture");
+    fs::write(&outside, "protected").unwrap();
+    fs::remove_file(&zsh).unwrap();
+    symlink(&outside, &zsh).unwrap();
+    assert!(
+        !run(home, &["clean", "--shell", "--yes", "--confirm-shell"])
+            .status
+            .success()
+    );
+    assert_eq!(fs::read_to_string(outside).unwrap(), "protected");
+    let outside_emoji = home.join("emoji-folder");
+    fs::create_dir(&outside_emoji).unwrap();
+    fs::write(outside_emoji.join("usage"), "😀\t4\n").unwrap();
+    symlink(&outside_emoji, state.join("rofi-emoji")).unwrap();
+    assert!(!run(home, &["clean", "--emoji", "--yes"]).status.success());
+    assert_eq!(
+        fs::read_to_string(outside_emoji.join("usage")).unwrap(),
+        "😀\t4\n"
+    );
+}
+
+#[test]
+fn clipboard_cleanup_uses_the_native_transaction_without_changing_the_db_inode() {
+    use std::io::Write;
+    use std::os::unix::fs::MetadataExt;
+    let cliphist = Path::new("/usr/bin/cliphist");
+    if !cliphist.is_file() {
+        return;
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let db = home.join(".cache/cliphist/custom-db");
+    fs::create_dir_all(home.join(".config/cliphist")).unwrap();
+    fs::write(
+        home.join(".config/cliphist/config"),
+        format!("db-path {}\n", db.display()),
+    )
+    .unwrap();
+    let image = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\0\0\0\0\x3a\x7e\x9b\x55\0\0\0\x0aIDAT\x78\x9c\x63\xa8\x07\0\0\x81\0\x80\xd3\x94\x53\x4a\0\0\0\0IEND\xae\x42\x60\x82";
+    let store = |content: &[u8]| {
+        let mut store = Command::new(cliphist)
+            .args(["-config-path", "/dev/null", "-db-path"])
+            .arg(&db)
+            .arg("store")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        store.stdin.take().unwrap().write_all(content).unwrap();
+        assert!(store.wait().unwrap().success());
+    };
+    for content in [
+        b"fixture clipboard one".as_slice(),
+        b"fixture clipboard two",
+        image,
+    ] {
+        store(content);
+    }
+    fs::create_dir(home.join("tools")).unwrap();
+    symlink(cliphist, home.join("tools/cliphist")).unwrap();
+    script(
+        home,
+        "wl-copy",
+        "printf '%s\\n' \"$@\" >> \"$HOME/selections\"",
+    );
+    let before = fs::read(&db).unwrap();
+    let inode = fs::metadata(&db).unwrap().ino();
+    let preview = success(run(home, &["clean", "--clipboard", "--dry-run"]));
+    assert!(preview.contains("3 entries"), "{preview}");
+    assert!(!preview.contains("fixture clipboard"));
+    assert_eq!(fs::read(&db).unwrap(), before);
+    let cleaned = success(run(home, &["clean", "--clipboard", "--yes"]));
+    assert!(cleaned.contains("removed  3 entries"));
+    assert_eq!(fs::metadata(&db).unwrap().ino(), inode);
+    assert!(!home.join("selections").exists());
+    assert!(success(run(home, &["clean", "--clipboard", "--dry-run"])).contains("empty"));
+
+    store(b"entry selected in the preview");
+    fs::remove_file(home.join("tools/cliphist")).unwrap();
+    script(
+        home,
+        "cliphist",
+        r#"
+        for argument do operation="$argument"; done
+        if [ "$operation" = delete ]; then
+            printf 'clipboard event after snapshot' |
+                /usr/bin/cliphist -config-path /dev/null -db-path "$HOME/.cache/cliphist/custom-db" store
+        fi
+        exec /usr/bin/cliphist "$@"
+    "#,
+    );
+    assert!(success(run(home, &["clean", "--clipboard", "--yes"])).contains("removed  1 entr"));
+    assert!(success(run(home, &["clean", "--clipboard", "--dry-run"])).contains("1 entr"));
+    fs::remove_file(home.join("tools/cliphist")).unwrap();
+    symlink(cliphist, home.join("tools/cliphist")).unwrap();
+    success(run(
+        home,
+        &[
+            "clean",
+            "--clipboard",
+            "--clear-clipboard",
+            "--include-pinned",
+            "--yes",
+        ],
+    ));
+    assert_eq!(
+        fs::read_to_string(home.join("selections")).unwrap(),
+        "--clear\n--primary\n--clear\n"
+    );
 }
 
 #[test]

@@ -68,6 +68,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
             PathBuf::from(crate::top::launcher::PATH),
+            PathBuf::from(crate::top::launcher::CLEANUP_PATH),
             PathBuf::from(SECRETS_PATH),
         ])
     {
@@ -88,9 +89,9 @@ pub struct JournalEntry {
     pub existed: bool,
 }
 pub fn clean(args: &[String]) -> Result<()> {
-    const HELP: &str = "Usage: arch clean [--backups | --build] [--dry-run]
+    const HELP: &str = "Usage: arch clean-dev [--backups | --build] [--dry-run]
 
-clean                      Remove backups and Cargo build artifacts
+clean-dev                  Remove backups and Cargo build artifacts
 ├── --backups              Remove backups (state, calendar, shell, SDDM)
 ├── --build                Remove only Cargo build artifacts
 └── --dry-run              Preview without deleting anything
@@ -390,6 +391,7 @@ fn install_snapshot(
             Binary(&'a Path),
             TooltipModule,
             TopLauncher,
+            CleanupLauncher,
             SecretsService,
         }
         let destinations = files
@@ -416,6 +418,12 @@ fn install_snapshot(
                 (
                     PathBuf::from(crate::top::launcher::PATH),
                     Source::TopLauncher,
+                )
+            }))
+            .chain(desktop_binary.map(|_| {
+                (
+                    PathBuf::from(crate::top::launcher::CLEANUP_PATH),
+                    Source::CleanupLauncher,
                 )
             }))
             .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
@@ -458,6 +466,10 @@ fn install_snapshot(
                 }
                 Source::TopLauncher => {
                     crate::top::launcher::install(target)?;
+                    continue;
+                }
+                Source::CleanupLauncher => {
+                    crate::top::launcher::install_cleanup(target)?;
                     continue;
                 }
                 Source::TooltipModule => {

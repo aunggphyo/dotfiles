@@ -94,6 +94,12 @@ const CTRL_XML: &str = r#"
       <arg name="dnd" type="b" direction="out"/>
     </method>
     <method name="CloseAllNotifications"/>
+    <method name="HistoryCleanupCount">
+      <arg name="count" type="u" direction="out"/>
+    </method>
+    <method name="ClearHistory">
+      <arg name="removed" type="u" direction="out"/>
+    </method>
     <method name="NotificationCount">
       <arg name="count" type="u" direction="out"/>
     </method>
@@ -592,7 +598,18 @@ impl Daemon {
                 self.emit_subscribe();
                 invocation.return_value(None);
             }
-            "NotificationCount" => {
+            "ClearHistory" => {
+                let ids = self.store.borrow_mut().clear_history();
+                let removed = ids.len() as u32;
+                for id in ids {
+                    self.revisions.borrow_mut().remove(&id);
+                    self.ui.remove_notification(id);
+                    self.emit_closed(id, REASON_DISMISSED);
+                }
+                self.emit_subscribe();
+                invocation.return_value(Some(&(removed,).to_variant()));
+            }
+            "HistoryCleanupCount" | "NotificationCount" => {
                 let count = self.store.borrow().count() as u32;
                 invocation.return_value(Some(&(count,).to_variant()));
             }
@@ -705,6 +722,23 @@ mod protocol_tests {
             assert!(!file.exists());
             let opened=std::fs::read_to_string(root.join("opened-uri")).unwrap();assert!(opened.contains("literal $name ; screenshot.png")||opened.contains("literal%20%24name")||opened.contains("literal%20$name"),"file URI passed as data: {opened}");
             super::super::ui::test_click_routing(&daemon.store.borrow().config().clone());
+            let osd = submit(vec![], HashMap::from([
+                ("x-canonical-private-synchronous", "volume_notif".to_variant()),
+                ("value", 35i32.to_variant()),
+            ])).await;
+            daemon.store.borrow_mut().dnd = true;
+            let before = daemon.store.borrow().count();
+            assert!(before > 0);
+            let result = gio::spawn_blocking(|| {
+                crate::dispatch(&["clean", "--notifications", "--yes"].map(String::from)).map_err(|e| e.to_string())
+            }).await.unwrap();
+            assert!(result.is_ok(), "{result:?}");
+            assert_eq!(daemon.store.borrow().count(), 0);
+            assert!(daemon.store.borrow().get(osd).is_some());
+            assert!(daemon.store.borrow().dnd);
+            let indicator: serde_json::Value = serde_json::from_str(&daemon.store.borrow().status_json()).unwrap();
+            assert_eq!(indicator["text"], "0");
+            assert_eq!(indicator["class"], "dnd-none");
             eprintln!("FIXTURE actions: default/token, explicit action, unknown, OSD history, DND, screenshot history Open/Folder/Delete, body propagation PASS");
         });
     }

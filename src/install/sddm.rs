@@ -262,7 +262,7 @@ pub(super) fn clean_backups(root: &Path, preview: bool) -> Result<()> {
     if root == Path::new("/") && !rustix::process::geteuid().is_root() {
         let status = Command::new("sudo")
             .arg(std::env::current_exe()?)
-            .args(["clean", "--sddm-backups"])
+            .args(["clean-dev", "--sddm-backups"])
             .status()?;
         if !status.success() {
             return fail("SDDM backup cleanup failed");

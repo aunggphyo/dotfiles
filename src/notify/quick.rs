@@ -457,7 +457,13 @@ impl QuickSettings {
         monitor.add_css_class("quick-system-monitor");
         monitor.set_tooltip_text(Some("System Monitor"));
         monitor.update_property(&[gtk4::accessible::Property::Label("System Monitor")]);
+        let cleanup = gtk4::Button::with_label(crate::icons::glyph("trash"));
+        cleanup.set_widget_name("quick-cleanup-manager");
+        cleanup.add_css_class("quick-system-monitor");
+        cleanup.set_tooltip_text(Some("Cleanup Manager"));
+        cleanup.update_property(&[gtk4::accessible::Property::Label("Cleanup Manager")]);
         header.append(&title);
+        header.append(&cleanup);
         header.append(&monitor);
         root.append(&header);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
@@ -579,6 +585,25 @@ impl QuickSettings {
                     Err(_) => button.set_tooltip_text(Some("Could not launch System Monitor")),
                 }
             });
+        });
+        let weak = Rc::downgrade(&q);
+        cleanup.connect_clicked(move |button| {
+            let Some(q) = weak.upgrade() else { return };
+            let start = || -> Result<()> {
+                let arch = crate::common::home()?.join(crate::desktop::INSTALL_PATH);
+                crate::workflows::runtime::spawn(
+                    arch.to_str().ok_or("Invalid Arch executable path")?,
+                    &["clean"],
+                )?;
+                Ok(())
+            };
+            match start() {
+                Ok(()) => {
+                    q.close();
+                    q.window.set_visible(false);
+                }
+                Err(error) => button.set_tooltip_text(Some(&error.to_string())),
+            }
         });
         let weak = Rc::downgrade(&q);
         let keys = gtk4::EventControllerKey::new();

@@ -107,6 +107,15 @@ ShellRoot {
             request(selection ? "apply" : "copy-text", selection);
     }
 
+    property bool refreshQueued: false
+    function refreshHistory(menu: string) {
+        if (!opened || kind !== menu)
+            return;
+        refreshQueued = pending;
+        if (!pending)
+            request("refresh", null);
+    }
+
     function close() {
         opened = false;
         const previous = transport;
@@ -129,6 +138,7 @@ ShellRoot {
         idleUnload.stop();
         loaded = false;
         pending = false;
+        refreshQueued = false;
         rows = [];
         category = categories[1].label;
         kind = menu;
@@ -153,7 +163,13 @@ ShellRoot {
 
     Shared.PopupCommand {
         name: "spotlightMenus"
-        receive: args => root.toggle(...args)
+        receive: args => {
+            if (args[0] === "refresh") {
+                root.refreshHistory(args[1]);
+                return true;
+            }
+            return root.toggle(...args);
+        }
     }
 
     IpcHandler {
@@ -195,6 +211,8 @@ ShellRoot {
                             content.item?.view.positionViewAtIndex(root.selectedIndex, ListView.Contain);
                     }
                     root.pending = false;
+                    if (root.refreshQueued)
+                        root.refreshHistory(root.kind);
                 }
             }
         }

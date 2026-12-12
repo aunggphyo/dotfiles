@@ -99,6 +99,7 @@ ShellRoot {
         target: "launcher"
         function toggle(): void { root.setOpened(!root.opened); }
         function close(): void { root.setOpened(false); }
+        function refresh(): void { if (!appProcess.running) appProcess.running = true; }
     }
 
     onResultsChanged: {

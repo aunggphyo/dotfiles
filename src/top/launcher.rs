@@ -4,14 +4,13 @@ use crate::common::{Result, fail};
 use std::{os::unix::fs::PermissionsExt, path::Path};
 
 pub const PATH: &str = ".local/share/applications/io.github.arch.SystemMonitor.desktop";
+pub const CLEANUP_PATH: &str = ".local/share/applications/io.github.arch.CleanupManager.desktop";
 
-pub fn contents(home: &Path) -> Result<String> {
+fn quoted_executable(home: &Path) -> Result<String> {
     let executable = home.join(crate::desktop::INSTALL_PATH);
-    let executable = executable
-        .to_str()
-        .ok_or("Non-UTF8 monitor executable path")?;
+    let executable = executable.to_str().ok_or("Non-UTF8 Arch executable path")?;
     if executable.contains(['\r', '\n']) {
-        return fail("Invalid monitor executable path");
+        return fail("Invalid Arch executable path");
     }
     // Exec has an extra layer of quoting on top of desktop-entry value
     // escaping. Percent signs are field-code escapes even inside quotes.
@@ -27,15 +26,35 @@ pub fn contents(home: &Path) -> Result<String> {
             _ => quoted.push(ch),
         }
     }
-    Ok(format!(
-        "[Desktop Entry]\nType=Application\nName=Arch System Monitor\nComment=View system resources and manage applications\nIcon=utilities-system-monitor\nExec=\"{quoted}\" top --launch\nTerminal=false\nCategories=System;Monitor;\nKeywords=top;cpu;memory;processes;\n"
-    ))
+    Ok(quoted)
+}
+
+fn install_entry(home: &Path, relative: &str, contents: &str) -> Result<()> {
+    let path = home.join(relative);
+    crate::common::check_parents(home, &path)?;
+    crate::common::write_atomic(&path, contents.as_bytes())?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644))?;
+    Ok(())
 }
 
 pub fn install(home: &Path) -> Result<()> {
-    let path = home.join(PATH);
-    crate::common::check_parents(home, &path)?;
-    crate::common::write_atomic(&path, contents(home)?.as_bytes())?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644))?;
-    Ok(())
+    let executable = quoted_executable(home)?;
+    install_entry(
+        home,
+        PATH,
+        &format!(
+            "[Desktop Entry]\nType=Application\nName=Arch System Monitor\nComment=View system resources and manage applications\nIcon=utilities-system-monitor\nExec=\"{executable}\" top --launch\nTerminal=false\nCategories=System;Monitor;\nKeywords=top;cpu;memory;processes;\n"
+        ),
+    )
+}
+
+pub fn install_cleanup(home: &Path) -> Result<()> {
+    let executable = quoted_executable(home)?;
+    install_entry(
+        home,
+        CLEANUP_PATH,
+        &format!(
+            "[Desktop Entry]\nType=Application\nName=Cleanup Manager\nComment=Review and clear Arch history and cache\nIcon=user-trash\nExec=\"{executable}\" clean\nTerminal=false\nCategories=System;Utility;\nKeywords=clean;history;cache;clipboard;\n"
+        ),
+    )
 }
