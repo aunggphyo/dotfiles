@@ -6,18 +6,37 @@ A Rust CLI and desktop configuration for Hyprland on Arch Linux.
 
 ## Install
 
-Build requirements: Rust 1.89+, `base-devel`, `glib2-devel`, `gtk4`, and `gtk4-layer-shell`.
+Build requirements: Rust 1.89+, `base-devel`, `glib2-devel`, `gtk4` (4.12+), and `gtk4-layer-shell`.
 
-Run the installer as your normal user. It also installs the Qt 6 SDDM theme unless you pass `--no-sddm`.
+Run the installer as your normal user. SDDM theme installation requires `sudo`
+and `sddm-greeter-qt6`. Pass `--no-sddm` to skip it or `--no-path` to skip the
+shell PATH update.
+
+To install from GitHub, install `curl` and `git`, then run:
 
 ```sh
-./install.sh --online
+curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
 ```
 
-Open a new terminal and install the desktop packages and configuration:
+The remote installer shallow-clones `main` into a temporary directory, allows
+Cargo to download locked dependencies automatically, and removes the checkout
+when it exits. To pass options, end the pipeline with `bash -s -- --no-sddm`.
+
+To install from a local checkout, run:
 
 ```sh
-arch install --apply
+./install.sh
+```
+
+Local builds use the Cargo cache by default. Run `./install.sh --online` if
+dependencies need to be downloaded.
+
+To install the desktop packages and configuration, open a new terminal in your
+local checkout. If you used the remote installer, first get a checkout with
+`git clone https://github.com/aunggphyo/dotfiles.git` and `cd dotfiles`.
+
+```sh
+ARCH_REPO="$PWD" arch install --apply
 ```
 
 This installs the declared Pacman/AUR packages, enables NetworkManager and
@@ -26,10 +45,10 @@ as `~/.local/bin/arch`. In an active Hyprland session it also reloads Hyprland,
 enables/restarts `arch-notify.service`, and restarts Waybar. From a TTY, log in to
 Hyprland afterward to start the desktop.
 
-Use `arch install --dry-run` to preview the full installation. If dependencies
-are already installed, `arch install --config --apply` deploys configuration and
-the CLI without changing packages. SDDM theme installation is handled by
-`./install.sh` or separately by `arch install --sddm`.
+Use `ARCH_REPO="$PWD" arch install --dry-run` to preview the full installation.
+If dependencies are already installed, `ARCH_REPO="$PWD" arch install --config --apply`
+deploys configuration and the CLI without changing packages. To install the
+SDDM theme separately, run `ARCH_REPO="$PWD" arch install --sddm` from the checkout.
 
 After changing Rust source, rebuild/install the CLI with
 `./install.sh --no-sddm` before applying configuration; `arch install` deploys

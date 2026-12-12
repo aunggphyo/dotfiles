@@ -3,82 +3,142 @@
 set -euo pipefail
 
 usage() {
-    cat <<'EOF'
-Usage: ./install.sh [--online] [--no-path] [--no-sddm]
+    cat <<'USAGE'
+Usage:
+  ./install.sh [--online] [--no-path] [--no-sddm]
+  curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- [options]
 
 Builds the release binary and installs it to ~/.local/bin/arch.
-Uses cached Cargo dependencies by default; --online permits dependency downloads.
+Local builds use cached Cargo dependencies by default. Use --online to allow downloads.
+Remote builds use a temporary Git checkout and allow Cargo downloads automatically.
 Adds ~/.local/bin to your Zsh/Bash PATH unless --no-path is given.
-Installs and selects the SDDM theme by default (requests sudo; requires Qt 6 SDDM).
-Use --no-sddm to install only the CLI. SDDM is not restarted.
-Does not install desktop configs or packages. Run without sudo.
-EOF
+Installs and selects the Qt 6 SDDM theme unless --no-sddm is given.
+SDDM is not restarted. Run as your normal user; only SDDM installation requests sudo.
+Desktop packages and configuration are installed separately with arch install.
+USAGE
 }
 
-offline=(--offline)
-setup_path=true
-install_sddm=true
-for arg in "$@"; do
-    case "$arg" in
-        --online) offline=() ;;
-        --no-path) setup_path=false ;;
-        --no-sddm) install_sddm=false ;;
-        -h|--help) usage; exit 0 ;;
-        *) printf 'Unknown option: %s\n' "$arg" >&2; usage >&2; exit 2 ;;
-    esac
-done
-
-if (( EUID == 0 )); then
-    printf 'Run ./install.sh as your normal user, without sudo.\n' >&2
-    exit 1
-fi
-if ! command -v cargo >/dev/null 2>&1; then
-    printf 'Cargo is missing. Install Rust 1.89 or newer first.\n' >&2
-    exit 1
-fi
-
-repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-cd -- "$repo_dir"
-printf 'Building Arch (release)...\n'
-cargo build --release --locked "${offline[@]}" --target-dir "$repo_dir/target"
-binary="$repo_dir/target/release/arch"
-if [[ ! -x "$binary" ]]; then
-    printf 'Expected native binary at %s; check Cargo target settings.\n' "$binary" >&2
-    exit 1
-fi
-"$binary" install --binary --apply
-
-rc_file=
-if "$setup_path"; then
-    login_shell="${SHELL:-}"
-    case "${login_shell##*/}" in
-        zsh) rc_file="${ZDOTDIR:-$HOME}/.zshrc" ;;
-        bash) rc_file="$HOME/.bashrc" ;;
-    esac
-    if [[ -n "$rc_file" ]]; then
-        path_line='export PATH="$HOME/.local/bin:$PATH"'
-        if [[ ! -f "$rc_file" ]] || ! grep -Fqx -- "$path_line" "$rc_file"; then
-            if [[ -e "$rc_file" ]]; then
-                backup="$(mktemp "${rc_file}.arch-backup.XXXXXXXX")"
-                cp -p -- "$rc_file" "$backup"
-                printf 'Shell config backup: %s\n' "$backup"
-            fi
-            printf '\n# Arch CLI: prefer user-installed executables.\n%s\n' "$path_line" >> "$rc_file"
-            printf 'Updated PATH in %s\n' "$rc_file"
-        fi
-    fi
-fi
-
-"$HOME/.local/bin/arch" --version
-if "$install_sddm"; then
-    printf '\nInstalling the SDDM theme (sudo may request your password)...\n'
-    if ! "$HOME/.local/bin/arch" install --sddm --source "$repo_dir/.config/sddm/theme"; then
-        printf 'CLI installed, but SDDM theme installation failed.\n' >&2
-        printf 'Install the Qt 6 SDDM greeter if missing, then retry: ~/.local/bin/arch install --sddm\n' >&2
+require_command() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        printf 'Required command missing: %s. %s\n' "$1" "$2" >&2
         exit 1
     fi
-fi
-if [[ -t 0 && -t 1 ]]; then
-    "$HOME/.local/bin/arch" __ssh-init
-fi
-printf '\nReady. Open a new terminal, then run: arch --help\n'
+}
+
+is_checkout() {
+    [[ -f "$1/Cargo.toml" && -f "$1/Cargo.lock" &&
+       -f "$1/src/main.rs" && -f "$1/snapshot.json" ]]
+}
+
+main() {
+    local offline=(--offline)
+    local setup_path=true install_sddm=true arg
+    for arg in "$@"; do
+        case "$arg" in
+            --online) offline=() ;;
+            --no-path) setup_path=false ;;
+            --no-sddm) install_sddm=false ;;
+            -h|--help) usage; exit 0 ;;
+            *) printf 'Unknown option: %s\n' "$arg" >&2; usage >&2; exit 2 ;;
+        esac
+    done
+
+    if (( EUID == 0 )); then
+        printf 'Run the installer as your normal user, without sudo.\n' >&2
+        exit 1
+    fi
+
+    local repo_dir= script_dir
+    if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+        script_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+        if is_checkout "$script_dir"; then
+            repo_dir="$script_dir"
+        fi
+    fi
+    if [[ -z "$repo_dir" ]]; then
+        require_command git 'Install Git to clone the repository.'
+    fi
+    require_command cargo 'Install Rust 1.89 or newer.'
+    require_command rustc 'Install Rust 1.89 or newer.'
+    require_command cc 'Install base-devel.'
+    require_command pkg-config 'Install base-devel.'
+    if ! pkg-config --exists gio-2.0 'gtk4 >= 4.12' 'gtk4-layer-shell-0 >= 1'; then
+        printf 'Missing build libraries. Install glib2-devel, gtk4 (4.12 or newer), and gtk4-layer-shell.\n' >&2
+        exit 1
+    fi
+    if "$install_sddm"; then
+        require_command sudo 'Install sudo or pass --no-sddm.'
+        require_command sddm-greeter-qt6 'Install the Qt 6 SDDM greeter or pass --no-sddm.'
+    fi
+
+    if [[ -z "$repo_dir" ]]; then
+        local temp_parent
+        temp_parent="$(cd -P -- "${TMPDIR:-/tmp}" && pwd)"
+        # The EXIT trap also runs after main returns.
+        temp_dir="$(mktemp -d "$temp_parent/arch-install.XXXXXXXX")"
+        trap 'rm -rf -- "$temp_dir"' EXIT
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        repo_dir="$temp_dir/dotfiles"
+        printf 'Cloning the Arch repository...\n'
+        git clone --depth 1 --branch main -- https://github.com/aunggphyo/dotfiles.git "$repo_dir" </dev/null
+        if ! is_checkout "$repo_dir"; then
+            printf 'The downloaded repository is missing build files.\n' >&2
+            exit 1
+        fi
+        offline=()
+    fi
+
+    printf 'Building Arch (release)...\n'
+    (cd -- "$repo_dir" && cargo build --release --locked "${offline[@]}" --target-dir "$repo_dir/target") </dev/null
+    local binary="$repo_dir/target/release/arch"
+    if [[ ! -x "$binary" ]]; then
+        printf 'Expected native binary at %s; check Cargo target settings.\n' "$binary" >&2
+        exit 1
+    fi
+    "$binary" install --binary --apply </dev/null
+
+    local login_shell="${SHELL:-}" rc_file= path_line backup
+    if "$setup_path"; then
+        case "${login_shell##*/}" in
+            zsh) rc_file="${ZDOTDIR:-$HOME}/.zshrc" ;;
+            bash) rc_file="$HOME/.bashrc" ;;
+        esac
+        if [[ -n "$rc_file" ]]; then
+            path_line='export PATH="$HOME/.local/bin:$PATH"'
+            if [[ ! -f "$rc_file" ]] || ! grep -Fqx -- "$path_line" "$rc_file"; then
+                if [[ -e "$rc_file" ]]; then
+                    backup="$(mktemp "${rc_file}.arch-backup.XXXXXXXX")"
+                    cp -p -- "$rc_file" "$backup"
+                    printf 'Shell config backup: %s\n' "$backup"
+                fi
+                printf '\n# Arch CLI: prefer user-installed executables.\n%s\n' "$path_line" >> "$rc_file"
+                printf 'Updated PATH in %s\n' "$rc_file"
+            fi
+        fi
+    fi
+
+    local installed="$HOME/.local/bin/arch" prompt_input=/dev/null
+    if ( : </dev/tty ) 2>/dev/null; then
+        prompt_input=/dev/tty
+    fi
+
+    "$installed" --version
+    if "$install_sddm"; then
+        printf '\nInstalling the SDDM theme (sudo may request your password)...\n'
+        if ! "$installed" install --sddm --source "$repo_dir/.config/sddm/theme" <"$prompt_input"; then
+            printf 'CLI installed, but SDDM theme installation failed. Fix the reported issue and rerun the installer.\n' >&2
+            exit 1
+        fi
+    fi
+    if [[ "$prompt_input" == /dev/tty ]]; then
+        "$installed" __ssh-init </dev/tty >/dev/tty
+    elif [[ -t 0 && -t 1 ]]; then
+        "$installed" __ssh-init
+    fi
+    printf '\nReady. Open a new terminal, then run: arch --help\n'
+}
+
+main "$@"
