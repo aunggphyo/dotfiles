@@ -125,22 +125,6 @@ fn add(home: &Path, relative: &str, selected: &mut BTreeSet<PathBuf>) -> Result<
     }
     Ok(())
 }
-// Preserve the former snapshot's escaped Unicode formatting for generated JSON.
-fn formatted(value: &Value) -> Result<String> {
-    let text = serde_json::to_string_pretty(value)?;
-    let mut result = String::new();
-    for c in text.chars() {
-        if c as u32 >= 127 {
-            for unit in c.encode_utf16(&mut [0; 2]) {
-                result.push_str(&format!("\\u{unit:04x}"));
-            }
-        } else {
-            result.push(c);
-        }
-    }
-    result.push('\n');
-    Ok(result)
-}
 pub struct Selection {
     pub files: BTreeSet<PathBuf>,
     pub generated: HashMap<PathBuf, String>,
@@ -298,6 +282,21 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
+    // Older installs can leave the original popup module beside shared/motion.
+    let quickshell = home.join(".config/quickshell");
+    let shared = quickshell.join("shared");
+    if selected.contains(&shared.join("motion/qmldir")) {
+        for name in [
+            "AnchoredPopup.qml",
+            "PopupMotion.qml",
+            "PopupTransition.qml",
+            "TooltipLease.qml",
+            "qmldir",
+        ] {
+            selected.remove(&shared.join(name));
+        }
+        selected.retain(|p| !(p.starts_with(&quickshell) && p.ends_with("PopupDefaults.js")));
+    }
     let config = home.join(waybar).join("config");
     let layout = jsonc(&fs::read_to_string(&config)?)?;
     let mut banks = Vec::new();
@@ -342,11 +341,15 @@ pub fn collect(home: &Path) -> Result<Selection> {
         }
     }
     for (source, mut bank) in banks {
-        bank.as_object_mut()
-            .unwrap()
-            .retain(|k, _| needed.contains(k));
-        selected.insert(source.clone());
-        generated.insert(source, formatted(&bank)?);
+        // Keep the original JSON spelling (including mixed Unicode escapes)
+        // when the module bank already contains only active entries.
+        let modules = bank.as_object_mut().unwrap();
+        let count = modules.len();
+        modules.retain(|k, _| needed.contains(k));
+        if modules.len() != count {
+            generated.insert(source.clone(), serde_json::to_string_pretty(&bank)? + "\n");
+        }
+        selected.insert(source);
     }
     for p in [config, home.join(waybar).join("style.css")] {
         selected.insert(p.canonicalize()?);
@@ -424,10 +427,9 @@ pub fn collect(home: &Path) -> Result<Selection> {
     }
     for entry in fs::read_dir(hypr.join("rofi"))? {
         let p = entry?.path();
-        if p.file_name()
-            .unwrap()
-            .to_string_lossy()
-            .starts_with(".current_wallpaper")
+        let name = p.file_name().unwrap().to_string_lossy();
+        if name.starts_with(".current_wallpaper")
+            && !name.starts_with(".current_wallpaper_HEADLESS-")
             && is_link(&p)
             && p.exists()
         {
@@ -592,6 +594,19 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
         }
         files.push(Entry::from_file(output, &target)?);
     }
+    // Keep repository order across local path mappings. Append new entries stably.
+    let order: HashMap<_, _> = old
+        .files
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| (entry.path.as_str(), index))
+        .collect();
+    files.sort_by_key(|entry| {
+        order
+            .get(entry.path.as_str())
+            .copied()
+            .unwrap_or(usize::MAX)
+    });
     let paths: HashSet<_> = files.iter().map(|e| e.path.as_str()).collect();
     for entry in old.files {
         let stale = output.join(&entry.path);

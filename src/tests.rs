@@ -374,6 +374,40 @@ fn jsonc_preserves_strings_and_removes_comments() {
     assert!(snapshot::jsonc("{/* unclosed").is_err());
 }
 #[test]
+fn update_preserves_repository_snapshot_after_install() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("home");
+    let output = temp.path().join("output");
+    install(&repo(), &home, true, false).unwrap();
+    mkdir(&output).unwrap();
+    let manifest = fs::read(repo().join("snapshot.json")).unwrap();
+    fs::write(output.join("snapshot.json"), &manifest).unwrap();
+
+    let qs = home.join(".config/quickshell");
+    fs::write(qs.join("shared/PopupDefaults.js"), "old defaults").unwrap();
+    fs::write(qs.join("shared/PopupMotion.qml"), "old motion").unwrap();
+    symlink(
+        "../shared/PopupDefaults.js",
+        qs.join("app_launcher/PopupDefaults.js"),
+    )
+    .unwrap();
+    let rofi = home.join(".config/hypr/rofi");
+    symlink(
+        ".current_wallpaper",
+        rofi.join(".current_wallpaper_HEADLESS-2"),
+    )
+    .unwrap();
+
+    snapshot::snapshot(&home, &output).unwrap();
+    let actual = fs::read(output.join("snapshot.json")).unwrap();
+    assert!(
+        actual == manifest,
+        "install followed by update changed the manifest"
+    );
+    assert!(entries(&output).is_ok());
+}
+
+#[test]
 fn current_snapshot_deploys_to_temporary_home() {
     let temp = tempfile::tempdir().unwrap();
     let target = temp.path().join("home");
