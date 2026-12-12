@@ -2,7 +2,6 @@
 mod google;
 use crate::common::{Result, fail, home, repo};
 use serde_json::{Value, json};
-use std::os::{fd::AsRawFd, unix::process::CommandExt};
 use std::{
     env, fs,
     path::PathBuf,
@@ -122,6 +121,30 @@ pub fn main(args: &[String]) -> Result<()> {
     {
         return Ok(());
     }
+    // A standalone shell can unlink the resident host's socket on exit.
+    // Its Quickshell IPC endpoint remains reachable independently.
+    let toggle = |path: &std::path::Path| -> Result<bool> {
+        Ok(Command::new("timeout")
+            .args(["2", "quickshell", "-p"])
+            .arg(path)
+            .args([
+                "ipc",
+                "call",
+                "calendar",
+                "toggle",
+                &screen,
+                &top.to_string(),
+                &bottom.to_string(),
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()?
+            .success())
+    };
+    let host = config.join("quickshell/spotlight_menus/shell.qml");
+    if host.is_file() && toggle(&host)? {
+        return Ok(());
+    }
     let lock = fs::File::options()
         .create(true)
         .truncate(false)
@@ -131,40 +154,18 @@ pub fn main(args: &[String]) -> Result<()> {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
             for _ in 0..20 {
-                if Command::new("timeout")
-                    .args(["2", "quickshell", "-p"])
-                    .arg(&shell)
-                    .args([
-                        "ipc",
-                        "call",
-                        "calendar",
-                        "toggle",
-                        &screen,
-                        &top.to_string(),
-                        &bottom.to_string(),
-                    ])
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()?
-                    .success()
-                {
-                    break;
+                if toggle(&shell)? {
+                    return Ok(());
                 }
                 thread::sleep(Duration::from_millis(50));
             }
-            return Ok(());
+            return fail("Calendar popup is locked but did not respond to IPC");
         }
         Err(e) => return Err(e.into()),
     }
-    // Keep the flock alive after exec, for exactly the Quickshell lifetime.
-    unsafe extern "C" {
-        fn fcntl(fd: i32, cmd: i32, ...) -> i32;
-    }
-    // SAFETY: valid owned fd; Linux F_SETFD (2) with flags 0 clears CLOEXEC.
-    if unsafe { fcntl(lock.as_raw_fd(), 2, 0) } == -1 {
-        return Err(std::io::Error::last_os_error().into());
-    }
-    Err(Command::new("quickshell")
+    // Hold the lock in the launcher. Passing it through exec lets the
+    // long-lived calendar service inherit it after the popup exits.
+    let status = Command::new("quickshell")
         .args(["-n", "-p"])
         .arg(shell)
         .env("CALENDAR_EXECUTABLE", exe)
@@ -176,8 +177,11 @@ pub fn main(args: &[String]) -> Result<()> {
         .env("CALENDAR_TOP", top.to_string())
         .env("CALENDAR_BOTTOM", if bottom { "1" } else { "0" })
         .env("QT_QPA_PLATFORM", "wayland")
-        .exec()
-        .into())
+        .status()?;
+    if !status.success() {
+        return fail(format!("Calendar popup failed: {status}"));
+    }
+    Ok(())
 }
 pub fn install(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
