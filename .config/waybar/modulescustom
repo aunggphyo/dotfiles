@@ -54,7 +54,7 @@
   "custom/notifications": {
     "tooltip": true,
     "tooltip-format": "Left Click: Launch Notification Center\nRight Click: Do not Disturb\nScroll: Volume",
-    "format": "{} {icon} ",
+    "format": "{icon} {text}",
     "format-icons": {
       "notification": "􀀉<span foreground='#E06C75'><sup>􀀖</sup></span>",
       "none": "􀀇",
@@ -67,7 +67,7 @@
     },
     "return-type": "json",
     "exec": "$HOME/.local/bin/arch notify-client -swb",
-    "on-click": "$HOME/.local/bin/arch notify-client -t",
+    "on-click": "$HOME/.local/bin/arch notify-client --waybar-panel",
     "on-click-right": "$HOME/.local/bin/arch notify-client -d",
     "on-scroll-up": "$HOME/.local/bin/arch volume --inc",
     "on-scroll-down": "$HOME/.local/bin/arch volume --dec",

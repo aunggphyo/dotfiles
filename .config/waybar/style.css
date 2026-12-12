@@ -43,6 +43,8 @@
  */
 .module:not(#custom-separator),
 #connectivity,
+#controls,
+#status,
 #tray > * {
   min-height: 21px;
 }
@@ -148,6 +150,8 @@ window#waybar.empty {
 
 .module:not(#custom-separator),
 #connectivity,
+#controls,
+#status,
 #tray > *,
 #tray > * image {
   transition: background-color 60ms ease-out, border-color 60ms ease-out, color 60ms ease-out;
@@ -157,13 +161,6 @@ widget:hover > #custom-battery,
 #custom-battery:hover {
   background-color: @waybar_hover;
   border-color: @waybar_hover_border;
-}
-
-widget:active > #custom-battery,
-#custom-battery:active {
-  background-color: @waybar_surface;
-  border-color: @waybar_active_border;
-  transition-duration: 70ms;
 }
 
 #custom-battery.warning.discharging {
@@ -209,8 +206,10 @@ label:focus {
   background: @waybar_surface;
 }
 
-/* Connectivity groups the tray and its adjacent controls. */
-#connectivity {
+/* Keep the native tray wrapper and share its frame with both button groups. */
+#connectivity,
+#controls,
+#status {
   background: @waybar_surface;
   margin: 1px;
   padding: 2px 4px;
@@ -324,7 +323,9 @@ window#waybar.empty {
   background-color: @waybar_surface;
   border: 1px solid @waybar_border;
 }
-#connectivity {
+#connectivity,
+#controls,
+#status {
   background-color: @waybar_surface;
   border: 1px solid @waybar_border;
 }
@@ -337,6 +338,11 @@ window#waybar.empty {
 .module:not(#custom-separator):hover label,
 .module:not(#custom-separator):hover image,
 .module:not(#custom-separator):hover *:not(.needs-attention),
+#controls:hover,
+#controls:hover label,
+#controls:hover image,
+#status:hover,
+#status:hover label,
 #connectivity:hover,
 #connectivity:hover label,
 #connectivity:hover image,
@@ -350,6 +356,8 @@ window#waybar.empty {
 
 .module:not(#custom-separator):active,
 window#waybar.empty #window:active,
+#controls:active,
+#status:active,
 #connectivity:active,
 #connectivity #tray:active,
 #tray > *:active {
@@ -363,8 +371,8 @@ window#waybar.empty #window:active,
   border-color: @waybar_border;
 }
 
-#custom-battery.charging,
-#custom-battery.plugged {
+#status #custom-battery.charging,
+#status #custom-battery.plugged {
   color: #8fa88b;
 }
 

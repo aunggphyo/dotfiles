@@ -6,9 +6,8 @@ window#waybar {
   border-radius: 12px;
 }
 window#waybar #connectivity,
-window#waybar #laptop,
+window#waybar #controls,
 window#waybar #status,
-window#waybar #notify,
 window#waybar #workspaces,
 window#waybar #taskbar {
   border-radius: 8px;

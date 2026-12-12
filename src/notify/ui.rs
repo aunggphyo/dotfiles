@@ -1939,7 +1939,11 @@ impl NotifyUi {
         }
     }
 
-    pub fn set_panel_open(self: &Rc<Self>, open: bool) -> bool {
+    pub fn set_panel_open(
+        self: &Rc<Self>,
+        open: bool,
+        anchor: Option<(String, i32, bool)>,
+    ) -> bool {
         let panel = &self.control_center.window;
         let motion = &self.control_center.motion;
         if open == motion.opened() {
@@ -1969,6 +1973,27 @@ impl NotifyUi {
                 .iter::<gdk::Monitor>()
                 .flatten()
                 .collect();
+            // Layer shell already reserves Waybar's height. Keep the configured
+            // gap and restore centered placement for keyboard opens.
+            let cfg = self.config.borrow();
+            let (output, left, bottom) = anchor
+                .and_then(|(name, left, bottom)| {
+                    monitors
+                        .iter()
+                        .find(|m| m.connector().as_deref() == Some(&name))
+                        .map(|monitor| (Some(monitor), left, bottom))
+                })
+                .unwrap_or((None, cfg.control_center_margin_left, false));
+            panel.set_monitor(output);
+            panel.set_anchor(Edge::Left, output.is_some());
+            panel.set_anchor(Edge::Top, !bottom);
+            panel.set_anchor(Edge::Bottom, bottom);
+            panel.set_margin(Edge::Left, left);
+            let gap = cfg.control_center_margin_top - TOKENS.popup_enter_offset;
+            let other = cfg.control_center_margin_bottom;
+            panel.set_margin(Edge::Top, if bottom { other } else { gap });
+            panel.set_margin(Edge::Bottom, if bottom { gap } else { other });
+            drop(cfg);
             self.control_center
                 .work_areas
                 .borrow_mut()
@@ -2039,7 +2064,7 @@ impl NotifyUi {
             self.control_center.watch_audio();
             self.control_center.refresh_hardware();
             self.control_center.refresh_mpris();
-            motion.popup(panel, true, false);
+            motion.popup(panel, true, bottom);
         } else {
             self.control_center
                 .media_revision
@@ -2048,7 +2073,7 @@ impl NotifyUi {
             for backdrop in self.backdrops.borrow().iter() {
                 backdrop_input(backdrop, false);
             }
-            motion.popup(panel, false, false);
+            motion.popup(panel, false, panel.is_anchor(Edge::Bottom));
         }
         true
     }

@@ -1945,9 +1945,8 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         450
     );
     assert_eq!(
-        json(".config/waybar/modulesgroups")["group/connectivity"]["modules"],
+        json(".config/waybar/modulesgroups")["group/controls"]["modules"],
         serde_json::json!([
-            "tray",
             "custom/network_popup",
             "custom/bluetooth_popup",
             "custom/quick_settings"

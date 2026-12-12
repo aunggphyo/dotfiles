@@ -2,28 +2,22 @@
   "group/connectivity": {
     "orientation": "horizontal",
     "modules": [
-      "tray",
+      "tray"
+    ]
+  },
+  "group/controls": {
+    "orientation": "horizontal",
+    "modules": [
       "custom/network_popup",
       "custom/bluetooth_popup",
       "custom/quick_settings"
     ]
   },
-  "group/laptop": {
-    "orientation": "inherit",
-    "modules": [
-      "custom/battery"
-    ]
-  },
   "group/status": {
-    "orientation": "inherit",
+    "orientation": "horizontal",
     "modules": [
-      "custom/power"
-    ]
-  },
-  "group/notify": {
-    "orientation": "inherit",
-    "modules": [
-      "custom/notifications"
+      "custom/notifications",
+      "custom/battery"
     ]
   }
 }

@@ -27,14 +27,13 @@
 	],
 
 "modules-center": [
-	"custom/separator#blank",
-	"group/notify",
 	"clock"
 	],
 
 "modules-right": [
 	"group/connectivity",
-	"group/laptop",
+	"group/controls",
 	"group/status",
+	"custom/power",
 	],
 }

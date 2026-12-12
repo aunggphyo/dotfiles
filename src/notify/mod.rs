@@ -66,6 +66,7 @@ pub fn client(args: &[String]) -> Result<()> {
             "Usage: arch notify-client [OPTIONS]
 Control the native notification daemon or stream Waybar status.
   --quick-settings        Toggle Quick Settings at the pointer
+  --waybar-panel          Toggle the notification center at the Waybar button
   -t, --toggle-panel       Toggle the notification center
   -op, --open-panel        Open the notification center
   -cp, --close-panel       Close the notification center
@@ -104,6 +105,21 @@ Control the native notification daemon or stream Waybar status.
                     } else {
                         (monitor, top as i32, left as i32).to_variant()
                     }),
+                ));
+            }
+            "--waybar-panel" => {
+                let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
+                let width = model::NotifyConfig::load().control_center_width;
+                let (monitor, _, left, bottom) = crate::waybar::battery::placement_with_size(
+                    &monitors,
+                    &cursor,
+                    &layers,
+                    width.into(),
+                    0.,
+                )?;
+                methods.push((
+                    "ToggleVisibilityAt",
+                    Some((monitor, left as i32, bottom).to_variant()),
                 ));
             }
             "-t" | "--toggle-panel" => methods.push(("ToggleVisibility", None)),

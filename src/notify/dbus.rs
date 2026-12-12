@@ -84,6 +84,11 @@ const CTRL_XML: &str = r#"
     </method>
     <method name="DismissPanels"/>
     <method name="ToggleVisibility"/>
+    <method name="ToggleVisibilityAt">
+      <arg name="monitor" type="s" direction="in"/>
+      <arg name="left" type="i" direction="in"/>
+      <arg name="bottom" type="b" direction="in"/>
+    </method>
     <method name="SetVisibility">
       <arg name="visible" type="b" direction="in"/>
     </method>
@@ -433,13 +438,17 @@ impl Daemon {
     }
 
     fn set_panel_open(&self, open: bool) {
+        self.set_panel_open_at(open, None);
+    }
+
+    fn set_panel_open_at(&self, open: bool, anchor: Option<(String, i32, bool)>) {
         if open {
             for id in self.store.borrow_mut().dismiss_transient_popups() {
                 self.revisions.borrow_mut().remove(&id);
                 self.emit_closed(id, REASON_DISMISSED);
             }
         }
-        if self.ui.set_panel_open(open) {
+        if self.ui.set_panel_open(open, anchor) {
             self.store.borrow_mut().panel_open = open;
         }
     }
@@ -564,9 +573,9 @@ impl Daemon {
                 self.ui.finish_popup_handoff();
                 invocation.return_value(None);
             }
-            "ToggleVisibility" => {
+            "ToggleVisibility" | "ToggleVisibilityAt" => {
                 let next = !self.store.borrow().panel_open;
-                self.set_panel_open(next);
+                self.set_panel_open_at(next, params.get());
                 invocation.return_value(None);
             }
             "SetVisibility" => {

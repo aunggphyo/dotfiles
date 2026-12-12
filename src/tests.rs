@@ -773,9 +773,8 @@ fn waybar_integrates_with_existing_desktop() {
     let groups: serde_json::Value =
         read_json(&repo().join(".config/waybar/modulesgroups")).unwrap();
     assert_eq!(
-        groups["group/connectivity"]["modules"],
+        groups["group/controls"]["modules"],
         serde_json::json!([
-            "tray",
             "custom/network_popup",
             "custom/bluetooth_popup",
             "custom/quick_settings"
@@ -799,9 +798,24 @@ fn waybar_integrates_with_existing_desktop() {
         &fs::read_to_string(repo().join(".config/waybar/config")).unwrap(),
     )
     .unwrap();
+    assert_eq!(waybar["modules-center"], serde_json::json!(["clock"]));
+    assert_eq!(
+        groups["group/connectivity"]["modules"],
+        serde_json::json!(["tray"])
+    );
+    assert_eq!(
+        groups["group/status"]["modules"],
+        serde_json::json!(["custom/notifications", "custom/battery"])
+    );
+    assert_eq!(modules["custom/notifications"]["format"], "{icon} {text}");
     assert_eq!(
         waybar["modules-right"],
-        serde_json::json!(["group/connectivity", "group/laptop", "group/status"])
+        serde_json::json!([
+            "group/connectivity",
+            "group/controls",
+            "group/status",
+            "custom/power"
+        ])
     );
     let temp = tempfile::tempdir().unwrap();
     install(&repo(), temp.path(), true, false).unwrap();
