@@ -16,16 +16,16 @@ const ROOTS: [&str; 4] = [
     "assets/wallpapers",
 ];
 
-pub fn update(args: &[String]) -> Result<()> {
+pub fn rebuild(args: &[String]) -> Result<()> {
     match args {
         [] => refresh(&repo().canonicalize()?),
         [a] if a == "--help" || a == "-h" => {
             println!(
-                "Usage: arch update\nRebuild snapshot.json from repository files. Use arch capture to import desktop settings."
+                "Usage: arch snapshot\nRebuild snapshot.json from repository files. Use arch capture to import desktop settings."
             );
             Ok(())
         }
-        _ => fail("Usage: arch update (use arch capture for --source-home or --output)"),
+        _ => fail("Usage: arch snapshot (use arch capture for --source-home or --output)"),
     }
 }
 

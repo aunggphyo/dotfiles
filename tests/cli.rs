@@ -2099,3 +2099,55 @@ fn top_exits_when_the_terminal_disappears() {
     assert!(output.windows(12).any(|s| s == b"Applications"));
     assert!(status.success(), "monitor exited with {status}");
 }
+
+#[test]
+fn update_only_builds_and_applies_after_a_clean_fast_forward_or_retry() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    fs::create_dir(home.join(".git")).unwrap();
+    fs::create_dir_all(home.join("target/release")).unwrap();
+    script(
+        home,
+        "git",
+        r#"case "$1" in
+        branch) echo main ;;
+        fetch) exit 0 ;;
+        rev-parse) if [ "$2" = HEAD ]; then echo "$LOCAL"; else echo new; fi ;;
+        rev-list) echo "${AHEAD:-0}" ;;
+        status) echo "$DIRTY" ;;
+        merge) echo "$*" >> steps ;;
+        *) exit 1 ;;
+        esac"#,
+    );
+    script(
+        home,
+        "cargo",
+        r#"echo "$*" >> steps; exit "${FAIL_BUILD:-0}""#,
+    );
+    script(home, "arch", r#"echo "$*" >> steps"#);
+    symlink(home.join("tools/arch"), home.join("target/release/arch")).unwrap();
+    let update = |local: &str| {
+        let mut cmd = command(home, &["update"]);
+        cmd.env("ARCH_REPO", home).env("LOCAL", local);
+        cmd
+    };
+    let steps = home.join("steps");
+    success(update("new").output().unwrap());
+    for key in ["DIRTY", "AHEAD"] {
+        assert!(!update("old").env(key, "1").status().unwrap().success());
+    }
+    assert!(!steps.exists());
+    assert!(
+        !update("old")
+            .env("FAIL_BUILD", "1")
+            .status()
+            .unwrap()
+            .success()
+    );
+    success(update("new").arg("--retry").output().unwrap());
+    let build = "build --release --locked --target-dir target";
+    assert_eq!(
+        fs::read_to_string(steps).unwrap(),
+        format!("merge --ff-only --no-overwrite-ignore new\n{build}\n{build}\ninstall --apply\n")
+    );
+}

@@ -52,7 +52,7 @@ pub fn entries(repo: &Path) -> Result<Vec<Entry>> {
             || item.mode.is_none_or(|m| m > 0o777)
         {
             return fail(format!(
-                "File changed or invalid: {}; run arch update after intentional edits",
+                "File changed or invalid: {}; run arch snapshot after intentional edits",
                 item.path
             ));
         }

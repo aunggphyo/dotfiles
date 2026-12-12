@@ -1,6 +1,6 @@
 mod repository;
 pub(crate) mod validation;
-pub use repository::update;
+pub use repository::rebuild;
 
 use crate::common::*;
 use regex_lite::Regex;

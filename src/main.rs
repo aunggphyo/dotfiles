@@ -15,6 +15,7 @@ mod snapshot;
 mod tests;
 mod toolkit;
 mod top;
+mod update;
 mod waybar;
 mod workflows;
 
@@ -77,7 +78,8 @@ arch
 ├── doctor\tCheck dependencies and session status
 ├── icons\tGenerate icon assets with the development feature
 ├── check\tValidate snapshot and configuration syntax
-├── update\tRebuild snapshot.json from repository files
+├── update\tFast-forward main, rebuild the CLI and apply the desktop
+├── snapshot\tRebuild snapshot.json from repository files
 ├── capture\tCopy active desktop settings into this checkout
 ├── seal\tRefresh snapshot checksums after config edits
 ├── clean\tManage desktop history and regenerable cache data
@@ -134,7 +136,8 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("install" | "--install") => install::main(rest),
         Some("clean") => clean::main(rest),
         Some("clean-dev") => install::clean(rest),
-        Some("update" | "--update") => snapshot::update(rest),
+        Some("update" | "--update") => update::run(rest),
+        Some("snapshot") => snapshot::rebuild(rest),
         Some("capture" | "--capture" | "backup") => snapshot::capture(rest),
         Some("seal" | "--seal") if rest.is_empty() => snapshot::seal(&common::repo()),
         Some("check" | "--check") if rest.is_empty() => {
