@@ -6,7 +6,7 @@ A Rust CLI and desktop configuration for Hyprland on Arch Linux.
 
 Run as your normal user.
 
-**From GitHub**
+**From GitHub** ([install.sh](https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh))
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash

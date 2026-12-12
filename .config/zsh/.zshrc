@@ -25,6 +25,7 @@ alias l='ls -l'
 alias la='ls -a'
 alias lla='ls -la'
 alias lt='ls --tree'
+alias cl='clear'
 
 # fzf: load fuzzy completions and key bindings, including Ctrl+R for history.
 source <(fzf --zsh)
