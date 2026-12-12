@@ -27,7 +27,7 @@
 	],
 
 "modules-center": [
-	"clock"
+	"group/controls#time"
 	],
 
 "modules-right": [

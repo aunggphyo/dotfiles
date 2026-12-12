@@ -580,7 +580,7 @@
     },
     {
       "path": ".config/waybar/config",
-      "sha256": "482ab01b7605ef336090cfa1fadb6145d940266f65eb7bb05c5056bd2d07cc0e",
+      "sha256": "0ec3d5890144828c83009d20947f2a4dceecfbd6b35a747a96e6b67e8c00d214",
       "mode": 420
     },
     {
@@ -595,7 +595,7 @@
     },
     {
       "path": ".config/waybar/modulesgroups",
-      "sha256": "3ca9d2cec320908c8622e03f7bd15aa2c8e1c25e3656ceb9ae97b0b4e48df284",
+      "sha256": "f269a75a342f7a342ff9ba4366f2ab3c0648f0663d81f2b9548c6bb57c412158",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "4d5693eab1de44f7bbc31814f28196aaaee97ec2d535c8817b1ffa8754bd69d0",
+      "sha256": "68eef07dbd71a0db609b84d0d1e2caaac8c77a169ff033cb7d64453095799b6a",
       "mode": 420
     },
     {
@@ -1252,7 +1252,7 @@
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "2acec84c7f6e674eb3d023190b9405e96ac466b6f4bc1f3c59311dc7e62a2250",
+      "sha256": "588f669fa7ac3a24b8e709d41f258986712b7371da0635cc0399a18c6ff67b93",
       "mode": 420
     },
     {

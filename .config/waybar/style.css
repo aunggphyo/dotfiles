@@ -335,6 +335,7 @@ window#waybar.empty {
   border-color: @waybar_hover_border;
 }
 
+window#waybar #controls #clock.calendar-open,
 #controls > widget > box:active > label,
 #status > widget > box:active > label,
 .module:not(#custom-separator):not(#tray):active,

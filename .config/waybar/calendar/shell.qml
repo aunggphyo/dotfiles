@@ -47,7 +47,7 @@ ShellRoot {
     Motion.TooltipLease {
         executable: Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch"
         module: "clock"
-        wanted: root.wanted
+        wanted: panel.visible
     }
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property color primary: (root.theme.text ?? "transparent")

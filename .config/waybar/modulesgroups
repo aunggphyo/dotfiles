@@ -20,6 +20,12 @@
       "custom/battery"
     ]
   },
+  "group/controls#time": {
+    "orientation": "horizontal",
+    "modules": [
+      "clock"
+    ]
+  },
   "group/controls#power": {
     "orientation": "horizontal",
     "modules": [

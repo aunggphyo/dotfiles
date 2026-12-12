@@ -49,6 +49,11 @@ pub const POINTER_EVENTS: c_int = (1 << 2) | (1 << 12) | (1 << 13);
 
 #[link(name = "gtk-3")]
 unsafe extern "C" {
+    pub fn gtk_widget_get_style_context(widget: Ptr) -> Ptr;
+    pub fn gtk_style_context_add_class(context: Ptr, class: *const c_char);
+    pub fn gtk_style_context_remove_class(context: Ptr, class: *const c_char);
+    #[cfg(test)]
+    pub fn gtk_style_context_has_class(context: Ptr, class: *const c_char) -> c_int;
     pub fn gtk_widget_get_type() -> usize;
     pub fn gtk_label_get_type() -> usize;
     pub fn gtk_label_get_text(widget: Ptr) -> *const c_char;

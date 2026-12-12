@@ -60,9 +60,18 @@ impl Tip {
         self.changing.set(true);
         // SAFETY: the state retains this tip only until the widget's weak notify.
         unsafe {
+            let open = held(self.module);
+            if self.module == "clock" {
+                let context = gtk_widget_get_style_context(self.widget);
+                if open {
+                    gtk_style_context_add_class(context, c"calendar-open".as_ptr());
+                } else {
+                    gtk_style_context_remove_class(context, c"calendar-open".as_ptr());
+                }
+            }
             gtk_widget_set_has_tooltip(
                 self.widget,
-                (self.wanted.get() && !self.fresh.get() && !held(self.module)).into(),
+                (self.wanted.get() && !self.fresh.get() && !open).into(),
             );
         }
         self.changing.set(false);

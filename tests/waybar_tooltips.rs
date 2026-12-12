@@ -32,8 +32,16 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
         assert_eq!(tips().len(), 5);
         for (index, (&label, module)) in labels.iter().zip(MODULES).enumerate() {
             let tip = tips().into_iter().find(|tip| tip.widget == label).unwrap();
+            let calendar_open = || {
+                gtk_style_context_has_class(
+                    gtk_widget_get_style_context(label),
+                    c"calendar-open".as_ptr(),
+                ) != 0
+            };
+            assert!(!calendar_open());
             for _ in 0..50 {
                 let first = acquire(":test".into(), module.into());
+                assert_eq!(calendar_open(), module == "clock");
                 assert_eq!(gtk_widget_get_has_tooltip(label), 0);
                 if index != 3 {
                     // Frequent Waybar updates cannot re-enable a held tooltip.
@@ -45,11 +53,13 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
                 assert_eq!(gtk_widget_get_has_tooltip(label), 0);
                 let second = acquire(":test2".into(), module.into());
                 release(":test", first);
+                assert_eq!(calendar_open(), module == "clock");
                 assert!(held(module));
                 release(":wrong-owner", second);
                 assert!(held(module));
                 release(":test2", second);
                 assert!(!held(module));
+                assert!(!calendar_open());
                 assert_eq!(gtk_widget_get_has_tooltip(label), 0);
                 assert!(tip.fresh.get());
                 // A synthetic enter on popup closure must not resurrect a tip.
@@ -60,6 +70,11 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
                 let content = gtk_widget_get_tooltip_text(label);
                 assert_eq!(CStr::from_ptr(content), c"unchanged content");
                 g_free(content.cast());
+            }
+            if module == "clock" {
+                acquire(":calendar".into(), module.into());
+                owner_gone(":calendar");
+                assert!(!calendar_open());
             }
         }
         acquire(":gone".into(), MODULES[0].into());

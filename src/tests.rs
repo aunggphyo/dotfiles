@@ -840,7 +840,14 @@ fn waybar_integrates_with_existing_desktop() {
     let waybar =
         crate::snapshot::jsonc(&fs::read_to_string(repo().join(".config/waybar/config")).unwrap())
             .unwrap();
-    assert_eq!(waybar["modules-center"], serde_json::json!(["clock"]));
+    assert_eq!(
+        waybar["modules-center"],
+        serde_json::json!(["group/controls#time"])
+    );
+    assert_eq!(
+        groups["group/controls#time"]["modules"],
+        serde_json::json!(["clock"])
+    );
     assert_eq!(
         groups["group/connectivity"]["modules"],
         serde_json::json!(["tray"])
