@@ -176,7 +176,6 @@ impl DeviceSelector {
             visible_height + padding,
             if open_below { bottom + gap } else { y - gap },
             !open_below,
-            !keep_side,
         );
         true
     }
@@ -941,12 +940,16 @@ impl QuickSettings {
             q.events.replace(Some(connection.clone()));
             let stream = gio::DataInputStream::new(&connection.input_stream());
             drop(q);
+            super::motion::refresh_preference().await;
             while let Ok(Some(line)) = stream.read_line_utf8_future(glib::Priority::DEFAULT).await {
                 let Some(q) = weak.upgrade() else {
                     return;
                 };
                 if line.starts_with("activelayout>>") || line.starts_with("configreloaded>>") {
                     q.refresh_languages();
+                }
+                if line.starts_with("configreloaded>>") {
+                    super::motion::refresh_preference().await;
                 }
                 if line.starts_with("monitorremoved>>") {
                     q.close();

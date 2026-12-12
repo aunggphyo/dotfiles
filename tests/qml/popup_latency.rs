@@ -3,6 +3,15 @@ const HARNESS: &str = r###"
     property int perfStep: 0
     property double perfStart: Date.now()
     property bool perfCapturing: false
+    Connections {
+        target: panel.contentItem.Window.window
+        function onFrameSwapped() {
+            if (!panel.visible || card.opacity <= 0) return;
+            if (card.width <= 0 || card.height <= 0 || (panel.opened && panel.dynamicHeight
+                    && card.height !== Math.min(panel.heightLimit, Math.ceil(panel.naturalContentHeight))))
+                throw new Error("Intermediate popup geometry " + card.width + "x" + card.height);
+        }
+    }
     function perfCapture() {
         if (perfCapturing) return;
         perfCapturing = true;
@@ -79,7 +88,10 @@ fn popup_latency() {
         } else {
             read(&shell)
         };
-        let source = source.replace("id: panel", "id: panel; focusEnabled: false");
+        let source = source
+            .replace("id: panel", "id: panel; focusEnabled: false")
+            .replace("name: \"calendar\"", "name: \"perf-calendar\"")
+            .replace("name: \"batteryMenu\"", "name: \"perf-batteryMenu\"");
         let battery = component.ends_with("battery_menu");
         let mut harness = HARNESS
             .replace(

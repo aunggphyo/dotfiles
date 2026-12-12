@@ -622,7 +622,7 @@ ShellRoot {
         }
     }
 
-    readonly property int overlayHeight: contextBackdrop.shown ? contextCard.height
+    readonly property int overlayHeight: contextBackdrop.visible ? contextCard.height
         : deleteOverlay.shown ? deleteCard.height
         : secretModal.shown ? secretCard.height : 0
     readonly property Item card: panel.card
@@ -1476,6 +1476,7 @@ ShellRoot {
         Rectangle {
             id: contextBackdrop
             readonly property bool shown: root.contextHost !== null
+            property string closingTitle: ""
             anchors.fill: parent
             opacity: contextMotion.opacity
             visible: contextMotion.mapped
@@ -1488,6 +1489,7 @@ ShellRoot {
                 id: contextMotion
                 kind: "dropdown"
                 opened: contextBackdrop.shown
+                onSettled: open => { if (!open) contextBackdrop.closingTitle = ""; }
             }
 
             Keys.onUpPressed: root.contextIndex = (root.contextIndex + 3) % 4
@@ -1500,8 +1502,10 @@ ShellRoot {
             }
 
             onShownChanged: {
-                if (shown)
-                    Qt.callLater(() => contextBackdrop.forceActiveFocus());
+                if (shown) {
+                    closingTitle = root.contextHost.name;
+                    Qt.callLater(() => { if (contextBackdrop.shown) contextBackdrop.forceActiveFocus(); });
+                }
             }
 
             TapHandler {
@@ -1535,7 +1539,7 @@ ShellRoot {
                         Layout.leftMargin: 8
                         Layout.rightMargin: 8
                         Layout.bottomMargin: 2
-                        text: root.contextHost ? root.contextHost.name : ""
+                        text: root.contextHost ? root.contextHost.name : contextBackdrop.closingTitle
                         elide: Text.ElideRight
                         color: root.secondary
                         font.family: root.fontFamily

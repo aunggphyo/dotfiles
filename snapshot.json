@@ -570,7 +570,7 @@
     },
     {
       "path": ".config/quickshell/shared/motion/PopupHeight.qml",
-      "sha256": "28be27b57859bd7b6536ed4ededb0a57bd2e79e4fa768b7a25f0d1752e87e96b",
+      "sha256": "7822ec2d9af689766a2b8facea7fa0ea5bfd6c9e4a7e88210e563bf7bb34dacc",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "8d48ff9241d0afc4a3e7f8307bb9e994faca87475460042310dbef6b8371ef74",
+      "sha256": "4d5693eab1de44f7bbc31814f28196aaaee97ec2d535c8817b1ffa8754bd69d0",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "f048d7aa605281dda03b009cfa98d39cdf4e084b7005ffcdf89fca5fbd756595",
+      "sha256": "e75480f9bef59d7d18e778ff3bbc6aabac955dd1ed066712c575989339fc96a7",
       "mode": 420
     },
     {
@@ -883,7 +883,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "5aafb6b5f2c0efa0f5dc8a00385a23608d925a0c5db5902d185d0bf1f66c98cc",
+      "sha256": "3a5db152dbd59525472f178c18a6be31a9a5212a0b78875e36a36c897f946c17",
       "mode": 420
     },
     {
@@ -946,7 +946,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/widgets/StyledToolTipContent.qml",
-      "sha256": "831aa27cdb1c4502012f4fc64867cd8cd66353bc24b82605e4282ca130be94d7",
+      "sha256": "8f4ec3d8725ca432ce7689f686cfcc130a574541f7835cc707b2ba099608f597",
       "mode": 420
     },
     {
@@ -1198,7 +1198,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "46f9aa50dabd8152f8188d0d2e6224e61dc04811d5b2fe8ce7978d7e893f9565",
+      "sha256": "8982ebe186b69a9096a917779fcb3d5674b1ca76b3ebf99b00ad27c4f8d5f2ec",
       "mode": 420
     },
     {
@@ -2724,7 +2724,7 @@
     },
     {
       "path": ".config/quickshell/shared/SpotlightPopup.qml",
-      "sha256": "fa26ac6fd27b3b4e72a4988087026c39056f2490e9c3cde440578cba0d872c50",
+      "sha256": "3f8527ceffb4ba367f38bd16384313598501b90d938cb1a9b60a45a297e55aed",
       "mode": 420
     },
     {
@@ -2734,7 +2734,7 @@
     },
     {
       "path": ".config/quickshell/shared/motion/AnchoredPopup.qml",
-      "sha256": "bcfe093c8194f0facea1ce1ef38eb654ad931f1d78cd1968a2416e45f385c5b1",
+      "sha256": "7932da8cf4a3aa509a1609736c16f17f0080cca87427549a24e889c27eb7750f",
       "mode": 420
     },
     {
@@ -2744,12 +2744,12 @@
     },
     {
       "path": ".config/quickshell/shared/motion/PopupMotion.qml",
-      "sha256": "76d3b070ecbd3d0f5a02c47f84fa8a30bd344ce1d7ef46a2fdaf7d6627fbe0f4",
+      "sha256": "6de084ac7bc8ba45a4e9d5bd61a3d6b3e34299464edef8077fc6c683e86be3ab",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/motion/PopupTransition.qml",
-      "sha256": "4329da3e5f21fc75d44c290f0aecec0e4899062c5d980685b24156b178509612",
+      "sha256": "b82248ce8c96ad2af83b01a6187cfc4e6fbabc029246de7f9ade1423636250db",
       "mode": 420
     },
     {
@@ -2764,7 +2764,7 @@
     },
     {
       "path": ".config/quickshell/shared/popup_motion.json",
-      "sha256": "11c93c9b88e3ee651fa510dcb31aa05510dd7f88faf8a245eea00d464f370743",
+      "sha256": "306a2a311a938ee8006b00f1ea9e97c9c185a7b93774e1c348caff542694bea1",
       "mode": 420
     },
     {
@@ -2875,7 +2875,7 @@
     },
     {
       "path": ".config/quickshell/spotlight_menus/Cleanup.qml",
-      "sha256": "b56982d3a756931adc92350bb758edbdf21c96ea8c7cf88a5442b9cab0ef994b",
+      "sha256": "cc08c1747f2f76429fa85e7a890c12f7c406833971646deb1709a244c9ae4ec1",
       "mode": 420
     },
     {
@@ -2908,7 +2908,7 @@
     },
     {
       "path": ".config/quickshell/shared/ToggleSwitch.qml",
-      "sha256": "2ab0e7281cc3d2443f8705c743a4b53881279dffce5a724a730aaf25466f1142",
+      "sha256": "409d4227356e72147d8d19ade5e5bb453835457a36e8993c0abad15bcf2ff7bf",
       "mode": 420
     },
     {

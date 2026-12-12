@@ -69,11 +69,11 @@ window.arch-notify-backdrop,
   box-shadow: none;
   background: @popup_hover;
   color: transparent;
-  transition: background-color 80ms ease-out;
+  transition: background-color 100ms ease-out;
 }
 .widget-dnd switch:hover:not(:checked) {
   background: @popup_hoverBorder;
-  transition-duration: 60ms;
+  transition-duration: 120ms;
 }
 .widget-dnd switch:checked {
   background: #8e9bae;
@@ -501,11 +501,11 @@ window.arch-notify-backdrop,
 .notification-background .close-button,
 .quick-settings button,
 .quick-device-menu row {
-  transition: background-color 60ms ease-out, color 60ms ease-out;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 
 .quick-device-menu row.active {
-  transition-duration: 80ms;
+  transition-duration: 100ms;
 }
 
 .control-center button:active,

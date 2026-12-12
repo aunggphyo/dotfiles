@@ -31,7 +31,7 @@ PanelWindow {
     margins.bottom: bottom ? anchorDistance - overscan : 0
     margins.left: centered ? 0 : anchorLeft
     implicitWidth: card.width
-    // Keep the layer geometry fixed while the card grows away from the bar.
+    // Keep the layer geometry fixed when content changes.
     implicitHeight: (dynamicHeight ? heightLimit : card.height) + overscan
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -64,11 +64,9 @@ PanelWindow {
         id: cardHeight
         measured: panel.naturalContentHeight
         limit: panel.heightLimit
-        animate: panel.opened && motion.presented
         frozen: !panel.opened && motion.mapped
         traceName: panel.opened && panel.dynamicHeight ? panel.WlrLayershell.namespace : ""
-        traceItem: panel.card
-        onPixelsChanged: if (panel.dynamicHeight && panel.opened && !panel.preparing && pixels > 0)
+        onReadyChanged: if (ready && panel.dynamicHeight && panel.opened && !panel.preparing)
             motion.opened = true
     }
 
@@ -77,10 +75,10 @@ PanelWindow {
         preparing = true;
         if (opened && dynamicHeight) {
             card.ensurePolished();
-            cardHeight.commit(true);
+            cardHeight.commit();
         }
         preparing = false;
-        motion.opened = opened && presentationHeight > 0;
+        motion.opened = opened && (dynamicHeight ? cardHeight.ready : card.height > 0);
         if (opened)
             card.forceActiveFocus();
     }

@@ -969,7 +969,8 @@ impl ControlCenterWidgets {
         media_section.append(&mpris_root);
         media_section.append(&Separator::new(Orientation::Horizontal));
         let mpris_revealer = gtk4::Revealer::builder()
-            .transition_type(gtk4::RevealerTransitionType::SlideDown)
+            .visible(false)
+            .transition_type(gtk4::RevealerTransitionType::Crossfade)
             .child(&media_section)
             .build();
         root.append(&mpris_revealer);
@@ -1199,6 +1200,17 @@ impl ControlCenterWidgets {
             history_cards: RefCell::new(HashMap::new()),
         });
 
+        let weak = Rc::downgrade(&cc);
+        // Crossfade reserves the full child size even when transparent.
+        cc.mpris_revealer
+            .connect_child_revealed_notify(move |section| {
+                if !section.reveals_child() && !section.is_child_revealed() {
+                    section.set_visible(false);
+                    if let Some(cc) = weak.upgrade() {
+                        cc.fit_history();
+                    }
+                }
+            });
         let weak = Rc::downgrade(&cc);
         cc.window.connect_realize(move |window| {
             if let Some(surface) = window.surface() {
@@ -1542,6 +1554,7 @@ pub struct NotifyUi {
     config: RefCell<NotifyConfig>,
     user_provider: CssProvider,
     popup_window: Window,
+    popup_motion: MotionBin,
     popup_list: ListBox,
     popup_cards: RefCell<HashMap<u32, Rc<CardHandle>>>,
     popup_timers: RefCell<HashMap<u32, SourceId>>,
@@ -1577,7 +1590,10 @@ impl NotifyUi {
         let popup_list = ListBox::new();
         popup_list.set_selection_mode(SelectionMode::None);
         popup_list.add_css_class("floating-notifications");
-        popup_window.set_child(Some(&popup_list));
+        let popup_motion = MotionBin::new(&popup_list);
+        popup_window.set_child(Some(&popup_motion));
+        let closing_list = popup_list.clone();
+        popup_window.connect_hide(move |_| closing_list.remove_all());
         popup_window.set_visible(false);
 
         let control_center = ControlCenterWidgets::new(app, &cfg, on_action.clone());
@@ -1592,6 +1608,7 @@ impl NotifyUi {
             config: RefCell::new(cfg.clone()),
             user_provider,
             popup_window,
+            popup_motion,
             popup_list,
             popup_cards: RefCell::new(HashMap::new()),
             popup_timers: RefCell::new(HashMap::new()),
@@ -1965,6 +1982,10 @@ impl NotifyUi {
         }
 
         if show_popup {
+            // A new arrival can reverse an exit before the hide signal fires.
+            if !self.popup_motion.opened() {
+                self.popup_list.remove_all();
+            }
             if let Some(card) = self.popup_cards.borrow().get(&id).cloned() {
                 card.update(param, &cfg, &self.on_action);
             } else {
@@ -1972,7 +1993,7 @@ impl NotifyUi {
                 self.popup_list.prepend(&card.row);
                 self.popup_cards.borrow_mut().insert(id, card);
             }
-            self.popup_window.set_visible(true);
+            self.popup_motion.toast(&self.popup_window, true);
             if super::trace::enabled() {
                 super::trace::mark("notify_widgets_ready", id);
                 if let Some(clock) = self.popup_window.frame_clock() {
@@ -2018,11 +2039,14 @@ impl NotifyUi {
         if let Some(timer) = self.popup_timers.borrow_mut().remove(&id) {
             timer.remove();
         }
-        if let Some(card) = self.popup_cards.borrow_mut().remove(&id) {
-            self.popup_list.remove(&card.row);
-        }
-        if self.popup_cards.borrow().is_empty() {
-            self.popup_window.set_visible(false);
+        let removed = self.popup_cards.borrow_mut().remove(&id);
+        if let Some(card) = removed {
+            if self.popup_cards.borrow().is_empty() {
+                // Keep the last row allocated until the surface is transparent.
+                self.popup_motion.toast(&self.popup_window, false);
+            } else {
+                self.popup_list.remove(&card.row);
+            }
         }
     }
 
@@ -2030,10 +2054,8 @@ impl NotifyUi {
         for (_, timer) in self.popup_timers.borrow_mut().drain() {
             timer.remove();
         }
-        for (_, card) in self.popup_cards.borrow_mut().drain() {
-            self.popup_list.remove(&card.row);
-        }
-        self.popup_window.set_visible(false);
+        self.popup_cards.borrow_mut().clear();
+        self.popup_motion.toast(&self.popup_window, false);
     }
 
     pub fn remove_notification(&self, id: u32) {
@@ -2411,6 +2433,46 @@ mod notification_renderer_tests {
             single_line("a\r\nb\rc\nd\u{85}e\u{2028}f\u{2029}g"),
             "a b c d e f g"
         );
+    }
+
+    #[test]
+    #[ignore = "requires GTK and a Wayland layer-shell compositor"]
+    fn toast_reversal_keeps_allocated_rows_until_hidden() {
+        gtk4::init().unwrap();
+        let app = Application::builder()
+            .application_id("org.arch.ToastMotionTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let ui = NotifyUi::new(&app, NotifyConfig::default(), Rc::new(|_| {}));
+        let mut param = notification("brightness");
+        param.transient = true;
+        let settle = || {
+            glib::MainContext::default().block_on(glib::timeout_future(Duration::from_millis(300)))
+        };
+        ui.upsert_notification(param.clone(), true, None);
+        settle();
+        let size = || (ui.popup_window.width(), ui.popup_window.height());
+        let before = size();
+        assert!(before.0 > 0 && before.1 > 0);
+        ui.hide_popup(param.id);
+        assert!(!ui.popup_motion.can_target());
+        if motion_enabled(&ui.popup_motion) {
+            assert!(ui.popup_list.first_child().is_some());
+            assert_eq!(size(), before);
+        }
+        ui.upsert_notification(param.clone(), true, None);
+        ui.upsert_notification(param, true, None);
+        settle();
+        assert!(ui.popup_window.is_visible());
+        assert_eq!(ui.popup_window.keyboard_mode(), KeyboardMode::None);
+        assert_eq!(ui.popup_motion.opacity(), 1.);
+        assert_eq!(size(), before);
+        assert!(ui.popup_list.row_at_index(1).is_none());
+        ui.hide_all_popups();
+        settle();
+        assert!(!ui.popup_window.is_visible());
+        assert!(ui.popup_list.first_child().is_none());
     }
 
     #[test]

@@ -144,6 +144,7 @@ ShellRoot {
         id: panel
         card: card
         opened: root.wanted && (root.themeSource?.ready ?? false)
+            && (root.statusReady || root.statusUnavailable)
         screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
         anchorDistance: root.popupTop
         anchorLeft: root.popupLeft
@@ -173,7 +174,15 @@ ShellRoot {
 
             Rectangle {
                 id: tipBubble
-                visible: false
+                property bool shown: false
+                visible: opacity > 0
+                opacity: shown ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Motion.PopupMotion.duration(tipBubble.shown ? "hover" : "instant")
+                        easing.type: Motion.PopupMotion.standardEasing
+                    }
+                }
                 z: 50
                 color: (root.theme.surface ?? "transparent")
                 border.width: 1
@@ -278,9 +287,9 @@ ShellRoot {
                                     padding: 2
                                     hoverEnabled: true
                                     Accessible.name: modelData.label
-                                    onClicked: { tipDelay.stop(); tipBubble.visible = false; root.setProfile(modelData.id) }
+                                    onClicked: { tipDelay.stop(); tipBubble.shown = false; root.setProfile(modelData.id) }
                                     onHoveredChanged: {
-                                        if (hovered) { tipDelay.restart() } else { tipDelay.stop(); tipBubble.visible = false }
+                                        if (hovered) { tipDelay.restart() } else { tipDelay.stop(); tipBubble.shown = false }
                                     }
                                     contentItem: Icons.LucideIcon {
                                         text: modeBtn.modelData.icon
@@ -304,12 +313,12 @@ ShellRoot {
                                     Timer {
                                         id: tipDelay
                                         interval: 800
-                                        onTriggered: if (modeBtn.hovered) {
+                                        onTriggered: if (panel.opened && modeBtn.hovered) {
                                             tipLabel.text = modeBtn.modelData.label
                                             const p = modeBtn.mapToItem(card, modeBtn.width / 2, 0)
                                             tipBubble.x = Math.max(8, Math.min(card.width - tipBubble.width - 8, p.x - tipBubble.width / 2))
                                             tipBubble.y = p.y - tipBubble.height - 8
-                                            tipBubble.visible = true
+                                            tipBubble.shown = true
                                         }
                                     }
                                 }

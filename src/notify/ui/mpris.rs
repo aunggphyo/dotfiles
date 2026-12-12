@@ -254,7 +254,7 @@ impl ControlCenterWidgets {
             {
                 return ControlFlow::Break;
             }
-            let t = (start.elapsed().as_secs_f64() / 0.120).min(1.0);
+            let t = (start.elapsed().as_secs_f64() * 1000. / f64::from(TOKENS.content)).min(1.0);
             header.set_opacity(1.0 - 0.25 * (1.0 - t).powi(3));
             if t >= 1.0 {
                 ControlFlow::Break
@@ -370,12 +370,15 @@ impl ControlCenterWidgets {
         drop(players);
         if has_media != self.mpris_revealer.reveals_child() {
             let duration = if self.window.is_mapped() && motion_enabled(&self.window) {
-                TOKENS.height
+                TOKENS.content
             } else {
                 0
             };
             self.mpris_revealer.set_transition_duration(duration);
             self.mpris_revealer.set_can_target(has_media);
+            if has_media {
+                self.mpris_revealer.set_visible(true);
+            }
             self.mpris_revealer.set_reveal_child(has_media);
             self.fit_history();
         } else if pages_visible != self.mpris_pages.is_visible() {
@@ -508,6 +511,8 @@ mod tests {
         cc.mpris_state.borrow_mut().replace(vec![]);
         cc.render_player(false);
         assert!(!cc.mpris_revealer.reveals_child());
+        settle();
+        assert_eq!(cc.mpris_revealer.measure(Orientation::Vertical, -1).1, 0);
         cc.window.close();
     }
 }

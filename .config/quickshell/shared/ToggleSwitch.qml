@@ -55,7 +55,7 @@ AbstractButton {
             height: 16
             radius: 4
             color: control.displayed ? "#8e9bae" : (control.theme.hover ?? "#252527")
-            Behavior on color { ColorAnimation { duration: Motion.PopupMotion.enabled ? 80 : 0 } }
+            Behavior on color { ColorAnimation { duration: Motion.PopupMotion.duration("active") } }
 
             Rectangle {
                 anchors.fill: parent
@@ -82,7 +82,7 @@ AbstractButton {
                 color: control.displayed ? (control.theme.hoverText ?? "#f0f0f2")
                     : (control.theme.muted ?? "#98989d")
                 Behavior on x {
-                    NumberAnimation { duration: Motion.PopupMotion.enabled ? 100 : 0; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: Motion.PopupMotion.duration("active"); easing.type: Motion.PopupMotion.standardEasing }
                 }
             }
         }

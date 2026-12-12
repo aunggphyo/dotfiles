@@ -7,8 +7,15 @@ import Quickshell.Io
 Scope {
     id: motion
     property var tokens: ({})
+    property bool tokensReady: false
+    property bool configReady: false
+    readonly property bool ready: tokensReady && configReady
+    readonly property int standardEasing: Easing.OutCubic
+    readonly property int enterEasing: Easing.OutCubic
+    readonly property int exitEasing: Easing.InCubic
     property bool compositorMotion: true
-    readonly property bool enabled: compositorMotion && Quickshell.env("ARCH_REDUCED_MOTION") !== "1"
+    property bool configMotion: true
+    readonly property bool enabled: configMotion && compositorMotion && Quickshell.env("ARCH_REDUCED_MOTION") !== "1"
 
     readonly property bool tracing: Quickshell.env("ARCH_POPUP_TRACE") === "1"
 
@@ -26,7 +33,32 @@ Scope {
         blockLoading: false
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: motion.tokens = JSON.parse(text())
+        onLoadFailed: motion.tokensReady = true
+        onLoaded: {
+            try {
+                motion.tokens = JSON.parse(text());
+            } catch (error) {
+                console.warn("Invalid popup motion settings", error);
+            }
+            motion.tokensReady = true;
+        }
+    }
+
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quickshell/config.json"
+        onLoadFailed: motion.configReady = true
+        printErrors: false // Optional for a standalone calendar installation.
+        blockLoading: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                motion.configMotion = JSON.parse(text()).features?.animations !== false;
+            } catch (error) {
+                // Retain the last preference during a partial config write.
+            }
+            motion.configReady = true;
+        }
     }
 
     Process {

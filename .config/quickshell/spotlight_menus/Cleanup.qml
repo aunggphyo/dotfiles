@@ -388,7 +388,7 @@ ShellRoot {
             border.width: 1
             border.color: check.visualFocus || check.hovered ? (root.theme.muted ?? "transparent") : (root.theme.hoverBorder ?? "transparent")
             Behavior on border.color { ColorAnimation { duration: Shared.PopupMotion.duration("hover"); easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.enabled ? 80 : 0 } }
+            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("active") } }
         }
     }
 

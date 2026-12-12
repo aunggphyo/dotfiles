@@ -67,13 +67,11 @@ PanelWindow {
             // Set width and height before the compositor can request the first buffer.
             if (polishLayoutOnOpen)
                 contentLayout.ensurePolished();
-            heightTransition.commit(true);
+            heightTransition.commit();
             preparing = false;
         }
-        motion.opened = opened && animatedPopupHeight > 0;
+        motion.opened = opened && heightTransition.ready;
     }
-    onAnimatedPopupHeightChanged: if (opened && !preparing && !motion.mapped && animatedPopupHeight > 0)
-        motion.opened = true
 
     data: [
         Shared.PopupTransition {
@@ -88,10 +86,9 @@ PanelWindow {
             id: heightTransition
             measured: popup.naturalContentHeight
             limit: popup.maximumPopupHeight
-            animate: popup.opened && motion.presented
             frozen: !popup.opened && motion.mapped
+            onReadyChanged: if (ready && popup.opened && !popup.preparing) motion.opened = true
             traceName: popup.opened ? popup.WlrLayershell.namespace : ""
-            traceItem: surface
         },
         HyprlandFocusGrab {
             windows: [popup]

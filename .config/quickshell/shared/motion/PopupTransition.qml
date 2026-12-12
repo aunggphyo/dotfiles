@@ -8,6 +8,11 @@ QtObject {
     property Item traceItem
     property string traceName: ""
     property bool presented: false
+    // The theme and motion files load independently on a cold start.
+    readonly property bool ready: Shared.PopupMotion.ready
+    onReadyChanged: if (ready && opened && !mapped) retarget()
+    readonly property bool enabled: Shared.PopupMotion.enabled
+    onEnabledChanged: if (!enabled && animation.running) retarget()
     property string kind: "spotlight"
     property int direction: -1
     readonly property var tokens: Shared.PopupMotion.tokens
@@ -24,6 +29,7 @@ QtObject {
     signal settled(bool open)
 
     function retarget() {
+        if (!ready) return;
         animation.stop();
         if (opened) {
             presented = false;
@@ -41,7 +47,7 @@ QtObject {
         const duration = Shared.PopupMotion.duration(kind + (opened ? "Enter" : "Exit"));
         const endOpacity = opened ? 1 : 0;
         const endOffset = opened ? 0 : exitOffset;
-        if (!duration || (opacity === endOpacity && offset === endOffset)) {
+        if (!duration || opacity === endOpacity) {
             opacity = endOpacity;
             offset = endOffset;
             finish();
@@ -49,8 +55,10 @@ QtObject {
         }
         fade.to = endOpacity;
         slide.to = endOffset;
-        fade.duration = slide.duration = duration;
-        fade.easing.type = slide.easing.type = opened ? Easing.OutCubic : Easing.InCubic;
+        // Reverse from the current sample, shortening partial journeys.
+        fade.duration = slide.duration = Math.max(1, Math.round(duration * Math.abs(endOpacity - opacity)));
+        fade.easing.type = slide.easing.type = opened
+            ? Shared.PopupMotion.enterEasing : Shared.PopupMotion.exitEasing;
         animation.start();
     }
 
@@ -62,7 +70,7 @@ QtObject {
     }
 
     property Connections traceWindow: Connections {
-        target: (Shared.PopupMotion.tracing || (motion.opened && motion.mapped && !motion.presented))
+        target: Shared.PopupMotion.tracing && motion.mapped
             ? motion.traceItem?.Window.window : null
         function onActiveChanged() {
             if (target.active && motion.opened)

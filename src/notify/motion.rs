@@ -14,7 +14,7 @@ pub(super) struct Tokens {
     dropdown_enter: i64,
     dropdown_exit: i64,
     dropdown_offset: i32,
-    pub height: u32,
+    pub content: u32,
 }
 
 pub(super) static TOKENS: LazyLock<Tokens> = LazyLock::new(|| {
@@ -31,12 +31,11 @@ mod imp {
     pub struct MotionBin {
         pub active: Cell<bool>,
         pub revision: Cell<u64>,
+        pub tick: Cell<Option<gtk4::TickCallbackId>>,
         pub offset: Cell<f32>,
         pub inset: Cell<i32>,
         pub bottom: Cell<bool>,
         pub height: Cell<Option<i32>>,
-        pub height_target: Cell<i32>,
-        pub height_revision: Cell<u64>,
     }
 
     #[glib::object_subclass]
@@ -94,6 +93,10 @@ mod imp {
                 let transform = gsk::Transform::new()
                     .translate(&graphene::Point::new(0., base as f32 + self.offset.get()));
                 child.allocate(width, (height - inset).max(0), baseline, Some(transform));
+                // Also cover content-driven changes and instant (reduced-motion) opens.
+                if let Some(window) = self.obj().parent().and_downcast::<gtk4::Window>() {
+                    self.obj().update_input(&window);
+                }
             }
         }
 
@@ -141,49 +144,35 @@ impl MotionBin {
         }
     }
 
-    pub fn resize_dropdown(&self, height: i32, edge: i32, above: bool, immediate: bool) {
-        let imp = self.imp();
-        let previous_target = imp.height_target.replace(height);
-        if previous_target == height && !immediate {
-            return;
+    // Toast stacks keep their existing keyboard mode and have no travel inset.
+    pub fn toast(&self, window: &gtk4::Window, open: bool) {
+        if open != self.opened() {
+            self.animate(open, false, Some(window));
         }
-        let revision = imp.height_revision.get().wrapping_add(1);
-        imp.height_revision.set(revision);
-        let start_height = imp.height.get().unwrap_or(height);
-        if immediate || start_height == height || !self.is_mapped() || !motion_enabled(self) {
-            self.allocate_dropdown(height, edge, above);
-            return;
-        }
-        let start = glib::monotonic_time();
-        self.add_tick_callback(move |bin, clock| {
-            if bin.imp().height_revision.get() != revision || !bin.opened() {
-                return glib::ControlFlow::Break;
-            }
-            let progress = ((clock.frame_time() - start) as f64
-                / (f64::from(TOKENS.height) * 1000.))
-                .clamp(0., 1.);
-            let eased = 1. - (1. - progress).powi(3);
-            let current = start_height + (f64::from(height - start_height) * eased).round() as i32;
-            bin.allocate_dropdown(current, edge, above);
-            if progress == 1. {
-                glib::ControlFlow::Break
-            } else {
-                glib::ControlFlow::Continue
-            }
-        });
     }
 
-    fn allocate_dropdown(&self, height: i32, edge: i32, above: bool) {
+    pub fn resize_dropdown(&self, height: i32, edge: i32, above: bool) {
         self.set_margin_top(if above { edge - height } else { edge });
         if self.imp().height.replace(Some(height)) != Some(height) {
             self.queue_resize();
         }
     }
 
+    fn cancel(&self) -> u64 {
+        let imp = self.imp();
+        if let Some(tick) = imp.tick.take() {
+            tick.remove();
+        }
+        // Invalidate any unmap already queued for the end of this frame.
+        let revision = imp.revision.get().wrapping_add(1);
+        imp.revision.set(revision);
+        revision
+    }
+
     pub fn reset_dropdown(&self) {
         let imp = self.imp();
         imp.active.set(false);
-        imp.revision.set(imp.revision.get().wrapping_add(1));
+        self.cancel();
         self.set_visible(false);
     }
 
@@ -195,8 +184,7 @@ impl MotionBin {
         let imp = self.imp();
         imp.active.set(open);
         imp.bottom.set(bottom);
-        let revision = imp.revision.get().wrapping_add(1);
-        imp.revision.set(revision);
+        let revision = self.cancel();
         let direction = if bottom { 1. } else { -1. };
         let (duration, enter, exit) = match (window.is_some(), open) {
             (true, true) => (TOKENS.popup_enter, TOKENS.popup_enter_offset, 0),
@@ -204,9 +192,14 @@ impl MotionBin {
             (false, true) => (TOKENS.dropdown_enter, TOKENS.dropdown_offset, 0),
             (false, false) => (TOKENS.dropdown_exit, 0, TOKENS.dropdown_offset),
         };
+        let translate = window.is_none() || imp.inset.get() > 0;
         if open && !self.is_mapped() {
             self.set_opacity(0.);
-            imp.offset.set(direction * enter as f32);
+            imp.offset.set(if translate {
+                direction * enter as f32
+            } else {
+                0.
+            });
         }
         self.set_can_target(open);
         if let Some(child) = self.first_child() {
@@ -223,38 +216,52 @@ impl MotionBin {
         self.queue_allocate();
 
         let end_alpha = if open { 1. } else { 0. };
-        let end_offset = direction * exit as f32;
-        let animate = motion_enabled(self) && self.is_mapped();
+        let end_offset = if translate {
+            direction * exit as f32
+        } else {
+            0.
+        };
+        let start_alpha = self.opacity();
+        let animate = start_alpha != end_alpha && motion_enabled(self) && self.is_mapped();
         if !animate {
             self.finish(window, open, end_alpha, end_offset);
             return;
         }
 
-        let start_alpha = self.opacity();
         let start_offset = imp.offset.get();
-        let start = glib::monotonic_time();
+        let duration_us = duration as f64 * 1000. * (end_alpha - start_alpha).abs();
+        let start = Cell::new(None);
         let window = window.map(ObjectExt::downgrade);
-        self.add_tick_callback(move |bin, clock| {
+        let tick = self.add_tick_callback(move |bin, clock| {
             if bin.imp().revision.get() != revision {
                 return glib::ControlFlow::Break;
             }
             let window = window.as_ref().and_then(glib::WeakRef::upgrade);
-            let t = ((clock.frame_time() - start) as f64 / (duration * 1000).max(1) as f64)
-                .clamp(0., 1.);
+            // The first frame clock update can precede GTK's initial layout.
+            // Let that allocation finish at zero opacity before interpolation.
+            let now = clock.frame_time();
+            let first = start.get().unwrap_or(now);
+            start.set(Some(first));
+            let t =
+                if COMPOSITOR_MOTION.get() && WidgetExt::settings(bin).is_gtk_enable_animations() {
+                    ((now - first) as f64 / duration_us).clamp(0., 1.)
+                } else {
+                    1.
+                };
             let eased = if open {
                 1. - (1. - t).powi(3)
             } else {
                 t.powi(3)
             };
             bin.set_opacity(start_alpha + (end_alpha - start_alpha) * eased);
-            bin.imp()
-                .offset
-                .set(start_offset + (end_offset - start_offset) * eased as f32);
-            bin.queue_allocate();
-            if let Some(window) = &window {
-                bin.update_input(window);
+            if translate {
+                bin.imp()
+                    .offset
+                    .set(start_offset + (end_offset - start_offset) * eased as f32);
+                bin.queue_allocate();
             }
             if t == 1. {
+                bin.imp().tick.take();
                 if open {
                     bin.finish(window.as_ref(), true, end_alpha, end_offset);
                 } else {
@@ -276,6 +283,7 @@ impl MotionBin {
                 glib::ControlFlow::Continue
             }
         });
+        imp.tick.set(Some(tick));
     }
 
     fn finish(&self, window: Option<&gtk4::Window>, open: bool, alpha: f64, offset: f32) {
@@ -323,8 +331,25 @@ impl MotionBin {
     }
 }
 
+thread_local! {
+    static COMPOSITOR_MOTION: Cell<bool> = const { Cell::new(true) };
+}
+
+// Share Quick Settings' existing Hyprland subscription. Never query from a tick.
+pub(super) async fn refresh_preference() {
+    if let Ok(Some(option)) = gio::spawn_blocking(|| {
+        crate::workflows::runtime::request("j/getoption animations:enabled").ok()
+    })
+    .await
+        && let Some(enabled) = option["bool"].as_bool()
+    {
+        COMPOSITOR_MOTION.set(enabled);
+    }
+}
+
 pub(super) fn motion_enabled(widget: &impl IsA<gtk4::Widget>) -> bool {
-    WidgetExt::settings(widget).is_gtk_enable_animations()
+    COMPOSITOR_MOTION.get()
+        && WidgetExt::settings(widget).is_gtk_enable_animations()
         && std::env::var_os("ARCH_REDUCED_MOTION").as_deref() != Some("1".as_ref())
 }
 
