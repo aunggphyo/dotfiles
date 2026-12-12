@@ -207,13 +207,13 @@ label:focus {
   background: @waybar_surface;
 }
 
-/* Keep the native tray wrapper and share its frame with both button groups. */
+/* Button margins or the tray wrapper border supply the second pixel of inset. */
 #connectivity,
 #controls,
 #status {
   background: @waybar_surface;
-  margin: 1px;
-  padding: 2px 4px;
+  margin: 2px 1px;
+  padding: 1px;
 }
 
 #connectivity #tray {
