@@ -34,6 +34,37 @@ pub enum UiAction {
 
 type ActionCallback = Rc<dyn Fn(UiAction)>;
 
+fn notification_label(class: &str) -> Label {
+    let label = Label::new(None);
+    label.add_css_class(class);
+    label.set_xalign(0.0);
+    // Keep the natural width small. GTK expands the label into the remaining row space.
+    label.set_max_width_chars(1);
+    label.set_hexpand(true);
+    label.set_wrap(false);
+    label.set_single_line_mode(true);
+    label.set_ellipsize(pango::EllipsizeMode::End);
+    label
+}
+
+fn single_line(text: &str) -> String {
+    text.replace("\r\n", " ").replace(
+        [
+            '\r', '\n', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+        ],
+        " ",
+    )
+}
+
+fn single_line_markup(markup: &str) -> String {
+    // Pango decodes numeric character references after processing the markup.
+    static BREAK: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(r"&#(?:0*(?:10|13|133|8232|8233)|x0*(?:[aAdD]|85|2028|2029));")
+            .unwrap()
+    });
+    single_line(&BREAK.replace_all(markup, "\n"))
+}
+
 struct CardHandle {
     row: ListBoxRow,
     notification_box: GtkBox,
@@ -126,31 +157,9 @@ impl CardHandle {
         text_box.add_css_class("text-box");
         top_row.append(&text_box);
 
-        let summary = Label::new(None);
-        summary.set_xalign(0.0);
-        summary.set_hexpand(true);
-        summary.set_max_width_chars(1);
-        summary.set_wrap(true);
-        summary.set_wrap_mode(pango::WrapMode::WordChar);
-        if !in_control_center {
-            summary.set_ellipsize(pango::EllipsizeMode::End);
-            summary.set_lines(4);
-        }
-        summary.add_css_class("summary");
+        let summary = notification_label("summary");
+        let body = notification_label("body");
         text_box.append(&summary);
-
-        let body = Label::new(None);
-        body.set_xalign(0.0);
-        body.set_hexpand(true);
-        body.set_max_width_chars(1);
-        body.set_wrap(true);
-        body.set_wrap_mode(pango::WrapMode::WordChar);
-        body.set_natural_wrap_mode(gtk4::NaturalWrapMode::Word);
-        if !in_control_center {
-            body.set_ellipsize(pango::EllipsizeMode::End);
-            body.set_lines(6);
-        }
-        body.add_css_class("body");
         text_box.append(&body);
 
         let progress_row = GtkBox::new(Orientation::Horizontal, 8);
@@ -281,7 +290,7 @@ impl CardHandle {
             self.icon_container.add_css_class(sem);
         }
 
-        self.summary.set_text(&param.summary);
+        self.summary.set_text(&single_line(&param.summary));
         self.summary.set_visible(!param.summary.is_empty());
 
         if let Some(body_text) = param.visible_body() {
@@ -290,7 +299,7 @@ impl CardHandle {
                 self.body.set_text("Successfully captured");
                 self.body.set_tooltip_markup(Some(&markup));
             } else {
-                self.body.set_markup(&markup);
+                self.body.set_markup(&single_line_markup(&markup));
                 self.body.set_tooltip_text(None);
             }
             self.body.set_visible(true);
@@ -2375,7 +2384,7 @@ mod quick_settings_tests {
 }
 
 #[cfg(test)]
-mod osd_renderer_tests {
+mod notification_renderer_tests {
     use super::*;
     use glib::variant::ToVariant;
 
@@ -2394,6 +2403,52 @@ mod osd_renderer_tests {
             (-1i32).to_variant(),
         ]);
         NotificationParam::from_dbus_args(&args).unwrap()
+    }
+
+    #[test]
+    fn notification_line_breaks_become_spaces() {
+        assert_eq!(
+            single_line("a\r\nb\rc\nd\u{85}e\u{2028}f\u{2029}g"),
+            "a b c d e f g"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires a graphical GTK session"]
+    fn popup_and_center_ellipsize_without_resizing() {
+        gtk4::init().unwrap();
+        let config = NotifyConfig::default();
+        let action: ActionCallback = Rc::new(|_| {});
+        for center in [false, true] {
+            let mut param = notification("download");
+            param.body = "Short".into();
+            let card = CardHandle::new(param.clone(), &config, center, action.clone());
+            let width = if center {
+                config.control_center_width
+            } else {
+                config.notification_window_width
+            };
+            let size = || {
+                (
+                    card.row.measure(Orientation::Horizontal, -1).1,
+                    card.row.measure(Orientation::Vertical, width).1,
+                )
+            };
+            let before = size();
+            param.summary = "Title\r\ntext".repeat(100);
+            param.body = "<b>Body\ntext&#10;more&#x2028;words</b>".repeat(100);
+            card.update(param.clone(), &config, &action);
+            assert_eq!(card.body.text(), "Body text more words".repeat(100));
+            assert_eq!(size(), before);
+            card.row.allocate(width, before.1, -1, None);
+            for label in [&card.summary, &card.body] {
+                assert!(!label.text().contains(['\r', '\n']));
+                assert_eq!(label.layout().line_count(), 1);
+                assert!(label.layout().is_ellipsized());
+            }
+            assert_eq!(card.current_param.borrow().summary, param.summary);
+            assert_eq!(card.current_param.borrow().body, param.body);
+        }
     }
 
     #[test]
