@@ -2118,6 +2118,31 @@ fn top_exits_when_the_terminal_disappears() {
 }
 
 #[test]
+fn desktop_install_can_skip_reflector() {
+    let home = tempfile::tempdir().unwrap();
+    for validator in ["luac", "zsh", "bash"] {
+        script(home.path(), validator, "exit 0");
+    }
+    let refresh = "Refresh the Pacman mirrorlist with Reflector.";
+    let preview = success(run(home.path(), &["install", "--dry-run"]));
+    assert!(preview.contains(refresh));
+    let skipped = success(run(
+        home.path(),
+        &["install", "--dry-run", "--skip-mirrors"],
+    ));
+    assert!(!skipped.contains(refresh));
+    assert!(skipped.contains("Seed mirrorlist if unconfigured"));
+    assert!(
+        !run(
+            home.path(),
+            &["update", "--skip-mirrors", "--refresh-mirrors"]
+        )
+        .status
+        .success()
+    );
+}
+
+#[test]
 fn update_uses_saved_revision_and_preserves_local_scale_on_validation_failure() {
     // Git sync and builds are covered by tests/update.sh. The CLI only applies.
     let temp = tempfile::tempdir().unwrap();

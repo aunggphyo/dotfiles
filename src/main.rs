@@ -67,6 +67,7 @@ arch
 │   ├── --calendar\tInstall calendar integration
 │   ├── --config\tDeploy desktop configuration and CLI
 │   ├── --packages\tInstall desktop packages only
+│   ├── --skip-mirrors\tSkip the Reflector mirror refresh
 │   ├── --dry-run\tPreview desktop installation
 │   └── --apply\tApply desktop installation with backups
 ├── mirrors\tManage the Pacman mirror list (requires root)
@@ -76,6 +77,7 @@ arch
 ├── icons\tGenerate icon assets with the development feature
 ├── check\tValidate snapshot and configuration syntax
 ├── update\tApply the current checkout and preserve local edits
+│   └── --refresh-mirrors\tRun Reflector during this update (skipped by default)
 ├── snapshot\tRebuild snapshot.json from repository files
 ├── capture\tCopy active desktop settings into this checkout
 ├── seal\tRefresh snapshot checksums after config edits

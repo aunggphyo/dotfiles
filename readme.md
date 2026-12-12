@@ -20,6 +20,8 @@ arch install --apply
 
 Deployment backs up your configuration, installs packages, and enables NetworkManager and Bluetooth. For configuration only, use `arch install --config --apply`.
 
+Use `arch install --apply --skip-mirrors` to skip the Reflector refresh, or choose the skip option in the full installation menu. Package setup still seeds an unconfigured mirror list.
+
 Run `arch --help` to see available commands and options.
 
 ## Update
@@ -29,8 +31,10 @@ Choose **Update Dotfiles** in Desktop settings or click the download icon in Qui
 To rebuild and apply even when already current, run this before pulling manually.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- --update
+curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- --update --skip-mirrors
 ```
+
+Updates skip Reflector by default, including updates started from Quick Settings. The curl example makes this explicit with `--skip-mirrors`. Replace it with `--refresh-mirrors` to run Reflector. To refresh mirrors during an update, use `./install.sh --update --refresh-mirrors` or `arch update --refresh-mirrors`.
 
 The installer saves the current commit, fast-forwards a clean `main` checkout, builds once and runs the new CLI. It validates the snapshot before applying desktop changes. Local text settings take priority on conflicts. Backups are in `~/.local/state/arch/backups`. If a step fails, rerun the same command to reuse the saved commit.
 

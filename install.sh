@@ -5,13 +5,16 @@ set -euo pipefail
 usage() {
     cat <<'USAGE'
 Usage:
-  ./install.sh --update [or --update-if-needed to skip an unchanged checkout]
+  ./install.sh --update [--skip-mirrors | --refresh-mirrors]
+  ./install.sh --update-if-needed [--skip-mirrors | --refresh-mirrors]
   ./install.sh [--online] [--no-path] [--no-sddm]
   curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
-  curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- [options]
+  curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- --update --skip-mirrors
 
 Use --update on an existing checkout to fast-forward main, rebuild once and
 apply the desktop with local settings preserved. Rerun --update after a failure.
+Updates skip Reflector by default. Use --refresh-mirrors to refresh the mirror list.
+Use --update-if-needed to skip an unchanged checkout.
 Without --update, builds the release binary and installs it to ~/.local/bin/arch.
 Installs missing Arch Linux prerequisites with pacman and bootstraps Rust 1.89+ with rustup.
 Remote installs use ~/dotfiles, shallow-cloning it if missing.
@@ -151,12 +154,18 @@ prepare_update() {
 }
 
 main() {
-    local offline=(--offline)
+    local offline=(--offline) mirror_args=()
     local update=false if_needed=false setup_path=true install_sddm=true arg
     for arg in "$@"; do
         case "$arg" in
             --update-if-needed) if_needed=true ;&
             --update) update=true; install_sddm=false; offline=() ;;
+            --skip-mirrors|--refresh-mirrors)
+                if (( ${#mirror_args[@]} )); then
+                    printf 'Choose one mirror option.\n' >&2
+                    exit 2
+                fi
+                mirror_args=("$arg") ;;
             --online) offline=() ;;
             --no-path) setup_path=false ;;
             --no-sddm) install_sddm=false ;;
@@ -165,6 +174,10 @@ main() {
         esac
     done
 
+    if (( ${#mirror_args[@]} )) && ! "$update"; then
+        printf 'Mirror options require --update or --update-if-needed.\n' >&2
+        exit 2
+    fi
     if "$update"; then
         update_stage='An existing dotfiles checkout on main is required.'
         update_result='Dotfiles updated successfully.'
@@ -284,7 +297,7 @@ main() {
         # The desktop installer deploys this executable with the configuration.
         update_stage='Desktop update failed during validation or installation. Run the update again to resume.'
         # Keep the lock in this shell, never in the desktop processes it launches.
-        ARCH_REPO="$repo_dir" "$binary" update 9>&- <"$prompt_input"
+        ARCH_REPO="$repo_dir" "$binary" update "${mirror_args[@]}" 9>&- <"$prompt_input"
         return
     fi
     "$binary" install --binary --apply </dev/null

@@ -123,8 +123,9 @@ fn menu_defaults_to_preview_and_can_cancel() {
     assert!(interactive(&mut opt, |_| Ok(String::new())).unwrap());
     assert!(!opt.apply);
     assert!(opt.packages);
-    let mut responses = ["2", "y", "", "n"].into_iter();
+    let mut responses = ["2", "y", "", "y", "n"].into_iter();
     assert!(!interactive(&mut opt, |_| Ok(responses.next().unwrap().into())).unwrap());
+    assert!(opt.skip_mirrors);
     let mut responses = ["4", "", "y"].into_iter();
     assert!(interactive(&mut opt, |_| Ok(responses.next().unwrap().into())).unwrap());
     assert!(opt.config_only && opt.apply);

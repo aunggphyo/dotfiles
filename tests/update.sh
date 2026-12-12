@@ -32,7 +32,7 @@ mkdir -p target/release
 cat > target/release/arch <<'CLI'
 #!/bin/bash
 set -eu
-[[ "$*" == update && "$ARCH_REPO" == "$HOME/dotfiles" ]]
+[[ "$*" == "${EXPECTED_UPDATE:-update}" && "$ARCH_REPO" == "$HOME/dotfiles" ]]
 echo update >> "$HOME/log"
 CLI
 chmod +x target/release/arch
@@ -66,3 +66,12 @@ tail -1 "$HOME/notifications" | grep -q 'Already up to date'
 flock "$HOME/dotfiles/.git/arch-update.lock" bash -s -- --update-if-needed < "$installer"
 tail -1 "$HOME/notifications" | grep -q 'already running'
 [[ ! -e "$pending" && "$(wc -l < "$HOME/log")" == 3 ]]
+
+# Exercise the documented curl pipeline without hitting GitHub or the live desktop.
+cp "$installer" "$tmp/install.sh"
+for option in --skip-mirrors --refresh-mirrors; do
+    curl -fsSL "file://$tmp/install.sh" | EXPECTED_UPDATE="update $option" bash -s -- --update "$option"
+    rm "$pending"
+done
+if bash -s -- --update --skip-mirrors --refresh-mirrors < "$installer"; then exit 1; fi
+if bash -s -- --skip-mirrors < "$installer"; then exit 1; fi

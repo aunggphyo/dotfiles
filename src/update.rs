@@ -1,20 +1,23 @@
 use crate::common::{Result, check_parents, fail, home};
 use std::fs;
 
-const USAGE: &str = "Usage: arch update
+const USAGE: &str = "Usage: arch update [--skip-mirrors | --refresh-mirrors]
+Mirror refresh is skipped by default. Use --refresh-mirrors to run Reflector.
 Apply the current checkout with backups, preserving local edits on conflicts.
 Use install.sh --update to pull main, rebuild the CLI and apply the desktop.
 Rerun the same command after a failure to resume with the saved merge base.";
 
 pub fn run(args: &[String]) -> Result<()> {
-    match args {
-        [] => (),
+    let refresh_mirrors = match args {
+        [] => false,
+        [flag] if flag == "--skip-mirrors" => false,
+        [flag] if flag == "--refresh-mirrors" => true,
         [flag] if matches!(flag.as_str(), "-h" | "--help") => {
             println!("{USAGE}");
             return Ok(());
         }
         _ => return fail(USAGE),
-    }
+    };
     let home = home()?.canonicalize()?;
     let pending = home.join(".local/state/arch/update-base");
     check_parents(&home, &pending)?;
@@ -30,7 +33,7 @@ pub fn run(args: &[String]) -> Result<()> {
     };
     // A standalone apply has no pre-pull revision. Preserve differences from HEAD.
     let base = saved.as_deref().unwrap_or("HEAD");
-    crate::install::apply_update(base)?;
+    crate::install::apply_update(base, refresh_mirrors)?;
     if saved.is_some() {
         fs::remove_file(pending)?;
     }

@@ -915,6 +915,7 @@ pub struct Options {
     pub packages_only: bool,
     pub config_only: bool,
     pub portable: bool,
+    pub skip_mirrors: bool,
     pub interactive: bool,
     pub help: bool,
     pub helper: String,
@@ -937,6 +938,7 @@ pub fn parse(args: &[String]) -> Result<Options> {
             }
             "--config" => opt.config_only = true,
             "--portable-monitor" => opt.portable = true,
+            "--skip-mirrors" => opt.skip_mirrors = true,
             "--interactive" => opt.interactive = true,
             "--help" | "-h" => opt.help = true,
             "--target-home" | "--aur-helper" => {
@@ -1009,6 +1011,10 @@ pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String
             return fail("Choose yay or paru.");
         }
     }
+    if opt.apply && opt.packages && !opt.packages_only && !opt.skip_mirrors {
+        opt.skip_mirrors =
+            ask("Skip the Reflector mirror refresh? [y/N]: ")?.eq_ignore_ascii_case("y");
+    }
     if opt.apply {
         println!("Target home: {}", opt.target.display());
         if !opt.packages_only {
@@ -1027,9 +1033,13 @@ pub fn main(args: &[String]) -> Result<()> {
     run_install(args, None)
 }
 
-pub(crate) fn apply_update(base: &str) -> Result<()> {
+pub(crate) fn apply_update(base: &str, refresh_mirrors: bool) -> Result<()> {
     let previous = merge::Previous::load(&repo(), base)?;
-    run_install(&["--apply".into()], Some(&previous))
+    let mut args = vec!["--apply".into()];
+    if !refresh_mirrors {
+        args.push("--skip-mirrors".into());
+    }
+    run_install(&args, Some(&previous))
 }
 
 fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> {
@@ -1103,6 +1113,7 @@ install
     ├── --apply             Apply installation with backups
     ├── --config            Deploy configuration and CLI only
     ├── --packages          Install packages only
+    ├── --skip-mirrors      Skip the Reflector mirror refresh
     ├── --aur-helper NAME   yay or paru
     ├── --target-home DIR   Deploy into another home
     └── --portable-monitor Use automatic monitor settings
@@ -1149,7 +1160,7 @@ Examples:
             return fail("Package installation cannot target a different home.");
         }
         packages(apply, &opt.helper, &home()?, &mut RealSystem)?;
-        if !opt.packages_only {
+        if !opt.packages_only && !opt.skip_mirrors {
             println!("Refresh the Pacman mirrorlist with Reflector.");
             if apply {
                 RealSystem.run(
