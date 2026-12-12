@@ -128,7 +128,7 @@ ShellRoot {
         ClippingRectangle {
             contentInsideBorder: false
             id: card
-            width: 460; height: 280
+            width: 484; height: 280
             color: (root.theme.surface ?? "transparent")
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
@@ -146,7 +146,7 @@ ShellRoot {
                     Layout.fillHeight: true
                     spacing: 12
                     Rectangle {
-                        Layout.preferredWidth: 160
+                        Layout.preferredWidth: 184
                         Layout.fillHeight: true
                         color: (root.theme.surface ?? "transparent")
                         radius: (root.theme.rowRadius ?? 0)
@@ -214,7 +214,7 @@ ShellRoot {
                                     required property int index
                                     Layout.fillWidth: true; Layout.preferredWidth: 40; Layout.preferredHeight: 18
                                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                    text: modelData; color: index >= 5 ? root.muted : root.secondary; font.pixelSize: 10
+                                    text: modelData; color: index >= 5 ? (root.theme.error ?? root.muted) : root.secondary; font.pixelSize: 10
                                 }
                             }
                             Repeater {
@@ -228,8 +228,10 @@ ShellRoot {
                                     readonly property bool inMonth: modelData.getMonth() === root.month.getMonth()
                                     Layout.fillWidth: true; Layout.fillHeight: true
                                     Layout.preferredWidth: 40; Layout.preferredHeight: 26
-                                    enabled: true
-                                    hoverEnabled: true
+                                    enabled: inMonth
+                                    hoverEnabled: inMonth
+                                    opacity: inMonth ? 1 : 0
+                                    Accessible.ignored: !inMonth
                                     Accessible.name: Qt.formatDate(modelData, "dddd, MMMM d, yyyy")
                                     Accessible.role: Accessible.Button
                                     onClicked: {
