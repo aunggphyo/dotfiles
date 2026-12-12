@@ -436,13 +436,18 @@ window.arch-notify-backdrop,
 .quick-settings .segmented-control:disabled {
   opacity: 0.4;
 }
+.quick-settings .quick-language-row {
+  padding: 10px 12px;
+}
 .quick-settings .quick-languages {
   padding: 2px;
   border-radius: 5px;
   background: @popup_hover;
 }
 .quick-settings .quick-languages button {
-  min-height: 24px;
+  min-width: 70px;
+  min-height: 27px;
+  background: transparent;
   border-radius: 3px;
 }
 .quick-settings .quick-languages button.active {
@@ -499,7 +504,6 @@ window.arch-notify-backdrop,
   transition: background-color 60ms ease-out, color 60ms ease-out;
 }
 
-.quick-settings .quick-languages button.active,
 .quick-device-menu row.active {
   transition-duration: 80ms;
 }
@@ -510,4 +514,11 @@ window.arch-notify-backdrop,
 .quick-settings button:active,
 .quick-device-menu row:active {
   transition-duration: 0ms;
+}
+
+/* OutCubic selection easing. */
+.quick-settings .quick-languages button,
+.quick-settings .quick-languages button:active {
+  transition: background-color 100ms cubic-bezier(0.333333, 1, 0.666667, 1),
+              color 100ms cubic-bezier(0.333333, 1, 0.666667, 1);
 }

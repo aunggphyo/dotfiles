@@ -255,15 +255,49 @@ fn time(v: &Value) -> Option<DateTime<Local>> {
         .map(|t| t.with_timezone(&Local))
 }
 pub fn safe_link(link: &str) -> bool {
-    [
-        "https://www.google.com/calendar/event?",
-        "https://calendar.google.com/calendar/event?",
-        "https://calendar.google.com/calendar/u/0/event?",
-        "https://calendar.google.com/calendar/event/",
-    ]
-    .iter()
-    .any(|base| link.starts_with(base))
-        && !link.contains(['\r', '\n', '\\', ' '])
+    if link
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        || gio::glib::Uri::parse(link, gio::glib::UriFlags::NONE).is_err()
+    {
+        return false;
+    }
+    let Some(path) = link
+        .strip_prefix("https://www.google.com/calendar/")
+        .or_else(|| link.strip_prefix("https://calendar.google.com/calendar/"))
+    else {
+        return false;
+    };
+    let path = match path.strip_prefix("u/") {
+        Some(rest) => match rest.split_once('/') {
+            Some((account, path))
+                if !account.is_empty() && account.bytes().all(|c| c.is_ascii_digit()) =>
+            {
+                path
+            }
+            _ => return false,
+        },
+        None => path,
+    };
+    let valid_id = |id: &str| {
+        id.bytes().any(|c| c.is_ascii_alphanumeric())
+            && id
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_-+=/".contains(&c))
+    };
+    let path = path.split('#').next().unwrap_or_default();
+    if let Some(query) = path.strip_prefix("event?") {
+        let mut ids = query.split('&').filter_map(|arg| arg.strip_prefix("eid="));
+        return ids
+            .next()
+            .and_then(|id| urlencoding::decode(id).ok())
+            .is_some_and(|id| valid_id(&id))
+            && ids.next().is_none();
+    }
+    path.strip_prefix("event/")
+        .or_else(|| path.strip_prefix("r/event/"))
+        .and_then(|rest| rest.split('?').next())
+        .is_some_and(|id| !id.contains('/') && valid_id(id))
 }
 fn span(e: &Value) -> Option<(NaiveDate, NaiveDate, i64, String)> {
     if let Some(start) = day(&e["start"]) {
@@ -473,10 +507,13 @@ mod tests {
     #[test]
     fn agenda_visibility_colors_reminders_and_holidays() {
         let mut public = event("Public");
+        public["htmlLink"] = json!("https://www.google.com/calendar/event?eid=holiday");
         public["description"] = json!("Public holiday\nDetails");
         let mut other = event("Other");
         other["description"] = json!("Observance");
         let mut personal = event("Personal");
+        personal["htmlLink"] =
+            json!("https://calendar.google.com/calendar/u/1/event?eid=instance_20260413&ctz=UTC");
         personal["colorId"] = json!("7");
         personal["reminders"] = json!({"useDefault":true});
         let mut cache = json!({"first":"2026-04-01","last":"2026-05-01","colors":{"7":{"background":"#123456"}},
@@ -492,6 +529,14 @@ mod tests {
         assert_eq!(items(&result["alarms"]).count(), 3);
         let rows = &result["days"]["2026-04-13"];
         assert_eq!(rows[0]["color"], "#123456");
+        assert_eq!(
+            rows[0]["url"],
+            "https://calendar.google.com/calendar/u/1/event?eid=instance_20260413&ctz=UTC"
+        );
+        assert_eq!(
+            rows[1]["url"],
+            "https://www.google.com/calendar/event?eid=holiday"
+        );
         assert_eq!(rows[1]["holiday"], true);
         assert_eq!(rows[2]["observance"], true);
         assert_eq!(
@@ -512,7 +557,16 @@ mod tests {
     #[test]
     fn links_are_google_event_urls_only() {
         assert!(safe_link("https://www.google.com/calendar/event?eid=abc"));
+        assert!(safe_link(
+            "https://calendar.google.com/calendar/u/2/r/event/abc_123"
+        ));
         for bad in [
+            "",
+            "https://calendar.google.com/calendar/event?eid=",
+            "https://calendar.google.com/calendar/event?eid=abc&ction=1&eid=xyz",
+            "https://calendar.google.com/calendar/event?foo=bar",
+            "https://calendar.google.com/calendar/event/../settings",
+            "https://calendar.google.com/calendar/event?eid=%00",
             "http://calendar.google.com/calendar/event?eid=a",
             "https://calendar.google.com.evil.org/calendar/event?",
             "https://www.google.com/url?q=https://example.com",

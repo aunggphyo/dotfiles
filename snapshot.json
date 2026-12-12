@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "97282b1a62c5ee2901de8aae72e67039df2e11907ca257508be616ae5f45cf2c",
+      "sha256": "f048d7aa605281dda03b009cfa98d39cdf4e084b7005ffcdf89fca5fbd756595",
       "mode": 420
     },
     {
@@ -1261,12 +1261,12 @@
     },
     {
       "path": ".config/waybar/calendar/Agenda.qml",
-      "sha256": "fdc9ef4827d5469a80ada497aeb3d1961b580d25683e79bb4c6b2bde27cb0fc9",
+      "sha256": "9d3295fb1aaa18369d511cc6de1066386956f7b40d6196e7a031e39c9e18eaac",
       "mode": 420
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "cf069dd1788165825d5b88c119d54f52b871619be80d1818c93554f8fb1651e6",
+      "sha256": "89815d64966bdbf8a067ecf33c304bf551609167d01ccc4bf1b7607bf02199c5",
       "mode": 420
     },
     {
@@ -2932,6 +2932,16 @@
     {
       "path": ".config/quickshell/ssh_manager/ToggleSwitch.qml",
       "link": "../shared/ToggleSwitch.qml"
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-activity-symbolic.svg",
+      "sha256": "68c3ba4cd45e920f2209ca1742068634aa4475dd8e61df8a04a211f207b33a96",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-languages-symbolic.svg",
+      "sha256": "1c8163db5f733f5919bb7244b4a64fd6fee4682fb88db3dec4e0a5e532bd66f7",
+      "mode": 420
     }
   ]
 }

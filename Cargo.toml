@@ -10,7 +10,7 @@ autotests = false
 build = "src/build.rs"
 
 [dependencies]
-gio = "0.21.5"
+gio = { version = "0.21.5", features = ["v2_74"] }
 soup3 = "0.9"
 chrono = "0.4"
 base64 = "0.22"

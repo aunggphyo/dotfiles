@@ -73,3 +73,103 @@ fn calendar() {
         "CALENDAR PASS",
     );
 }
+
+#[test]
+#[ignore = "Wayland and Quickshell"]
+fn event_dispatch() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("calendar");
+    copy(".config/waybar/calendar", &dir);
+    let shell = dir.join("shell.qml");
+    let source = read(&shell)
+        .replace("name: \"calendar\"", "name: \"calendar-event-qa\"")
+        .replace("centered: true", "centered: true; focusEnabled: false")
+        .replace("target: \"calendar\"", "target: \"calendarEventQA\"");
+    let agenda = dir.join("Agenda.qml");
+    fs::write(
+        &agenda,
+        read(&agenda)
+            .replace("running: true", "running: false")
+            .replace(
+                "id: eventButton",
+                "id: eventButton; objectName: \"eventRow\"",
+            ),
+    )
+    .unwrap();
+    let helper = tmp.path().join("helper");
+    fs::write(
+        &helper,
+        r#"#!/bin/sh
+[ "$2" = --open-event ] || exit 0
+read -r link
+echo "$link" >> "$EVENT_REQUESTS"
+case "$link" in
+    *failure*) exit 1 ;;
+    *) echo '{"dispatched":true,"classes":["calendar-test.invalid"]}' ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
+    inject(
+        &shell,
+        &source,
+        r###"
+        property int step: 0
+        function row(item) {
+            if (item.objectName === "eventRow") return item;
+            for (const child of item.children) {
+                const found = row(child);
+                if (found) return found;
+            }
+            return null;
+        }
+        Timer {
+            running: true; repeat: true; interval: 100
+            onTriggered: {
+                if (!root.theme.surface) return;
+                const event = {title: "Fixture", time: "All day", holiday: true, url: ""};
+                function show(id) {
+                    event.url = id ? "https://www.google.com/calendar/event?eid=" + id : "";
+                    const days = {}; days[agenda.key] = [event];
+                    agenda.snapshot = {connected:true,days:days,status:"Synced"};
+                }
+                switch (root.step) {
+                case 0:
+                    if (!panel.visible) return;
+                    show(""); break;
+                case 1:
+                    if (!root.row(agenda)) return;
+                    root.row(agenda).clicked();
+                    if (!agenda.eventError || !root.wanted) throw new Error("Missing link");
+                    show("failure"); break;
+                case 2:
+                    root.row(agenda).clicked(); break;
+                case 3:
+                    if (root.pendingLink || opener.running) return;
+                    if (!agenda.eventError || !root.wanted) throw new Error("Failed dispatch");
+                    show("instance"); break;
+                case 4:
+                    root.row(agenda).clicked();
+                    root.row(agenda).clicked(); break;
+                default:
+                    if (panel.visible || root.wanted) return;
+                    console.log("EVENT PASS"); Qt.quit();
+                }
+                root.step++;
+            }
+        }
+    "###,
+    );
+    let requests = tmp.path().join("requests");
+    render(
+        qs(&dir)
+            .env("CALENDAR_EXECUTABLE", helper)
+            .env("EVENT_REQUESTS", &requests),
+        "EVENT PASS",
+    );
+    assert_eq!(
+        read(&requests),
+        "\"https://www.google.com/calendar/event?eid=failure\"\n\"https://www.google.com/calendar/event?eid=instance\"\n"
+    );
+}

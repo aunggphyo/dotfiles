@@ -13,6 +13,8 @@ Item {
     required property date selected
     required property date today
     required property bool opened
+    signal eventRequested(string url)
+    property string eventError: ""
     property var snapshot: ({})
     readonly property var prefs: snapshot.prefs ?? ({})
     readonly property string status: snapshot.status ?? "Loading…"
@@ -34,7 +36,7 @@ Item {
         : 36 + Math.min(200, Math.max(32, rows.length * 40))) : 0)
     onOpenedChanged: if (!opened) confirm = false
     onConnectedChanged: if (!connected) { settings = false; confirm = false; }
-    onKeyChanged: list.positionViewAtBeginning()
+    onKeyChanged: { eventError = ""; list.positionViewAtBeginning(); }
     function dateKey(date) { return Qt.formatDate(date, "yyyy-MM-dd"); }
     function eventColor(row) {
         return row.holiday ? red : /^#[0-9a-f]{6}$/i.test(row.color) ? row.color : (theme.accent ?? muted);
@@ -51,8 +53,8 @@ Item {
         }
         return colors.slice(0, 3);
     }
-    function send(op, key, value, id, url) {
-        if (service.running) service.write(JSON.stringify({op, key, value, id, url}) + "\n");
+    function send(op, key, value, id) {
+        if (service.running) service.write(JSON.stringify({op, key, value, id}) + "\n");
     }
     Process {
         id: service
@@ -135,7 +137,7 @@ Item {
         }
         Caption {
             anchors.right: parent.right; height: 33; color: agenda.muted
-            text: agenda.covered ? agenda.rows.length + (agenda.rows.length === 1 ? " event" : " events") : ""
+            text: agenda.eventError || (agenda.covered ? agenda.rows.length + (agenda.rows.length === 1 ? " event" : " events") : "")
         }
         Caption {
             visible: !agenda.rows.length
@@ -154,9 +156,8 @@ Item {
                 required property int index
                 readonly property var modelData: agenda.rows[index] ?? ({title: "", time: ""})
                 width: list.width; height: 40; hoverEnabled: enabled
-                enabled: !!modelData.url
                 Accessible.name: modelData.title + " " + modelData.time
-                onClicked: agenda.send("open", "", null, "", modelData.url)
+                onClicked: agenda.eventRequested(modelData.url ?? "")
                 background: Rectangle {
                     radius: agenda.theme.rowRadius ?? 0
                     color: eventButton.hovered || eventButton.visualFocus ? (agenda.theme.hover ?? "transparent") : "transparent"

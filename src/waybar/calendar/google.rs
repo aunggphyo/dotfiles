@@ -81,7 +81,45 @@ fn connect(path: &Path) -> Result<UnixStream> {
     }
     fail("Calendar service unavailable")
 }
+// Report actual dispatch completion to the invoking popup, independently of
+// the long-lived sync service. Keep private event links out of the CLI argv.
+fn open_event() -> Result<()> {
+    use gio::prelude::*;
+    use std::os::fd::AsFd;
+    let input = gio::UnixInputStream::take_fd(io::stdin().as_fd().try_clone_to_owned()?);
+    let input = gio::DataInputStream::new(&input);
+    gio::glib::MainContext::default().block_on(async {
+        let line = input
+            .read_line_utf8_future(gio::glib::Priority::DEFAULT)
+            .await?
+            .ok_or("Missing event link")?;
+        let url: String = serde_json::from_str(&line)?;
+        if !api::safe_link(&url) {
+            return fail("Invalid calendar event link");
+        }
+        let handler = gio::AppInfo::default_for_uri_scheme_future("https").await?;
+        let mut classes = Vec::new();
+        if let Some(id) = handler.id() {
+            classes.push(id.trim_end_matches(".desktop").to_lowercase());
+        }
+        if let Some(class) = handler
+            .downcast_ref::<gio::DesktopAppInfo>()
+            .and_then(|app| app.startup_wm_class())
+        {
+            classes.push(class.to_lowercase());
+        }
+        handler
+            .launch_uris_future(&[&url], gio::AppLaunchContext::NONE)
+            .await?;
+        println!("{}", json!({"dispatched":true, "classes":classes}));
+        Ok(())
+    })
+}
+
 pub fn command(args: &[String]) -> Result<()> {
+    if args == ["--open-event"] {
+        return open_event();
+    }
     let dir = PathBuf::from(env::var_os("XDG_RUNTIME_DIR").ok_or("No desktop session")?)
         .join("arch-calendar");
     private(&dir)?;

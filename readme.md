@@ -36,12 +36,6 @@ The installer saves the current commit, fast-forwards a clean `main` checkout, b
 
 Use `./install.sh --update` from a local checkout. Running `arch update` alone applies the current checkout without fetching or building. Without a saved commit it treats differences from `HEAD` as local edits.
 
-## Display scale
-
-Run `arch display --scale 1.2` to set the focused monitor to 120% and save it in `~/.config/hypr/user_configs/monitors.lua`. Run it even if the live scale is already correct after upgrading from a session-only version. Use `arch display --get` to check the live scale without writing anything.
-
-Updates preserve local edits to this file. Applying a separate saved display profile can override its scale.
-
 ## Guides
 
 - [Desktop tools](docs/desktop-tools.md)

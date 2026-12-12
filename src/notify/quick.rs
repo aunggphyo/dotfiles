@@ -426,6 +426,24 @@ pub(super) struct QuickSettings {
     events_connecting: Cell<bool>,
     pub on_foreign_popup: RefCell<Option<Rc<dyn Fn()>>>,
 }
+fn quick_symbol(name: &str, size: i32) -> gtk4::Image {
+    let image = gtk4::Image::new();
+    image.set_pixel_size(size);
+    image.set_valign(gtk4::Align::Center);
+    if let Some(css) = super::model::css_path() {
+        let path = css
+            .with_file_name("icons")
+            .join(format!("lucide-{name}-symbolic.svg"));
+        let file = gio::File::for_path(path);
+        image.set_paintable(Some(&gtk4::IconPaintable::for_file(
+            &file,
+            size,
+            image.scale_factor(),
+        )));
+    }
+    image
+}
+
 impl QuickSettings {
     pub fn new(app: &gtk4::Application) -> Rc<Self> {
         let window = gtk4::Window::builder()
@@ -455,7 +473,8 @@ impl QuickSettings {
         let title = gtk4::Label::new(Some("Quick Settings"));
         title.set_hexpand(true);
         title.set_xalign(0.0);
-        let monitor = gtk4::Button::with_label("󰄨");
+        let monitor = gtk4::Button::new();
+        monitor.set_child(Some(&quick_symbol("activity", 13)));
         monitor.set_widget_name("quick-system-monitor");
         monitor.add_css_class("quick-system-monitor");
         monitor.set_tooltip_text(Some("System Monitor"));
@@ -476,13 +495,20 @@ impl QuickSettings {
         header.append(&monitor);
         root.append(&header);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-        let language_padding = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        language_padding.add_css_class("quick-content");
+        let language_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+        language_row.add_css_class("quick-language-row");
+        language_row.append(&quick_symbol("languages", 18));
+        let title = gtk4::Label::new(Some("Language"));
+        title.set_hexpand(true);
+        title.set_xalign(0.0);
+        title.set_valign(gtk4::Align::Center);
+        language_row.append(&title);
         let languages = gtk4::Box::new(gtk4::Orientation::Horizontal, 2);
         languages.set_homogeneous(true);
         languages.add_css_class("quick-languages");
-        language_padding.append(&languages);
-        root.append(&language_padding);
+        languages.set_valign(gtk4::Align::Center);
+        language_row.append(&languages);
+        root.append(&language_row);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
         content.add_css_class("quick-content");
@@ -808,6 +834,26 @@ impl QuickSettings {
                 if *q.language_state.borrow() == state {
                     break;
                 }
+                // Retain the buttons across selections so CSS can animate both states.
+                if let Some(next) = &state
+                    && q.language_state
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|old| old.codes == next.codes && old.fcitx == next.fcitx)
+                {
+                    let mut child = q.languages.first_child();
+                    for code in &next.codes {
+                        let Some(button) = child else { break };
+                        if next.current.as_ref() == Some(code) {
+                            button.add_css_class("active");
+                        } else {
+                            button.remove_css_class("active");
+                        }
+                        child = button.next_sibling();
+                    }
+                    q.language_state.replace(state);
+                    break;
+                }
                 while let Some(child) = q.languages.first_child() {
                     q.languages.remove(&child);
                 }
@@ -822,6 +868,7 @@ impl QuickSettings {
                         let button = gtk4::Button::new();
                         let label = gtk4::Box::new(gtk4::Orientation::Horizontal, 5);
                         label.set_halign(gtk4::Align::Center);
+                        label.set_valign(gtk4::Align::Center);
                         if let Some(flag) = flag {
                             label.append(&gtk4::Label::new(Some(flag)));
                         }
