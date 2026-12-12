@@ -19,6 +19,10 @@ pub(super) const TERMINALS: &[(&str, &str)] = &[
 ];
 
 pub(super) fn launch_terminal(program: &str, options: &[&str], payload: &[&str]) -> Result<()> {
+    launch(program, &terminal_args(program, options, payload))
+}
+
+fn terminal_args<'a>(program: &str, options: &[&'a str], payload: &[&'a str]) -> Vec<&'a str> {
     let mut args = options.to_vec();
     if !payload.is_empty() {
         match Path::new(program).file_name().and_then(|s| s.to_str()) {
@@ -29,7 +33,7 @@ pub(super) fn launch_terminal(program: &str, options: &[&str], payload: &[&str])
         }
         args.extend_from_slice(payload);
     }
-    launch(program, &args)
+    args
 }
 
 pub fn terminal(args: &[String]) -> Result<()> {
@@ -45,7 +49,7 @@ pub fn terminal(args: &[String]) -> Result<()> {
         vec![]
     };
     let payload: Vec<_> = payload.iter().map(String::as_str).collect();
-    select_and_launch(&requested, &payload)
+    select_and_launch(&requested, &payload, launch_terminal)
 }
 
 pub(crate) fn launch_current_terminal(executable: &Path, args: &[&str]) -> Result<()> {
@@ -54,17 +58,37 @@ pub(crate) fn launch_current_terminal(executable: &Path, args: &[&str]) -> Resul
         .chain(args.iter().copied())
         .collect();
     let requested = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into());
-    select_and_launch(&requested, &payload)
+    select_and_launch(&requested, &payload, launch_terminal)
 }
 
-fn select_and_launch(requested: &str, payload: &[&str]) -> Result<()> {
+pub(crate) fn launch_update_terminal(script: &Path) -> Result<()> {
+    let requested = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into());
+    let script = script.to_str().ok_or("Invalid installer path")?;
+    // Quick Settings runs inside arch-notify.service. Restarting that unit kills
+    // its entire control group, so move the terminal itself into a separate scope.
+    select_and_launch(
+        &requested,
+        &["/usr/bin/bash", script, "--update-if-needed"],
+        |program, options, payload| {
+            let mut args = vec!["--user", "--scope", "--collect", "--quiet", "--", program];
+            args.extend(terminal_args(program, options, payload));
+            launch("systemd-run", &args)
+        },
+    )
+}
+
+fn select_and_launch(
+    requested: &str,
+    payload: &[&str],
+    start: impl Fn(&str, &[&str], &[&str]) -> Result<()>,
+) -> Result<()> {
     for candidate in std::iter::once(requested).chain(TERMINALS.iter().map(|t| t.0)) {
         let argv = words(candidate)?;
         let Some((program, options)) = argv.split_first() else {
             continue;
         };
         if exists(program)
-            && launch_terminal(
+            && start(
                 program,
                 &options.iter().map(String::as_str).collect::<Vec<_>>(),
                 payload,

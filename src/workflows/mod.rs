@@ -14,7 +14,7 @@ pub(crate) use runtime::hypr;
 mod services;
 mod session;
 mod spotlight;
-pub(crate) use session::launch_current_terminal;
+pub(crate) use session::{launch_current_terminal, launch_update_terminal};
 pub(crate) mod ssh;
 pub(crate) mod startup;
 pub(crate) mod system;

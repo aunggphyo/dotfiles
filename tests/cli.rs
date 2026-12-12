@@ -2148,3 +2148,37 @@ fn update_uses_saved_revision_and_preserves_local_scale_on_validation_failure() 
     assert_eq!(fs::read_to_string(pending).unwrap(), base);
     assert_eq!(fs::read_to_string(monitor).unwrap(), rule);
 }
+
+#[test]
+fn settings_update_runs_the_terminal_outside_the_notification_service() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("test home");
+    fs::create_dir_all(home.join("dotfiles")).unwrap();
+    let installer = home.join("dotfiles/install.sh");
+    fs::write(&installer, "exit 1").unwrap();
+    script(
+        &home,
+        "rofi",
+        r#"i=0
+while IFS= read -r row; do
+    if [ "$row" = "Update Dotfiles" ]; then echo "$i"; exit 0; fi
+    i=$((i+1))
+done
+exit 1"#,
+    );
+    script(&home, "ghostty", "exit 1");
+    script(&home, "systemd-run", r#"printf '%s\n' "$@" > "$HOME/args""#);
+    success(
+        command(&home, &["settings"])
+            .env("TERMINAL", "ghostty")
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(
+        fs::read_to_string(home.join("args")).unwrap(),
+        format!(
+            "--user\n--scope\n--collect\n--quiet\n--\nghostty\n-e\n/usr/bin/bash\n{}\n--update-if-needed\n",
+            installer.display()
+        )
+    );
+}

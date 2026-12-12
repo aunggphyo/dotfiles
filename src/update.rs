@@ -44,13 +44,7 @@ pub(crate) fn launch() -> Result<()> {
         if !script.is_file() {
             return fail("Missing ~/dotfiles/install.sh. Run the curl installer first.");
         }
-        crate::workflows::launch_current_terminal(
-            std::path::Path::new("/usr/bin/bash"),
-            &[
-                script.to_str().ok_or("Invalid installer path")?,
-                "--update-if-needed",
-            ],
-        )
+        crate::workflows::launch_update_terminal(&script)
     };
     let result = start();
     if let Err(error) = &result {
