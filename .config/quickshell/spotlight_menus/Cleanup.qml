@@ -74,7 +74,7 @@ ShellRoot {
     property string problem: ""
     property string progress: ""
     property int activeTab: 0
-    property int currentRow: 0
+    property int currentRow: -1
     property int hoveredRow: -1
     property int serial: 0
     property int scanId: 0
@@ -126,9 +126,29 @@ ShellRoot {
     function changeTab(index: int) {
         hoveredRow = -1;
         activeTab = (index + tabs.length) % tabs.length;
-        currentRow = 0;
+        currentRow = -1;
         layout.forceActiveFocus(Qt.TabFocusReason);
         tabLists.itemAt(activeTab)?.positionViewAtBeginning();
+        restoreRow();
+    }
+
+    function navigable(index: int): bool {
+        const item = categories[activeTab][index];
+        if (!item || !canSelect(item[0]))
+            return false;
+        // Offscreen rows may not have a delegate yet.
+        const row = tabLists.itemAt(activeTab)?.itemAtIndex(index);
+        return !row || (row.enabled && row.visible);
+    }
+
+    // Scan results arrive one row at a time. Keep a valid choice as they arrive.
+    onRowsChanged: restoreRow()
+    onShellAllChanged: restoreRow()
+    function restoreRow() {
+        if (page === "select" && !navigable(currentRow)) {
+            currentRow = -1;
+            navigate(1);
+        }
     }
 
     function navigate(delta: int) {
@@ -139,8 +159,16 @@ ShellRoot {
         }
         hoveredRow = -1;
         const count = categories[activeTab].length;
-        currentRow = (currentRow + delta + count) % count;
-        tabLists.itemAt(activeTab)?.positionViewAtIndex(currentRow, ListView.Contain);
+        let index = currentRow < 0 && delta < 0 ? 0 : currentRow;
+        for (let step = 0; step < count; ++step) {
+            index = (index + delta + count) % count;
+            if (navigable(index)) {
+                currentRow = index;
+                tabLists.itemAt(activeTab)?.positionViewAtIndex(index, ListView.Contain);
+                return;
+            }
+        }
+        currentRow = -1;
     }
 
     function canSelect(id: string): bool {
@@ -183,20 +211,20 @@ ShellRoot {
 
     function updateEstimate() {
         const scope = chosen;
+        estimateId = ++serial;
         if (!scope.length) {
-            estimateId = ++serial;
             estimate = { known_bytes: 0, unknown_bytes: false };
         } else if (scope.every(id => historyAndApp.includes(id))) {
-            estimateId = ++serial;
             const amounts = scope.map(id => metadata(id).bytes);
             estimate = {
                 known_bytes: amounts.reduce((total, bytes) => total + (bytes ?? 0), 0),
                 unknown_bytes: amounts.some(bytes => bytes === null || bytes === undefined)
             };
-        } else if (processReady && !scanning) {
-            send("estimate", estimateId = ++serial, scope, false);
         } else {
+            // Only the worker can deduplicate overlapping project paths.
             estimate = null;
+            if (processReady && !scanning)
+                send("estimate", estimateId, scope, false);
         }
     }
 
@@ -398,7 +426,10 @@ ShellRoot {
         opened: root.opened && (root.sessionTheme ?? popupTheme).ready && root.metrics.itemHeight > 0
         WlrLayershell.namespace: "arch-spotlight-menus"
         onDismissed: root.close()
-        onOpenedChanged: if (opened) layout.forceActiveFocus()
+        onOpenedChanged: if (opened) {
+            layout.forceActiveFocus();
+            Qt.callLater(root.restoreRow);
+        }
         motionKind: "cleanup"
         naturalContentHeight: (root.metrics.headerHeight ?? 44) + root.tabsHeight
             + 2 * (root.metrics.footerHeight ?? 36) + 3 * (root.metrics.separatorThickness ?? 1)
@@ -415,8 +446,9 @@ ShellRoot {
             Keys.onDownPressed: root.navigate(1)
             Keys.onLeftPressed: if (root.page === "select") root.changeTab(root.activeTab - 1)
             Keys.onRightPressed: if (root.page === "select") root.changeTab(root.activeTab + 1)
-            Keys.onSpacePressed: {
-                if (root.page === "select") {
+            Keys.onSpacePressed: event => {
+                event.accepted = true;
+                if (!event.isAutoRepeat && root.page === "select" && root.navigable(root.currentRow)) {
                     const id = root.categories[root.activeTab][root.currentRow][0];
                     root.setTarget(id, !root.selected[id]);
                 }
@@ -437,7 +469,7 @@ ShellRoot {
             Keys.onPressed: event => {
                 if (event.key !== Qt.Key_D || event.modifiers !== Qt.NoModifier
                         || root.page !== "select" || !root.selected.shell
-                        || root.categories[root.activeTab][root.currentRow][0] !== "shell")
+                        || root.categories[root.activeTab][root.currentRow]?.[0] !== "shell")
                     return;
                 const checkbox = tabLists.itemAt(root.activeTab).itemAtIndex(root.currentRow)?.duplicateControl;
                 if (checkbox?.activeFocus)
@@ -508,6 +540,8 @@ ShellRoot {
                 }
             }
 
+            Spotlight.SpotlightSeparator { theme: root.theme }
+
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -524,7 +558,6 @@ ShellRoot {
                         function positionViewAtBeginning() { list.positionViewAtBeginning(); }
                         function positionViewAtIndex(index, mode) { list.positionViewAtIndex(index, mode); }
                         function itemAtIndex(index) {
-                            list.forceLayout();
                             return list.itemAtIndex(index);
                         }
 
@@ -591,6 +624,7 @@ ShellRoot {
                                         id: duplicate
                                         visible: category.kind === "shell"
                                         enabled: !!root.selected.shell && root.page === "select"
+                                        focusPolicy: Qt.NoFocus
                                         checked: root.duplicates
                                         description: "Duplicate only"
                                         onToggled: root.setDuplicates(checked)
