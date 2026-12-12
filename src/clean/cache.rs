@@ -22,11 +22,12 @@ pub(super) fn cleanup(execute: bool) -> Result<Stats> {
             }) {
                 continue;
             }
+            let path = preview.join(&name);
             let result = handle(dir, name, execute, |file| {
                 let mut signature = [0; 8];
                 Ok(file.read_exact(&mut signature).is_ok() && signature == *b"\x89PNG\r\n\x1a\n")
             });
-            record(&mut stats, result);
+            record(&mut stats, path, result);
         }
         Ok(())
     })
@@ -42,6 +43,7 @@ pub(super) fn cleanup(execute: bool) -> Result<Stats> {
         }
         record(
             &mut stats,
+            home()?.join(".cache").join(&name),
             handle(dir, name, execute, |file| {
                 let json: serde_json::Value =
                     serde_json::from_str(&storage::text(file, 8 * 1024 * 1024)?)?;
@@ -82,9 +84,10 @@ fn handle(
     }
 }
 
-fn record(stats: &mut Stats, result: Result<Option<u64>>) {
+fn record(stats: &mut Stats, path: std::path::PathBuf, result: Result<Option<u64>>) {
     match result {
         Ok(Some(bytes)) => {
+            stats.paths.push(path);
             *stats.entries.as_mut().unwrap() += 1;
             *stats.bytes.as_mut().unwrap() += bytes;
         }

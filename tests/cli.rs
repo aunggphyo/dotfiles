@@ -5,8 +5,9 @@ use std::{
     process::{Command, Output},
 };
 
-fn run(home: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_arch"))
+fn command(home: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_arch"));
+    command
         .args(args)
         .env("HOME", home)
         .env(
@@ -28,9 +29,11 @@ fn run(home: &Path, args: &[&str]) -> Output {
         .env("ARCH_RFKILL_SYSFS", home.join("radios"))
         .env("ARCH_RFKILL_DEVICE", home.join("device"))
         .env("ARCH_SDDM_ROOT", home)
-        .env_remove("ARCH_REPO")
-        .output()
-        .unwrap()
+        .env_remove("ARCH_REPO");
+    command
+}
+fn run(home: &Path, args: &[&str]) -> Output {
+    command(home, args).output().unwrap()
 }
 fn script(home: &Path, name: &str, text: &str) {
     let path = home.join("tools").join(name);
@@ -248,33 +251,77 @@ fn clean_maintenance_previews_and_runs_only_explicitly_confirmed_scopes() {
 }
 
 #[test]
-fn clean_package_caches_previews_and_preserves_cargo_configuration() {
+fn clean_package_caches_resolve_native_paths_and_keep_required_cargo_versions() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     let cargo = home.join(".cargo");
+    let registry = cargo.join("registry/cache/index.crates.io-test");
+    let project = home.join("Projects/app");
     for dir in [
-        "registry/cache",
-        "registry/src",
-        "registry/index",
-        "git/db",
-        "git/checkouts",
-        "bin",
+        registry.clone(),
+        project.clone(),
+        cargo.join("bin"),
+        home.join("custom-npm/_cacache"),
+        home.join("custom-pnpm/v10/files"),
+        home.join("custom-bun/pkg@1.0.0"),
+        home.join("custom-yarn/v6"),
+        home.join("custom-go/cache/download"),
+        home.join("custom-go-build/ab"),
+        home.join("custom-go-build/fuzz"),
     ] {
-        fs::create_dir_all(cargo.join(dir)).unwrap();
-        fs::write(cargo.join(dir).join("data"), "fixture").unwrap();
+        fs::create_dir_all(dir).unwrap();
     }
+    for version in ["1.0.0", "2.0.0", "3.0.0", "4.0.0-beta.1"] {
+        fs::write(
+            registry.join(format!("example-{version}.crate")),
+            b"\x1f\x8bfixture",
+        )
+        .unwrap();
+    }
+    let extracted = cargo.join("registry/src/index.crates.io-test/example-2.0.0");
+    fs::create_dir_all(&extracted).unwrap();
+    fs::write(extracted.join(".cargo-ok"), r#"{"v":1}"#).unwrap();
+    fs::write(extracted.join("lib.rs"), "cached package source").unwrap();
+    fs::write(
+        project.join("Cargo.toml"),
+        "[package]\nname='app'\nversion='0.1.0'",
+    )
+    .unwrap();
+    fs::write(
+        project.join("Cargo.lock"),
+        "[[package]]\nname='example'\nversion='1.0.0'",
+    )
+    .unwrap();
+    fs::write(cargo.join("bin/tool"), "installed").unwrap();
     fs::write(cargo.join("credentials.toml"), "credential fixture").unwrap();
-    fs::write(cargo.join("config.toml"), "configuration fixture").unwrap();
     fs::write(cargo.join(".global-cache"), "tracker fixture").unwrap();
+    for file in [
+        "custom-npm/_cacache/file",
+        "custom-pnpm/v10/files/file",
+        "custom-yarn/v6/file",
+        "custom-go/cache/download/file",
+    ] {
+        fs::write(home.join(file), "data").unwrap();
+    }
+    fs::write(home.join("custom-bun/pkg@1.0.0/package.json"), "{}").unwrap();
+    fs::write(
+        home.join("custom-go-build/README"),
+        "This directory holds cached build artifacts from the Go build system.",
+    )
+    .unwrap();
+    fs::write(home.join("custom-go-build/ab/fixture"), "data").unwrap();
+    fs::write(home.join("custom-go-build/testexpire.txt"), "0").unwrap();
+    fs::write(home.join("custom-go-build/fuzz/fixture"), "data").unwrap();
+    script(home, "cargo", "exit 0");
     script(
         home,
         "go",
         r#"
-if [ "$1" = env ]; then
-  printf '{"GOCACHE":"%s/go-build","GOMODCACHE":"%s/pkg/mod"}\n' "$HOME" "$HOME"
-else
-  printf '%s\n' "$*" > "$HOME/go-command"
-fi
+case "$*" in
+  'env GOCACHE') printf '%s/custom-go-build\n' "$HOME";;
+  'env GOMODCACHE') printf '%s/custom-go\n' "$HOME";;
+  *) printf '%s\n' "$*" >> "$HOME/go-command";;
+esac
 "#,
     );
     script(
@@ -282,120 +329,147 @@ fi
         "bun",
         r#"
 if [ "$*" = 'pm cache' ]; then
-  printf '%s/install/cache\n' "$HOME"
+  printf '%s/custom-bun\n' "$HOME"
 else
+  [ "$BUN_INSTALL_CACHE_DIR" = "$HOME/custom-bun" ] || exit 2
   printf '%s\n' "$*" > "$HOME/bun-command"
 fi
 "#,
     );
-    script(home, "npm", "printf '%s\\n' \"$*\" > \"$HOME/npm-command\"");
+    script(
+        home,
+        "npm",
+        r#"
+if [ "$*" = 'config get cache' ]; then
+  printf '%s/custom-npm\n' "$HOME"
+else
+  [ "$npm_config_cache" = "$HOME/custom-npm" ] || exit 2
+  printf '%s\n' "$*" > "$HOME/npm-command"
+fi
+"#,
+    );
     script(
         home,
         "pnpm",
-        "printf '%s\\n' \"$*\" > \"$HOME/pnpm-command\"",
+        r#"
+if [ "$*" = 'store path' ]; then
+  printf '%s/v10\n' "${npm_config_store_dir:-$HOME/custom-pnpm}"
+else
+  [ "$npm_config_store_dir" = "$HOME/custom-pnpm" ] || exit 2
+  printf '%s\n' "$*" > "$HOME/pnpm-command"
+fi
+"#,
     );
     script(
         home,
         "yarn",
         r#"
-if [ "$1" = --version ]; then printf '4.0.0\n'; else
-  [ "$YARN_ENABLE_GLOBAL_CACHE" = false ] || exit 2
-  [ -d "$YARN_CACHE_FOLDER" ] || exit 3
-  printf '%s\n' "$*" > "$HOME/yarn-command"
-fi
+case "$*" in
+  '--version') printf '1.22.22\n';;
+  'cache dir') printf '%s/custom-yarn/v6\n' "$HOME";;
+  *) [ "$YARN_CACHE_FOLDER" = "$HOME/custom-yarn" ] || exit 2
+     printf '%s\n' "$*" > "$HOME/yarn-command";;
+esac
 "#,
     );
     let preview = success(run(home, &["clean", "--package-caches", "--dry-run"]));
-    assert!(preview.contains("Would remove Cargo"));
-    for tool in ["go", "bun", "npm", "pnpm", "yarn"] {
-        assert!(preview.contains(&format!("Would run {tool}")));
-        assert!(!home.join(format!("{tool}-command")).exists());
+    for target in [
+        "example-2.0.0.crate",
+        "custom-go",
+        "custom-bun",
+        "custom-npm/_cacache",
+        "custom-pnpm/v10",
+        "custom-yarn/v6",
+    ] {
+        assert!(preview.contains(target), "missing {target}: {preview}");
     }
-    assert!(cargo.join("registry/cache/data").exists());
+    assert!(!preview.contains("example-1.0.0.crate"));
+    assert!(!preview.contains("example-3.0.0.crate"));
     assert!(!cargo.join(".package-cache").exists());
     assert!(!run(home, &["clean", "--package-caches"]).status.success());
-    assert!(!home.join("npm-command").exists());
-    assert!(cargo.join("registry/cache/data").exists());
     let lock = fs::File::create(cargo.join(".package-cache-mutate")).unwrap();
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockShared).unwrap();
     let busy = run(home, &["clean", "--rust-cache", "--yes"]);
     assert!(!busy.status.success());
-    assert!(String::from_utf8_lossy(&busy.stderr).contains("Cannot lock Cargo's cache"));
-    assert!(cargo.join("registry/cache/data").exists());
+    assert!(String::from_utf8_lossy(&busy.stdout).contains("Cannot lock Cargo's cache"));
+    assert!(registry.join("example-2.0.0.crate").exists());
     drop(lock);
 
-    success(run(home, &["clean", "--package-caches", "--yes"]));
+    let build_preview = success(run(home, &["clean", "--go-build", "--dry-run"]));
+    assert!(build_preview.contains("custom-go-build/ab"));
+    assert!(!build_preview.contains("custom-go-build/fuzz"));
+    success(run(
+        home,
+        &["clean", "--package-caches", "--go-cache", "--yes"],
+    ));
     for (tool, args) in [
-        ("go", "clean -modcache -cache -testcache -fuzzcache\n"),
+        (
+            "go",
+            "clean -modcache\nclean -testcache\nclean -cache\nclean -fuzzcache\n",
+        ),
         ("bun", "pm cache rm\n"),
         ("npm", "cache clean --force\n"),
         ("pnpm", "store prune\n"),
-        ("yarn", "cache clean --mirror\n"),
+        ("yarn", "cache clean\n"),
     ] {
         assert_eq!(
             fs::read_to_string(home.join(format!("{tool}-command"))).unwrap(),
             args
         );
     }
-    for dir in [
-        "registry/cache",
-        "registry/src",
-        "registry/index",
-        "git/db",
-        "git/checkouts",
-    ] {
-        assert!(!cargo.join(dir).exists());
+    assert!(!registry.join("example-2.0.0.crate").exists());
+    assert!(!extracted.exists());
+    for version in ["1.0.0", "3.0.0", "4.0.0-beta.1"] {
+        assert!(registry.join(format!("example-{version}.crate")).exists());
     }
-    for file in [
-        "bin/data",
-        "credentials.toml",
-        "config.toml",
-        ".global-cache",
-    ] {
+    assert!(project.join("Cargo.lock").exists());
+    for file in ["bin/tool", "credentials.toml", ".global-cache"] {
         assert!(cargo.join(file).exists());
     }
-    script(
-        home,
-        "yarn",
-        r#"
-if [ "$1" = --version ]; then printf '1.22.22\n'; else
-  printf '%s\n' "$*" > "$HOME/yarn-command"
-fi
-"#,
-    );
-    script(home, "bun", "printf '%s\\n' \"$HOME\"");
+    script(home, "bun", "printf '%s\n' \"$HOME\"");
     let partial = run(home, &["clean", "--bun-cache", "--yarn-cache", "--yes"]);
     assert!(!partial.status.success());
-    assert!(String::from_utf8_lossy(&partial.stderr).contains("Refusing to clean Bun"));
-    assert_eq!(
-        fs::read_to_string(home.join("yarn-command")).unwrap(),
-        "cache clean\n"
-    );
+    assert!(String::from_utf8_lossy(&partial.stdout).contains("Refusing to clean Bun"));
+    assert!(cargo.join("bin/tool").exists());
 }
 
 #[test]
-fn clean_node_modules_preserves_ignored_locations_and_symlink_targets() {
+fn clean_project_scopes_confine_roots_and_count_overlapping_dependencies_once() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path().join("home");
     let outside = temp.path().join("outside");
+    let root = home.join("Projects");
+    let first = root.join("work space");
+    let second_root = home.join("OtherProjects");
     for dir in [
-        home.join("projects one/a/node_modules/.bin"),
-        home.join("projects one/a/node_modules/package/node_modules"),
-        home.join("projects one/b/node_modules"),
-        home.join("projects one/symlink"),
+        first.join("node_modules"),
+        first.join("node_modules/.bin"),
+        first.join("node_modules/package/node_modules"),
+        first.join("node_modules/.vite/deps"),
+        first.join("packages/child/node_modules"),
+        first.join("next-output"),
+        first.join("symlink"),
+        second_root.join("app/node_modules"),
         home.join(".local/lib/node_modules"),
         outside.join("project/node_modules"),
     ] {
         fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("fixture"), "fixture").unwrap();
+        fs::write(dir.join("fixture"), vec![0; 4096]).unwrap();
     }
-    let root = home.join("projects one");
-    let first = root.join("a");
+    fs::write(first.join("package.json"), "{}").unwrap();
+    fs::write(
+        first.join("next.config.js"),
+        "export default { distDir: 'next-output' };",
+    )
+    .unwrap();
+    fs::write(first.join("next-output/build-manifest.json"), "{}").unwrap();
+    fs::write(first.join("node_modules/.vite/deps/_metadata.json"), "{}").unwrap();
+    fs::write(second_root.join("app/package.json"), "{}").unwrap();
     fs::write(first.join("package-lock.json"), "lockfile").unwrap();
     symlink(&outside, root.join("linked")).unwrap();
     symlink(
         outside.join("project/node_modules"),
-        root.join("symlink/node_modules"),
+        first.join("symlink/node_modules"),
     )
     .unwrap();
     symlink(
@@ -403,57 +477,316 @@ fn clean_node_modules_preserves_ignored_locations_and_symlink_targets() {
         first.join("node_modules/.bin/linked"),
     )
     .unwrap();
+    fs::hard_link(
+        first.join("node_modules/fixture"),
+        outside.join("outside-hardlink"),
+    )
+    .unwrap();
 
     let preview = success(run(&home, &["clean", "--node-modules", "--dry-run"]));
-    assert!(preview.contains("2 node_modules directories found"));
+    assert!(preview.contains("2 entries"));
     assert!(!preview.contains(".local/lib"));
     assert!(!preview.contains("symlink/node_modules"));
-    assert!(!run(&home, &["clean", "--node-modules"]).status.success());
+    assert!(!preview.contains("package/node_modules"));
+    let estimate = |flags: &[&str]| {
+        let mut args = vec!["clean", "--dry-run"];
+        args.extend(flags);
+        let preview = success(run(&home, &args));
+        preview.lines().last().unwrap().to_owned()
+    };
+    assert_eq!(
+        estimate(&["--node-modules"]),
+        estimate(&["--node-modules", "--vite-cache"])
+    );
+    assert!(
+        !run(&home, &["clean", "--node-modules", "--yes"])
+            .status
+            .success()
+    );
+    let file = first.join("node_modules/fixture");
+    let bytes = |line: String| {
+        line.split_whitespace()
+            .nth_back(1)
+            .unwrap()
+            .parse::<u64>()
+            .unwrap()
+    };
+    let with_link = bytes(estimate(&["--node-modules"]));
+    fs::remove_file(outside.join("outside-hardlink")).unwrap();
+    let without_link = bytes(estimate(&["--node-modules"]));
+    use std::os::unix::fs::MetadataExt;
+    assert_eq!(
+        without_link - with_link,
+        file.metadata().unwrap().blocks() * 512
+    );
+    fs::hard_link(&file, outside.join("outside-hardlink")).unwrap();
     assert!(first.join("node_modules").exists());
-    success(run(
+    let executed = success(run(
         &home,
         &[
             "clean",
             "--node-modules",
+            "--vite-cache",
+            "--next-cache",
             "--root",
             root.to_str().unwrap(),
             "--root",
             first.to_str().unwrap(),
+            "--root",
+            second_root.to_str().unwrap(),
             "--yes",
+            "--confirm-projects",
         ],
     ));
+    assert!(executed.contains("3 entries"));
     assert!(!first.join("node_modules").exists());
-    assert!(!root.join("b/node_modules").exists());
+    assert!(!first.join("packages/child/node_modules").exists());
+    assert!(!first.join("next-output").exists());
+    assert!(!second_root.join("app/node_modules").exists());
+    assert!(first.join("next.config.js").exists());
     assert!(first.join("package-lock.json").exists());
     assert!(home.join(".local/lib/node_modules/fixture").exists());
     assert!(outside.join("project/node_modules/fixture").exists());
-    assert!(root.join("symlink/node_modules").is_symlink());
-    assert!(
-        !run(
-            &home,
-            &[
-                "clean",
-                "--node-modules",
-                "--root",
-                root.join("linked").to_str().unwrap(),
-                "--yes"
-            ]
+    assert!(outside.join("outside-hardlink").exists());
+    assert!(first.join("symlink/node_modules").is_symlink());
+    for unsafe_root in [root.join("linked"), outside.clone()] {
+        assert!(
+            !run(
+                &home,
+                &[
+                    "clean",
+                    "--node-modules",
+                    "--root",
+                    unsafe_root.to_str().unwrap(),
+                    "--yes",
+                    "--confirm-projects"
+                ]
+            )
+            .status
+            .success()
+        );
+    }
+}
+
+#[test]
+fn clean_pacman_retains_latest_and_installed_versions() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let cache = home.join("pacman-cache");
+    fs::create_dir(&cache).unwrap();
+    for version in [1, 2, 3] {
+        fs::write(
+            cache.join(format!("example-{version}-1-any.pkg.tar.zst")),
+            "archive",
         )
-        .status
-        .success()
+        .unwrap();
+    }
+    script(
+        home,
+        "pacman",
+        r#"
+if [ "$1" = -Q ]; then
+    printf 'example 2-1\n'
+else
+    shift 2
+    for path in "$@"; do
+        version=${path##*/example-}
+        printf 'example %s\n' "${version%-any.pkg.tar.zst}"
+    done
+fi
+"#,
     );
-    success(run(
-        &home,
+    script(home, "pacman-conf", "printf '%s/pacman-cache\n' \"$HOME\"");
+    script(
+        home,
+        "vercmp",
+        r#"
+left=${1%%-*}
+right=${2%%-*}
+if [ "$left" -gt "$right" ]; then
+  printf '1\n'
+elif [ "$left" -lt "$right" ]; then
+  printf '%s\n' -1
+else
+  printf '0\n'
+fi
+"#,
+    );
+    let preview = success(run(home, &["clean", "--pacman-old", "--dry-run"]));
+    assert!(preview.contains("example-1-1-any.pkg.tar.zst"));
+    assert!(!preview.contains("example-2-1-any.pkg.tar.zst"));
+    assert!(!preview.contains("example-3-1-any.pkg.tar.zst"));
+    success(run(home, &["clean", "--pacman-old", "--yes"]));
+    assert!(!cache.join("example-1-1-any.pkg.tar.zst").exists());
+    assert!(cache.join("example-2-1-any.pkg.tar.zst").exists());
+    assert!(cache.join("example-3-1-any.pkg.tar.zst").exists());
+}
+
+#[test]
+fn clean_shell_preserves_history_held_open_by_a_concurrent_writer() {
+    use std::io::Write;
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let path = home.join(".zsh_history");
+    let mut writer = fs::OpenOptions::new()
+        .create_new(true)
+        .append(true)
+        .open(&path)
+        .unwrap();
+    let original = b": 1:0;cmd\n: 2:0;cmd\n";
+    writer.write_all(original).unwrap();
+    let cleanup = run(
+        home,
         &[
             "clean",
-            "--node-modules",
-            "--root",
-            outside.to_str().unwrap(),
+            "--shell",
+            "--shell-mode",
+            "duplicates",
             "--yes",
+            "--confirm-shell",
+        ],
+    );
+    assert!(!cleanup.status.success());
+    assert!(String::from_utf8_lossy(&cleanup.stdout).contains("Another process may write"));
+    writer.write_all(b": 3:0;kept\n").unwrap();
+    drop(writer);
+    success(run(
+        home,
+        &[
+            "clean",
+            "--shell",
+            "--shell-mode",
+            "duplicates",
+            "--yes",
+            "--confirm-shell",
         ],
     ));
-    assert!(!outside.join("project/node_modules").exists());
-    assert!(success(run(&home, &["clean", "--node-modules", "--yes"])).contains("Removed 0"));
+    assert_eq!(fs::read(path).unwrap(), b": 2:0;cmd\n: 3:0;kept\n");
+}
+
+#[test]
+fn clean_thumbnails_removes_verified_pngs_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let thumbs = home.join(".cache/thumbnails/normal");
+    fs::create_dir_all(&thumbs).unwrap();
+    let valid = thumbs.join(format!("{}.png", "a".repeat(32)));
+    let invalid = thumbs.join(format!("{}.png", "b".repeat(32)));
+    let unrelated = thumbs.join("family.png");
+    fs::write(&valid, b"\x89PNG\r\n\x1a\n").unwrap();
+    fs::write(&invalid, b"other content").unwrap();
+    fs::write(&unrelated, b"\x89PNG\r\n\x1a\n").unwrap();
+    let preview = success(run(home, &["clean", "--thumbnails", "--dry-run"]));
+    assert!(preview.contains(valid.to_str().unwrap()));
+    assert!(valid.exists());
+    success(run(home, &["clean", "--thumbnails", "--yes"]));
+    assert!(!valid.exists());
+    assert!(invalid.exists());
+    assert!(unrelated.exists());
+}
+
+#[test]
+fn clean_manager_reports_permission_failures_and_continues_with_other_targets() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let denied = home.join("Projects/denied/node_modules");
+    let ready = home.join("Projects/ready/node_modules");
+    for path in [&denied, &ready] {
+        fs::create_dir_all(path).unwrap();
+        fs::write(path.parent().unwrap().join("package.json"), "{}").unwrap();
+        fs::write(path.join("cache"), "data").unwrap();
+    }
+    fs::set_permissions(&denied, fs::Permissions::from_mode(0)).unwrap();
+    let output = run(
+        home,
+        &["clean", "--node-modules", "--yes", "--confirm-projects"],
+    );
+    fs::set_permissions(&denied, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(!output.status.success());
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(report.contains("Permission denied"), "{report}");
+    assert!(report.contains("ready/node_modules  removed"), "{report}");
+    assert!(denied.join("cache").exists());
+    assert!(!ready.exists());
+}
+
+#[test]
+fn clean_manager_streams_metadata_and_can_cancel_a_large_cleanup() {
+    use serde_json::{Value, json};
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let modules = home.join("Projects/large/node_modules");
+    fs::create_dir_all(&modules).unwrap();
+    fs::write(modules.parent().unwrap().join("package.json"), "{}").unwrap();
+    fs::write(
+        home.join(".zsh_history"),
+        ": 1:0;same\n: 2:0;same\n: 3:0;another\n",
+    )
+    .unwrap();
+    for number in 0..12_000 {
+        fs::write(modules.join(number.to_string()), b"cache").unwrap();
+    }
+    let mut worker = command(home, &["__cleanup-ui"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut output = BufReader::new(worker.stdout.take().unwrap()).lines();
+    let mut input = worker.stdin.take().unwrap();
+    let next = |output: &mut std::io::Lines<BufReader<std::process::ChildStdout>>| -> Value {
+        serde_json::from_str(&output.next().unwrap().unwrap()).unwrap()
+    };
+    let send = |input: &mut std::process::ChildStdin, message: Value| {
+        writeln!(input, "{message}").unwrap();
+    };
+    send(
+        &mut input,
+        json!({"action": "scan", "request_id": 1,
+        "options": {"categories": ["shell", "node-modules"], "shell_mode": "duplicates"}}),
+    );
+    let shell = next(&mut output);
+    assert_eq!(shell["row"]["entries"], 1);
+    assert_eq!(shell["shell_all"]["entries"], 3);
+    send(
+        &mut input,
+        json!({"action": "preview", "request_id": 2,
+        "options": {"categories": ["node-modules"]}}),
+    );
+    loop {
+        let message = next(&mut output);
+        if message["request_id"] == 2 {
+            assert_eq!(message["rows"][0]["status"], "ready");
+            break;
+        }
+        assert!(
+            message.get("rows").is_none(),
+            "stale scan published a final result"
+        );
+    }
+    send(
+        &mut input,
+        json!({"action": "execute", "request_id": 3, "confirmed": true,
+        "options": {"categories": ["node-modules"], "confirm_projects": true}}),
+    );
+    assert_eq!(next(&mut output)["progress"]["category"], "node-modules");
+    send(
+        &mut input,
+        json!({"action": "cancel", "request_id": 4, "options": {}}),
+    );
+    let results = next(&mut output);
+    assert_eq!(results["request_id"], 3);
+    assert!(
+        results["rows"][0]["error"]
+            .as_str()
+            .unwrap()
+            .contains("cancelled")
+    );
+    assert!(modules.exists());
+    drop(input);
+    assert!(worker.wait().unwrap().success());
 }
 
 #[test]
@@ -502,7 +835,7 @@ fn desktop_cleanup_requires_confirmation_and_limits_selected_targets() {
     assert!(!run(home, &["clean", "--backups"]).status.success());
     let result = success(run(home, &["clean", "--emoji", "--cache", "--yes"]));
     assert!(result.contains("Emoji history  removed  2 entries"));
-    assert!(result.contains("Cache  removed  1 entries"));
+    assert!(result.contains("Application cache  removed  1 entries"));
     assert_eq!(fs::read(&usage).unwrap(), b"");
     assert_eq!(fs::read_to_string(state.join("favorites")).unwrap(), "🐱");
     assert_eq!(fs::read(&vault).unwrap(), b"vault fixture");

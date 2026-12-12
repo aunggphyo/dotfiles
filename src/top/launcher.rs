@@ -54,7 +54,7 @@ pub fn install_cleanup(home: &Path) -> Result<()> {
         home,
         CLEANUP_PATH,
         &format!(
-            "[Desktop Entry]\nType=Application\nName=Cleanup Manager\nComment=Review and clear Arch history and cache\nIcon=user-trash\nExec=\"{executable}\" clean\nTerminal=false\nCategories=System;Utility;\nKeywords=clean;history;cache;clipboard;\n"
+            "[Desktop Entry]\nType=Application\nName=Clean Manager\nComment=Review and clean history, caches, and generated project files\nIcon=user-trash\nExec=\"{executable}\" clean\nTerminal=false\nCategories=System;Utility;\nKeywords=clean;history;cache;clipboard;\n"
         ),
     )
 }

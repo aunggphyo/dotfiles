@@ -1,6 +1,6 @@
 //! Open only explicit targets and resolve every path component without symlinks.
-use crate::common::{Result, fail};
-use rustix::fs::{Mode, OFlags, ResolveFlags, open, openat2};
+use crate::common::{Result, fail, home};
+use rustix::fs::{Mode, OFlags, openat2};
 use std::{
     ffi::OsStr,
     fs::{File, Metadata},
@@ -10,27 +10,28 @@ use std::{
 };
 
 fn resolve(path: &Path, flags: OFlags) -> Result<Option<File>> {
+    let home = home()?;
     let relative = path
-        .strip_prefix("/")
-        .map_err(|_| "Cleanup paths must be absolute")?;
-    if relative.as_os_str().is_empty()
-        || relative
-            .components()
-            .any(|c| !matches!(c, Component::Normal(_)))
+        .strip_prefix(&home)
+        .map_err(|_| "Cleanup path is outside the session home")?;
+    if relative
+        .components()
+        .any(|part| !matches!(part, Component::Normal(_)))
     {
         return fail("Unsafe cleanup path");
     }
-    let root = open(
-        "/",
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?;
+    let root = super::dependency_dirs::owned_directory(&home)?;
+    let relative = if relative.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        relative
+    };
     match openat2(
         root,
         relative,
         flags | OFlags::CLOEXEC,
         Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
+        super::dependency_dirs::CONFINED,
     ) {
         Ok(fd) => Ok(Some(fd.into())),
         Err(rustix::io::Errno::NOENT) => Ok(None),
@@ -116,7 +117,7 @@ pub(super) fn regular_at(dir: &File, name: &OsStr) -> Result<File> {
         name,
         OFlags::PATH | OFlags::CLOEXEC,
         Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
+        super::dependency_dirs::CONFINED,
     )?;
     let path_fd: File = fd.into();
     verify(&path_fd.metadata()?)?;

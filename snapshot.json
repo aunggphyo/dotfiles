@@ -2875,7 +2875,7 @@
     },
     {
       "path": ".config/quickshell/spotlight_menus/Cleanup.qml",
-      "sha256": "5f46bf4b5e208648b0d3153704985237d1f784fb47cdd6601b8016caa8830969",
+      "sha256": "8c2cd4d42bb3b088470169518a75b24206eeee7e9ccfb23d621059a2c7fe368d",
       "mode": 420
     },
     {
@@ -2910,6 +2910,10 @@
       "path": ".config/quickshell/shared/ToggleSwitch.qml",
       "sha256": "2ab0e7281cc3d2443f8705c743a4b53881279dffce5a724a730aaf25466f1142",
       "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/ToggleSwitch.qml",
+      "link": "../shared/ToggleSwitch.qml"
     },
     {
       "path": ".config/quickshell/ssh_manager/ToggleSwitch.qml",

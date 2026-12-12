@@ -4,7 +4,8 @@ use crate::workflows::runtime::{config, env_path};
 use serde::Deserialize;
 use std::{
     collections::HashSet,
-    env,
+    env, fs,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::{Path, PathBuf},
 };
 
@@ -50,6 +51,9 @@ pub(super) fn history(shell: Option<&str>, mode: Mode, execute: bool) -> Result<
         file.lock()?;
     }
     let before = file.metadata()?;
+    if execute {
+        require_idle(name, &path, &before)?;
+    }
     if mode == Mode::Duplicates {
         let content = storage::bytes(&mut file, 64 * 1024 * 1024)?;
         let records = history_records(name, &content)?;
@@ -67,23 +71,79 @@ pub(super) fn history(shell: Option<&str>, mode: Mode, execute: bool) -> Result<
             let new_bytes = storage::replace_history(&path, &before, &remaining)?;
             Some(storage::allocated(&before).saturating_sub(new_bytes))
         } else {
-            // A rewritten file may still occupy the same allocation blocks.
-            None
+            let remaining = unique.iter().map(|record| record.len() as u64).sum::<u64>();
+            let block_size = before.blksize().max(512);
+            let estimated = remaining.div_ceil(block_size).saturating_mul(block_size);
+            Some(storage::allocated(&before).saturating_sub(estimated))
         };
-        return Ok(Stats::new(Some(removed), bytes, note));
+        return Ok(Stats::new(Some(removed), bytes, note).at(path));
     }
-    if execute {
-        storage::verify(&before)?;
-        file.set_len(0)?;
-        // Bytes assigned to the on-disk file, including any entries whose
-        // multiline command format makes counting ambiguous.
-        return Ok(Stats::new(
-            None,
-            Some(storage::allocated(&before).saturating_sub(storage::allocated(&file.metadata()?))),
-            note,
-        ));
+    let count = storage::bytes(&mut file, 64 * 1024 * 1024)
+        .ok()
+        .and_then(|content| {
+            history_records(name, &content)
+                .ok()
+                .map(|records| records.len())
+        });
+    let allocated = storage::allocated(&before);
+    if execute && before.len() != 0 {
+        let written = storage::replace_history(&path, &before, &[])?;
+        return Ok(Stats::new(count, Some(allocated.saturating_sub(written)), note).at(path));
     }
-    Ok(Stats::new(None, Some(storage::allocated(&before)), note))
+    Ok(Stats::new(count, Some(allocated), note).at(path))
+}
+
+fn require_idle(name: &str, path: &Path, history: &fs::Metadata) -> Result<()> {
+    let session_home = home()?;
+    let own_pid = std::process::id().to_string();
+    for process in fs::read_dir("/proc")?.flatten() {
+        let dir = process.path();
+        if process.file_name() == own_pid.as_str()
+            || !process
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|byte| byte.is_ascii_digit())
+            || !process.metadata().is_ok_and(|m| m.uid() == history.uid())
+        {
+            continue;
+        }
+        let comm = fs::read_to_string(dir.join("comm")).unwrap_or_default();
+        let interactive = comm.trim() == name
+            && fs::read_to_string(dir.join("stat"))
+                .ok()
+                .and_then(|stat| {
+                    stat.rsplit_once(')').and_then(|(_, fields)| {
+                        fields.split_whitespace().nth(4)?.parse::<i64>().ok()
+                    })
+                })
+                .is_some_and(|tty| tty != 0);
+        let same_home = fs::read(dir.join("environ"))
+            .ok()
+            .and_then(|env| {
+                env.split(|&byte| byte == 0).find_map(|var| {
+                    var.strip_prefix(b"HOME=")
+                        .map(|value| PathBuf::from(std::ffi::OsStr::from_bytes(value)))
+                })
+            })
+            .is_none_or(|home| home == session_home);
+        let open = fs::read_dir(dir.join("fd"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|fd| {
+                fd.path()
+                    .metadata()
+                    .is_ok_and(|meta| meta.ino() == history.ino() && meta.dev() == history.dev())
+            });
+        if interactive && same_home || open {
+            return fail(format!(
+                "Another process may write {}. Close the active shell sessions and retry.",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 // Keep each record byte-for-byte, including Zsh's internal encoding,
@@ -164,8 +224,12 @@ fn history_records<'a>(shell: &str, data: &'a [u8]) -> Result<Vec<(&'a [u8], &'a
                     }
                     records.push((raw, line_text(command)));
                 }
+            } else if data.is_empty() {
+                return Ok(records);
             } else {
-                records.extend(lines().map(|raw| (raw, line_text(raw))));
+                return fail(
+                    "Bash history has no record boundaries for multiline commands. Only All is available for this file",
+                );
             }
         }
         _ => unreachable!(),

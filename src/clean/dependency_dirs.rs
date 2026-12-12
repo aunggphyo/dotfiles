@@ -1,4 +1,4 @@
-use crate::common::{Result, fail, home};
+use crate::common::{Result, fail};
 use rustix::{
     fd::{AsFd, BorrowedFd, OwnedFd},
     fs::{
@@ -9,10 +9,9 @@ use rustix::{
     process::geteuid,
 };
 use std::{
-    collections::BTreeSet,
     ffi::OsStr,
     os::unix::ffi::OsStrExt,
-    path::{Component, Path, PathBuf},
+    path::{Component, Path},
 };
 
 const DIRECTORY: OFlags = OFlags::RDONLY
@@ -46,18 +45,19 @@ pub(super) fn require_owner(stat: &Stat) -> Result<()> {
     Ok(())
 }
 
-fn open_dir(parent: BorrowedFd<'_>, path: &Path) -> rustix::io::Result<OwnedFd> {
+pub(super) fn open_dir(parent: BorrowedFd<'_>, path: &Path) -> rustix::io::Result<OwnedFd> {
     openat2(parent, path, DIRECTORY, Mode::empty(), CONFINED)
 }
 
-fn same_entry(first: &Stat, second: &Stat) -> bool {
+pub(super) fn same_entry(first: &Stat, second: &Stat) -> bool {
     first.st_dev == second.st_dev && first.st_ino == second.st_ino
 }
 
-pub(super) fn remove_tree(
+pub(super) fn remove_tree_checked(
     parent: BorrowedFd<'_>,
     path: &Path,
     expected: Option<&Stat>,
+    cancelled: &impl Fn() -> bool,
 ) -> Result<bool> {
     let parent_path = path.parent().filter(|p| !p.as_os_str().is_empty());
     let parent_fd = match parent_path.map(|p| open_dir(parent, p)).transpose() {
@@ -78,6 +78,9 @@ pub(super) fn remove_tree(
         return fail("Directory changed since preview");
     }
     for entry in Dir::read_from(&dir)? {
+        if cancelled() {
+            return fail("Cleanup cancelled");
+        }
         let entry = entry?;
         let name = entry.file_name();
         if matches!(name.to_bytes(), b"." | b"..") {
@@ -90,10 +93,11 @@ pub(super) fn remove_tree(
         };
         require_owner(&stat)?;
         if FileType::from_raw_mode(stat.st_mode) == FileType::Directory {
-            remove_tree(
+            remove_tree_checked(
                 dir.as_fd(),
                 Path::new(OsStr::from_bytes(name.to_bytes())),
                 Some(&stat),
+                cancelled,
             )?;
         } else if let Err(err) = unlinkat(&dir, name, AtFlags::empty())
             && err != Errno::NOENT
@@ -106,146 +110,4 @@ pub(super) fn remove_tree(
     }
     unlinkat(parent, name, AtFlags::REMOVEDIR)?;
     Ok(true)
-}
-
-pub(super) struct NodeModules {
-    roots: Vec<ScanRoot>,
-    errors: bool,
-}
-
-struct ScanRoot {
-    path: PathBuf,
-    fd: OwnedFd,
-    targets: Vec<(PathBuf, Stat)>,
-}
-
-impl NodeModules {
-    pub(super) fn preview(mut paths: Vec<PathBuf>) -> Result<Self> {
-        if paths.is_empty() {
-            paths.push(home()?);
-        }
-        paths.sort();
-        paths.dedup();
-        let mut roots = Vec::new();
-        let mut seen = BTreeSet::new();
-        let mut errors = false;
-        for path in paths {
-            let fd = match owned_directory(&path) {
-                Ok(fd) => fd,
-                Err(err) => {
-                    eprintln!("Cannot scan {path:?}: {err}");
-                    errors = true;
-                    continue;
-                }
-            };
-            println!("Scanning for node_modules under {path:?}");
-            let mut root = ScanRoot {
-                path,
-                fd,
-                targets: Vec::new(),
-            };
-            scan(
-                root.fd.as_fd(),
-                Path::new(""),
-                &mut root.targets,
-                &mut |path, error| {
-                    eprintln!("Cannot scan {:?}: {error}", root.path.join(path));
-                    errors = true;
-                },
-            );
-            root.targets.sort_by(|a, b| a.0.cmp(&b.0));
-            root.targets.retain(|(path, stat)| {
-                if seen.insert((stat.st_dev, stat.st_ino)) {
-                    println!("Would remove {:?}", root.path.join(path));
-                    true
-                } else {
-                    false
-                }
-            });
-            roots.push(root);
-        }
-        let count: usize = roots.iter().map(|root| root.targets.len()).sum();
-        println!(
-            "{count} node_modules directories found. Projects may need a dependency reinstall."
-        );
-        Ok(Self { roots, errors })
-    }
-
-    pub(super) fn had_errors(&self) -> bool {
-        self.errors
-    }
-
-    pub(super) fn execute(self) -> bool {
-        let mut errors = self.errors;
-        let mut count = 0;
-        for root in self.roots {
-            for (path, stat) in root.targets {
-                match remove_tree(root.fd.as_fd(), &path, Some(&stat)) {
-                    Ok(true) => {
-                        println!("Removed {:?}", root.path.join(path));
-                        count += 1;
-                    }
-                    Ok(false) => println!("Already absent: {:?}", root.path.join(path)),
-                    Err(error) => {
-                        eprintln!("Could not fully remove {:?}: {error}", root.path.join(path));
-                        errors = true;
-                    }
-                }
-            }
-        }
-        println!("Removed {count} node_modules directories");
-        errors
-    }
-}
-
-fn scan(
-    dir: BorrowedFd<'_>,
-    relative: &Path,
-    targets: &mut Vec<(PathBuf, Stat)>,
-    report: &mut impl FnMut(&Path, Errno),
-) {
-    let entries = match Dir::read_from(dir) {
-        Ok(entries) => entries,
-        Err(error) => return report(relative, error),
-    };
-    for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(error) => {
-                report(relative, error);
-                break;
-            }
-        };
-        let name = entry.file_name().to_bytes();
-        if name.starts_with(b".")
-            || !matches!(entry.file_type(), FileType::Directory | FileType::Unknown)
-        {
-            continue;
-        }
-        let name = Path::new(OsStr::from_bytes(name));
-        let path = relative.join(name);
-        let child = match open_dir(dir, name) {
-            Ok(child) => child,
-            Err(Errno::NOENT | Errno::NOTDIR | Errno::LOOP | Errno::XDEV) => continue,
-            Err(error) => {
-                report(&path, error);
-                continue;
-            }
-        };
-        let stat = match fstat(&child) {
-            Ok(stat) => stat,
-            Err(error) => {
-                report(&path, error);
-                continue;
-            }
-        };
-        if stat.st_uid != geteuid().as_raw() {
-            continue;
-        }
-        if name == Path::new("node_modules") {
-            targets.push((path, stat));
-        } else {
-            scan(child.as_fd(), &path, targets, report);
-        }
-    }
 }

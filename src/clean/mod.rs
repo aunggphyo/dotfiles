@@ -1,6 +1,7 @@
 mod cache;
 mod clipboard;
 mod dependency_dirs;
+mod manager;
 mod package_caches;
 mod shell;
 mod storage;
@@ -18,18 +19,23 @@ use std::{
 
 const HELP: &str = "Usage: arch clean [CATEGORIES] [OPTIONS]
 
-With no arguments, open Cleanup Manager.
+With no arguments, open Clean Manager.
 Categories: --clipboard --emoji --launcher --search --notifications
             --wallpaper --ssh --shell --cache --all
 Maintenance (explicit CLI scopes):
   --backups          Delete Arch-generated user backups
   --build            Run cargo clean in the Arch checkout
-  --package-caches   Clean Go, Cargo, Bun, npm, pnpm, and Yarn caches
+  --package-caches   Scan all supported package cache categories
   --go-cache --cargo-cache (alias --rust-cache) --bun-cache
   --npm-cache --pnpm-cache --yarn-cache
-  --node-modules     Remove project node_modules under your home directory
-  --root PATH        With --node-modules, replace home with this scan root (repeatable)
+  --node-modules     Scan project dependency directories
+  --root PATH        Replace configured project roots (repeatable)
+Manager selections:
+  --bun-downloads --npm-downloads --pnpm-unused --yarn-downloads --go-modules
+  --cargo-old --pacman-old --aur-cache --go-build --go-test --go-fuzz --cargo-targets
+  --next-cache --turbo-cache --vite-cache --project-dependencies --thumbnails
 Options:
+  --confirm-projects Confirm project-wide build/dependency cleanup with --yes
   --dry-run          Scan and report without modifying anything
   --yes              Confirm selected cleanup in a non-interactive session
   --confirm-shell    Additionally confirm shell history with --yes
@@ -39,10 +45,10 @@ Options:
   --include-pinned   Include pins if the backend has them (Cliphist has none)
   --help             Show this help
 
-A dry run without categories scans desktop categories. Shell cleanup only affects the selected shell's history file.
+A dry run without categories scans the entire Clean Manager. Shell cleanup only affects the selected shell's history file.
 Select maintenance scopes separately from history and cache categories. --all selects desktop categories only.";
 
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Category {
     Clipboard,
@@ -54,6 +60,23 @@ enum Category {
     Ssh,
     Shell,
     Cache,
+    BunCache,
+    NpmCache,
+    PnpmCache,
+    YarnCache,
+    GoModules,
+    CargoOld,
+    PacmanOld,
+    AurCache,
+    GoTest,
+    GoBuild,
+    GoFuzz,
+    CargoTargets,
+    NextBuild,
+    TurboBuild,
+    ViteBuild,
+    NodeModules,
+    Thumbnails,
 }
 
 const CATEGORIES: [Category; 9] = [
@@ -68,7 +91,38 @@ const CATEGORIES: [Category; 9] = [
     Category::Cache,
 ];
 
+const MANAGER_CATEGORIES: &[Category] = &[
+    Category::BunCache,
+    Category::NpmCache,
+    Category::PnpmCache,
+    Category::YarnCache,
+    Category::GoModules,
+    Category::CargoOld,
+    Category::PacmanOld,
+    Category::AurCache,
+    Category::GoTest,
+    Category::GoBuild,
+    Category::GoFuzz,
+    Category::CargoTargets,
+    Category::NextBuild,
+    Category::TurboBuild,
+    Category::ViteBuild,
+    Category::NodeModules,
+    Category::Thumbnails,
+];
+
 impl Category {
+    fn project(self) -> bool {
+        matches!(
+            self,
+            Self::CargoTargets
+                | Self::NextBuild
+                | Self::TurboBuild
+                | Self::ViteBuild
+                | Self::NodeModules
+        )
+    }
+
     fn details(self) -> (&'static str, &'static str, &'static str) {
         match self {
             Self::Clipboard => (
@@ -112,9 +166,94 @@ impl Category {
                 "Shell startup files, aliases, plugins, and other shells' history",
             ),
             Self::Cache => (
-                "Cache",
+                "Application cache",
                 "server",
                 "Other caches, active wallpaper, icons, fonts, and application data",
+            ),
+            Self::BunCache => (
+                "Bun cache",
+                "box",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::NpmCache => (
+                "npm cache",
+                "box",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::PnpmCache => (
+                "pnpm unused store",
+                "box",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::YarnCache => (
+                "Yarn cache",
+                "box",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::GoModules => (
+                "Go module cache",
+                "download",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::CargoOld => (
+                "Cargo old versions",
+                "archive",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::PacmanOld => (
+                "Pacman old versions",
+                "archive",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::AurCache => (
+                "AUR cache",
+                "archive",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::GoTest => (
+                "Go test cache",
+                "flask-conical",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::GoFuzz => (
+                "Go fuzz cache",
+                "zap",
+                "Fuzz inputs stored in project testdata",
+            ),
+            Self::GoBuild => (
+                "Go build cache",
+                "hammer",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::CargoTargets => (
+                "Cargo target directories",
+                "hammer",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::NextBuild => (
+                "Next.js build cache",
+                "code",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::TurboBuild => (
+                "Turborepo cache",
+                "zap",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::ViteBuild => (
+                "Vite cache",
+                "zap",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::NodeModules => (
+                "node_modules",
+                "folder",
+                "Source files, configuration, and installed system packages",
+            ),
+            Self::Thumbnails => (
+                "Thumbnail cache",
+                "image",
+                "Source files, configuration, and installed system packages",
             ),
         }
     }
@@ -130,6 +269,23 @@ impl Category {
             Self::Ssh => "--ssh",
             Self::Shell => "--shell",
             Self::Cache => "--cache",
+            Self::BunCache => "--bun-downloads",
+            Self::NpmCache => "--npm-downloads",
+            Self::PnpmCache => "--pnpm-unused",
+            Self::YarnCache => "--yarn-downloads",
+            Self::GoModules => "--go-modules",
+            Self::CargoOld => "--cargo-old",
+            Self::PacmanOld => "--pacman-old",
+            Self::AurCache => "--aur-cache",
+            Self::GoTest => "--go-test",
+            Self::GoBuild => "--go-build",
+            Self::GoFuzz => "--go-fuzz",
+            Self::CargoTargets => "--cargo-targets",
+            Self::NextBuild => "--next-cache",
+            Self::TurboBuild => "--turbo-cache",
+            Self::ViteBuild => "--vite-cache",
+            Self::NodeModules => "--project-dependencies",
+            Self::Thumbnails => "--thumbnails",
         }
     }
 
@@ -159,6 +315,8 @@ struct Options {
     clear_clipboard: bool,
     include_pinned: bool,
     confirm_shell: bool,
+    confirm_projects: bool,
+    roots: Vec<PathBuf>,
     shell_type: Option<String>,
     shell_mode: Option<shell::Mode>,
 }
@@ -178,6 +336,17 @@ impl Options {
         {
             return fail("Shell options require --shell or --all");
         }
+        if self.confirm_projects && !self.categories.iter().any(|category| category.project()) {
+            return fail("Project confirmation requires a project cleanup category");
+        }
+        if !self.roots.is_empty()
+            && !self
+                .categories
+                .iter()
+                .any(|category| category.project() || *category == Category::CargoOld)
+        {
+            return fail("Project roots require a project cleanup or Cargo retention scope");
+        }
         if self
             .shell_type
             .as_deref()
@@ -194,6 +363,16 @@ struct Stats {
     bytes: Option<u64>,
     note: String,
     error: Option<String>,
+    paths: Vec<PathBuf>,
+    targets: Vec<TargetResult>,
+}
+
+#[derive(Clone, Serialize)]
+struct TargetResult {
+    path: PathBuf,
+    status: Status,
+    bytes: Option<u64>,
+    error: Option<String>,
 }
 
 impl Stats {
@@ -203,14 +382,21 @@ impl Stats {
             bytes,
             note: note.into(),
             error: None,
+            paths: Vec::new(),
+            targets: Vec::new(),
         }
     }
+    fn at(mut self, path: PathBuf) -> Self {
+        self.paths.push(path);
+        self
+    }
+
     fn empty(note: impl Into<String>) -> Self {
         Self::new(Some(0), Some(0), note)
     }
 }
 
-#[derive(Serialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Status {
     Ready,
@@ -220,7 +406,7 @@ enum Status {
     Failed,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Row {
     id: Category,
     label: &'static str,
@@ -231,6 +417,8 @@ struct Row {
     bytes: Option<u64>,
     note: String,
     error: Option<String>,
+    paths: Vec<PathBuf>,
+    targets: Vec<TargetResult>,
 }
 
 #[derive(Serialize)]
@@ -254,27 +442,90 @@ impl Report {
     }
 }
 
-fn report(options: &Options, execute: bool) -> Report {
-    let rows: Vec<_> = CATEGORIES
+type Plans = std::collections::BTreeMap<Category, manager::Plan>;
+
+fn categories(options: &Options) -> impl Iterator<Item = Category> {
+    CATEGORIES
         .into_iter()
-        .filter(|c| options.categories.contains(c))
-        .map(|category| run_category(category, options, execute))
-        .collect();
-    let known_bytes = rows.iter().filter_map(|row| row.bytes).sum();
-    let unknown_bytes = rows.iter().any(|row| {
-        row.bytes.is_none() && !matches!(row.status, Status::Unavailable | Status::Empty)
-    });
+        .chain(MANAGER_CATEGORIES.iter().copied())
+        .filter(|category| options.categories.contains(category))
+}
+
+fn scan(
+    options: &Options,
+    cancelled: &impl Fn() -> bool,
+    mut update: impl FnMut(&Row),
+) -> (Vec<Row>, Plans, manager::Measurements) {
+    let mut rows = Vec::new();
+    let mut plans = Plans::new();
+    let mut measurements = manager::Measurements::default();
+    let mut projects = None;
+    for id in categories(options) {
+        if cancelled() {
+            break;
+        }
+        let row = if MANAGER_CATEGORIES.contains(&id) {
+            match manager::discover(id, options, &mut projects, cancelled) {
+                Ok(Some(plan)) => {
+                    let stats = plan.preview(&mut measurements, id, cancelled);
+                    let status = if stats.error.is_some() && stats.entries == Some(0) {
+                        Status::Failed
+                    } else if plan.read_only() {
+                        Status::Unavailable
+                    } else if stats.entries == Some(0) {
+                        Status::Empty
+                    } else {
+                        Status::Ready
+                    };
+                    let result = row(id, status, stats, plan.paths());
+                    plans.insert(id, plan);
+                    result
+                }
+                Ok(None) => row(
+                    id,
+                    Status::Unavailable,
+                    Stats::empty("Required package-manager tools are unavailable."),
+                    Vec::new(),
+                ),
+                Err(error) => failed_row(id, error),
+            }
+        } else {
+            run_category(id, options, false)
+        };
+        update(&row);
+        rows.push(row);
+    }
+    (rows, plans, measurements)
+}
+
+fn report(rows: Vec<Row>, measurements: &manager::Measurements, executed: bool) -> Report {
+    let (known_bytes, unknown_bytes) = if executed {
+        (
+            rows.iter()
+                .filter(|row| matches!(row.status, Status::Done | Status::Failed))
+                .filter_map(|row| row.bytes)
+                .sum(),
+            rows.iter().any(|row| {
+                row.status == Status::Failed || row.status == Status::Done && row.bytes.is_none()
+            }),
+        )
+    } else {
+        measurements.estimate(&rows)
+    };
     Report {
         rows,
         known_bytes,
         unknown_bytes,
-        executed: execute,
+        executed,
     }
 }
 
-fn run_category(id: Category, options: &Options, execute: bool) -> Row {
+fn row(id: Category, status: Status, stats: Stats, mut paths: Vec<PathBuf>) -> Row {
+    paths.extend(stats.paths);
+    paths.sort();
+    paths.dedup();
     let (label, icon, protected) = id.details();
-    let base = |status, stats: Stats| Row {
+    Row {
         id,
         label,
         icon,
@@ -284,7 +535,19 @@ fn run_category(id: Category, options: &Options, execute: bool) -> Row {
         bytes: stats.bytes,
         note: stats.note,
         error: stats.error,
-    };
+        paths,
+        targets: stats.targets,
+    }
+}
+
+fn failed_row(id: Category, error: impl std::fmt::Display) -> Row {
+    let mut stats = Stats::new(None, None, "");
+    stats.error = Some(error.to_string());
+    row(id, Status::Failed, stats, Vec::new())
+}
+
+fn run_category(id: Category, options: &Options, execute: bool) -> Row {
+    let base = |status, stats| row(id, status, stats, Vec::new());
     if let Some(note) = id.no_store() {
         return base(Status::Unavailable, Stats::empty(note));
     }
@@ -331,7 +594,8 @@ fn run_category(id: Category, options: &Options, execute: bool) -> Row {
         Ok(stats) => {
             let has_targets = stats.entries.unwrap_or(0) > 0
                 || stats.bytes.unwrap_or(0) > 0
-                || (id == Category::Clipboard && options.clear_clipboard);
+                || (id == Category::Clipboard && options.clear_clipboard)
+                || (id == Category::Shell && stats.entries.is_none() && !stats.paths.is_empty());
             let status = if stats.error.is_some() {
                 Status::Failed
             } else if !has_targets {
@@ -387,7 +651,7 @@ fn emoji(execute: bool) -> Result<Stats> {
     } else {
         before
     };
-    Ok(Stats::new(Some(keys.len()), Some(bytes), note))
+    Ok(Stats::new(Some(keys.len()), Some(bytes), note).at(path))
 }
 
 fn notify_call(method: &str) -> Result<usize> {
@@ -425,7 +689,13 @@ fn notifications() -> Result<Stats> {
     }
 }
 
-fn execute(options: &Options) -> Result<Report> {
+fn execute(
+    options: &Options,
+    reviewed: &Plans,
+    reviewed_rows: &[Row],
+    cancelled: &impl Fn() -> bool,
+    mut progress: impl FnMut(Category, &std::path::Path),
+) -> Result<Report> {
     options.validate()?;
     if rustix::process::geteuid().is_root() {
         return fail("Run desktop cleanup as the session user");
@@ -434,7 +704,66 @@ fn execute(options: &Options) -> Result<Report> {
         return fail("Shell history requires additional confirmation");
     }
     let _lock = lock("history-cleanup")?;
-    let result = report(options, true);
+    if options.categories.iter().any(|id| id.project()) && !options.confirm_projects {
+        return fail("Confirm project-wide build and dependency cleanup explicitly");
+    }
+    let mut rows = Vec::new();
+    let mut projects = None;
+    let mut claimed = Vec::<PathBuf>::new();
+    let mut ids: Vec<_> = categories(options).collect();
+    // This also covers any Vite cache inside node_modules.
+    ids.sort_by_key(|id| *id != Category::NodeModules);
+    for id in ids {
+        let result = (|| -> Result<Row> {
+            if cancelled() {
+                return fail("Cleanup cancelled");
+            }
+            let Some(previous_row) = reviewed_rows.iter().find(|row| row.id == id) else {
+                return fail("Category was not included in review");
+            };
+            if previous_row.status != Status::Ready {
+                return Ok(previous_row.clone());
+            }
+            if !MANAGER_CATEGORIES.contains(&id) {
+                let current = run_category(id, options, false);
+                if current.paths != previous_row.paths || current.status == Status::Failed {
+                    return fail("History or cache targets changed after review");
+                }
+                return Ok(run_category(id, options, true));
+            }
+            let Some(previous) = reviewed.get(&id) else {
+                return fail("Cleanup target was unavailable at review");
+            };
+            let Some(mut plan) = manager::discover(id, options, &mut projects, cancelled)? else {
+                return fail("Cleanup target is no longer available");
+            };
+            plan.exclude_covered(&claimed);
+            if !plan.same_remaining_scope(previous, &claimed) {
+                return fail("Cleanup targets changed since review. Review the selection again.");
+            }
+            plan.validate_scope(&claimed)?;
+            let stats = plan.execute(id, cancelled, &mut |path| progress(id, path))?;
+            let status = if stats.error.is_some() {
+                Status::Failed
+            } else if stats.entries == Some(0) {
+                Status::Empty
+            } else {
+                Status::Done
+            };
+            if id != Category::GoTest {
+                claimed.extend(
+                    stats
+                        .targets
+                        .iter()
+                        .filter(|target| target.status == Status::Done)
+                        .map(|target| target.path.clone()),
+                );
+            }
+            Ok(row(id, status, stats, plan.paths()))
+        })();
+        rows.push(result.unwrap_or_else(|error| failed_row(id, error)));
+    }
+    let result = report(rows, &manager::Measurements::default(), true);
     for row in &result.rows {
         if matches!(row.id, Category::Clipboard | Category::Emoji)
             && row.entries.is_some_and(|n| n > 0)
@@ -455,7 +784,7 @@ fn execute(options: &Options) -> Result<Report> {
     } else if result.rows.iter().any(|row| row.status == Status::Done) {
         (
             "Cleanup complete",
-            "Selected Arch history and cache cleanup finished.",
+            "Selected Clean Manager targets were processed.",
         )
     } else {
         (
@@ -485,9 +814,36 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--all" => all = true,
+            "--package-caches" => options.categories.extend([
+                Category::BunCache,
+                Category::NpmCache,
+                Category::PnpmCache,
+                Category::YarnCache,
+                Category::GoModules,
+                Category::CargoOld,
+                Category::PacmanOld,
+                Category::AurCache,
+            ]),
+            "--go-cache" => options.categories.extend([
+                Category::GoModules,
+                Category::GoTest,
+                Category::GoBuild,
+                Category::GoFuzz,
+            ]),
+            "--cargo-cache" | "--rust-cache" => options.categories.push(Category::CargoOld),
+            "--bun-cache" => options.categories.push(Category::BunCache),
+            "--npm-cache" => options.categories.push(Category::NpmCache),
+            "--pnpm-cache" => options.categories.push(Category::PnpmCache),
+            "--yarn-cache" => options.categories.push(Category::YarnCache),
+            "--node-modules" => options.categories.push(Category::NodeModules),
+
             "--dry-run" => dry_run = true,
             "--yes" => yes = true,
             "--confirm-shell" => options.confirm_shell = true,
+            "--confirm-projects" => options.confirm_projects = true,
+            "--root" => options.roots.push(PathBuf::from(
+                args.next().ok_or("--root requires a directory path")?,
+            )),
             "--clear-clipboard" => options.clear_clipboard = true,
             "--include-pinned" => options.include_pinned = true,
             "--shell-type" => {
@@ -503,13 +859,17 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
             flag => options.categories.push(
                 CATEGORIES
                     .into_iter()
+                    .chain(MANAGER_CATEGORIES.iter().copied())
                     .find(|c| c.flag() == flag)
                     .ok_or("Unknown cleanup option. Use arch clean --help")?,
             ),
         }
     }
     if all || (options.categories.is_empty() && dry_run) {
-        options.categories = CATEGORIES.to_vec();
+        options.categories.extend(CATEGORIES);
+        if !all {
+            options.categories.extend(MANAGER_CATEGORIES);
+        }
     }
     options.validate()?;
     Ok((options, dry_run, yes))
@@ -523,16 +883,47 @@ pub fn main(args: &[String]) -> Result<()> {
     if args.is_empty() {
         return open();
     }
-    if args.iter().any(|arg| {
-        matches!(
-            arg.as_str(),
-            "--backups" | "--build" | "--package-caches" | "--node-modules"
-        ) || package_caches::Cache::from_flag(arg).is_some()
-    }) {
-        return maintenance(args);
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "--backups" | "--build"))
+    {
+        if args.iter().any(|arg| {
+            !matches!(
+                arg.as_str(),
+                "--backups" | "--build" | "--dry-run" | "--yes"
+            )
+        }) {
+            return fail(
+                "Select Arch checkout maintenance separately from Clean Manager categories",
+            );
+        }
+        let scopes: Vec<_> = args
+            .iter()
+            .filter(|arg| arg.as_str() != "--yes")
+            .cloned()
+            .collect();
+        if args.iter().any(|arg| arg == "--dry-run") {
+            return crate::install::clean_user_artifacts(&scopes);
+        }
+        let mut preview = scopes.clone();
+        preview.push("--dry-run".into());
+        crate::install::clean_user_artifacts(&preview)?;
+        if !args.iter().any(|arg| arg == "--yes") {
+            if !io::stdin().is_terminal() {
+                return fail(
+                    "Use --yes to explicitly authorize cleanup in a non-interactive session",
+                );
+            }
+            if !confirm("Run the maintenance shown above? Type yes to confirm.")? {
+                return Ok(());
+            }
+        }
+        let _lock = lock("history-cleanup")?;
+        return crate::install::clean_user_artifacts(&scopes);
     }
     let (mut options, dry, yes) = parse(args)?;
-    let preview = report(&options, false);
+    let (rows, plans, measurements) = scan(&options, &|| false, |_| {});
+    let preview = report(rows, &measurements, false);
     print_report(&preview);
     if dry {
         return if preview.failed() {
@@ -576,124 +967,21 @@ pub fn main(args: &[String]) -> Result<()> {
             }
         }
     }
-    let result = execute(&options)?;
+    if !yes && options.categories.iter().any(|id| id.project()) {
+        options.confirm_projects = confirm(
+            "Clean generated build output or dependencies across the reviewed projects? Type yes.",
+        )?;
+        if !options.confirm_projects {
+            return Ok(());
+        }
+    }
+    let result = execute(&options, &plans, &preview.rows, &|| false, |_, _| {})?;
     print_report(&result);
     if result.failed() {
         fail("Cleanup finished with category errors")
     } else {
         Ok(())
     }
-}
-
-fn maintenance(args: &[String]) -> Result<()> {
-    let mut scopes = Vec::new();
-    let mut explicit_caches = Vec::new();
-    let mut all_caches = false;
-    let mut node_modules = false;
-    let mut roots = Vec::new();
-    let mut dry_run = false;
-    let mut yes = false;
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--backups" | "--build" => scopes.push(arg.clone()),
-            "--package-caches" => all_caches = true,
-            "--node-modules" => node_modules = true,
-            "--root" => {
-                let root = args.next().filter(|value| !value.starts_with("--"))
-                    .ok_or("--root requires a directory path")?;
-                roots.push(PathBuf::from(root));
-            }
-            "--dry-run" => dry_run = true,
-            "--yes" => yes = true,
-            flag => explicit_caches.push(package_caches::Cache::from_flag(flag).ok_or_else(|| {
-                format!("Unknown maintenance option {flag:?}. Select desktop categories in a separate invocation.")
-            })?),
-        }
-    }
-    if !node_modules && !roots.is_empty() {
-        return fail("--root requires --node-modules");
-    }
-    if !dry_run && rustix::process::geteuid().is_root() {
-        return fail("Run Arch maintenance as your normal user");
-    }
-    let mut failed = false;
-    let mut arch_ready = false;
-    if !scopes.is_empty() {
-        let mut preview = scopes.clone();
-        preview.push("--dry-run".into());
-        match crate::install::clean_user_artifacts(&preview) {
-            Ok(()) => arch_ready = true,
-            Err(error) => {
-                eprintln!("Could not preview Arch maintenance: {error}");
-                failed = true;
-            }
-        }
-    }
-    let mut actions = Vec::new();
-    for cache in package_caches::ALL {
-        let explicit = explicit_caches.contains(&cache);
-        if all_caches || explicit {
-            match cache.preview(explicit) {
-                Ok(action) => actions.extend(action),
-                Err(error) => {
-                    eprintln!("{error}");
-                    failed = true;
-                }
-            }
-        }
-    }
-    let mut modules = None;
-    if node_modules {
-        match dependency_dirs::NodeModules::preview(roots) {
-            Ok(plan) => {
-                failed |= plan.had_errors();
-                modules = Some(plan);
-            }
-            Err(error) => {
-                eprintln!("Could not preview node_modules cleanup: {error}");
-                failed = true;
-            }
-        }
-    }
-    if dry_run {
-        return if failed {
-            fail("Some maintenance targets could not be inspected")
-        } else {
-            Ok(())
-        };
-    }
-    if !arch_ready && actions.is_empty() && modules.is_none() {
-        return if failed {
-            fail("No maintenance targets could be inspected")
-        } else {
-            Ok(())
-        };
-    }
-    if !yes {
-        if !io::stdin().is_terminal() {
-            return fail("Use --yes to explicitly authorize cleanup in a non-interactive session");
-        }
-        if !confirm("Run the maintenance shown above? Type yes to confirm.")? {
-            println!("Cleanup cancelled.");
-            return Ok(());
-        }
-    }
-    let _lock = lock("history-cleanup")?;
-    if arch_ready && let Err(error) = crate::install::clean_user_artifacts(&scopes) {
-        eprintln!("Arch maintenance failed: {error}");
-        failed = true;
-    }
-    if let Some(plan) = modules {
-        failed |= plan.execute();
-    }
-    for action in actions {
-        failed |= action.execute();
-    }
-    if failed {
-        return fail("Maintenance finished with errors");
-    }
-    Ok(())
 }
 
 fn confirm(prompt: &str) -> Result<bool> {
@@ -734,7 +1022,27 @@ fn print_report(report: &Report) {
         if let Some(error) = &row.error {
             println!("  {error}");
         }
-        if !report.executed {
+        if report.executed {
+            for target in &row.targets {
+                println!(
+                    "  {}  {}{}",
+                    target.path.display(),
+                    match target.status {
+                        Status::Done => "removed",
+                        Status::Empty => "skipped",
+                        _ => "failed",
+                    },
+                    target
+                        .error
+                        .as_ref()
+                        .map(|error| format!("  {error}"))
+                        .unwrap_or_default()
+                );
+            }
+        } else {
+            for path in &row.paths {
+                println!("  {}", path.display());
+            }
             println!("  Protected: {}", row.protected);
         }
     }
@@ -787,40 +1095,147 @@ struct Request {
 }
 
 pub fn serve() -> Result<()> {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+        mpsc,
+    };
+    let (send, requests) = mpsc::channel();
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let generation = Arc::new(AtomicU64::new(0));
+    let reader_cancelled = cancelled.clone();
+    let reader_generation = generation.clone();
+    std::thread::spawn(move || {
+        for line in io::stdin()
+            .lock()
+            .lines()
+            .map_while(std::result::Result::ok)
+        {
+            let request = serde_json::from_str::<Request>(&line).map_err(|error| error.to_string());
+            if let Ok(request) = &request {
+                match request.action.as_str() {
+                    "cancel" => {
+                        reader_cancelled.store(true, Relaxed);
+                        continue;
+                    }
+                    "scan" | "preview" => reader_generation.store(request.request_id, Relaxed),
+                    "execute" => reader_cancelled.store(false, Relaxed),
+                    _ => {}
+                }
+            }
+            if send.send(request).is_err() {
+                break;
+            }
+        }
+        reader_cancelled.store(true, Relaxed);
+    });
     let mut output = io::stdout().lock();
+    let mut emit = |message: &serde_json::Value| -> Result<()> {
+        serde_json::to_writer(&mut output, message)?;
+        writeln!(output)?;
+        output.flush()?;
+        Ok(())
+    };
     let mut reviewed = None;
-    for line in io::stdin().lock().lines() {
-        let line = line?;
-        let mut request_id = 0;
-        let response = (|| -> Result<Report> {
-            let request: Request = serde_json::from_str(&line)?;
-            request_id = request.request_id;
+    let mut cached_rows = Vec::new();
+    let mut cached_shell_all = None;
+    let mut cached_measurements = manager::Measurements::default();
+    for request in requests {
+        let request = match request {
+            Ok(request) => request,
+            Err(error) => {
+                emit(&serde_json::json!({"error": error}))?;
+                continue;
+            }
+        };
+        let id = request.request_id;
+        let stale = || generation.load(Relaxed) != id;
+        let response = (|| -> Result<serde_json::Value> {
             request.options.validate()?;
             match request.action.as_str() {
-                "preview" => {
-                    let result = report(&request.options, false);
-                    reviewed = result.ready().then_some(request.options);
-                    Ok(result)
+                "scan" | "preview" => {
+                    let stream = request.action == "scan";
+                    let mut shell_all = None;
+                    let (rows, plans, measurements) = scan(&request.options, &stale, |row| {
+                        if stream && !stale() {
+                            if row.id == Category::Shell {
+                                let mut alternate = request.options.clone();
+                                alternate.shell_mode = Some(shell::Mode::All);
+                                shell_all = Some(run_category(Category::Shell, &alternate, false));
+                            }
+                            let alternate = (row.id == Category::Shell)
+                                .then_some(shell_all.as_ref())
+                                .flatten();
+                            let _ = emit(
+                                &serde_json::json!({"request_id": id, "row": row, "shell_all": alternate}),
+                            );
+                        }
+                    });
+                    if stale() {
+                        return Ok(serde_json::Value::Null);
+                    }
+                    let result = report(rows, &measurements, false);
+                    if stream {
+                        cached_rows = result.rows.clone();
+                        cached_measurements = measurements;
+                        cached_shell_all = shell_all;
+                        Ok(serde_json::to_value(result)?)
+                    } else {
+                        reviewed = result
+                            .ready()
+                            .then(|| (request.options, plans, result.rows.clone()));
+                        Ok(serde_json::to_value(result)?)
+                    }
+                }
+                "estimate" => {
+                    let mut rows: Vec<_> = cached_rows
+                        .iter()
+                        .filter(|row| request.options.categories.contains(&row.id))
+                        .cloned()
+                        .collect();
+                    if request.options.shell_mode == Some(shell::Mode::All)
+                        && let Some(row) = rows.iter_mut().find(|row| row.id == Category::Shell)
+                    {
+                        if let Some(alternate) = &cached_shell_all {
+                            *row = alternate.clone();
+                        }
+                    }
+                    let (known_bytes, unknown_bytes) = cached_measurements.estimate(&rows);
+                    Ok(serde_json::json!({"estimate": known_bytes, "unknown_bytes": unknown_bytes}))
                 }
                 "execute" => {
                     let mut scope = request.options.clone();
                     scope.confirm_shell = false;
-                    if !request.confirmed || reviewed.take().as_ref() != Some(&scope) {
+                    scope.confirm_projects = false;
+                    let Some((options, plans, rows)) = reviewed.take() else {
+                        return fail("Review cleanup before confirming");
+                    };
+                    if !request.confirmed || options != scope {
                         return fail("Confirm the same cleanup scope shown in the preview");
                     }
-                    execute(&request.options)
+                    let result = execute(
+                        &request.options,
+                        &plans,
+                        &rows,
+                        &|| cancelled.load(Relaxed),
+                        |category, path| {
+                            let _ = emit(
+                                &serde_json::json!({"request_id": id, "progress": {"category": category, "path": path}}),
+                            );
+                        },
+                    )?;
+                    Ok(serde_json::to_value(result)?)
                 }
                 _ => fail("Invalid cleanup request"),
             }
         })();
         let mut message = match response {
-            Ok(report) => serde_json::to_value(report)?,
+            Ok(message) if message.is_null() => continue,
+            Ok(message) => message,
             Err(error) => serde_json::json!({"error":error.to_string()}),
         };
-        message["request_id"] = request_id.into();
-        serde_json::to_writer(&mut output, &message)?;
-        writeln!(output)?;
-        output.flush()?;
+        message["request_id"] = id.into();
+        emit(&message)?;
     }
     Ok(())
 }

@@ -11,242 +11,220 @@ import "motion" as Shared
 ShellRoot {
     id: root
     property var sessionTheme: null
-
     Spotlight.PopupTheme { id: popupTheme; active: !root.sessionTheme }
     readonly property var theme: (sessionTheme ?? popupTheme).values
     readonly property var metrics: theme.spotlight || ({})
-    readonly property color destructive: Qt.tint(theme.error ?? "#a96b6b", "#405c5454")
+    readonly property var footerTheme: Object.assign({}, theme, {
+        spotlight: Object.assign({}, metrics, {
+            shortcutSpacing: 10, keyGroupSpacing: 4, keycapRadius: 3,
+            keycapHeight: (metrics.footerFontSize ?? 11) + 7
+        })
+    })
     readonly property string executable: Quickshell.env("ARCH_CLEAN_EXECUTABLE")
         || Quickshell.env("HOME") + "/.local/bin/arch"
+    readonly property var tabs: ["History", "Packages", "Build", "Projects", "System"]
+    readonly property var categories: [
+        [
+            ["clipboard", "Clipboard", "clipboard", "Copied text and images"],
+            ["emoji", "Emoji", "smile", "Recent emoji and usage counts"],
+            ["launcher", "Applications", "list-video", "The launcher keeps no launch history"],
+            ["search", "Search", "search", "Arch keeps no search history"],
+            ["notifications", "Notifications", "bell", "Notifications stored in memory"],
+            ["wallpaper", "Wallpapers", "image", "Arch keeps no selection history"],
+            ["ssh", "SSH", "terminal", "Arch keeps no connection history"],
+            ["shell", "Shell history", "clock", "Saved commands in the history file"]
+        ], [
+            ["bun-cache", "Bun", "download", "Package cache"],
+            ["npm-cache", "npm", "download", "Download cache"],
+            ["pnpm-cache", "pnpm", "download", "Unused store entries"],
+            ["yarn-cache", "Yarn", "download", "Package cache"],
+            ["go-modules", "Go", "download", "Module cache"],
+            ["cargo-old", "Cargo", "server", "Redundant cached versions"],
+            ["pacman-old", "Pacman", "server", "Old package versions"],
+            ["aur-cache", "AUR", "server", "Package archives built by yay and paru"]
+        ], [
+            ["go-build", "Go", "zap", "Build cache"],
+            ["go-test", "Go", "clock", "Expire cached test results"],
+            ["cargo-targets", "Cargo", "terminal", "Generated target directories"],
+            ["next-build", "Next.js", "terminal", "Generated build output"],
+            ["turbo-build", "Turborepo", "zap", "Build cache"],
+            ["vite-build", "Vite", "zap", "Dependency cache"]
+        ], [
+            ["node-modules", "node_modules", "folder-open", "Installed dependencies across projects"]
+        ], [
+            ["cache", "Application cache", "server", "Wallpaper previews and weather forecasts"],
+            ["thumbnails", "Thumbnails", "image", "Cached PNG thumbnails"]
+        ]
+    ]
+    readonly property var allIds: categories.reduce((ids, tab) => ids.concat(tab.map(item => item[0])), [])
+    readonly property var defaultIds: ["clipboard", "emoji", "notifications", "cache"]
+    readonly property var historyAndApp: categories[0].map(item => item[0]).concat(["cache"])
+    readonly property var projectIds: ["cargo-targets", "next-build", "turbo-build", "vite-build", "node-modules"]
+    readonly property int rowHeight: metrics.itemHeight ?? 46
+    readonly property int reviewScrollStep: Math.max(30, (metrics.itemHeight ?? 42) - 12)
+    readonly property int tabsHeight: 36
     property bool opened: !sessionTheme
+    property bool processReady: false
     property bool busy: false
     property bool executing: false
-    property bool scanned: false
+    property bool scanning: true
+    property bool duplicates: true
     property bool clearClipboard: false
-    property string shellMode: "duplicates"
     property string page: "select"
     property string problem: ""
+    property string progress: ""
+    property int activeTab: 0
     property int currentRow: 0
-    property int metadataRevision: 0
+    property int serial: 0
     property int scanId: 0
-    property int requestId: 0
-    property bool workerStarted: false
-    property var pendingRequest: null
+    property int estimateId: 0
+    property int reviewId: 0
+    property var rows: ({})
+    property var shellAll: null
     property var selected: ({})
     property var reviewIds: []
     property var preview: null
     property var result: null
-    readonly property var actionTheme: Object.assign({}, theme, { text: destructive, hoverText: theme.error ?? destructive })
-    readonly property bool wantsShell: reviewIds.includes("shell")
-    readonly property bool canConfirm: preview?.rows.some(row => row.status === "ready") ?? false
-    readonly property var chosen: {
-        const revision = metadataRevision;
-        const choice = selected;
-        const rows = [];
-        for (let i = 0; i < categories.count; i++) {
-            const row = categories.get(i);
-            if (choice[row.kindId] && selectable(row))
-                rows.push(row);
-        }
-        return rows;
-    }
-    readonly property int rowHeight: Math.max(32, (metrics.itemHeight ?? 42) - 10)
-    readonly property int listHeight: categories.count * rowHeight
-        + Math.max(0, categories.count - 1) * (metrics.itemSpacing ?? 0)
-    readonly property int selectHeight: listHeight + 2 * (metrics.listPadding ?? 0)
-    // Reserve review/result space from the selected scope, independent of data.
-    readonly property int bodyHeight: page === "select" ? selectHeight
-        : page === "review" ? Math.min(390, Math.max(116, reviewIds.length * 74 + 50))
-        : page === "shell" ? 120
-        : page === "progress" ? 70 : Math.min(390, Math.max(76, reviewIds.length * 38 + 26))
-
-    ListModel {
-        id: categories
-        ListElement { kindId: "clipboard"; label: "Clipboard history"; icon: "clipboard"; status: "loading"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "emoji"; label: "Emoji history"; icon: "smile"; status: "loading"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "launcher"; label: "Application history"; icon: "list-video"; status: "unavailable"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "search"; label: "Search history"; icon: "search"; status: "unavailable"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "notifications"; label: "Notification history"; icon: "bell"; status: "loading"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "wallpaper"; label: "Wallpaper history"; icon: "image"; status: "unavailable"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "ssh"; label: "SSH history"; icon: "terminal"; status: "unavailable"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "shell"; label: "Shell history"; icon: "clock"; status: "loading"; entries: -1; bytes: -1; note: ""; error: "" }
-        ListElement { kindId: "cache"; label: "Cache"; icon: "server"; status: "loading"; entries: -1; bytes: -1; note: ""; error: "" }
-    }
+    property var estimate: null
+    readonly property var chosen: allIds.filter(id => selected[id] && metadata(id).status === "ready")
+    readonly property bool confirmShell: reviewIds.includes("shell")
+    readonly property bool confirmProjects: reviewIds.some(id => projectIds.includes(id))
+    readonly property string summary: page === "result" ? "Confirmed reclaimed space" : "Estimated disk space"
+    readonly property var summaryValue: page === "result" ? result : page === "review" ? preview : estimate
 
     Timer { id: idle; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
 
+    function metadata(id: string): var {
+        return (id === "shell" && !duplicates ? shellAll : rows[id]) ?? { status: "loading" };
+    }
+
     function size(bytes: var): string {
-        if (bytes === null || bytes === undefined || bytes < 0)
-            return "Size unavailable";
         const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-        let index = 0;
-        while (bytes >= 1024 && index < units.length - 1) {
+        let unit = 0;
+        while (bytes >= 1024 && unit < units.length - 1) {
             bytes /= 1024;
-            ++index;
+            ++unit;
         }
-        return bytes.toFixed(index ? 1 : 0) + " " + units[index];
+        return bytes.toFixed(unit ? 2 : 0) + " " + units[unit];
     }
 
     function detail(record: var, resultPage: bool): string {
-        if (record.status === "loading")
-            return "Scanning…";
-        if (record.status === "unavailable")
-            return "Unavailable";
-        if (record.status === "failed" && !resultPage)
-            return "Could not inspect";
-        if (record.status === "empty")
-            return "Empty";
-        const bytesKnown = record.bytes !== null && record.bytes >= 0;
-        if ((record.id === "cache" || record.kindId === "cache") && bytesKnown)
-            return size(record.bytes);
-        if (record.entries !== null && record.entries >= 0)
-            return record.entries + (resultPage ? " removed" : record.entries === 1 ? " item" : " items");
-        return bytesKnown ? size(record.bytes) : "Count unavailable";
-    }
-
-    function selectable(row: var): bool {
-        return row && (row.status === "loading" || row.status === "ready"
-            || ((row.kindId === "clipboard" || row.kindId === "shell") && row.status === "empty"));
-    }
-
-    function toggleRow(index: int) {
-        const row = categories.get(index);
-        if (!selectable(row))
-            return;
-        const next = Object.assign({}, selected);
-        next[row.kindId] = !next[row.kindId];
-        selected = next;
-        if (!selected.clipboard)
-            clearClipboard = false;
-    }
-
-    function selectAll() {
-        if (page !== "select")
-            return;
-        const next = Object.assign({}, selected);
-        for (let i = 0; i < categories.count; i++) {
-            const row = categories.get(i);
-            if (selectable(row))
-                next[row.kindId] = true;
+        switch (record.status) {
+        case "loading": return "Scanning…";
+        case "unavailable": return "Unavailable";
+        case "failed": return resultPage && record.entries > 0 ? record.entries + " removed" : "Skipped";
+        case "empty": return "Empty";
         }
-        selected = next;
+        if (record.bytes > 0 && (resultPage || record.id !== "shell" && record.id !== "emoji"))
+            return size(record.bytes);
+        if (record.entries !== null && record.entries !== undefined)
+            return record.entries + (resultPage ? " removed" : record.entries === 1 ? " item" : " items");
+        return resultPage ? (record.bytes === 0 ? "0 B" : "Done") : record.bytes === 0 ? "0 B" : "Size unknown";
     }
 
-    function navigate(step: int) {
-        if (page !== "select")
+    function changeTab(index: int) {
+        activeTab = (index + tabs.length) % tabs.length;
+        currentRow = 0;
+        layout.forceActiveFocus(Qt.TabFocusReason);
+        tabLists.itemAt(activeTab)?.positionViewAtBeginning();
+    }
+
+    function navigate(delta: int) {
+        if (page !== "select") {
+            information.contentY = Math.max(0, Math.min(information.contentHeight - information.height,
+                information.contentY + delta * reviewScrollStep));
             return;
-        currentRow = (currentRow + step + categories.count) % categories.count;
-        categoryList.positionViewAtIndex(currentRow, ListView.Contain);
+        }
+        const count = categories[activeTab].length;
+        currentRow = (currentRow + delta + count) % count;
+        tabLists.itemAt(activeTab)?.positionViewAtIndex(currentRow, ListView.Contain);
     }
 
-    function scan() {
-        const ids = [];
-        for (let i = 0; i < categories.count; i++)
-            ids.push(categories.get(i).kindId);
-        scanWorker.write(JSON.stringify({
-            action: "preview", request_id: ++scanId,
-            options: { categories: ids, shell_mode: shellMode }
+    function canSelect(id: string): bool {
+        return metadata(id).status === "ready" || (id === "shell"
+            && (rows.shell?.status === "ready" || shellAll?.status === "ready"));
+    }
+
+    function setTarget(id: string, value: bool) {
+        if (!canSelect(id))
+            return;
+        selected = Object.assign({}, selected, { [id]: value });
+        if (id === "clipboard" && !value)
+            clearClipboard = false;
+        updateEstimate();
+    }
+
+    function setDuplicates(value: bool) {
+        duplicates = value;
+        updateEstimate();
+    }
+
+    function send(action: string, id: int, scope: var, confirmed: bool) {
+        worker.write(JSON.stringify({
+            action, request_id: id, confirmed,
+            options: {
+                categories: scope,
+                shell_mode: scope.includes("shell") ? (action === "scan" || duplicates ? "duplicates" : "all") : null,
+                clear_clipboard: scope.includes("clipboard") && clearClipboard && action !== "scan",
+                confirm_shell: confirmed && confirmShell,
+                confirm_projects: confirmed && confirmProjects
+            }
         }) + "\n");
     }
 
-    function scanFailed(message: string) {
-        if (!opened || page !== "select")
-            return;
-        problem = message;
-        if (!scanned) {
-            for (let i = 0; i < categories.count; i++) {
-                if (categories.get(i).status === "loading")
-                    categories.set(i, { status: "failed", error: message });
-            }
-            ++metadataRevision;
-        }
+    function scan() {
+        scanning = true;
+        if (processReady)
+            send("scan", scanId = ++serial, allIds, false);
     }
 
-    function replaceMetadata(rows: var) {
-        const defaults = scanned ? null : Object.assign({}, selected);
-        const incoming = new Map(rows.map(row => [row.id, row]));
-        for (let i = 0; i < categories.count; i++) {
-            const current = categories.get(i);
-            const next = incoming.get(current.kindId);
-            if (!next)
-                continue;
-            const fields = {
-                status: next.status, entries: next.entries ?? -1, bytes: next.bytes ?? -1,
-                note: next.note ?? "", error: next.error ?? ""
+    function updateEstimate() {
+        const scope = chosen;
+        if (!scope.length) {
+            estimateId = ++serial;
+            estimate = { known_bytes: 0, unknown_bytes: false };
+        } else if (scope.every(id => historyAndApp.includes(id))) {
+            estimateId = ++serial;
+            const amounts = scope.map(id => metadata(id).bytes);
+            estimate = {
+                known_bytes: amounts.reduce((total, bytes) => total + (bytes ?? 0), 0),
+                unknown_bytes: amounts.some(bytes => bytes === null || bytes === undefined)
             };
-            for (const role in fields)
-                if (current[role] !== fields[role])
-                    categories.setProperty(i, role, fields[role]);
-            if (defaults && !(current.kindId in defaults) && current.kindId !== "shell" && next.status === "ready")
-                defaults[current.kindId] = true;
+        } else if (processReady && !scanning) {
+            send("estimate", estimateId = ++serial, scope, false);
+        } else {
+            estimate = null;
         }
-        ++metadataRevision;
-        if (defaults)
-            selected = defaults;
-        scanned = true;
     }
 
-    function invalidateScope() {
-        ++scanId;
-        for (let i = 0; i < categories.count; i++) {
-            if (!reviewIds.includes(categories.get(i).kindId))
-                continue;
-            categories.set(i, { status: "loading", entries: -1, bytes: -1, note: "", error: "" });
-        }
-        ++metadataRevision;
+    function applyMetadata(record: var) {
+        rows = Object.assign({}, rows, { [record.id]: record });
+        if (!(record.id in selected) && defaultIds.includes(record.id) && record.status === "ready")
+            selected = Object.assign({}, selected, { [record.id]: true });
     }
 
-    function send(action: string) {
+    function requestReview() {
+        if (!processReady)
+            return;
         busy = true;
-        executing = action === "execute";
-        problem = "";
-        if (executing) {
-            ++scanId;
-            page = "progress";
-        }
-        pendingRequest = {
-            action, request_id: ++requestId, confirmed: executing,
-            options: {
-                categories: reviewIds,
-                clear_clipboard: clearClipboard && reviewIds.includes("clipboard"),
-                shell_mode: wantsShell ? shellMode : null,
-                confirm_shell: executing && wantsShell
-            }
-        };
-        dispatchRequest();
-    }
-
-    function dispatchRequest() {
-        if (workerStarted && pendingRequest) {
-            worker.write(JSON.stringify(pendingRequest) + "\n");
-            pendingRequest = null;
-        }
-    }
-
-    function changeShellMode(mode: string) {
-        if (!busy && shellMode !== mode) {
-            shellMode = mode;
-            preview = null;
-            ++scanId;
-            send("preview");
-        }
+        preview = null;
+        send("preview", reviewId = ++serial, reviewIds, false);
     }
 
     function enter() {
-        if (busy)
+        if (busy || !processReady)
             return;
         if (page === "select" && chosen.length) {
-            reviewIds = chosen.map(row => row.kindId);
+            reviewIds = chosen;
             page = "review";
-            preview = null;
-            send("preview");
-        } else if (page === "review" && canConfirm) {
-            if (wantsShell)
-                page = "shell";
-            else
-                send("execute");
-        } else if (page === "shell" && canConfirm) {
-            send("execute");
+            information.contentY = 0;
+            requestReview();
+        } else if (page === "review" && preview?.rows.some(row => row.status === "ready")) {
+            executing = true;
+            busy = true;
+            progress = "";
+            page = "progress";
+            send("execute", reviewId = ++serial, reviewIds, true);
         } else if (page === "result") {
             close();
         }
@@ -254,12 +232,14 @@ ShellRoot {
 
     function back() {
         if (executing) {
-            close();
-        } else if (page === "shell") {
-            page = "review";
-        } else if (page === "review" && !busy) {
+            progress = "Cancellation requested…";
+            send("cancel", ++serial, [], false);
+        } else if (page === "review") {
+            ++reviewId;
+            busy = false;
             page = "select";
             problem = "";
+            scan();
         } else {
             close();
         }
@@ -272,134 +252,138 @@ ShellRoot {
         }
         idle.stop();
         problem = "";
-        page = executing ? "progress" : "select";
+        if (!executing) {
+            duplicates = true;
+            clearClipboard = false;
+            page = "select";
+            changeTab(0);
+        }
         opened = true;
         layout.forceActiveFocus();
+        if (!executing)
+            scan();
         return true;
     }
 
     function close() {
-        ++scanId;
-        if (!executing) {
-            ++requestId;
-            pendingRequest = null;
-            busy = false;
-            workerStarted = false;
-        }
         opened = false;
-        if (!executing && !sessionTheme)
-            idle.restart();
-    }
-
-    Shared.PopupCommand {
-        name: "cleanup"
-        receive: () => root.toggle()
-    }
-
-    Process {
-        id: scanWorker
-        command: [root.executable, "__cleanup-ui"]
-        running: popup.visible && root.opened && root.page !== "progress" && root.page !== "result"
-        stdinEnabled: true
-        onStarted: root.scan()
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const message = JSON.parse(line);
-                    if (root.opened && !root.executing && message.request_id === root.scanId) {
-                        if (message.rows)
-                            root.replaceMetadata(message.rows);
-                        else
-                            root.scanFailed(message.error ?? "History scan unavailable.");
-                    }
-                } catch (error) {
-                    root.scanFailed("Cleanup Manager received an invalid scan response.");
-                }
-            }
-        }
-        onExited: root.scanFailed("The history scan exited.")
-    }
-
-    Process {
-        id: worker
-        command: [root.executable, "__cleanup-ui"]
-        running: root.executing || (root.opened && (root.pendingRequest !== null || root.workerStarted))
-        stdinEnabled: true
-        onStarted: {
-            root.workerStarted = true;
-            root.dispatchRequest();
-        }
-        stdout: SplitParser {
-            onRead: line => {
-                let message;
-                try {
-                    message = JSON.parse(line);
-                } catch (error) {
-                    message = { request_id: root.requestId, error: "Cleanup Manager received an invalid response." };
-                }
-                if (message.request_id !== root.requestId)
-                    return;
-                const wasExecuting = root.executing;
-                root.busy = false;
-                root.executing = false;
-                if (wasExecuting) {
-                    root.invalidateScope();
-                    root.result = message.error ? null : message;
-                    root.page = "result";
-                } else {
-                    root.preview = message.error ? null : message;
-                    if (root.scanned && root.wantsShell && message.rows) {
-                        const shell = message.rows.find(row => row.id === "shell");
-                        if (shell)
-                            root.replaceMetadata([shell]);
-                    }
-                }
-                root.problem = message.error ?? "";
-                if (!root.opened && !root.sessionTheme)
-                    idle.restart();
-            }
-        }
-        onExited: (code, status) => {
-            root.workerStarted = false;
-            if (root.busy) {
-                if (root.executing) {
-                    root.invalidateScope();
-                    root.page = "result";
-                }
-                root.busy = false;
-                root.executing = false;
-                root.problem = "The cleanup backend exited.";
-            }
-            if (!root.opened && !root.sessionTheme)
+        if (!executing) {
+            scanId = ++serial;
+            reviewId = ++serial;
+            estimateId = ++serial;
+            busy = false;
+            if (!sessionTheme)
                 idle.restart();
         }
     }
 
-    component Message: Spotlight.SpotlightLabel {
+    Shared.PopupCommand { name: "cleanup"; receive: () => root.toggle() }
+
+    Process {
+        id: worker
+        command: [root.executable, "__cleanup-ui"]
+        running: root.executing || root.opened
+        stdinEnabled: true
+        onStarted: {
+            root.processReady = true;
+            root.scan();
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                try {
+                    const message = JSON.parse(line);
+                    if (message.request_id === root.scanId && root.opened) {
+                        if (message.row) {
+                            root.applyMetadata(message.row);
+                            if (message.shell_all) root.shellAll = message.shell_all;
+                            root.updateEstimate();
+                        } else {
+                            if (message.shell_all) root.shellAll = message.shell_all;
+                            root.scanning = false;
+                            root.problem = message.error ?? "";
+                            root.updateEstimate();
+                        }
+                    } else if (message.request_id === root.estimateId && root.opened) {
+                        root.estimate = { known_bytes: message.estimate, unknown_bytes: message.unknown_bytes };
+                    } else if (message.request_id === root.reviewId) {
+                        if (message.progress) {
+                            root.progress = message.progress.path;
+                            return;
+                        }
+                        root.problem = message.error ?? "";
+                        root.busy = false;
+                        if (root.executing) {
+                            root.executing = false;
+                            root.result = message.error ? null : message;
+                            root.page = "result";
+                            for (const id of root.reviewIds) {
+                                const next = Object.assign({}, root.rows);
+                                delete next[id];
+                                root.rows = next;
+                            }
+                            root.shellAll = null;
+                            if (!root.opened && !root.sessionTheme)
+                                idle.restart();
+                        } else {
+                            root.preview = message.error ? null : message;
+                        }
+                    }
+                } catch (error) {
+                    root.problem = "Invalid response from the cleanup backend.";
+                }
+            }
+        }
+        onExited: {
+            root.processReady = false;
+            if (root.opened) {
+                root.problem = "The cleanup backend exited.";
+                root.scanning = false;
+                root.busy = false;
+                if (root.executing)
+                    root.page = "result";
+            }
+            root.executing = false;
+        }
+    }
+
+    component Label: Spotlight.SpotlightLabel {
         theme: root.theme
+    }
+
+    component Message: Label {
         secondary: true
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        wrapMode: Text.WordWrap
+        wrapMode: Text.Wrap
         elide: Text.ElideNone
     }
 
-    component Checkbox: Rectangle {
-        id: checkBox
-        property bool checked: false
-        Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
-        implicitWidth: 13
-        implicitHeight: 13
-        radius: 3
-        border.width: 1
-        border.color: checked ? (root.theme.muted ?? "transparent") : (root.theme.hoverBorder ?? "transparent")
-        color: checked ? (root.theme.muted ?? "transparent") : "transparent"
-        Spotlight.SpotlightIcon {
-            anchors.centerIn: parent
+    component Check: AbstractButton {
+        id: check
+        property string description
+        implicitWidth: 12
+        implicitHeight: 12
+        padding: 0
+        checkable: true
+        hoverEnabled: true
+        opacity: enabled ? 1 : 0.4
+        Accessible.name: description
+        Accessible.role: Accessible.CheckBox
+        ToolTip.visible: enabled && (hovered || visualFocus)
+        ToolTip.delay: 500
+        ToolTip.text: description
+        contentItem: Spotlight.SpotlightIcon {
             text: "check"
-            font.pixelSize: 11
+            font.pixelSize: 10
             color: root.theme.surface ?? "transparent"
-            visible: checkBox.checked
+            visible: check.checked
+        }
+        background: Rectangle {
+            radius: 3
+            color: check.checked ? (root.theme.accent ?? "transparent") : (root.theme.hover ?? "transparent")
+            border.width: 1
+            border.color: check.visualFocus || check.hovered ? (root.theme.muted ?? "transparent") : (root.theme.hoverBorder ?? "transparent")
+            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.enabled ? 80 : 0 } }
         }
     }
 
@@ -409,10 +393,11 @@ ShellRoot {
         opened: root.opened && (root.sessionTheme ?? popupTheme).ready && root.metrics.itemHeight > 0
         WlrLayershell.namespace: "arch-spotlight-menus"
         onDismissed: root.close()
+        onOpenedChanged: if (opened) layout.forceActiveFocus()
         motionKind: "cleanup"
-        naturalContentHeight: root.metrics.itemHeight > 0
-            ? (root.metrics.headerHeight ?? 0) + 2 * (root.metrics.footerHeight ?? 36)
-                + 3 * (root.metrics.separatorThickness ?? 0) + root.bodyHeight : 0
+        naturalContentHeight: (root.metrics.headerHeight ?? 44) + root.tabsHeight
+            + 2 * (root.metrics.footerHeight ?? 36) + 3 * (root.metrics.separatorThickness ?? 1)
+            + 8 * root.rowHeight + 7 * (root.metrics.itemSpacing ?? 1) + 2 * (root.metrics.listPadding ?? 6)
         contentLayout: layout
         polishLayoutOnOpen: false
 
@@ -423,15 +408,38 @@ ShellRoot {
             focus: true
             Keys.onUpPressed: root.navigate(-1)
             Keys.onDownPressed: root.navigate(1)
-            Keys.onSpacePressed: if (root.page === "select") root.toggleRow(root.currentRow)
+            Keys.onLeftPressed: if (root.page === "select") root.changeTab(root.activeTab - 1)
+            Keys.onRightPressed: if (root.page === "select") root.changeTab(root.activeTab + 1)
+            Keys.onSpacePressed: {
+                if (root.page === "select") {
+                    const id = root.categories[root.activeTab][root.currentRow][0];
+                    root.setTarget(id, !root.selected[id]);
+                }
+            }
             Keys.onReturnPressed: root.enter()
             Keys.onEnterPressed: root.enter()
             Keys.onEscapePressed: root.back()
+            Keys.onTabPressed: event => {
+                event.accepted = root.page === "select";
+                if (event.accepted)
+                    root.changeTab(root.activeTab + ((event.modifiers & Qt.ShiftModifier) ? -1 : 1));
+            }
+            Keys.onBacktabPressed: event => {
+                event.accepted = root.page === "select";
+                if (event.accepted)
+                    root.changeTab(root.activeTab - 1);
+            }
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier)) {
-                    root.selectAll();
-                    event.accepted = true;
-                }
+                if (event.key !== Qt.Key_D || event.modifiers !== Qt.NoModifier
+                        || root.page !== "select" || !root.selected.shell
+                        || root.categories[root.activeTab][root.currentRow][0] !== "shell")
+                    return;
+                const checkbox = tabLists.itemAt(root.activeTab).itemAtIndex(root.currentRow)?.duplicateControl;
+                if (checkbox?.activeFocus)
+                    layout.forceActiveFocus(Qt.BacktabFocusReason);
+                else
+                    checkbox?.forceActiveFocus(Qt.TabFocusReason);
+                event.accepted = true;
             }
 
             Spotlight.SpotlightHeader {
@@ -439,93 +447,170 @@ ShellRoot {
                 searchVisible: false
                 Spotlight.SpotlightIcon {
                     text: "trash"
-                    font.pixelSize: root.metrics.searchIconSize ?? 16
                     color: root.theme.muted ?? "transparent"
+                    font.pixelSize: root.metrics.searchIconSize ?? 18
                 }
-                Spotlight.SpotlightLabel {
-                    theme: root.theme
+                Label {
                     Layout.fillWidth: true
+                    text: "Clean Manager"
                     font.pixelSize: root.metrics.searchFontSize ?? 15
-                    text: root.page === "select" ? "Clean History"
-                        : root.page === "review" ? "Review cleanup"
-                        : root.page === "shell" ? "Confirm shell history"
-                        : root.page === "progress" ? "Cleaning selected data…"
-                        : root.problem || root.result?.rows.some(row => row.status === "failed")
-                            ? "Cleanup finished with errors" : "Cleanup results"
                 }
-                Spotlight.SpotlightLabel {
-                    theme: root.theme
+                Label {
                     secondary: true
-                    visible: root.page === "select"
-                    Layout.preferredWidth: 96
-                    horizontalAlignment: Text.AlignRight
-                    text: root.chosen.length + " selected"
+                    font.features: ({ "tnum": 1 })
+                    text: (root.page === "select" ? root.chosen.length : root.reviewIds.length) + " selected"
                 }
             }
 
             Spotlight.SpotlightSeparator { theme: root.theme }
 
-            Spotlight.SpotlightList {
-                id: categoryList
-                theme: root.theme
-                visible: root.page === "select"
-                model: categories
-                rowHeight: root.rowHeight
-                implicitHeight: root.listHeight
-
-                delegate: Spotlight.SpotlightListItem {
-                    id: category
-                    required property int index
-                    required property string kindId
-                    required property string label
-                    required property string icon
-                    required property string status
-                    required property int entries
-                    required property double bytes
-                    required property string note
-                    required property string error
-                    readonly property bool selectable: root.selectable(category)
-                    theme: root.theme
-                    width: ListView.view.width
-                    height: categoryList.rowHeight
-                    selected: index === root.currentRow
-                    hovered: hover.hovered && selectable
-                    feedbackDuration: "cleanupHover"
-                    feedbackEasing: Easing.OutCubic
-                    Accessible.role: Accessible.CheckBox
-                    Accessible.name: label
-                    Accessible.checked: !!root.selected[kindId]
-
-                    Spotlight.SpotlightIcon {
-                        text: category.icon
-                        source: text === "smile" ? Qt.resolvedUrl("icons/smile.svg")
-                            : iconName ? "file://" + configHome + "/arch/icons/lucide/" + iconName + ".svg" : ""
-                        font.pixelSize: root.metrics.headerActionIconSize ?? 16
-                        color: root.theme.muted ?? "transparent"
-                    }
-                    Spotlight.SpotlightLabel {
-                        theme: root.theme
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.tabsHeight
+                Layout.leftMargin: root.metrics.headerInset ?? 14
+                Layout.rightMargin: Layout.leftMargin
+                spacing: 4
+                Repeater {
+                    model: root.tabs
+                    delegate: AbstractButton {
+                        id: tab
+                        required property int index
+                        required property string modelData
+                        readonly property bool active: index === root.activeTab
                         Layout.fillWidth: true
-                        text: category.label
-                        secondary: !category.selectable
-                        font.pixelSize: root.metrics.primaryFontSize ?? 13
+                        Layout.preferredWidth: 1
+                        implicitHeight: 26
+                        enabled: root.page === "select"
+                        focusPolicy: Qt.NoFocus
+                        hoverEnabled: true
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: modelData
+                        Accessible.selected: active
+                        onClicked: root.changeTab(index)
+                        contentItem: Label {
+                            text: tab.modelData
+                            secondary: !tab.active
+                            selected: tab.active
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            radius: root.metrics.itemRadius ?? 6
+                            color: tab.active ? (root.theme.hover ?? "transparent") : "transparent"
+                        }
                     }
-                    Spotlight.SpotlightLabel {
-                        theme: root.theme
-                        secondary: true
-                        Layout.preferredWidth: 112
-                        Layout.minimumWidth: 112
-                        horizontalAlignment: Text.AlignRight
-                        text: root.detail(category, false)
+                }
+            }
+
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                visible: root.page === "select"
+                currentIndex: root.activeTab
+
+                Repeater {
+                    id: tabLists
+                    model: root.categories
+                    delegate: Item {
+                        id: tabPane
+                        required property var modelData
+                        function positionViewAtBeginning() { list.positionViewAtBeginning(); }
+                        function positionViewAtIndex(index, mode) { list.positionViewAtIndex(index, mode); }
+                        function itemAtIndex(index) {
+                            list.forceLayout();
+                            return list.itemAtIndex(index);
+                        }
+
+                        Spotlight.SpotlightList {
+                            id: list
+                            anchors.fill: parent
+                            anchors.margins: root.metrics.listPadding ?? 6
+                            theme: root.theme
+                            model: tabPane.modelData
+                            rowHeight: root.rowHeight
+                            delegate: Spotlight.SpotlightListItem {
+                                id: category
+                                required property int index
+                                required property var modelData
+                                readonly property string kind: modelData[0]
+                                readonly property var record: root.metadata(kind)
+                                readonly property bool available: root.canSelect(kind)
+                                property alias duplicateControl: duplicate
+                                theme: root.theme
+                                width: ListView.view.width
+                                height: root.rowHeight
+                                selected: index === root.currentRow
+                                hovered: hover.hovered && available
+                                feedbackDuration: "cleanupHover"
+                                feedbackEasing: Easing.OutCubic
+
+                                Spotlight.SpotlightIcon {
+                                    text: category.modelData[2]
+                                    source: text === "smile" ? Qt.resolvedUrl("icons/smile.svg")
+                                        : iconName ? "file://" + configHome + "/arch/icons/lucide/" + iconName + ".svg" : ""
+                                    color: root.theme.muted ?? "transparent"
+                                    font.pixelSize: root.metrics.headerActionIconSize ?? 16
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    spacing: 2
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: category.modelData[1]
+                                        font.pixelSize: root.metrics.primaryFontSize ?? 13
+                                        secondary: !category.available
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: category.modelData[3]
+                                        secondary: true
+                                    }
+                                }
+                                Label {
+                                    secondary: true
+                                    Layout.preferredWidth: 96
+                                    // Reserve the shell checkbox slot across all rows.
+                                    Layout.rightMargin: category.kind === "shell" ? 0 : duplicate.implicitWidth + controls.spacing
+                                    horizontalAlignment: Text.AlignRight
+                                    font.features: ({ "tnum": 1 })
+                                    text: category.kind === "shell" && category.record.status === "empty" && category.available
+                                        ? "0 items" : root.detail(category.record, false)
+                                }
+                                RowLayout {
+                                    id: controls
+                                    spacing: 8
+                                    Check {
+                                        id: duplicate
+                                        visible: category.kind === "shell"
+                                        enabled: !!root.selected.shell && root.page === "select"
+                                        checked: root.duplicates
+                                        description: "Duplicate only"
+                                        onToggled: root.setDuplicates(checked)
+                                        Keys.onUpPressed: { layout.forceActiveFocus(); root.navigate(-1); }
+                                        Keys.onDownPressed: { layout.forceActiveFocus(); root.navigate(1); }
+                                    }
+                                    Spotlight.ToggleSwitch {
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 16
+                                        theme: root.theme
+                                        focusPolicy: Qt.NoFocus
+                                        enabled: category.available
+                                        value: category.available && !!root.selected[category.kind]
+                                        Accessible.name: category.modelData[1]
+                                        Accessible.description: category.modelData[3]
+                                        onRequested: value => {
+                                            root.currentRow = category.index;
+                                            root.setTarget(category.kind, value);
+                                            layout.forceActiveFocus();
+                                        }
+                                    }
+                                }
+                                HoverHandler { id: hover }
+                            }
+                        }
                     }
-                    Checkbox { checked: !!root.selected[category.kindId] }
-                    HoverHandler {
-                        id: hover
-                    }
-                    TapHandler { onTapped: root.toggleRow(category.index) }
-                    ToolTip.visible: hover.hovered && !category.selectable
-                    ToolTip.delay: 500
-                    ToolTip.text: category.error || category.note
                 }
             }
 
@@ -535,28 +620,40 @@ ShellRoot {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
-                Layout.preferredHeight: implicitHeight
-                implicitHeight: root.bodyHeight
-                contentWidth: width
-                contentHeight: informationContent.implicitHeight + 20
-                boundsBehavior: Flickable.StopAtBounds
                 clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: messages.implicitHeight + 20
 
                 ColumnLayout {
-                    id: informationContent
+                    id: messages
                     x: root.metrics.headerInset ?? 14
                     y: 10
                     width: information.width - 2 * x
-                    spacing: 7
+                    spacing: 6
 
                     Message {
-                        visible: root.busy || !!root.problem
-                        text: root.problem || (root.executing ? "Cleaning selected data…" : "Scanning history and cache…")
+                        visible: !!root.problem || root.busy || root.confirmProjects || root.confirmShell
+                        text: root.problem || (root.page === "progress" ? root.progress || "Cleaning selected data…"
+                            : root.busy ? "Checking cleanup targets…"
+                            : root.page !== "review" ? ""
+                            : (root.confirmShell ? (root.duplicates ? "Keep only the newest copy of each shell command. " : "Delete all saved shell commands. ") : "")
+                                + (root.confirmProjects ? "Remove generated data across the reviewed projects. " : "")
+                                + "Press Enter to confirm.")
                     }
-
+                    RowLayout {
+                        visible: root.page === "review" && root.reviewIds.includes("clipboard")
+                        Check {
+                            description: "Clear active clipboard and primary selection"
+                            checked: root.clearClipboard
+                            enabled: !root.busy
+                            onToggled: { root.clearClipboard = checked; root.requestReview(); }
+                        }
+                        Label { secondary: true; text: "Clear active clipboard and primary selection" }
+                    }
                     Repeater {
-                        model: root.page === "review" ? (root.preview?.rows ?? [])
-                            : root.page === "result" ? (root.result?.rows ?? []) : []
+                        model: root.page === "review" ? root.preview?.rows ?? []
+                            : root.page === "result" ? root.result?.rows ?? [] : []
                         delegate: ColumnLayout {
                             id: entry
                             required property var modelData
@@ -564,132 +661,70 @@ ShellRoot {
                             spacing: 2
                             RowLayout {
                                 Layout.fillWidth: true
-                                Spotlight.SpotlightLabel {
-                                    theme: root.theme
-                                    Layout.fillWidth: true
-                                    text: entry.modelData.label
-                                }
-                                Spotlight.SpotlightLabel {
-                                    theme: root.theme
+                                Label { Layout.fillWidth: true; text: entry.modelData.label }
+                                Label {
                                     secondary: true
+                                    font.features: ({ "tnum": 1 })
                                     text: root.detail(entry.modelData, root.page === "result")
                                 }
                             }
                             Message {
-                                visible: root.page === "review" || !!entry.modelData.error
-                                text: entry.modelData.error || "Protected · " + entry.modelData.protected
+                                visible: !!text
+                                text: entry.modelData.error || entry.modelData.note || ""
                             }
                             Message {
-                                visible: root.page === "review" && !!entry.modelData.note
-                                text: entry.modelData.note
+                                visible: root.page === "review" && !!text
+                                text: (entry.modelData.paths ?? []).join("\n")
+                            }
+                            Message {
+                                visible: root.page === "result" && !!text
+                                text: (entry.modelData.targets ?? []).map(target =>
+                                    target.path + " · " + (target.status === "done" ? "Removed"
+                                    : target.status === "failed" ? "Failed" : "Skipped")
+                                    + (target.bytes > 0 ? " · " + root.size(target.bytes) : "")
+                                    + (target.error ? " · " + target.error : "")).join("\n")
                             }
                         }
-                    }
-
-                    RowLayout {
-                        visible: root.page === "review" && !!root.selected.clipboard && !root.executing
-                        spacing: root.metrics.keyGroupSpacing ?? 6
-                        Checkbox { checked: root.clearClipboard }
-                        Message { text: "Also clear the active clipboard and primary selection" }
-                        TapHandler {
-                            onTapped: {
-                                if (!root.busy) {
-                                    root.clearClipboard = !root.clearClipboard;
-                                    root.send("preview");
-                                }
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        visible: (root.page === "review" || root.page === "shell") && root.wantsShell
-                        Message { text: "Shell history" }
-                        Repeater {
-                            model: ["duplicates", "all"]
-                            delegate: Button {
-                                id: shellOption
-                                required property string modelData
-                                readonly property bool chosen: root.shellMode === modelData
-                                text: modelData === "duplicates" ? "Duplicates" : "All"
-                                enabled: !root.busy
-                                focusPolicy: Qt.TabFocus
-                                padding: 5
-                                Accessible.role: Accessible.RadioButton
-                                Accessible.checked: chosen
-                                onClicked: root.changeShellMode(modelData)
-                                contentItem: Spotlight.SpotlightLabel {
-                                    theme: root.theme
-                                    secondary: !shellOption.chosen
-                                    text: shellOption.text
-                                    horizontalAlignment: Text.AlignHCenter
-                                }
-                                background: Rectangle {
-                                    radius: root.metrics.itemRadius ?? 4
-                                    color: shellOption.chosen || shellOption.hovered
-                                        ? root.theme.hover ?? "transparent" : "transparent"
-                                    border.color: root.theme.border ?? "transparent"
-                                    border.width: 1
-                                }
-                            }
-                        }
-                    }
-
-                    Message {
-                        visible: root.page === "shell"
-                        text: (root.shellMode === "duplicates"
-                            ? "Only duplicates will be removed. The newest copy of each command stays in history."
-                            : "All saved commands will be removed.")
-                            + " Open shells can write old commands back. Clear their in-memory history or close those sessions before confirming."
                     }
                 }
             }
 
             Spotlight.SpotlightSeparator { theme: root.theme }
-
             Spotlight.SpotlightHeader {
-                theme: root.theme
+                theme: Object.assign({}, root.theme, {
+                    spotlight: Object.assign({}, root.metrics, { headerHeight: root.metrics.footerHeight ?? 36 })
+                })
                 searchVisible: false
-                implicitHeight: root.metrics.footerHeight ?? 36
-                Spotlight.SpotlightLabel {
-                    theme: root.theme
-                    Layout.fillWidth: true
-                    secondary: true
-                    text: root.page === "result" ? "Total reclaimed" : "Estimated disk space"
-                }
-                Spotlight.SpotlightLabel {
-                    theme: root.theme
-                    color: root.theme.accent ?? "transparent"
-                    text: {
-                        const report = root.page === "result" ? root.result : root.preview;
-                        if (root.page === "select") {
-                            const rows = root.chosen;
-                            const known = rows.reduce((sum, row) => sum + Math.max(0, row.bytes), 0);
-                            return rows.some(row => row.bytes < 0) ? root.size(known) + " known" : root.size(known);
-                        }
-                        return report ? root.size(report.known_bytes) + (report.unknown_bytes ? " known" : "") : "—";
-                    }
+                Label { Layout.fillWidth: true; secondary: true; text: root.summary }
+                Label {
+                    font.features: ({ "tnum": 1 })
+                    text: root.page === "progress" ? "—" : root.page === "select" && !root.chosen.length ? "0 B"
+                        : !root.summaryValue ? "—"
+                        : root.summaryValue.unknown_bytes && !root.summaryValue.known_bytes ? "Unknown"
+                        : root.size(root.summaryValue.known_bytes) + (root.summaryValue.unknown_bytes ? " + unknown" : "")
                 }
             }
-
             Spotlight.SpotlightSeparator { theme: root.theme }
-
             Spotlight.SpotlightFooter {
-                theme: root.theme
-                description: root.page === "select" ? root.problem : ""
+                theme: root.footerTheme
                 shortcuts: root.page === "select" ? [
-                    { keys: ["↑", "↓"], label: "Navigate" },
-                    { keys: ["Space"], label: "Select" },
+                    { keys: ["Tab"], label: "Category" },
+                    { keys: ["↑↓"], label: "Navigate" },
+                    { keys: ["Space"], label: "Toggle" },
                     { keys: ["Esc"], label: "Close" }
-                ] : [{ keys: ["Esc"], label: root.page === "result" ? "Close" : "Back" }]
-
-                Spotlight.SpotlightAction {
-                    theme: root.actionTheme
-                    enabled: !root.busy && (root.page === "select" ? root.chosen.length > 0
-                        : root.page === "review" || root.page === "shell" ? root.canConfirm : root.page === "result")
-                    text: root.page === "select" ? "Clean"
-                        : root.page === "review" && root.wantsShell ? "Continue"
-                        : root.page === "result" ? "Done" : "Confirm"
-                    onClicked: root.enter()
+                ] : [{ keys: ["Esc"], label: root.executing ? "Cancel" : root.page === "result" ? "Close" : "Back" }]
+                RowLayout {
+                    spacing: 4
+                    enabled: !root.busy && (root.page === "result" || root.page === "select" && root.chosen.length
+                        || root.page === "review" && (root.preview?.rows.some(row => row.status === "ready") ?? false))
+                    opacity: enabled ? 1 : 0.45
+                    Spotlight.SpotlightKeycap { theme: root.footerTheme; label: "↵" }
+                    Label {
+                        text: root.page === "result" ? "Close" : root.page === "review" ? "Confirm" : "Clean"
+                        font.pixelSize: root.metrics.footerFontSize ?? 11
+                        color: root.page === "result" ? (root.theme.muted ?? "transparent") : (root.theme.error ?? root.theme.text ?? "transparent")
+                    }
+                    TapHandler { onTapped: root.enter() }
                 }
             }
         }

@@ -79,7 +79,7 @@ pub(super) fn history(options: &Options, execute: bool) -> Result<Stats> {
         return selection(
             options,
             execute,
-            Stats::new(Some(entries.len()), None, note),
+            Stats::new(Some(entries.len()), None, note).at(path),
         );
     }
     let before = storage::allocated(&file.metadata()?);

@@ -42,30 +42,22 @@ up and deploys the configuration. Use `arch install --dry-run` to preview or
 `arch install --config --apply` to deploy without changing packages.
 If you skipped PATH setup, use `~/.local/bin/arch`.
 
-## Clean desktop history
+## Clean Manager
 
-`arch clean` opens Cleanup Manager. Review a selection before clearing it.
+`arch clean` opens a tabbed manager for history, package caches, build output,
+project dependencies, and system caches. Select targets, then review and confirm
+cleanup. The CLI can preview the same scopes without deleting anything.
 
 ```sh
-arch clean --clipboard --emoji --notifications
-arch clean --all --dry-run
-arch clean --emoji --cache --yes
-arch clean --shell --shell-type zsh --yes --confirm-shell
+arch clean --dry-run
+arch clean --package-caches --node-modules --dry-run
+arch clean --shell --shell-mode duplicates --yes --confirm-shell
 ```
 
-Clipboard cleanup leaves both active selections in place unless you add
-`--clear-clipboard`. Shell history needs a separate confirmation because
-open shells can write their in-memory history back. Use
-`arch clean --backups --dry-run` to preview user backup deletion and
-`arch clean --build --yes` to run `cargo clean` in the Arch checkout.
-
-`arch clean --package-caches --node-modules --dry-run` previews cleanup for
-Go, Cargo, Bun, npm, pnpm, Yarn, and Node dependencies under your home directory.
-Use `--root /absolute/path/to/projects` to search a different user-owned project
-tree. See the [cleanup guide](docs/cleanup.md) for individual cache flags.
-Maintenance scopes are selected explicitly and stay outside `--all`.
-
-See [Cleanup Manager](docs/cleanup.md) for storage locations and limits.
+Projects are discovered under `~/Projects` by default. Use repeatable `--root`
+arguments to preview other project directories, or configure multiple roots
+for the popup and CLI. See [Clean Manager](docs/cleanup.md) for configuration,
+installation, and supported cache locations.
 
 ## Documentation
 
