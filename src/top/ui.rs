@@ -1,8 +1,10 @@
 use super::{
     config::config_root,
+    hardware::Power,
     metrics::percent,
     state::{App, Modal},
 };
+use crossterm::style::Colored;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -225,47 +227,79 @@ fn time(seconds: u64) -> String {
         format!("{:02}h {:02}m", seconds / 3600, seconds / 60 % 60)
     }
 }
+const CORE_SEGMENTS: usize = 20;
+const UTILIZATION_SEGMENTS: usize = 32;
+const STORAGE_SEGMENTS: usize = 10;
+const BATTERY_SEGMENTS: usize = 12;
+
+// The glyph's side bearings supply the gap within each terminal cell.
+const METER_SEGMENT: &str = "▪";
+
 fn bar(
     value: f64,
     width: usize,
+    max_segments: usize,
     color: Color,
     theme: &Theme,
-    segmented: bool,
 ) -> Vec<Span<'static>> {
-    if width == 0 {
-        return Vec::new();
+    meter(
+        value,
+        width,
+        max_segments,
+        theme.load_color(value, color),
+        theme,
+    )
+}
+
+fn meter(
+    value: f64,
+    width: usize,
+    max_segments: usize,
+    active: Color,
+    theme: &Theme,
+) -> Vec<Span<'static>> {
+    let segments = width.min(max_segments);
+    let fill = value.clamp(0., 100.) / 100. * segments as f64;
+    let full = fill as usize;
+    let fraction = fill.fract();
+    let inactive = blend(Some(theme.border), Some(theme.muted), 0.10).unwrap_or(theme.border);
+    let mut spans = Vec::with_capacity(4);
+    if full > 0 {
+        spans.push(ink(METER_SEGMENT.repeat(full), active));
     }
-    let active = theme.load_color(value, color);
-    let amount = value.clamp(0., 100.) * width as f64 / 100.;
-    let steps = (amount * 2.).round() as usize;
-    let full = steps / 2;
-    let mut spans = vec![ink(if segmented { "╍" } else { "━" }.repeat(full), active)];
-    let partial = if steps % 2 != 0 {
-        spans.push(ink("╸", active));
-        1
-    } else if steps == 0 && amount > 0. {
-        // Smaller than a visible half cell. A dim dot marks nonzero activity
-        // without promoting it to a half or full segment.
-        spans.push(ink("⠂", active).add_modifier(Modifier::DIM));
-        1
-    } else {
-        0
-    };
-    spans.push(ink(
-        if segmented { "╌" } else { "─" }.repeat(width - full - partial),
-        theme.border,
-    ));
+
+    let partial = usize::from(fraction > 0.);
+    if partial > 0 {
+        // Represent the fractional segment without changing its silhouette.
+        let span = match blend(Some(inactive), Some(active), fraction.clamp(0.18, 0.92)) {
+            Some(color) => ink(METER_SEGMENT, color),
+            None => ink(METER_SEGMENT, active).add_modifier(Modifier::DIM),
+        };
+        spans.push(span);
+    }
+
+    let empty = segments - full - partial;
+    if empty > 0 {
+        let mut span = ink(METER_SEGMENT.repeat(empty), inactive);
+        if Colored::ansi_color_disabled_memoized() {
+            span = span.add_modifier(Modifier::DIM);
+        }
+        spans.push(span);
+    }
+    if segments < width {
+        spans.push(Span::raw(" ".repeat(width - segments)));
+    }
     spans
 }
 
 fn bar_percent(
     value: f64,
     width: usize,
+    max_segments: usize,
     color: Color,
     theme: &Theme,
-    segmented: bool,
 ) -> Vec<Span<'static>> {
-    let mut spans = bar(value, width, color, theme, segmented);
+    let mut spans = bar(value, width, max_segments, color, theme);
     spans.push(Span::raw(format!(" {value:>3.0}%")));
     spans
 }
@@ -384,9 +418,9 @@ fn cpu(f: &mut Frame, mut r: Rect, app: &App, t: &Theme) {
         spans.extend(bar_percent(
             *value,
             width.saturating_sub(digits as u16 + 6) as usize,
+            CORE_SEGMENTS,
             t.green,
             t,
-            true,
         ));
         draw(f, rect, Line::from(spans), t.text);
     }
@@ -440,7 +474,13 @@ fn memory(f: &mut Frame, r: Rect, app: &App, t: &Theme) {
         draw(
             f,
             row(r, 1),
-            Line::from(bar(m.percent(), r.width as usize, t.blue, t, true)),
+            Line::from(bar(
+                m.percent(),
+                r.width as usize,
+                UTILIZATION_SEGMENTS,
+                t.blue,
+                t,
+            )),
             t.text,
         );
     }
@@ -523,7 +563,13 @@ fn gpu(f: &mut Frame, mut r: Rect, app: &App, t: &Theme) {
         draw(
             f,
             track,
-            Line::from(bar(v, track.width as usize, t.purple, t, true)),
+            Line::from(bar(
+                v,
+                track.width as usize,
+                UTILIZATION_SEGMENTS,
+                t.purple,
+                t,
+            )),
             t.text,
         );
     }
@@ -634,7 +680,7 @@ fn storage(f: &mut Frame, r: Rect, app: &App, t: &Theme) {
         t.text,
     );
     let used_w = if r.width >= 33 { 9 } else { 7 };
-    let bar_w = r.width.saturating_sub(27).min(8) as usize;
+    let bar_w = usize::from(r.width.saturating_sub(27)).min(STORAGE_SEGMENTS * 2 - 1);
     let fields = |r| {
         let (left, usage) = split(r, (bar_w + 6) as u16);
         let (left, free) = split(left, used_w);
@@ -670,13 +716,14 @@ fn storage(f: &mut Frame, r: Rect, app: &App, t: &Theme) {
                 t.text,
             );
         }
-        let mut spans = vec![Span::raw(" ")];
+        let track_width = bar_w.min(STORAGE_SEGMENTS);
+        let mut spans = vec![Span::raw(" ".repeat(bar_w - track_width + 1))];
         spans.extend(bar_percent(
             percent(d.used, d.used.saturating_add(d.free)),
-            bar_w,
+            track_width,
+            STORAGE_SEGMENTS,
             t.blue,
             t,
-            false,
         ));
         draw(f, usage, Line::from(spans), t.text);
         used_rows += 1;
@@ -698,117 +745,290 @@ fn storage(f: &mut Frame, r: Rect, app: &App, t: &Theme) {
     }
 }
 
-fn power(f: &mut Frame, r: Rect, app: &App, t: &Theme) {
-    let Some(p) = &app.power else {
-        return;
+fn power_status(p: &Power) -> (&'static str, &'static str) {
+    match p.status.as_str() {
+        "Charging" => ("Charging", "Charging"),
+        "Discharging" => ("Discharging", "On battery"),
+        "Full" => ("Fully charged", "Full"),
+        "Not charging" if p.plugged_in => ("Plugged in · Not charging", "Plugged in"),
+        "Not charging" => ("Not charging", "Idle"),
+        "Mixed" => ("Mixed", "Mixed"),
+        _ => ("Status N/A", "N/A"),
+    }
+}
+
+fn power_estimate(p: &Power) -> Option<String> {
+    let suffix = match p.status.as_str() {
+        "Charging" => "to full",
+        "Discharging" => "left",
+        _ => return None,
     };
-    let mut spans = vec![Span::raw("Power")];
-    if let Some(value) = p.percent {
-        let color = if p.status == "Discharging" && value <= 15. {
+    let seconds = p.seconds.filter(|s| s.is_finite() && *s > 0.)? as u64;
+    let hours = seconds / 3600;
+    let minutes = seconds / 60 % 60;
+    let duration = match hours {
+        0 if minutes == 0 => "<1m".to_owned(),
+        0 => format!("{minutes}m"),
+        1..=99 => format!("{hours}h {minutes:02}m"),
+        _ => format!("{}d", hours / 24),
+    };
+    Some(format!("{duration} {suffix}"))
+}
+
+fn power_profile(p: &Power, t: &Theme, nerd_font: bool) -> (Option<Span<'static>>, String, String) {
+    let (icon, fallback, color, label, short) = match p.profile.as_str() {
+        "performance" => ("", "↯", t.warning, "Performance", "Perf"),
+        "balanced" => ("", "≈", t.blue, "Balanced", "Bal"),
+        "power-saver" | "low-power" => ("", "♧", t.green, "Power Saver", "Saver"),
+        "N/A" | "" => return (None, String::new(), String::new()),
+        raw => {
+            let mut label = clean(raw).replace('-', " ");
+            if let Some(first) = label.get_mut(..1) {
+                first.make_ascii_uppercase();
+            }
+            let short = label.split_whitespace().next().unwrap_or("").to_owned();
+            return (None, label, short);
+        }
+    };
+    (
+        Some(ink(if nerd_font { icon } else { fallback }, color)),
+        label.into(),
+        short.into(),
+    )
+}
+
+fn power(f: &mut Frame, r: Rect, app: &App, t: &Theme) {
+    if let Some(p) = &app.power {
+        // The bundled Ghostty configuration uses JetBrainsMono Nerd Font.
+        let nerd_font = std::env::var_os("TERM").is_some_and(|term| term == "xterm-ghostty");
+        let (left, health) = power_lines(p, usize::from(r.width), t, nerd_font);
+        ends(f, r, left, health, t.text);
+    }
+}
+
+fn power_lines(
+    p: &Power,
+    width: usize,
+    t: &Theme,
+    nerd_font: bool,
+) -> (Line<'static>, Line<'static>) {
+    let value = p
+        .percent
+        .filter(|v| v.is_finite())
+        .map(|v| v.clamp(0., 100.));
+    let battery_color = match value {
+        None => t.muted,
+        Some(_) if p.status == "Charging" => t.green,
+        Some(v) if v <= 5. => t.error,
+        Some(v) if v <= 15. => t.warning,
+        Some(_) => t.text,
+    };
+    let (icon, fallback) = match p.status.as_str() {
+        "Charging" => ("󰂄", "↯"),
+        "Full" => ("󰁹", "■"),
+        "Not charging" if p.plugged_in => ("", "≋"),
+        _ => match value {
+            Some(v) if v <= 15. => ("󰁺", "▫"),
+            Some(v) if v >= 85. => ("󰁹", "▣"),
+            Some(_) => ("󰁾", "▣"),
+            None => ("󰂎", "▫"),
+        },
+    };
+    let percent = value.map_or_else(|| " N/A".into(), |v| format!("{v:>3.0}%"));
+    let (status, short_status) = power_status(p);
+    let status_color = if status == "Status N/A" {
+        t.muted
+    } else {
+        t.text
+    };
+    let estimate = power_estimate(p);
+    let (profile_icon, profile, short_profile) = power_profile(p, t, nerd_font);
+    let watts = p.watts.filter(|v| v.is_finite() && *v >= 0.);
+    let health = p.health.filter(|v| v.is_finite() && *v > 0.).map(|v| {
+        let color = if v < 60. {
+            t.error
+        } else if v < 80. {
             t.warning
         } else {
             t.green
         };
-        spans.push(ink(format!(" {value:.0}%"), color));
-    }
-    if !p.status.is_empty() {
-        spans.push(Span::raw(format!("  {}", clean(&p.status))));
-    }
-    let mut profile = clean(&p.profile);
-    if let Some(first) = profile.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
-    spans.push(Span::raw(format!("  {profile}")));
-    if let Some(w) = p.watts {
-        spans.push(Span::raw(format!("  {w:.1} W")));
-    }
-    if let Some(s) = p.seconds {
-        let seconds = s as u64;
-        let hours = seconds / 3600;
-        let minutes = (seconds / 60) % 60;
-        let duration = if hours == 0 {
-            format!("{minutes}m")
+        Line::from(vec![
+            ink("Health ", t.muted),
+            ink(format!("{v:>3.0}%"), color),
+        ])
+    });
+
+    // Tighten spacing first, then trade secondary readings for the battery
+    // state and profile. Each candidate fits as a whole, including its glyphs.
+    for (gap, track_width, show_health, show_watts, show_estimate, compact, show_heading) in [
+        ("  ", BATTERY_SEGMENTS, true, true, true, false, true),
+        (" ", BATTERY_SEGMENTS, true, true, true, false, true),
+        (" ", BATTERY_SEGMENTS, false, true, true, false, true),
+        (" ", BATTERY_SEGMENTS, false, false, true, false, true),
+        (" ", 6, false, false, true, false, true),
+        (" ", 0, false, false, true, false, true),
+        (" ", 0, false, false, false, false, true),
+        (" ", 0, false, false, false, true, true),
+        (" ", 0, false, false, false, true, false),
+    ] {
+        let mut spans = Vec::new();
+        if show_heading {
+            spans.extend([Span::raw("Power"), Span::raw(gap)]);
+        }
+        spans.extend([
+            ink(if nerd_font { icon } else { fallback }, battery_color),
+            Span::raw(" "),
+            ink(percent.clone(), battery_color),
+        ]);
+        if let Some(value) = value.filter(|_| track_width > 0) {
+            spans.push(Span::raw(" "));
+            spans.extend(meter(
+                value,
+                track_width,
+                BATTERY_SEGMENTS,
+                battery_color,
+                t,
+            ));
+        }
+        spans.push(Span::raw(gap));
+        if let Some(estimate) = estimate.as_ref().filter(|_| show_estimate) {
+            let status = format!("{status} · {estimate}");
+            let padding = 26usize.saturating_sub(Span::raw(&status).width());
+            spans.extend([Span::raw(status), Span::raw(" ".repeat(padding))]);
         } else {
-            format!("{hours}h {minutes:02}m")
-        };
-        let suffix = if p.status == "Charging" {
-            "to full"
-        } else {
-            "left"
-        };
-        spans.push(Span::raw(format!("  {duration} {suffix}")));
-    }
-    let health = p
-        .health
-        .map(|h| format!("Health {h:.0}%"))
-        .unwrap_or_default();
-    let mut remaining = usize::from(r.width).saturating_sub(health.len() + 1);
-    let spans = spans
-        .into_iter()
-        .filter(|span| {
-            if span.width() > remaining {
-                return false;
+            spans.push(ink(
+                if compact { short_status } else { status },
+                status_color,
+            ));
+        }
+        let label = if compact { &short_profile } else { &profile };
+        if !label.is_empty() {
+            spans.extend([Span::raw(gap), ink("│", t.border), Span::raw(gap)]);
+            if let Some(icon) = &profile_icon {
+                spans.extend([icon.clone(), Span::raw(" ")]);
             }
-            remaining -= span.width();
-            true
-        })
-        .collect::<Vec<_>>();
-    ends(f, r, Line::from(spans), health, t.text);
+            spans.push(Span::raw(label.clone()));
+        }
+        if let Some(watts) = watts.filter(|_| show_watts) {
+            spans.extend([Span::raw(gap), ink(format!("{watts:>4.1} W"), t.muted)]);
+        }
+        let left = Line::from(spans);
+        let right = health.as_ref().filter(|_| show_health);
+        if left.width() + right.map_or(0, |line| line.width() + gap.len()) <= width {
+            return (left, right.cloned().unwrap_or_default());
+        }
+    }
+
+    let percent = if width < 4 {
+        percent.trim_start()
+    } else {
+        &percent
+    };
+    let battery = ink(percent.to_owned(), battery_color);
+    for tail in [
+        format!(" {short_status} {short_profile}"),
+        format!(" {short_status}"),
+        String::new(),
+    ] {
+        let left = Line::from(vec![battery.clone(), ink(tail, status_color)]);
+        if left.width() <= width {
+            return (left, Line::default());
+        }
+    }
+    (Line::default(), Line::default())
+}
+
+struct Shortcut {
+    key: &'static str,
+    label: &'static str,
+    short: &'static str,
+}
+
+impl Shortcut {
+    const fn new(key: &'static str, label: &'static str, short: &'static str) -> Self {
+        Self { key, label, short }
+    }
+}
+
+const NAVIGATION: [Shortcut; 4] = [
+    Shortcut::new("↑↓", "Select", "Sel"),
+    Shortcut::new("↵", "Expand", "Exp"),
+    Shortcut::new("f", "Focus", "Focus"),
+    Shortcut::new("/", "Filter", "Find"),
+];
+const SYSTEM: [Shortcut; 3] = [
+    Shortcut::new("F2", "Setup", "Setup"),
+    Shortcut::new("F9", "Kill", "Kill"),
+    Shortcut::new("q", "Quit", "Quit"),
+];
+
+#[derive(Clone, Copy)]
+enum HintLabels {
+    Full,
+    Short,
+    Hidden,
+}
+
+fn keycap(key: &str, padded: bool, t: &Theme) -> Span<'static> {
+    let color = if key == "F9" { t.error } else { t.accent };
+    let key = if padded {
+        format!(" {key} ")
+    } else {
+        key.to_owned()
+    };
+    ink(key, color).bg(t.selection.unwrap_or(t.header))
+}
+
+fn hint_group(
+    keys: &[Shortcut],
+    gap: &str,
+    padded: bool,
+    labels: HintLabels,
+    t: &Theme,
+) -> Line<'static> {
+    let mut spans = Vec::new();
+    for (i, hint) in keys.iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::raw(gap.to_owned()));
+        }
+        spans.push(keycap(hint.key, padded, t));
+        let label = match labels {
+            HintLabels::Full => hint.label,
+            HintLabels::Short => hint.short,
+            HintLabels::Hidden => continue,
+        };
+        spans.push(ink(format!(" {label}"), t.muted));
+    }
+    Line::from(spans)
+}
+
+fn shortcut_lines(width: usize, t: &Theme) -> (Line<'static>, Line<'static>) {
+    for (gap, padded, labels, left_count, right_start) in [
+        ("  ", true, HintLabels::Full, 4, 0),
+        (" ", true, HintLabels::Full, 4, 0),
+        (" ", false, HintLabels::Full, 4, 0),
+        (" ", false, HintLabels::Short, 4, 0),
+        (" ", true, HintLabels::Hidden, 4, 0),
+        (" ", false, HintLabels::Hidden, 4, 0),
+        (" ", false, HintLabels::Hidden, 3, 0),
+        (" ", false, HintLabels::Hidden, 2, 0),
+        (" ", false, HintLabels::Hidden, 1, 0),
+        (" ", false, HintLabels::Hidden, 1, 1),
+        (" ", false, HintLabels::Hidden, 1, 2),
+        (" ", false, HintLabels::Hidden, 0, 2),
+    ] {
+        let left = hint_group(&NAVIGATION[..left_count], gap, padded, labels, t);
+        let right = hint_group(&SYSTEM[right_start..], gap, padded, labels, t);
+        if left.width() + right.width() + usize::from(left_count > 0) <= width {
+            return (left, right);
+        }
+    }
+    (Line::default(), Line::default())
 }
 
 fn shortcuts(f: &mut Frame, r: Rect, t: &Theme) {
-    let keys = [
-        ("↑↓", "Select"),
-        ("↵", "Expand"),
-        ("f", "Focus"),
-        ("/", "Filter"),
-        ("F2", "Setup"),
-        ("F9", "Kill"),
-        ("q", "Quit"),
-    ];
-    let full = keys
-        .iter()
-        .map(|(key, label)| Line::from(*key).width() + label.len() + 1)
-        .sum::<usize>()
-        + (keys.len() - 1) * 2;
-    let width = usize::from(r.width);
-    let spans = if width >= full - (keys.len() - 1) {
-        let gap = if width >= full { "  " } else { " " };
-        keys.into_iter()
-            .enumerate()
-            .flat_map(|(i, (key, label))| {
-                [
-                    ink(
-                        if i == 0 {
-                            key.to_owned()
-                        } else {
-                            format!("{gap}{key}")
-                        },
-                        t.accent,
-                    ),
-                    ink(format!(" {label}"), t.muted),
-                ]
-            })
-            .collect::<Vec<_>>()
-    } else if width >= 24 {
-        keys.into_iter()
-            .enumerate()
-            .map(|(i, (key, _))| {
-                ink(
-                    if i == 0 {
-                        key.to_owned()
-                    } else {
-                        format!("  {key}")
-                    },
-                    t.accent,
-                )
-            })
-            .chain(std::iter::once(ink(" Quit", t.muted)))
-            .collect()
-    } else {
-        vec![ink("↑↓  q", t.accent), ink(" Quit", t.muted)]
-    };
-    draw(f, r, Line::from(spans), t.text);
+    let (left, right) = shortcut_lines(usize::from(r.width), t);
+    ends(f, r, left, right, t.text);
 }
 
 pub fn render(f: &mut Frame, app: &mut App, t: &Theme) -> Hit {
@@ -1418,6 +1638,134 @@ mod tests {
     use super::*;
     use crate::top::config::Config;
     use ratatui::{Terminal, backend::TestBackend};
+
+    #[test]
+    fn segmented_meters_fit_the_track_and_keep_fractional_fill() {
+        let t = Theme::load("terminal");
+        let active = Color::Rgb(128, 180, 230);
+        for (width, limit, capacity) in [
+            (8, STORAGE_SEGMENTS, 8),
+            (19, STORAGE_SEGMENTS, 10),
+            (12, BATTERY_SEGMENTS, 12),
+            (16, CORE_SEGMENTS, 16),
+            (39, CORE_SEGMENTS, 20),
+            (25, UTILIZATION_SEGMENTS, 25),
+            (63, UTILIZATION_SEGMENTS, 32),
+        ] {
+            for percentage in [0., 1., 5., 25., 50., 75., 99., 100.] {
+                let spans = meter(percentage, width, limit, active, &t);
+                assert_eq!(spans.iter().map(Span::width).sum::<usize>(), width);
+                assert!(spans.iter().all(|span| span.style.bg.is_none()));
+                let blocks = spans
+                    .iter()
+                    .map(|span| span.content.matches(METER_SEGMENT).count())
+                    .sum::<usize>();
+                assert_eq!(blocks, capacity);
+                let full = spans.iter().filter(|span| {
+                    span.style.fg == Some(active)
+                        && !span.style.add_modifier.contains(Modifier::DIM)
+                });
+                let expected = percentage * capacity as f64 / 100.;
+                assert_eq!(full.map(Span::width).sum::<usize>(), expected as usize);
+                let partial = spans.iter().filter(|span| {
+                    span.style.fg == Some(active) && span.style.add_modifier.contains(Modifier::DIM)
+                });
+                assert_eq!(partial.count(), usize::from(expected.fract() > 0.));
+                let value = Line::from(bar_percent(percentage, width, limit, t.blue, &t));
+                assert_eq!(value.width(), width + 5);
+            }
+        }
+    }
+
+    #[test]
+    fn power_keeps_fractional_fill_and_stable_battery_fields() {
+        let t = Theme::load("terminal");
+        let mut p = Power {
+            status: "Charging".into(),
+            profile: "performance".into(),
+            seconds: Some(420.),
+            watts: Some(6.8),
+            health: Some(94.),
+            ..Power::default()
+        };
+        let mut status_column = None;
+        for (value, full) in [(9., 1), (98., 11), (99., 11), (100., 12)] {
+            p.percent = Some(value);
+            let (line, health) = power_lines(&p, 110, &t, true);
+            let text = line.to_string();
+            let filled = line
+                .spans
+                .iter()
+                .filter(|span| {
+                    span.style.fg == Some(t.green)
+                        && !span.style.add_modifier.contains(Modifier::DIM)
+                })
+                .map(|span| span.content.matches(METER_SEGMENT).count())
+                .sum::<usize>();
+            assert_eq!(filled, full);
+            assert!(text.contains("Charging · 7m to full"));
+            let column = Span::raw(text.split("Charging").next().unwrap()).width();
+            assert_eq!(*status_column.get_or_insert(column), column);
+            assert_eq!(health.to_string(), "Health  94%");
+            assert_eq!(line.spans[2].style.fg, Some(t.green));
+        }
+        p.status = "Discharging".into();
+        p.seconds = None;
+        p.percent = Some(4.);
+        let (line, _) = power_lines(&p, 80, &t, false);
+        assert_eq!(line.spans[2].style.fg, Some(t.error));
+        assert!(line.to_string().contains("Discharging"));
+        assert!(!line.to_string().contains("left"));
+        p.status = "Not charging".into();
+        assert_eq!(power_status(&p).0, "Not charging");
+        p.plugged_in = true;
+        assert_eq!(power_status(&p).0, "Plugged in · Not charging");
+    }
+
+    #[test]
+    fn power_and_shortcut_groups_fit_without_splitting_cells() {
+        let t = Theme::load("terminal");
+        let p = Power {
+            status: "Discharging".into(),
+            profile: "power-saver".into(),
+            percent: Some(53.),
+            seconds: Some(3. * 3600. + 24. * 60.),
+            health: Some(99.),
+            ..Power::default()
+        };
+        for width in 1..=120 {
+            let (left, right) = shortcut_lines(width, &t);
+            assert!(left.width() + right.width() + usize::from(left.width() > 0) <= width);
+            assert!(right.to_string().contains('q'));
+            let (left, right) = power_lines(&p, width, &t, true);
+            assert!(left.width() + right.width() + usize::from(right.width() > 0) <= width);
+            if width >= 31 {
+                assert!(left.to_string().contains("53%"));
+                assert!(left.to_string().contains("Saver"));
+            }
+        }
+        let (left, right) = shortcut_lines(110, &t);
+        assert_eq!(
+            left.to_string(),
+            " ↑↓  Select   ↵  Expand   f  Focus   /  Filter"
+        );
+        assert_eq!(right.to_string(), " F2  Setup   F9  Kill   q  Quit");
+        let kill = right
+            .spans
+            .iter()
+            .find(|span| span.content == " F9 ")
+            .unwrap();
+        assert_eq!(kill.style.fg, Some(t.error));
+        assert_eq!(kill.style.bg, Some(t.selection.unwrap_or(t.header)));
+        assert_eq!(
+            right
+                .spans
+                .iter()
+                .filter(|span| span.style.fg == Some(t.error))
+                .count(),
+            1
+        );
+    }
 
     #[test]
     fn wide_rules_connect_and_two_disks_share_the_five_row_network_band() {

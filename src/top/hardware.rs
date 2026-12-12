@@ -292,14 +292,16 @@ pub struct Power {
     pub seconds: Option<f64>,
     pub health: Option<f64>,
     pub status: String,
+    pub plugged_in: bool,
     pub profile: String,
 }
 pub fn power(bus: Option<&gio::DBusConnection>) -> Option<Power> {
     // Multiple batteries are energy-weighted; time is shown only when every
     // battery reports compatible units and a real rate. Charge-only batteries
     // retain capacity and health without invented watt/time estimates.
-    let batteries: Vec<_> = entries("/sys/class/power_supply")
-        .into_iter()
+    let supplies = entries("/sys/class/power_supply");
+    let batteries: Vec<_> = supplies
+        .iter()
         .filter(|p| {
             text(p.join("type")).as_deref() == Some("Battery")
                 && text(p.join("present")).as_deref() != Some("0")
@@ -376,12 +378,21 @@ pub fn power(bus: Option<&gio::DBusConnection>) -> Option<Power> {
     } else {
         None
     };
+    let plugged_in = status == "Not charging"
+        && supplies.iter().any(|supply| {
+            let scope = text(supply.join("scope"));
+            (scope.as_deref() == Some("System")
+                || (scope.as_deref() != Some("Device")
+                    && text(supply.join("type")).as_deref() == Some("Mains")))
+                && text(supply.join("online")).as_deref() == Some("1")
+        });
     Some(Power {
         percent,
         watts: all_rate.then_some(watts / 1_000_000.),
         seconds,
         health,
         status,
+        plugged_in,
         profile: profile().unwrap_or_else(|| "N/A".into()),
     })
 }
