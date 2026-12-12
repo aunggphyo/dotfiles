@@ -11,7 +11,7 @@ Usage:
 
 Builds the release binary and installs it to ~/.local/bin/arch.
 Installs missing Arch Linux prerequisites with pacman and bootstraps Rust 1.89+ with rustup.
-Remote installs use ~/Projects/dotfiles, shallow-cloning it if missing.
+Remote installs use ~/dotfiles, shallow-cloning it if missing.
 Existing checkouts use cached Cargo dependencies by default. Use --online to allow downloads.
 Fresh remote clones allow Cargo downloads automatically.
 Adds ~/.local/bin to your Zsh/Bash PATH unless --no-path is given.
@@ -97,8 +97,8 @@ main() {
         exit 1
     fi
 
-    local repo_dir= script_dir prompt_input=/dev/null projects_dir="$HOME/Projects"
-    local remote_checkout="$projects_dir/dotfiles"
+    local repo_dir= script_dir prompt_input=/dev/null
+    local remote_checkout="$HOME/dotfiles"
     if ( : </dev/tty ) 2>/dev/null; then
         prompt_input=/dev/tty
     fi
@@ -161,9 +161,8 @@ main() {
     fi
 
     if [[ -z "$repo_dir" ]]; then
-        mkdir -p -- "$projects_dir"
         # Stage beside the destination so an interrupted clone leaves it available for retry.
-        temp_dir="$(mktemp -d "$projects_dir/.arch-install.XXXXXXXX")"
+        temp_dir="$(mktemp -d "$HOME/.arch-install.XXXXXXXX")"
         trap 'rm -rf -- "$temp_dir"' EXIT
         trap 'exit 129' HUP
         trap 'exit 130' INT

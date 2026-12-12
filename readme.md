@@ -12,14 +12,14 @@ Run as your normal user.
 curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
 ```
 
-The installer shallow-clones into `~/Projects/dotfiles` and allows Cargo
+The installer shallow-clones into `~/dotfiles` and allows Cargo
 downloads on the first build. Reruns reuse the checkout and build offline by default.
 
 **From a local checkout**
 
 ```sh
-git clone https://github.com/aunggphyo/dotfiles.git
-cd dotfiles
+git clone https://github.com/aunggphyo/dotfiles.git "$HOME/dotfiles"
+cd "$HOME/dotfiles"
 ./install.sh --online
 ```
 
@@ -43,6 +43,9 @@ up and deploys the configuration. Use `arch install --dry-run` to preview or
 If you skipped PATH setup, use `~/.local/bin/arch`.
 
 ## Update the snapshot
+
+The installed CLI uses `~/dotfiles` when it contains an Arch checkout and otherwise
+uses the build-time checkout. Set `ARCH_REPO` to select another directory.
 
 Edit the dotfiles in this checkout, then run:
 

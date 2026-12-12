@@ -32,6 +32,18 @@ pub fn repo() -> PathBuf {
     std::env::var_os("ARCH_REPO")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+        .or_else(|| {
+            // Keep development builds and tests tied to their own checkout.
+            let home = home().ok()?;
+            if std::env::current_exe().ok()? != home.join(crate::desktop::INSTALL_PATH) {
+                return None;
+            }
+            let root = home.join("dotfiles").canonicalize().ok()?;
+            ["Cargo.toml", "Cargo.lock", "src/main.rs", "snapshot.json"]
+                .iter()
+                .all(|file| root.join(file).is_file())
+                .then_some(root)
+        })
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")))
 }
 pub fn home() -> Result<PathBuf> {

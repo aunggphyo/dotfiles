@@ -97,7 +97,7 @@ Examples:
 
 Use arch install --help for the full installation tree.
 Use arch commands and arch COMMAND --help for other workflows.
-ARCH_REPO overrides the build-time repository path.";
+The installed CLI prefers ~/dotfiles. ARCH_REPO overrides the repository path.";
 
 fn dispatch(args: &[String]) -> common::Result<()> {
     let rest = args.get(1..).unwrap_or_default();
