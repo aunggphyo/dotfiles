@@ -61,6 +61,8 @@ ShellRoot {
             return [];
         if (emoji && !query)
             return snapshot.groups[category] ?? [];
+        if (!query)
+            return snapshot.entries;
         const words = query.toLowerCase().split(/\s+/).filter(Boolean);
         const output = [];
         for (let index = 0; index < rows.length; index++) {
@@ -749,7 +751,7 @@ ShellRoot {
 
                         HoverHandler {
                             cursorShape: root.shortcuts ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onHoveredChanged: if (hovered) root.selectedIndex = entry.index
+                            onPointChanged: if (hovered && popup.pointerMoved(point.scenePosition)) root.selectedIndex = entry.index
                         }
                         TapHandler {
                             onTapped: point => {
@@ -827,7 +829,7 @@ ShellRoot {
                         height: width
                         radius: root.metrics.itemRadius ?? 0
                         color: cell.index === root.selectedIndex ? (root.theme.hover ?? "transparent") : "transparent"
-                        Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
+                        Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection"); easing.type: Easing.OutCubic } }
                         Text {
                             anchors.centerIn: parent
                             font.family: "Noto Color Emoji"
@@ -839,7 +841,7 @@ ShellRoot {
                         }
                         HoverHandler {
                             cursorShape: Qt.PointingHandCursor
-                            onHoveredChanged: if (hovered) root.selectedIndex = cell.index
+                            onPointChanged: if (hovered && popup.pointerMoved(point.scenePosition)) root.selectedIndex = cell.index
                         }
                         TapHandler {
                             onTapped: {

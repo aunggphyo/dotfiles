@@ -75,6 +75,7 @@ ShellRoot {
     property string progress: ""
     property int activeTab: 0
     property int currentRow: 0
+    property int hoveredRow: -1
     property int serial: 0
     property int scanId: 0
     property int estimateId: 0
@@ -123,6 +124,7 @@ ShellRoot {
     }
 
     function changeTab(index: int) {
+        hoveredRow = -1;
         activeTab = (index + tabs.length) % tabs.length;
         currentRow = 0;
         layout.forceActiveFocus(Qt.TabFocusReason);
@@ -135,6 +137,7 @@ ShellRoot {
                 information.contentY + delta * reviewScrollStep));
             return;
         }
+        hoveredRow = -1;
         const count = categories[activeTab].length;
         currentRow = (currentRow + delta + count) % count;
         tabLists.itemAt(activeTab)?.positionViewAtIndex(currentRow, ListView.Contain);
@@ -266,6 +269,7 @@ ShellRoot {
     }
 
     function close() {
+        hoveredRow = -1;
         opened = false;
         if (!executing) {
             scanId = ++serial;
@@ -383,6 +387,7 @@ ShellRoot {
             color: check.checked ? (root.theme.accent ?? "transparent") : (root.theme.hover ?? "transparent")
             border.width: 1
             border.color: check.visualFocus || check.hovered ? (root.theme.muted ?? "transparent") : (root.theme.hoverBorder ?? "transparent")
+            Behavior on border.color { ColorAnimation { duration: Shared.PopupMotion.duration("hover"); easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: Shared.PopupMotion.enabled ? 80 : 0 } }
         }
     }
@@ -497,6 +502,7 @@ ShellRoot {
                         background: Rectangle {
                             radius: root.metrics.itemRadius ?? 6
                             color: tab.active ? (root.theme.hover ?? "transparent") : "transparent"
+                            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("active"); easing.type: Easing.OutCubic } }
                         }
                     }
                 }
@@ -541,7 +547,7 @@ ShellRoot {
                                 width: ListView.view.width
                                 height: root.rowHeight
                                 selected: index === root.currentRow
-                                hovered: hover.hovered && available
+                                hovered: hover.hovered && root.hoveredRow === index && available
                                 feedbackDuration: "cleanupHover"
                                 feedbackEasing: Easing.OutCubic
 
@@ -607,7 +613,11 @@ ShellRoot {
                                         }
                                     }
                                 }
-                                HoverHandler { id: hover }
+                                HoverHandler {
+                                    id: hover
+                                    onPointChanged: if (hovered && popup.pointerMoved(point.scenePosition))
+                                        root.hoveredRow = category.index
+                                }
                             }
                         }
                     }

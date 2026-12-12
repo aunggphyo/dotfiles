@@ -303,7 +303,6 @@ window.arch-notify-backdrop,
   margin-right: 10px;
   color: @popup_muted;
   opacity: 0;
-  transition: none;
 }
 .notification-background:hover .close-button,
 .notification-background .close-button:focus-visible {
@@ -470,6 +469,9 @@ window.arch-notify-backdrop,
   color: @popup_accent;
 }
 
+.control-center button,
+.notification .card-action,
+.notification-background .close-button,
 .quick-settings button,
 .quick-device-menu row {
   transition: background-color 60ms ease-out, color 60ms ease-out;
@@ -480,6 +482,9 @@ window.arch-notify-backdrop,
   transition-duration: 80ms;
 }
 
+.control-center button:active,
+.notification .card-action:active,
+.notification-background .close-button:active,
 .quick-settings button:active,
 .quick-device-menu row:active {
   transition-duration: 0ms;

@@ -575,7 +575,7 @@
     },
     {
       "path": ".config/quickshell/shared/motion/PopupRows.qml",
-      "sha256": "7ce796dbb99f6fe0cac728e6c9bd6ee7889bdba5c82aad7ab73171bd56b71cf1",
+      "sha256": "106f2bdb18ae12bcfeb8527508aa79ceb697c33ea26cd6e822bdada0743c5ea1",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "6e44f9be4212fc81a684bfd9743bf3438a44b7b66ef4ba0b2f4e39f8e6e3c6c5",
+      "sha256": "e266c41afeb65e73ac38246050982948e1e6dcc7132eb4157b570555193e3242",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "1b269de7ff315d07af3a5925e5aef32eb192ebbe027c4d01b8e2b0d425f5cd08",
+      "sha256": "55267cc68569c66f85a9fa1297dacd593a2e8174149710cfca825801a6382a69",
       "mode": 420
     },
     {
@@ -833,7 +833,7 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "9ea2a86c8c981b79469fa838f386d06708106fc4cce48331e144e62bda1ad2eb",
+      "sha256": "9a15557f6d2d9c39ea40ae9af0c1188a8b108bf79f43b1f68494b0e179468b3d",
       "mode": 420
     },
     {
@@ -1198,7 +1198,7 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "83168b2856accd2b56a2c537f676946f7c9be98878f5bbc5be38a3510ab66931",
+      "sha256": "46f9aa50dabd8152f8188d0d2e6224e61dc04811d5b2fe8ce7978d7e893f9565",
       "mode": 420
     },
     {
@@ -1252,7 +1252,7 @@
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "3b68e601a9cbd72e2e4af89e8d64cfcd6e78c5def5ab6ef5d4fc8577b4f76595",
+      "sha256": "ca76de244e05c9eca7e2455cd21f6b3ddb2b22dfabe276b90ff40dc757f6c248",
       "mode": 420
     },
     {
@@ -1362,7 +1362,7 @@
     },
     {
       "path": ".config/quickshell/wallpaper_picker/shell.qml",
-      "sha256": "3a9e4908472c059d79905773e68f3529ef0b1f1f5ebfd3fc86ea304420bb181b",
+      "sha256": "0d70e32405114db4b3e280a82fda9286c7c977e5f619ac0712a2a2c745cd273a",
       "mode": 420
     },
     {
@@ -2602,7 +2602,7 @@
     },
     {
       "path": ".config/quickshell/workspace_layout/shell.qml",
-      "sha256": "696d904b55bc458d15ab1b8b5c6b5a9bfd48a1a056b3199cdc62c9b84825ed2f",
+      "sha256": "9c96361162927c2a9d88d3679d8c52d491d4f18b7fc9f8fb26138ed525aa71b8",
       "mode": 420
     },
     {
@@ -2709,7 +2709,7 @@
     },
     {
       "path": ".config/quickshell/shared/SpotlightLabel.qml",
-      "sha256": "6698decbed5f09e0f0a1cbabfe625785c766dd948c04adc2dfc0378dac103b33",
+      "sha256": "2fadb1d8a8b09b6f87725c04dad874427a6bc0ff0b6e7f5e7662b7fb0c0851b9",
       "mode": 420
     },
     {
@@ -2719,12 +2719,12 @@
     },
     {
       "path": ".config/quickshell/shared/SpotlightListItem.qml",
-      "sha256": "a2a72e65def15febaa2801e06d2be11341e07a47cb562281429b383acecc6bd1",
+      "sha256": "778bad3877df56cc4649d3674faa08881a25c8a3463ca463484ac119b52e47f0",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/SpotlightPopup.qml",
-      "sha256": "3ae0b0109601c0c600010ab14c1e80d008a63ea97e588df2d914683150bd08a0",
+      "sha256": "fa26ac6fd27b3b4e72a4988087026c39056f2490e9c3cde440578cba0d872c50",
       "mode": 420
     },
     {
@@ -2875,12 +2875,12 @@
     },
     {
       "path": ".config/quickshell/spotlight_menus/Cleanup.qml",
-      "sha256": "8c2cd4d42bb3b088470169518a75b24206eeee7e9ccfb23d621059a2c7fe368d",
+      "sha256": "b56982d3a756931adc92350bb758edbdf21c96ea8c7cf88a5442b9cab0ef994b",
       "mode": 420
     },
     {
       "path": ".config/quickshell/spotlight_menus/shell.qml",
-      "sha256": "70a2fb969524082694e3615d78350f0d252dd43db35889ae0649300a2b55ca52",
+      "sha256": "0ebfca285ba14df7a153b500fd633a80d2dc8fe602b40d0d5ab796989dd70d0f",
       "mode": 420
     },
     {
@@ -2903,7 +2903,7 @@
     },
     {
       "path": ".config/quickshell/shared/Connectivity.qml",
-      "sha256": "efef28edd3ed96f6afb3d7bdd339c32c2ff3b77d6a26ed8b45667fda9d294bb1",
+      "sha256": "92d6390bc34dd0100614cff25450330d1820a7ec5f67f8e6a2d131d521d92898",
       "mode": 420
     },
     {

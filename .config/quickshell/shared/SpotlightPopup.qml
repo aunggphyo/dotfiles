@@ -27,6 +27,16 @@ PanelWindow {
     readonly property int widthLimit: Math.max(0, (screen?.width ?? 800) - 2 * horizontalInset)
     readonly property int maximumPopupHeight: Math.max(0, (screen?.height ?? 720) - 2 * verticalInset)
     default property alias content: surface.data
+    // Scrolling and delegate reuse can synthesize hover events at the same
+    // scene position. Only real movement may take selection back from keys.
+    property point lastPointer: Qt.point(-1, -1)
+    function pointerMoved(position: point): bool {
+        if (!opened || position === lastPointer)
+            return false;
+        lastPointer = position;
+        return true;
+    }
+
     signal dismissed()
     signal exited()
 

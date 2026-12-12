@@ -331,12 +331,13 @@ ShellRoot {
         onEntriesChanged: synchronize()
         Component.onCompleted: synchronize()
 
-        function moveFocus(key, step) {
-            const index = rows.projectedKeys.indexOf(key);
+        function moveFocus(index, step) {
             const next = Math.min(count - 1, Math.max(0, index + step));
             if (next < 0) return;
-            positionViewAtIndex(next, ListView.Contain);
-            forceLayout();
+            if (!itemAtIndex(next)) {
+                positionViewAtIndex(next, ListView.Contain);
+                forceLayout();
+            }
             itemAtIndex(next)?.forceActiveFocus();
         }
 
@@ -363,6 +364,7 @@ ShellRoot {
 
         delegate: Action {
             id: row
+            required property int index
             required property string entryKey
             readonly property var entry: list.byKey.get(entryKey)
             width: list.width
@@ -383,12 +385,10 @@ ShellRoot {
                     root.forgetKey = "";
                 }
             }
-            Keys.onUpPressed: list.moveFocus(entryKey, -1)
-            Keys.onDownPressed: list.moveFocus(entryKey, 1)
-            onActiveFocusChanged: if (activeFocus) {
-                const index = rows.projectedKeys.indexOf(entryKey);
-                if (index >= 0) list.positionViewAtIndex(index, ListView.Contain);
-            }
+            Keys.onUpPressed: list.moveFocus(index, -1)
+            Keys.onDownPressed: list.moveFocus(index, 1)
+            onActiveFocusChanged: if (activeFocus && index >= 0)
+                list.positionViewAtIndex(index, ListView.Contain)
 
             contentItem: RowLayout {
                 spacing: 6

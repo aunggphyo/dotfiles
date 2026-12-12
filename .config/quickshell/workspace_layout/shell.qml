@@ -195,7 +195,7 @@ ShellRoot {
 
                     HoverHandler {
                         cursorShape: Qt.PointingHandCursor
-                        onHoveredChanged: if (hovered) root.selectedIndex = row.index
+                        onPointChanged: if (hovered && panel.pointerMoved(point.scenePosition)) root.selectedIndex = row.index
                     }
                     TapHandler {
                         onTapped: root.applyLayout(row.index)

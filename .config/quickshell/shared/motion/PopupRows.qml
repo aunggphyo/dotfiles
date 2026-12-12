@@ -11,11 +11,16 @@ ListModel {
             return;
         const wanted = new Set(keys);
         const current = projectedKeys.slice();
-        for (let i = current.length - 1; i >= 0; --i) {
-            if (!wanted.has(current[i])) {
-                remove(i);
-                current.splice(i, 1);
+        // Emit one removal per contiguous range when filtering or switching tabs.
+        for (let end = current.length; end > 0;) {
+            let start = end;
+            while (start > 0 && !wanted.has(current[start - 1]))
+                --start;
+            if (start < end) {
+                remove(start, end - start);
+                current.splice(start, end - start);
             }
+            end = start - 1;
         }
         for (let i = 0; i < keys.length; ++i) {
             if (current[i] === keys[i])

@@ -293,7 +293,7 @@ ShellRoot {
 
                         HoverHandler {
                             cursorShape: Qt.PointingHandCursor
-                            onHoveredChanged: if (hovered) root.selectedIndex = tile.index
+                            onPointChanged: if (hovered && panel.pointerMoved(point.scenePosition)) root.selectedIndex = tile.index
                         }
                         TapHandler { onTapped: root.applySelection(tile.index) }
                     }

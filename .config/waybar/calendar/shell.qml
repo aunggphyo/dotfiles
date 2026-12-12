@@ -246,6 +246,7 @@ ShellRoot {
                                         Rectangle {
                                             anchors.centerIn: parent; width: 24; height: 24; radius: (root.theme.controlRadius ?? 0)
                                             color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? (root.theme.hover ?? "transparent") : "transparent"
+                                            Behavior on color { ColorAnimation { duration: Motion.PopupMotion.duration("hover"); easing.type: Easing.OutCubic } }
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
                                             border.color: root.accent
                                         }

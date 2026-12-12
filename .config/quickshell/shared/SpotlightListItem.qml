@@ -9,7 +9,7 @@ Rectangle {
     property bool selected: false
     property bool hovered: false
     property string feedbackDuration: "selection"
-    property int feedbackEasing: Easing.Linear
+    property int feedbackEasing: Easing.OutCubic
     default property alias columns: line.data
     readonly property var metrics: theme.spotlight || ({})
     implicitHeight: Math.max(metrics.itemHeight ?? 0, line.implicitHeight + 2 * (metrics.itemPaddingY ?? 0))

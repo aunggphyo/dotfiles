@@ -7,7 +7,7 @@ Text {
     property bool selected: false
     color: secondary ? (theme.muted ?? "transparent")
         : selected ? (theme.hoverText ?? "transparent") : (theme.text ?? "transparent")
-    Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
+    Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection"); easing.type: Easing.OutCubic } }
     font.family: theme.fontFamily ?? Qt.application.font.family
     font.weight: Font.Normal
     renderType: Text.NativeRendering

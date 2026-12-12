@@ -146,11 +146,11 @@ window#waybar.empty {
   }
 }
 
-#custom-battery {
-  transition:
-    background-color 150ms ease-out,
-    border-color 170ms ease-out,
-    color 150ms ease-out;
+.module:not(#custom-separator),
+#connectivity,
+#tray > *,
+#tray > * image {
+  transition: background-color 60ms ease-out, border-color 60ms ease-out, color 60ms ease-out;
 }
 
 widget:hover > #custom-battery,
@@ -355,6 +355,7 @@ window#waybar.empty #window:active,
 #tray > *:active {
   background-color: @waybar_surface;
   border-color: @waybar_active_border;
+  transition-duration: 0ms;
 }
 
 #tray > .needs-attention {

@@ -539,6 +539,7 @@ ShellRoot {
         background: Rectangle {
             radius: root.theme.controlRadius ?? 0
             color: btn.hovered || btn.active ? root.highlight : "transparent"
+            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("hover"); easing.type: Easing.OutCubic } }
             border.width: btn.hovered || btn.active ? 1 : 0
             border.color: root.hoverBorder
         }
@@ -563,6 +564,7 @@ ShellRoot {
             color: root.highlight
             border.width: 1
             border.color: ff.activeFocus ? root.accent : root.borderColor
+            Behavior on border.color { ColorAnimation { duration: Shared.PopupMotion.duration("active"); easing.type: Easing.OutCubic } }
         }
     }
 
@@ -587,6 +589,7 @@ ShellRoot {
         background: Rectangle {
             radius: root.theme.controlRadius ?? 0
             color: seg.selected ? root.hoverBorder : (seg.hovered ? root.highlight : "transparent")
+            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("active"); easing.type: Easing.OutCubic } }
             border.width: 1
             border.color: seg.selected ? root.accent : root.borderColor
         }
@@ -613,6 +616,7 @@ ShellRoot {
         background: Rectangle {
             radius: root.theme.controlRadius ?? 0
             color: pill.hovered ? root.hoverBorder : (pill.primary ? root.highlight : root.popupSurface)
+            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("hover"); easing.type: Easing.OutCubic } }
             border.width: 1
             border.color: pill.hovered || pill.primary ? root.hoverBorder : root.borderColor
         }
@@ -848,8 +852,9 @@ ShellRoot {
 
                     HoverHandler {
                         cursorShape: Qt.PointingHandCursor
-                        onHoveredChanged: {
-                            if (hovered && !root.contextHost && !root.deleteTarget && !root.promptKind)
+                        onPointChanged: {
+                            if (hovered && !root.contextHost && !root.deleteTarget && !root.promptKind
+                                    && panel.pointerMoved(point.scenePosition))
                                 root.selectedIndex = hostRow.index;
                         }
                     }
@@ -1552,8 +1557,8 @@ ShellRoot {
                             Layout.fillWidth: true
                             height: 32
                             radius: root.theme.rowRadius ?? 0
-                            color: root.contextIndex === index || ctxHover.hovered ? root.highlight : "transparent"
-                            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
+                            color: root.contextIndex === index ? root.highlight : "transparent"
+                            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection"); easing.type: Easing.OutCubic } }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -1575,9 +1580,8 @@ ShellRoot {
                             }
 
                             HoverHandler {
-                                id: ctxHover
                                 cursorShape: Qt.PointingHandCursor
-                                onHoveredChanged: if (hovered) root.contextIndex = ctxRow.index
+                                onPointChanged: if (hovered && panel.pointerMoved(point.scenePosition)) root.contextIndex = ctxRow.index
                             }
                             TapHandler {
                                 onTapped: root.activateContextOption(ctxRow.index)
