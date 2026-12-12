@@ -158,12 +158,6 @@ window#waybar.empty {
   transition: background-color 60ms ease-out, border-color 60ms ease-out, color 60ms ease-out;
 }
 
-widget:hover > #custom-battery,
-#custom-battery:hover {
-  background-color: @waybar_hover;
-  border-color: @waybar_hover_border;
-}
-
 #custom-battery.warning.discharging {
   color: #b5a078;
 }
@@ -173,12 +167,12 @@ widget:hover > #custom-battery,
   color: #b87c7c;
 }
 
-#custom-battery.warning.discharging:not(:hover) {
+box:not(:hover) > #custom-battery.warning.discharging:not(:hover) {
   animation: battery-warning-pulse 1.4s ease-in-out infinite alternate;
 }
 
-#custom-battery.critical.discharging:not(:hover),
-#custom-battery.critical.empty:not(:hover) {
+box:not(:hover) > #custom-battery.critical.discharging:not(:hover),
+box:not(:hover) > #custom-battery.critical.empty:not(:hover) {
   animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
@@ -334,18 +328,13 @@ window#waybar.empty {
   border: 1px solid @waybar_border;
 }
 
-.module:not(#custom-separator):hover,
-.module:not(#custom-separator):hover label,
-.module:not(#custom-separator):hover image,
-.module:not(#custom-separator):hover *:not(.needs-attention),
-#controls:hover,
-#controls:hover label,
-#controls:hover image,
-#status:hover,
-#status:hover label,
-#connectivity:hover,
-#connectivity:hover label,
-#connectivity:hover image,
+/* Waybar sets prelight on each custom module's box. Paint only its label.
+ * The tray is also a module, but its children are the individual targets. */
+#controls > widget > box:hover > label,
+#status > widget > box:hover > label,
+.module:not(#custom-separator):not(#tray):hover,
+#window:hover label,
+#window:hover image,
 #tray > *:hover,
 #tray > *:hover label,
 #tray > *:hover image {
@@ -354,12 +343,10 @@ window#waybar.empty {
   border-color: @waybar_hover_border;
 }
 
-.module:not(#custom-separator):active,
+#controls > widget > box:active > label,
+#status > widget > box:active > label,
+.module:not(#custom-separator):not(#tray):active,
 window#waybar.empty #window:active,
-#controls:active,
-#status:active,
-#connectivity:active,
-#connectivity #tray:active,
 #tray > *:active {
   background-color: @waybar_surface;
   border-color: @waybar_active_border;
