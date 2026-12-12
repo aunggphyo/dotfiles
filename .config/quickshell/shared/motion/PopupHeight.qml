@@ -13,18 +13,28 @@ QtObject {
     readonly property int desired: Math.min(Math.floor(limit),
         Number.isFinite(measured) ? Math.ceil(measured) : 0)
     property int target: 0
+    property int lastValidHeight: 0
     property real value: 0
     readonly property int pixels: Math.max(0, Math.min(limit, Math.round(value)))
 
     function commit(immediate: bool): void {
-        if (frozen || desired <= 0)
+        if (frozen)
             return;
+        if (desired <= 0) {
+            if (immediate && limit > 0 && lastValidHeight > 0) {
+                resize.stop();
+                target = Math.min(limit, lastValidHeight);
+                value = target;
+            }
+            return;
+        }
         if (!immediate && desired === target && (resize.running || Math.round(value) === target))
             return;
         resize.stop();
         if (target !== desired && traceName)
             Shared.PopupMotion.trace(traceName, "height-target " + pixels + " -> " + desired);
         target = desired;
+        lastValidHeight = desired;
         if (!immediate && animate && value > 0 && Math.round(value) !== target && resize.duration > 0) {
             // The animation samples the current property value each time it starts.
             resize.to = target;

@@ -14,6 +14,7 @@ pub(super) struct Tokens {
     dropdown_enter: i64,
     dropdown_exit: i64,
     dropdown_offset: i32,
+    pub height: u32,
 }
 
 pub(super) static TOKENS: LazyLock<Tokens> = LazyLock::new(|| {
@@ -33,6 +34,9 @@ mod imp {
         pub offset: Cell<f32>,
         pub inset: Cell<i32>,
         pub bottom: Cell<bool>,
+        pub height: Cell<Option<i32>>,
+        pub height_target: Cell<i32>,
+        pub height_revision: Cell<u64>,
     }
 
     #[glib::object_subclass]
@@ -60,6 +64,11 @@ mod imp {
         }
 
         fn measure(&self, orientation: gtk4::Orientation, size: i32) -> (i32, i32, i32, i32) {
+            if orientation == gtk4::Orientation::Vertical
+                && let Some(height) = self.height.get()
+            {
+                return (height, height, -1, -1);
+            }
             let inset = self.inset.get();
             let available = if orientation == gtk4::Orientation::Horizontal && size >= 0 {
                 (size - inset).max(0)
@@ -132,6 +141,45 @@ impl MotionBin {
         }
     }
 
+    pub fn resize_dropdown(&self, height: i32, edge: i32, above: bool, immediate: bool) {
+        let imp = self.imp();
+        let previous_target = imp.height_target.replace(height);
+        if previous_target == height && !immediate {
+            return;
+        }
+        let revision = imp.height_revision.get().wrapping_add(1);
+        imp.height_revision.set(revision);
+        let start_height = imp.height.get().unwrap_or(height);
+        if immediate || start_height == height || !self.is_mapped() || !motion_enabled(self) {
+            self.allocate_dropdown(height, edge, above);
+            return;
+        }
+        let start = glib::monotonic_time();
+        self.add_tick_callback(move |bin, clock| {
+            if bin.imp().height_revision.get() != revision || !bin.opened() {
+                return glib::ControlFlow::Break;
+            }
+            let progress = ((clock.frame_time() - start) as f64
+                / (f64::from(TOKENS.height) * 1000.))
+                .clamp(0., 1.);
+            let eased = 1. - (1. - progress).powi(3);
+            let current = start_height + (f64::from(height - start_height) * eased).round() as i32;
+            bin.allocate_dropdown(current, edge, above);
+            if progress == 1. {
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+    }
+
+    fn allocate_dropdown(&self, height: i32, edge: i32, above: bool) {
+        self.set_margin_top(if above { edge - height } else { edge });
+        if self.imp().height.replace(Some(height)) != Some(height) {
+            self.queue_resize();
+        }
+    }
+
     pub fn reset_dropdown(&self) {
         let imp = self.imp();
         imp.active.set(false);
@@ -176,10 +224,7 @@ impl MotionBin {
 
         let end_alpha = if open { 1. } else { 0. };
         let end_offset = direction * exit as f32;
-        let settings = WidgetExt::settings(self);
-        let animate = settings.is_gtk_enable_animations()
-            && std::env::var_os("ARCH_REDUCED_MOTION").as_deref() != Some("1".as_ref())
-            && self.is_mapped();
+        let animate = motion_enabled(self) && self.is_mapped();
         if !animate {
             self.finish(window, open, end_alpha, end_offset);
             return;
@@ -276,6 +321,11 @@ impl MotionBin {
             surface.set_input_region(&region);
         }
     }
+}
+
+pub(super) fn motion_enabled(widget: &impl IsA<gtk4::Widget>) -> bool {
+    WidgetExt::settings(widget).is_gtk_enable_animations()
+        && std::env::var_os("ARCH_REDUCED_MOTION").as_deref() != Some("1".as_ref())
 }
 
 // Move the backdrop's input region in the same dispatch as the panel. Keep the

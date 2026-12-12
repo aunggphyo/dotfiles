@@ -13,4 +13,7 @@ import Quickshell.Hyprland
 
 ShellRoot {
     Overview {}
+
+    Component.onCompleted: if (Quickshell.env("ARCH_OVERVIEW_OPEN") === "1")
+        GlobalStates.overviewOpen = true
 }

@@ -1,5 +1,5 @@
 
--- The calendar animates its own contents for exactly 120ms.
+-- The calendar uses the shared client motion for its contents.
 apply_layer_rule({
   name = "waybar-calendar",
   match = { namespace = "waybar-calendar" },

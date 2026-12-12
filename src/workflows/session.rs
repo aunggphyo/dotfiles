@@ -132,23 +132,20 @@ pub fn overview() -> Result<()> {
     ) {
         return Ok(());
     }
-    if exists("qs") {
-        launch(
-            "qs",
-            &[
-                "--log-rules",
-                "qt.qpa.wayland.textinput.warning=false",
-                "-c",
-                "overview",
-            ],
-        )?;
-        sleep(600);
-        if status(
-            "qs",
-            &["ipc", "-c", "overview", "call", "overview", "toggle"],
-        ) {
-            return Ok(());
-        }
+    if Command::new("qs")
+        .args([
+            "-d",
+            "-n",
+            "--log-rules",
+            "qt.qpa.wayland.textinput.warning=false",
+            "-c",
+            "overview",
+        ])
+        .env("ARCH_OVERVIEW_OPEN", "1")
+        .status()
+        .is_ok_and(|status| status.success())
+    {
+        return Ok(());
     }
     fail("Quickshell overview is unavailable; check qs and the overview configuration")
 }
@@ -195,29 +192,21 @@ pub fn hyprview(args: &[String], select: bool) -> Result<()> {
             value,
         ],
     ) {
-        let qs = config()?.join("quickshell/qs_hyprview");
-        launch(
-            "qs",
-            &[
+        let shell = config()?.join("quickshell/qs_hyprview");
+        let status = Command::new("qs")
+            .args([
+                "-d",
+                "-n",
                 "--log-rules",
                 "qt.qpa.wayland.textinput.warning=false",
                 "-p",
-                &qs.to_string_lossy(),
-            ],
-        )?;
-        sleep(500);
-        run(
-            "qs",
-            &[
-                "-c",
-                "qs_hyprview",
-                "ipc",
-                "call",
-                "expose",
-                "toggle",
-                value,
-            ],
-        )?
+            ])
+            .arg(shell)
+            .env("ARCH_EXPOSE_LAYOUT", value)
+            .status()?;
+        if !status.success() {
+            return fail(format!("Quickshell Expose could not start: {status}"));
+        }
     }
     Ok(())
 }

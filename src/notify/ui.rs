@@ -3,7 +3,7 @@ use super::model::{
     NotificationParam, NotifyConfig, PositionX, PositionY, RawImageData, SurfaceLayer, css_path,
     recognized_action_icon, safe_pango_markup,
 };
-use super::motion::{MotionBin, TOKENS, backdrop_input};
+use super::motion::{MotionBin, TOKENS, backdrop_input, motion_enabled};
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use crate::{brightness, bus};
 use gio::glib::{self, ControlFlow, SourceId, VariantDict};
@@ -847,7 +847,7 @@ struct ControlCenterWidgets {
     motion: MotionBin,
     dnd_switch: Switch,
     dnd_updating: Rc<Cell<bool>>,
-    mpris_root: GtkBox,
+    mpris_revealer: gtk4::Revealer,
     mpris_art: Picture,
     art_url: RefCell<String>,
     media_revision: Cell<u64>,
@@ -953,15 +953,15 @@ impl ControlCenterWidgets {
         // 2. MPRIS
         let mpris_root = GtkBox::new(Orientation::Vertical, 0);
         mpris_root.add_css_class("widget-mpris");
-        mpris_root.set_visible(false);
-        root.append(&mpris_root);
-
-        let media_separator = Separator::new(Orientation::Horizontal);
-        mpris_root
-            .bind_property("visible", &media_separator, "visible")
-            .sync_create()
+        let media_section = GtkBox::new(Orientation::Vertical, 0);
+        media_section.add_css_class("media-section");
+        media_section.append(&mpris_root);
+        media_section.append(&Separator::new(Orientation::Horizontal));
+        let mpris_revealer = gtk4::Revealer::builder()
+            .transition_type(gtk4::RevealerTransitionType::SlideDown)
+            .child(&media_section)
             .build();
-        root.append(&media_separator);
+        root.append(&mpris_revealer);
         let mpris_overlay = GtkBox::new(Orientation::Horizontal, 8);
         mpris_root.append(&mpris_overlay);
 
@@ -1145,7 +1145,7 @@ impl ControlCenterWidgets {
             motion,
             dnd_switch,
             dnd_updating,
-            mpris_root,
+            mpris_revealer,
             mpris_art,
             media_revision: Cell::default(),
             art_url: RefCell::default(),
@@ -1478,7 +1478,6 @@ impl ControlCenterWidgets {
             }
             match data {
                 Some(snap) => {
-                    cc.mpris_root.set_visible(true);
                     cc.mpris_title.set_text(if snap.title.is_empty() {
                         "Unknown Track"
                     } else {
@@ -1511,11 +1510,21 @@ impl ControlCenterWidgets {
                 }
                 None => {
                     cc.set_artwork(String::new());
-                    cc.mpris_root.set_visible(false);
                     *cc.mpris_state.borrow_mut() = None;
                 }
             }
-            cc.fit_history();
+            let has_media = cc.mpris_state.borrow().is_some();
+            if has_media != cc.mpris_revealer.reveals_child() {
+                let duration = if cc.window.is_mapped() && motion_enabled(&cc.window) {
+                    TOKENS.height
+                } else {
+                    0
+                };
+                cc.mpris_revealer.set_transition_duration(duration);
+                cc.mpris_revealer.set_can_target(has_media);
+                cc.mpris_revealer.set_reveal_child(has_media);
+                cc.fit_history();
+            }
         });
     }
 
@@ -2032,6 +2041,9 @@ impl NotifyUi {
             self.control_center.refresh_mpris();
             motion.popup(panel, true, false);
         } else {
+            self.control_center
+                .media_revision
+                .set(self.control_center.media_revision.get().wrapping_add(1));
             self.tooltip_guard.borrow_mut().take();
             for backdrop in self.backdrops.borrow().iter() {
                 backdrop_input(backdrop, false);

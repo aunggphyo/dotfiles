@@ -55,7 +55,8 @@ listview {
     columns: 1;
     lines: 8;
     fixed-height: false;
-    dynamic: true;
+    /* Keep the fitted initial viewport while native filtering runs. */
+    dynamic: false;
     scrollbar: false;
     spacing: @spotlight-item-spacing;
     margin: 0;

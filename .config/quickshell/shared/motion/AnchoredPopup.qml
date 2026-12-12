@@ -63,7 +63,7 @@ PanelWindow {
         id: cardHeight
         measured: panel.naturalContentHeight
         limit: panel.heightLimit
-        animate: panel.opened && motion.mapped
+        animate: panel.opened && motion.presented
         frozen: !panel.opened && motion.mapped
         traceName: panel.opened && panel.dynamicHeight ? panel.WlrLayershell.namespace : ""
         traceItem: panel.card
@@ -74,7 +74,7 @@ PanelWindow {
     property bool preparing: false
     function synchronize(): void {
         preparing = true;
-        if (opened && !motion.mapped && dynamicHeight) {
+        if (opened && dynamicHeight) {
             card.ensurePolished();
             cardHeight.commit(true);
         }

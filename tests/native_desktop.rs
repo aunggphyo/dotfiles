@@ -440,10 +440,9 @@ fi
 fn wallpaper_menu_uses_current_shared_waybar_theme_without_changing_wallpaper() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    let css = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(".config/waybar/style.css"),
-    )
-    .unwrap();
+    let css =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(".config/waybar/style.css"))
+            .unwrap();
     save(home, "config/waybar/style.css", &css);
     save(
         home,
@@ -517,18 +516,21 @@ fn wallpaper_picker_keeps_the_selected_path_and_honors_cancel() {
     tool(
         home,
         "qs",
-        r#"[ "$1" = ipc ] && exit 1
-[ "$ARCH_WALLPAPER_TITLE" = "Lock screen wallpaper" ] || exit 9
-printf ready > "$ARCH_WALLPAPER_RESULT"
-for i in 1 2 3 4 5 6 7 8 9 10; do
-    [ -s "$ARCH_WALLPAPER_MODEL" ] && break
-    /usr/bin/sleep .05
-done
-[ -s "$ARCH_WALLPAPER_MODEL" ] || exit 10
-IFS= read -r model < "$ARCH_WALLPAPER_MODEL"
-printf '%s' "$model" > "$HOME/model.json"
-[ -f "$HOME/apply" ] && printf 1 > "$ARCH_WALLPAPER_RESULT"
-exit 0"#,
+        r#"exec /usr/bin/python3 - <<'PYTHON'
+import json, os, socket
+from pathlib import Path
+
+assert os.environ["ARCH_WALLPAPER_TITLE"] == "Lock screen wallpaper"
+with socket.socket(socket.AF_UNIX) as connection:
+    connection.connect(os.environ["ARCH_WALLPAPER_SOCKET"])
+    with connection.makefile("rb") as stream:
+        model = json.loads(stream.readline())
+    home = Path.home()
+    (home / "model.json").write_text(json.dumps(model))
+    if (home / "apply").exists():
+        connection.sendall(b'{"index":1,"preview":false}\n')
+PYTHON
+"#,
     );
     let destination = home.join("config/hypr/wallpaper_effects/.wallpaper_lock");
     success(run(home, &["hyprlockwallpaperselect"]));
@@ -537,8 +539,13 @@ exit 0"#,
     success(run(home, &["hyprlockwallpaperselect"]));
     assert_eq!(fs::read_to_string(destination).unwrap(), "selected image");
     let model: Value = serde_json::from_slice(&fs::read(home.join("model.json")).unwrap()).unwrap();
-    assert_eq!(model[1]["name"], "b #.png");
-    assert_eq!(model[1]["index"], 1);
+    assert_eq!(model["items"][1]["name"], "b #.png");
+    assert!(
+        model["items"][1]["key"]
+            .as_str()
+            .unwrap()
+            .ends_with("/b #.png")
+    );
 }
 
 #[test]

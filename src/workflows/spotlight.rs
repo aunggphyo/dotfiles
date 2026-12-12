@@ -150,7 +150,10 @@ pub fn open(
     result
 }
 
-fn connect(listener: UnixListener, mut child: Option<&mut Child>) -> Result<Option<UnixStream>> {
+pub(super) fn connect(
+    listener: UnixListener,
+    mut child: Option<&mut Child>,
+) -> Result<Option<UnixStream>> {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -171,11 +174,11 @@ fn connect(listener: UnixListener, mut child: Option<&mut Child>) -> Result<Opti
             return if status.success() {
                 Ok(None)
             } else {
-                fail("Spotlight menu could not start")
+                fail("Popup could not start")
             };
         }
         if Instant::now() >= deadline {
-            return fail("Spotlight menu did not connect");
+            return fail("Popup did not connect");
         }
     }
 }

@@ -10,7 +10,7 @@ textbox-ssh { str: "SSH"; expand: false; vertical-align: 0.5; }
 
 listview {
     fixed-height: false;
-    dynamic: true;
+    dynamic: false;
     lines: 8;
     spacing: @spotlight-item-spacing;
     margin: 0;

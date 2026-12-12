@@ -31,7 +31,8 @@ window.arch-notify-backdrop,
   color: @popup_text;
   border: 1px solid @popup_border;
 }
-.control-center > separator {
+.control-center > separator,
+.media-section > separator {
   min-height: 1px;
   background: @popup_border;
 }

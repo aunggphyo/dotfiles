@@ -172,11 +172,12 @@ impl DeviceSelector {
         self.scroll.set_max_content_height(visible_height);
         self.menu.set_width_request(width);
         self.menu.set_margin_start(anchor.x().round() as i32);
-        self.menu.set_margin_top(if open_below {
-            bottom + gap
-        } else {
-            y - gap - visible_height - padding
-        });
+        self.menu.resize_dropdown(
+            visible_height + padding,
+            if open_below { bottom + gap } else { y - gap },
+            !open_below,
+            !keep_side,
+        );
         true
     }
     pub fn close(&self) {

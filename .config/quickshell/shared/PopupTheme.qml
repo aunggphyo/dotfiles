@@ -4,6 +4,7 @@ import Quickshell.Io
 
 Scope {
     id: loader
+    property bool active: true
     property string styleOverride: ""
     readonly property string style: styleOverride || (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/waybar/style.css"
     readonly property string defaultsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quickshell/shared/popup_defaults.json"
@@ -12,10 +13,12 @@ Scope {
 
     FileView {
         id: defaults
-        path: loader.defaultsPath
+        path: loader.active ? loader.defaultsPath : ""
+        preload: loader.active
         blockLoading: false
         onLoaded: {
-            try { loader.values = JSON.parse(text()) } catch (e) {}
+            if (!loader.ready)
+                try { loader.values = JSON.parse(text()) } catch (e) {}
         }
     }
 
@@ -38,7 +41,7 @@ Scope {
         }
     }
     Instantiator {
-        model: loader.values.sources || [loader.style]
+        model: loader.active ? (loader.values.sources || [loader.style]) : []
         delegate: FileView {
             required property string modelData
             path: modelData

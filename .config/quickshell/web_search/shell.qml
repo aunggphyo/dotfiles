@@ -10,19 +10,20 @@ import Quickshell.Wayland
 
 ShellRoot {
     id: root
+    property var sessionTheme: null
 
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
-    Spotlight.PopupTheme { id: popupTheme }
-    readonly property var theme: popupTheme.values
-    readonly property bool themeReady: popupTheme.ready
-    property bool opened: true
-    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    Spotlight.PopupTheme { id: popupTheme; active: !root.sessionTheme }
+    readonly property var theme: (sessionTheme ?? popupTheme).values
+    readonly property bool themeReady: (sessionTheme ?? popupTheme).ready
+    property bool opened: !sessionTheme
+    Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     function setOpened(value: bool) {
         opened = value;
         if (value) {
             idleUnload.stop(); search.clear();
             Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
-        } else idleUnload.restart();
+        } else if (!root.sessionTheme) idleUnload.restart();
     }
     Motion.PopupCommand {
         name: "search"
@@ -52,6 +53,9 @@ ShellRoot {
         WlrLayershell.namespace: "web-search"
         onDismissed: root.setOpened(false)
         contentLayout: layout
+        polishLayoutOnOpen: false
+        naturalContentHeight: headerRow.implicitHeight + footerRow.implicitHeight
+            + (root.theme.spotlight?.separatorThickness ?? 0)
 
         ColumnLayout {
             id: layout

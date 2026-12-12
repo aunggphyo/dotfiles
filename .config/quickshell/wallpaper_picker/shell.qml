@@ -5,31 +5,69 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "." as Spotlight
+import "motion" as Motion
+import Quickshell.Hyprland
 
 ShellRoot {
     id: root
-    Spotlight.PopupTheme { id: popupTheme }
-    readonly property var theme: popupTheme.values
+    property var sessionTheme: null
+    Spotlight.PopupTheme { id: popupTheme; active: !root.sessionTheme }
+    readonly property var theme: (sessionTheme ?? popupTheme).values
     readonly property var metrics: theme.spotlight || ({})
-    readonly property bool themeReady: popupTheme.ready
+    readonly property bool themeReady: (sessionTheme ?? popupTheme).ready
     readonly property Item card: panel.card
-    readonly property string title: Quickshell.env("ARCH_WALLPAPER_TITLE")
-    property bool opened: true
-    property bool loaded: false
-    property bool submitting: false
-    property var wallpapers: []
-    property var previews: []
+    property string title: ""
+    property string output: ""
+    property bool opened: false
+    property string loadError: ""
+    property var snapshots: ({})
+    readonly property var snapshot: snapshots[title]?.output === output ? snapshots[title] : null
+    property Socket transport: null
+    property bool backendReady: false
+    property var requested: new Set()
+    property string queuedKey: ""
     property int selectedIndex: 0
+    readonly property string query: search.text.toLowerCase().trim()
     readonly property var results: {
-        const words = search.text.toLowerCase().trim().split(/\s+/).filter(Boolean);
-        return words.length ? wallpapers.filter(item => words.every(word => item.name.toLowerCase().includes(word))) : wallpapers;
+        const items = snapshot?.items ?? [];
+        const words = query.split(/\s+/).filter(Boolean);
+        return words.length ? items.filter(item => words.every(word => item.searchName.includes(word))) : items;
     }
+    Motion.PopupRows { id: viewRows }
 
     function close() {
-        if (submitting)
-            return;
         opened = false;
-        if (!panel.visible) Qt.quit();
+        backendReady = false;
+        queuedKey = "";
+        const previous = transport;
+        transport = null;
+        if (previous) {
+            previous.connected = false;
+            previous.destroy();
+        }
+        if (!sessionTheme)
+            idleUnload.restart();
+    }
+
+    function toggle(menu: string, path: string): bool {
+        const toggledOff = opened && title === menu;
+        close();
+        if (toggledOff)
+            return false;
+        idleUnload.stop();
+        title = menu;
+        output = Hyprland.focusedMonitor?.name ?? "";
+        loadError = "";
+        requested = new Set();
+        search.clear();
+        selectedIndex = 0;
+        synchronizeResults();
+        grid.positionViewAtBeginning();
+        transport = client.createObject(root, { path });
+        opened = true;
+        transport.connected = true;
+        search.forceActiveFocus();
+        return true;
     }
 
     function moveSelection(step: int) {
@@ -51,62 +89,109 @@ ShellRoot {
         grid.positionViewAtIndex(index, GridView.Contain);
     }
 
+    function send(index: int, preview: bool) {
+        transport.write(JSON.stringify({ index, preview }) + "\n");
+        transport.flush();
+    }
+
     function applySelection(index: int) {
         const wallpaper = results[index];
-        if (wallpaper && !submitting) {
-            submitting = true;
-            resultFile.setText(String(wallpaper.index));
+        if (!wallpaper || !transport)
+            return;
+        if (!backendReady) {
+            queuedKey = wallpaper.key;
+            return;
         }
+        send(wallpaper.index, false);
+        close();
     }
 
-    onResultsChanged: {
+    function requestPreview(key: string) {
+        const wallpaper = snapshot?.byKey.get(key);
+        if (!opened || !backendReady || !wallpaper || wallpaper.thumbnail || requested.has(key))
+            return;
+        requested.add(key);
+        send(wallpaper.index, true);
+    }
+
+    function synchronizeResults() {
+        viewRows.reconcile(results.map(item => item.key));
+        selectedIndex = Math.min(selectedIndex, Math.max(0, results.length - 1));
+    }
+    onResultsChanged: Qt.callLater(synchronizeResults)
+    onQueryChanged: {
         selectedIndex = 0;
-        if (grid)
-            grid.positionViewAtBeginning();
+        grid.positionViewAtBeginning();
     }
 
-    IpcHandler {
-        target: "wallpaper"
-        function close(): void { root.close(); }
+    Component.onCompleted: {
+        const path = Quickshell.env("ARCH_WALLPAPER_SOCKET");
+        if (path)
+            toggle(Quickshell.env("ARCH_WALLPAPER_TITLE"), path);
     }
 
-    Timer {
-        // The IPC handler is registered once the event loop starts.
-        running: true
-        interval: 0
-        onTriggered: if (resultFile.path.length) resultFile.setText("ready")
+    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+
+    Motion.PopupCommand {
+        name: "wallpaper"
+        receive: args => root.toggle(...args)
     }
 
-    FileView {
-        id: resultFile
-        path: Quickshell.env("ARCH_WALLPAPER_RESULT")
-        preload: false
-        atomicWrites: true
-        onSaved: {
-            if (root.submitting) {
-                root.submitting = false;
-                root.close();
-            }
-        }
-        onSaveFailed: Qt.exit(1)
-    }
-
-    FileView {
-        path: Quickshell.env("ARCH_WALLPAPER_MODEL")
-        blockLoading: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            const data = text();
-            if (data.length) {
-                const items = JSON.parse(data);
-                root.previews = items.map(item => item.thumbnail);
-                if (!root.loaded) {
-                    root.wallpapers = items;
-                    root.loaded = true;
+    Component {
+        id: client
+        Socket {
+            id: connection
+            onConnectedChanged: if (!connected && root.transport === connection) root.close()
+            onError: if (!connected && root.transport === connection) root.close()
+            parser: SplitParser {
+                onRead: line => {
+                    if (root.transport !== connection)
+                        return;
+                    const data = JSON.parse(line);
+                    if (data.error) {
+                        root.loadError = data.error;
+                        const snapshots = Object.assign({}, root.snapshots);
+                        delete snapshots[root.title];
+                        root.snapshots = snapshots;
+                        return;
+                    }
+                    if (data.items) {
+                        const selectedKey = root.results[root.selectedIndex]?.key;
+                        const items = data.items.map((item, index) =>
+                            Object.assign(item, { index, searchName: item.name.toLowerCase() }));
+                        const byKey = new Map(items.map(item => [item.key, item]));
+                        const previews = new Map(items.filter(item => item.thumbnail)
+                            .map(item => [item.key, item.thumbnail]));
+                        root.snapshots = Object.assign({}, root.snapshots, {
+                            [root.title]: { output: root.output, items, byKey, previews }
+                        });
+                        const retained = root.results.findIndex(item => item.key === selectedKey);
+                        if (retained >= 0)
+                            root.selectedIndex = retained;
+                        root.backendReady = true;
+                        const queued = byKey.get(root.queuedKey);
+                        root.queuedKey = "";
+                        if (queued) {
+                            root.send(queued.index, false);
+                            root.close();
+                        }
+                        return;
+                    }
+                    const snapshot = root.snapshot;
+                    const item = snapshot?.items[data.index];
+                    if (item && data.thumbnail) {
+                        snapshot.previews.set(item.key, data.thumbnail);
+                        ++root.previewRevision;
+                    }
                 }
             }
         }
+    }
+
+    property int previewRevision: 0
+    function previewFor(key: string): string {
+        const revision = previewRevision;
+        return snapshot?.previews.get(key) ?? "";
     }
 
     Spotlight.SpotlightPopup {
@@ -116,7 +201,6 @@ ShellRoot {
         opened: root.opened && root.themeReady
         WlrLayershell.namespace: "wallpaper-picker"
         onDismissed: root.close()
-        onExited: if (!root.opened) Qt.quit()
         contentLayout: layout
         polishLayoutOnOpen: false
         naturalContentHeight: headerRow.implicitHeight + footerRow.implicitHeight
@@ -155,7 +239,7 @@ ShellRoot {
                 id: gridBody
                 readonly property int inset: root.metrics.listPadding ?? 0
                 readonly property int gap: root.metrics.gridGap ?? 0
-                readonly property int rows: !root.loaded ? (root.metrics.gridMaxRows ?? 0)
+                readonly property int rows: !root.snapshot && !root.loadError ? 1
                     : Math.min(root.metrics.gridMaxRows ?? 0, Math.ceil(root.results.length / grid.columns))
                 Layout.fillWidth: true
                 Layout.margins: inset
@@ -184,7 +268,7 @@ ShellRoot {
                     cellWidth: Math.floor(availableWidth / columns)
                     cellHeight: Math.round((cellWidth - parent.gap) * 9 / 16)
                         + Math.ceil(filenameMetrics.height) + (root.metrics.itemPaddingY ?? 0) + parent.gap
-                    model: root.results
+                    model: viewRows
                     currentIndex: -1
                     keyNavigationEnabled: false
                     boundsBehavior: Flickable.StopAtBounds
@@ -194,13 +278,17 @@ ShellRoot {
                     delegate: Spotlight.SpotlightGridItem {
                         id: tile
                         required property int index
-                        required property var modelData
+                        required property string entryKey
+                        readonly property string previewPath: root.previewFor(entryKey)
+                        readonly property string previewRequest: root.backendReady && !previewPath ? entryKey : ""
+                        onPreviewRequestChanged: if (previewRequest) root.requestPreview(previewRequest)
+                        Component.onCompleted: if (previewRequest) root.requestPreview(previewRequest)
                         theme: root.theme
                         width: grid.cellWidth - grid.parent.gap
                         height: grid.cellHeight - grid.parent.gap
-                        name: modelData.name
-                        thumbnail: root.previews[modelData.index]
-                            ? "file://" + root.previews[modelData.index].split("/").map(encodeURIComponent).join("/") : ""
+                        name: root.snapshot?.byKey.get(entryKey)?.name ?? ""
+                        thumbnail: previewPath
+                            ? "file://" + previewPath.split("/").map(encodeURIComponent).join("/") : ""
                         selected: index === root.selectedIndex
 
                         HoverHandler {
@@ -216,7 +304,7 @@ ShellRoot {
                     visible: !root.results.length
                     theme: root.theme
                     secondary: true
-                    text: !root.loaded ? "Loading wallpapers…" : search.text.trim() ? "No matching wallpapers" : "No wallpapers found"
+                    text: root.loadError || (!root.snapshot ? "Loading wallpapers…" : root.query ? "No matching wallpapers" : "No wallpapers found")
                 }
             }
 

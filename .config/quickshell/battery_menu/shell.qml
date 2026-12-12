@@ -13,16 +13,22 @@ import Quickshell.Hyprland
 
 ShellRoot {
     id: root
-    Shared.PopupTheme { id: popupTheme }
-    readonly property var theme: popupTheme.values
+    property var sessionTheme: null
+    Loader {
+        id: localTheme
+        active: !root.sessionTheme
+        sourceComponent: Shared.PopupTheme {}
+    }
+    readonly property var themeSource: sessionTheme ?? localTheme.item
+    readonly property var theme: themeSource?.values ?? ({})
     readonly property string exe: Quickshell.env("BATTERY_MENU_EXECUTABLE") || (Quickshell.env("HOME") + "/.local/bin/arch")
     property var info: ({ percentage: 0, state: "unknown", state_label: "Battery", time_remaining: "", power_profile: "balanced", health: null })
-    property bool wanted: true
+    property bool wanted: !sessionTheme
     property string popupScreen: Quickshell.env("BATTERY_MENU_SCREEN")
     property int popupTop: Math.max(8, Number(Quickshell.env("BATTERY_MENU_TOP")) || 46)
     property int popupLeft: Math.max(8, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 8)
     property bool popupBottom: Quickshell.env("BATTERY_MENU_BOTTOM") === "1"
-    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     function toggle(screen: string, distance: int, left: int, bottom: bool) {
         if (wanted) { close(); return; }
         idleUnload.stop();
@@ -38,7 +44,7 @@ ShellRoot {
         wanted: root.wanted
     }
     property bool statusReady: false
-    readonly property bool showHealth: !statusReady || info.health != null
+    readonly property bool showHealth: statusReady && info.health != null
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property color primary: (root.theme.text ?? "transparent")
     readonly property color secondary: (root.theme.muted ?? "transparent")
@@ -80,7 +86,7 @@ ShellRoot {
     }
     function close() {
         wanted = false;
-        idleUnload.restart();
+        if (!root.sessionTheme) idleUnload.restart();
     }
 
     function setProfile(id) {
@@ -136,7 +142,7 @@ ShellRoot {
     Motion.AnchoredPopup {
         id: panel
         card: card
-        opened: root.wanted && popupTheme.ready
+        opened: root.wanted && (root.themeSource?.ready ?? false)
         screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
         anchorDistance: root.popupTop
         anchorLeft: root.popupLeft

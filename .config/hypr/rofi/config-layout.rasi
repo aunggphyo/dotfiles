@@ -10,7 +10,7 @@ listview {
   columns: 1;
   lines: 4;
   fixed-height: false;
-  dynamic: true;
+  dynamic: false;
   margin: 0px;
   padding: @spotlight-list-padding;
   scrollbar: false;

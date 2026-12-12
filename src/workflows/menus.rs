@@ -4,7 +4,12 @@ use super::{
     spotlight::{self, Row},
 };
 use crate::common::{Result, fail};
-use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 pub fn media(args: &[String]) -> Result<()> {
     if args.is_empty() {
@@ -168,46 +173,58 @@ fn shortcut_group(description: &str) -> &'static str {
     }
 }
 
-pub fn emoji() -> Result<()> {
-    let path = env_path("XDG_STATE_HOME")
+fn emoji_usage_path() -> Result<PathBuf> {
+    Ok(env_path("XDG_STATE_HOME")
         .unwrap_or(crate::common::home()?.join(".local/state"))
-        .join("rofi-emoji/usage");
-    let counts = || {
-        text(&path)
-            .lines()
-            .filter_map(|line| {
-                let (emoji, count) = line.split_once('\t')?;
-                Some((emoji.to_owned(), count.parse::<u64>().ok()?))
-            })
-            .collect::<BTreeMap<_, _>>()
-    };
-    let selected = spotlight::pick("emoji", || {
-        let usage = counts();
-        let mut group = "";
-        let mut rows = Vec::new();
-        for line in include_str!("../../assets/data/emoji.txt").lines() {
-            if let Some(name) = line.strip_prefix("# ") {
-                group = name;
-            } else if let Some((glyph, keywords)) = line.split_once(' ') {
-                rows.push(Row {
-                    label: glyph.into(),
-                    detail: keywords.into(),
-                    group: group.into(),
-                    active: usage.contains_key(glyph),
-                    ..Row::default()
-                });
-            }
+        .join("rofi-emoji/usage"))
+}
+
+fn emoji_counts(path: &Path) -> BTreeMap<String, u64> {
+    text(path)
+        .lines()
+        .filter_map(|line| {
+            let (emoji, count) = line.split_once('\t')?;
+            Some((emoji.to_owned(), count.parse().ok()?))
+        })
+        .collect()
+}
+
+fn emoji_rows(usage: &BTreeMap<String, u64>) -> Vec<Row> {
+    let mut group = "";
+    let mut rows = Vec::new();
+    for line in include_str!("../../assets/data/emoji.txt").lines() {
+        if let Some(name) = line.strip_prefix("# ") {
+            group = name;
+        } else if let Some((glyph, keywords)) = line.split_once(' ') {
+            rows.push(Row {
+                label: glyph.into(),
+                detail: keywords.into(),
+                group: group.into(),
+                active: usage.contains_key(glyph),
+                ..Row::default()
+            });
         }
-        rows.sort_by_key(|row| std::cmp::Reverse(usage.get(&row.label).copied().unwrap_or(0)));
-        Ok(rows)
-    })?;
+    }
+    rows.sort_by_key(|row| std::cmp::Reverse(usage.get(&row.label).copied().unwrap_or(0)));
+    rows
+}
+
+pub(crate) fn emoji_catalog() -> Result<()> {
+    let rows = emoji_rows(&emoji_counts(&emoji_usage_path()?));
+    serde_json::to_writer(std::io::stdout().lock(), &rows)?;
+    Ok(())
+}
+
+pub fn emoji() -> Result<()> {
+    let path = emoji_usage_path()?;
+    let selected = spotlight::pick("emoji", || Ok(emoji_rows(&emoji_counts(&path))))?;
     if let Some(row) = selected {
         if row.label.is_empty() {
             pipe("wl-copy", &[], row.value.as_bytes())?;
         } else {
             pipe("wl-copy", &[], row.label.as_bytes())?;
             let _lock = lock("emoji-usage")?;
-            let mut updated = counts();
+            let mut updated = emoji_counts(&path);
             *updated.entry(row.label).or_default() += 1;
             save(
                 path,

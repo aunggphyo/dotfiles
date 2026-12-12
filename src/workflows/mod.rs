@@ -8,6 +8,7 @@ mod file_watch;
 mod hardware;
 pub(crate) use hardware::{active_power_profile, play_sound_file, sound_path};
 mod menus;
+pub(crate) use menus::emoji_catalog;
 pub(crate) mod runtime;
 pub(crate) use runtime::hypr;
 mod services;

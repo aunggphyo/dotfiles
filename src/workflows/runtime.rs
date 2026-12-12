@@ -410,7 +410,18 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
         None
     };
     let mut command = Command::new("rofi");
-    command.args(["-i", "-dmenu", "-no-custom", "-format", "i", "-p", title]);
+    // The input is a complete in-memory snapshot. Let Rofi measure the native
+    // list once before mapping instead of painting a partially arrived pipe.
+    command.args([
+        "-i",
+        "-dmenu",
+        "-sync",
+        "-no-custom",
+        "-format",
+        "i",
+        "-p",
+        title,
+    ]);
     if theme_path.is_file() {
         command.arg("-config").arg(theme_path);
     }

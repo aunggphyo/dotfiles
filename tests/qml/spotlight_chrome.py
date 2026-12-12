@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Render Spotlight on the local Wayland output without submitting real actions."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
+import socket
 import subprocess
 import tempfile
 
@@ -97,6 +100,21 @@ CASES = [
     ('wallpaper_picker', 'few'), ('wallpaper_picker', 'many'),
     ('ssh_manager', 'list'), ('ssh_manager', 'locked'), ('ssh_manager', 'form'), ('ssh_manager', 'settings')
 ]
+
+
+def send_wallpapers(listener, items, select):
+    listener.settimeout(5)
+    connection, _ = listener.accept()
+    with connection:
+        connection.settimeout(5)
+        connection.sendall((json.dumps({'items': items}) + '\n').encode())
+        if select:
+            with connection.makefile() as requests:
+                return json.loads(requests.readline())
+        # Keep the session open until the rendered capture is finished.
+        assert not connection.recv(1)
+
+
 reference = None
 results = {}
 for name, state in CASES:
@@ -114,10 +132,11 @@ for name, state in CASES:
         for dependency in shell_dir.iterdir():
             if dependency.is_symlink() and dependency.name != 'SpotlightPopup.qml':
                 (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
-        popup = (SHARED / 'SpotlightPopup.qml').read_text().replace('active: popup.visible', 'active: false')
+        popup = (SHARED / 'SpotlightPopup.qml').read_text().replace('active: popup.opened && popup.visible', 'active: false')
         popup = popup.replace('visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
         (folder / 'SpotlightPopup.qml').write_text(popup)
-        source = (shell_dir / 'shell.qml').read_text()
+        source = re.sub(r'(name: ")(launcher|workspaceLayout|search|wallpaper|ssh)(")',
+                        r'\1chrome-\2\3', (shell_dir / 'shell.qml').read_text())
         if name == 'ssh_manager':
             source = source.replace('if (themeReady && opened && !activeBackend) spawnBackend()', '')
         prepare = ''
@@ -133,15 +152,12 @@ for name, state in CASES:
         if name == 'workspace_layout':
             check_menu = 'check(resultList.itemAtIndex(0).children[0].children[0].width === m.layoutIconSize, "layout icon size");'
         if name == 'wallpaper_picker':
-            paths = sorted((Path.home() / 'Pictures/wallpapers').glob('*.jpg'))
-            fixture = [dict(index=i, name=path.name, thumbnail=str(path)) for i, path in enumerate((paths * 4)[:3 if state == 'few' else 30])]
-            if not paths:
-                path = REPO / 'assets/wallpapers/graphite-blue-alpine-lake.png'
-                fixture = [dict(index=i, name=f'Wallpaper {i}', thumbnail=str(path)) for i in range(3 if state == 'few' else 30)]
-            (folder / 'model.json').write_text(json.dumps(fixture))
+            path = REPO / 'assets/wallpapers/graphite-blue-alpine-lake.png'
+            fixture = [dict(key=str(i), name=f'Wallpaper {i}', thumbnail=str(path))
+                       for i in range(3 if state == 'few' else 30)]
             check_menu = '''
                 check(grid.columns === 4, "four wallpaper columns");
-                check(grid.count === root.wallpapers.length, "wallpaper model loaded");
+                check(grid.count === root.snapshot.items.length, "wallpaper model loaded");
                 if (grid.count <= grid.columns) {
                     check(grid.height === grid.cellHeight - m.gridGap, "single row has no empty space");
                 } else {
@@ -157,22 +173,30 @@ for name, state in CASES:
             'OUTPUT': json.dumps(str(OUTPUT / (tag + '.png'))),
             'WIDTH': 'm.wallpaperWidth' if name == 'wallpaper_picker' else 'm.popupWidth',
             'DIVIDERS': '1' if name == 'web_search' else '2', 'CHECK_MENU': check_menu,
-            'FINISH': 'root.applySelection(1);' if tag == 'wallpaper_picker_few' else 'Qt.quit();'
+            'FINISH': 'root.applySelection(1); Qt.callLater(Qt.quit);' if tag == 'wallpaper_picker_few' else 'Qt.quit();'
         }
         harness = HARNESS
         for marker, value in replacements.items():
             harness = harness.replace(marker, value)
         (folder / 'shell.qml').write_text(source.rstrip()[:-1] + harness + '\n}\n')
-        env = {**os.environ, 'XDG_CONFIG_HOME': str(config), 'ARCH_LAUNCHER_PRELOAD': '0', 'ARCH_SSH_PRELOAD': '0',
-               'ARCH_WALLPAPER_TITLE': 'Wallpaper', 'ARCH_WALLPAPER_MODEL': str(folder / 'model.json'),
-               'ARCH_WALLPAPER_RESULT': str(folder / 'selection')}
-        result = subprocess.run(['qs', '--no-color', '-p', str(folder)], env=env, capture_output=True, text=True, timeout=10)
+        env = {**os.environ, 'XDG_CONFIG_HOME': str(config), 'ARCH_LAUNCHER_PRELOAD': '0', 'ARCH_SSH_PRELOAD': '0'}
+        command = ['qs', '--no-color', '-p', str(folder)]
+        if name == 'wallpaper_picker':
+            socket_path = str(folder / 'wallpaper')
+            env.update(ARCH_WALLPAPER_TITLE='Wallpaper', ARCH_WALLPAPER_SOCKET=socket_path)
+            with socket.socket(socket.AF_UNIX) as listener, ThreadPoolExecutor(1) as backend:
+                listener.bind(socket_path)
+                listener.listen(1)
+                selected = backend.submit(send_wallpapers, listener, fixture, state == 'few')
+                result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=10)
+                expected = {'index': 1, 'preview': False} if state == 'few' else None
+                assert selected.result() == expected
+        else:
+            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=10)
         log = result.stdout + result.stderr
         (OUTPUT / (tag + '.log')).write_text(log)
         assert result.returncode == 0 and 'CHROME PASS' in log and 'CHROME FAIL' not in log, log
         assert not any(error in log for error in ['Binding loop', 'ReferenceError', 'TypeError', 'Unable to assign']), log
-        if tag == 'wallpaper_picker_few':
-            assert (folder / 'selection').read_text() == '1'
         data = json.loads(next(line.split('CHROME_RESULT ', 1)[1] for line in log.splitlines() if 'CHROME_RESULT ' in line))
         if reference is None:
             reference = data

@@ -110,6 +110,17 @@ pub fn main(args: &[String]) -> Result<()> {
     if !shell.join("shell.qml").is_file() {
         return fail("Calendar QML is missing; run arch install --calendar");
     }
+    let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
+    super::battery::dismiss_competing_panels(&layers);
+    let (screen, top, bottom) = placement(&monitors, &cursor, &layers)?;
+    if crate::workflows::runtime::popup_command(
+        "calendar",
+        serde_json::json!([screen, top, bottom]),
+    )?
+    .is_some()
+    {
+        return Ok(());
+    }
     let lock = fs::File::options()
         .create(true)
         .truncate(false)
@@ -118,17 +129,6 @@ pub fn main(args: &[String]) -> Result<()> {
     match lock.try_lock() {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
-            let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-            super::battery::dismiss_competing_panels(&layers);
-            let (screen, top, bottom) = placement(&monitors, &cursor, &layers)?;
-            if crate::workflows::runtime::popup_command(
-                "calendar",
-                serde_json::json!([screen, top, bottom]),
-            )?
-            .is_some()
-            {
-                return Ok(());
-            }
             for _ in 0..20 {
                 if Command::new("timeout")
                     .args(["2", "quickshell", "-p"])
@@ -155,9 +155,6 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         Err(e) => return Err(e.into()),
     }
-    let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-    super::battery::dismiss_competing_panels(&layers);
-    let (screen, top, bottom) = placement(&monitors, &cursor, &layers)?;
     // Keep the flock alive after exec, for exactly the Quickshell lifetime.
     unsafe extern "C" {
         fn fcntl(fd: i32, cmd: i32, ...) -> i32;

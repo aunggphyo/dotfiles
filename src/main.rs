@@ -101,6 +101,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("install-calendar" | "--install-calendar") => waybar::calendar::install(rest),
         Some("__tooltip-guard") => waybar::tooltips::helper(rest),
         Some("__cleanup-ui") if rest.is_empty() => clean::serve(),
+        Some("__emoji-catalog") if rest.is_empty() => workflows::emoji_catalog(),
         Some("__session-lock") => lockscreen::main(rest),
         Some("battery-menu") => waybar::battery::main(rest),
         Some("desktop" | "--desktop") => desktop::main(rest),

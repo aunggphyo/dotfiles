@@ -11,6 +11,7 @@ import "motion" as Shared
 ShellRoot {
     id: root
     Spotlight.PopupTheme { id: popupTheme }
+    readonly property bool sessionHost: Quickshell.env("ARCH_MENUS_PRELOAD") === "1"
     readonly property var theme: popupTheme.values
     readonly property var metrics: theme.spotlight || ({})
     property string kind: ""
@@ -80,8 +81,10 @@ ShellRoot {
         : emoji && category === "Recent" ? "No recently used emojis"
         : clipboard ? "Clipboard history is empty" : "No results"
 
-    readonly property var entriesByKey: new Map(results.map(entry => [entry.key, entry]))
-    readonly property Item activeView: emoji ? emojiLoader.item?.view : listLoader.item?.view
+    readonly property var entriesByKey: snapshot?.byKey ?? new Map()
+    readonly property var emptyRow: ({ label: "", detail: "", icon: "", group: "",
+        active: false, keys: [], screens: [] })
+    readonly property Item activeView: (emoji ? emojiLoader.item?.view : listLoader.item?.view) ?? null
     property var presentedResults: null
     Shared.PopupRows { id: viewRows }
 
@@ -146,7 +149,7 @@ ShellRoot {
             request(selection ? "apply" : "copy-text", selection);
     }
 
-    function buildSnapshot(rows, serial, previous) {
+    function buildSnapshot(rows, serial, previous, isEmoji: bool) {
         const entries = [];
         const groups = Object.create(null);
         const occurrences = new Map();
@@ -170,7 +173,7 @@ ShellRoot {
             }
             const entry = old && old.row === row && old.index === index ? old : { row, index, key };
             entries.push(entry);
-            if (emoji) {
+            if (isEmoji) {
                 if (!groups[row.group])
                     groups[row.group] = [];
                 groups[row.group].push(entry);
@@ -212,8 +215,8 @@ ShellRoot {
             snapshots = Object.assign({}, snapshots, { emoji: Object.assign({}, old, { groups, serial: "" }) });
             emojiUsage.reload();
         } else if (old && menu === "clipboard") {
-            const rowCount = opened && clipboard ? results.length : old.rows.length;
-            clipboardReserve = Math.min(rowCount, metrics.maxListRows ?? 1);
+            clipboardReserve = opened && clipboard
+                ? Math.min(results.length, metrics.maxListRows ?? 1) : -1;
             const remaining = Object.assign({}, snapshots);
             delete remaining.clipboard;
             snapshots = remaining;
@@ -252,6 +255,7 @@ ShellRoot {
         // Cache only clipboard snapshots backed by a known, watched store.
         if (menu === "clipboard" && !clipboardPath)
             invalidateHistory(menu);
+        clipboardReserve = -1;
         categoryChosen = false;
         if (menu === "emoji")
             emojiPrepared = true;
@@ -291,11 +295,48 @@ ShellRoot {
         const path = Quickshell.env("ARCH_SPOTLIGHT_SOCKET");
         if (path)
             toggle(Quickshell.env("ARCH_SPOTLIGHT_MENU"), path);
-        else
+        else if (!sessionHost)
             idleUnload.start();
     }
 
-    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionHost) Qt.quit() }
+
+    // These views share one Qt process and one theme watcher. Their backend
+    // work and rendering remain independent of the host's visibility.
+    Instantiator {
+        model: root.sessionHost ? [
+            "../web_search/shell.qml",
+            "../workspace_layout/shell.qml",
+            "../battery_menu/shell.qml",
+            "../../waybar/calendar/shell.qml",
+            "Cleanup.qml",
+            "../wallpaper_picker/shell.qml"
+        ] : []
+        delegate: Loader {
+            required property string modelData
+            asynchronous: true
+            // Use an absolute file URL for sibling shell configurations.
+            Component.onCompleted: {
+                const directory = Quickshell.shellDir.split("/").map(encodeURIComponent).join("/");
+                setSource("file://" + directory + "/" + modelData, { sessionTheme: popupTheme });
+            }
+        }
+    }
+
+    Process {
+        running: root.sessionHost
+        command: [Quickshell.env("HOME") + "/.local/bin/arch", "__emoji-catalog"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!text || root.snapshots.emoji || (root.emoji && root.opened))
+                    return;
+                const snapshot = root.buildSnapshot(JSON.parse(text), text, null, true);
+                root.snapshots = Object.assign({}, root.snapshots, { emoji: snapshot });
+                root.emojiPrepared = true;
+                emojiUsage.reload();
+            }
+        }
+    }
 
     Shared.PopupCommand {
         name: "spotlightMenus"
@@ -351,7 +392,7 @@ ShellRoot {
                         data = data.rows;
                     }
                     if (old?.serial !== line) {
-                        const next = root.buildSnapshot(data, line, old);
+                        const next = root.buildSnapshot(data, line, old, root.emoji);
                         root.snapshots = Object.assign({}, root.snapshots, { [root.kind]: next });
                         if (!wasLoaded && root.emoji && !root.categoryChosen && !root.query &&
                                 next.groups.Recent?.length)
@@ -578,8 +619,7 @@ ShellRoot {
             readonly property int inset: root.metrics.listPadding ?? 0
             readonly property int visibleRows: root.loaded
                 ? Math.min(root.results.length, root.metrics.maxListRows ?? 1)
-                : root.clipboard && root.clipboardReserve >= 0
-                    ? root.clipboardReserve : (root.metrics.maxListRows ?? 1)
+                : root.clipboard ? Math.max(1, root.clipboardReserve) : (root.metrics.maxListRows ?? 1)
             readonly property int headings: root.results.slice(0, visibleRows).filter(
                 (item, index) => item.row.group && item.row.group !== root.results[index - 1]?.row.group).length
             implicitHeight: 2 * inset + (visibleRows
@@ -598,7 +638,7 @@ ShellRoot {
                     id: entry
                     required property int index
                     required property string entryKey
-                    readonly property var row: root.entriesByKey.get(entryKey)?.row ?? ({ keys: [], screens: [] })
+                    readonly property var row: root.entriesByKey.get(entryKey)?.row ?? root.emptyRow
                     readonly property bool picked: index === root.selectedIndex
                     width: ListView.view.width
 

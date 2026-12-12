@@ -24,6 +24,7 @@ ShellRoot {
     Motion.PopupRows { id: appRows }
     property int selectedIndex: 0
     property string loadError: ""
+    property bool refreshRequested: false
     readonly property string fallbackIcon: Quickshell.hasThemeIcon("application-x-executable")
         ? "application-x-executable" : "application-default-icon"
 
@@ -102,7 +103,14 @@ ShellRoot {
         target: "launcher"
         function toggle(): void { root.setOpened(!root.opened); }
         function close(): void { root.setOpened(false); }
-        function refresh(): void { if (!appProcess.running) appProcess.running = true; }
+        function refresh(): void {
+            if (appProcess.running) {
+                root.refreshRequested = true;
+                appProcess.running = false;
+            } else if (!root.refreshRequested) {
+                appProcess.running = true;
+            }
+        }
     }
 
     onResultsChanged: Qt.callLater(synchronizeApps)
@@ -114,12 +122,12 @@ ShellRoot {
     Process {
         id: appProcess
         running: true
-        command: [root.desktopHelper, "desktop", "launcher-apps"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.trim() && root.appsJson !== text) {
+        command: [root.desktopHelper, "desktop", "launcher-apps", "--watch"]
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.trim() && root.appsJson !== line) {
                     const selected = root.results[root.selectedIndex]?.id;
-                    root.apps = JSON.parse(text).map(app => {
+                    root.apps = JSON.parse(line).map(app => {
                         app.searchName = app.name.toLowerCase();
                         app.nameWords = app.searchName.split(/[\s()._+\-/]+/);
                         app.searchCategories = app.categories.toLowerCase();
@@ -129,13 +137,18 @@ ShellRoot {
                     if (retained >= 0)
                         root.selectedIndex = retained;
                     Motion.PopupMotion.trace("spotlight", "model-ready");
-                    root.appsJson = text
+                    root.appsJson = line
                     root.loadError = ""
                 }
             }
         }
         onExited: (code, status) => {
-            if (code !== 0 || status !== 0) root.loadError = "Could not load applications."
+            if (root.refreshRequested) {
+                root.refreshRequested = false;
+                appProcess.running = true;
+            } else if (code !== 0 || status !== 0) {
+                root.loadError = "Could not load applications.";
+            }
         }
     }
 

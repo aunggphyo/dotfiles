@@ -10,13 +10,14 @@ import Quickshell.Wayland
 
 ShellRoot {
     id: root
+    property var sessionTheme: null
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
-    Spotlight.PopupTheme { id: popupTheme }
-    readonly property var theme: popupTheme.values
-    readonly property bool themeReady: popupTheme.ready
-    property bool opened: true
+    Spotlight.PopupTheme { id: popupTheme; active: !root.sessionTheme }
+    readonly property var theme: (sessionTheme ?? popupTheme).values
+    readonly property bool themeReady: (sessionTheme ?? popupTheme).ready
+    property bool opened: !sessionTheme
     readonly property var layouts: [
         { id: "dwindle", name: "Dwindle", description: "Spiral" },
         { id: "master", name: "Master", description: "Stack" },
@@ -54,11 +55,11 @@ ShellRoot {
             idleUnload.stop(); search.clear(); selectedIndex = 0;
             if (!currentLayoutProcess.running) currentLayoutProcess.running = true;
             Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
-        } else idleUnload.restart();
+        } else if (!root.sessionTheme) idleUnload.restart();
         opened = value;
     }
 
-    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     Motion.PopupCommand {
         name: "workspaceLayout"
         receive: args => { root.setOpened(!root.opened); return root.opened; }

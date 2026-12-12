@@ -1,12 +1,102 @@
 # Arch popup motion
 
-Shared timing and distance values live in [popup_motion.json](../.config/quickshell/shared/popup_motion.json). [PopupTransition.qml](../.config/quickshell/shared/motion/PopupTransition.qml) animates opacity, scale, and offset. [PopupHeight.qml](../.config/quickshell/shared/motion/PopupHeight.qml) commits a measured height before mapping and retargets later changes from the current presentation height over 150 ms with OutCubic easing. [SpotlightPopup.qml](../.config/quickshell/shared/SpotlightPopup.qml) centers the clipped card and its input region within a stable layer surface. [AnchoredPopup.qml](../.config/quickshell/shared/motion/AnchoredPopup.qml) grows the battery card away from the Waybar anchor. Calendar uses fixed geometry. GTK panels and audio selectors use the frame clock through [motion.rs](../src/notify/motion.rs). Input is enabled on opening and released when an exit starts.
+The session starts a resident Quickshell instance for Spotlight, Search, Workspace Layout, Battery, Calendar, Cleanup Manager, and Wallpaper Picker. It loads the hidden views asynchronously and shares their theme. Application Launcher and SSH keep their existing separate resident instances. The Rust launcher uses GIO application-change events to refresh its model. SSH preserves its vault lifecycle. Wallpaper keeps the latest manifest per picker and output in memory, validates selections against each new scan, and sends previews for instantiated video tiles independently. The QML client ignores messages from a closed backend connection.
 
-The Quickshell launcher, SSH manager, workspace selector, and search use their initialized views over a local Unix socket. The Rust-backed Spotlight menus share one idle-expiring Qt instance and open a separate backend connection per request. The catalog, category indexes, and current projections stay in memory across openings. The clipboard preview is retained only when a Cliphist database can be watched. That watch observes metadata without reading the database. Cleanup signals and history changes invalidate the affected previews. Launcher and Spotlight views reconcile delegate keys instead of replacing the entire view model. Wallpaper still uses a process and model snapshot per session. Its first screen reserves the configured grid space while Rust publishes cached previews and generates uncached previews. Battery uses UPower events. SSH keeps its vault lock behavior across openings. Waybar tooltip suppression begins independently of popup presentation.
+[PopupHeight.qml](../.config/quickshell/shared/motion/PopupHeight.qml) tracks the measured, target, presentation, and last valid heights. It commits geometry before mapping, applies data arriving before the first rendered frame directly, and retargets later changes from the current height over 140 ms with OutCubic easing. [SpotlightPopup.qml](../.config/quickshell/shared/SpotlightPopup.qml) and [AnchoredPopup.qml](../.config/quickshell/shared/motion/AnchoredPopup.qml) retain a steady Wayland backing surface and update the visible card and input region together. The visible frame opens with valid geometry. Opening and closing fades are 110 ms and 80 ms. Anchored popups use a four-pixel translation and release their input regions when closing. The GTK audio selectors resize inside the existing anchored panel. The notification center keeps its work-area geometry and reveals the media section within it.
 
-Hyprland delegates these layer animations to the popup clients through [scoped layer rules](../.config/hypr/configs/system_layer_rules.lua). GTK-to-Quickshell Waybar handoffs remove the outgoing GTK layer immediately because its later unmap can clear the incoming focus grab. Escape and other ordinary closes retain the exit animation. Rofi and wlogout use a compositor fade. Waybar's GTK3 tray menus, including network, Bluetooth, and their submenus, use themed row-color transitions and the compositor's native Wayland popup behavior. The shared client offsets and durations apply to Arch-owned surfaces.
+Rofi reads complete dmenu snapshots before mapping. Its shared Rasi themes fit the initial row count and retain that viewport during filtering. Widths, fonts, row metrics, shortcuts, and native matching are preserved. The native Wayland Rofi window uses the Hyprland fade. Waybar's Wi-Fi and Bluetooth menus use GTK3 and DBusMenu. Their application providers own discovery, the item layout, and native submenu placement.
 
-## Layout stability measurements
+## December 12 verification
+
+First invocation of each live smoke-test series on the physical 1920×1200 output at 1.0× and 60.002 Hz. The monotonic timer starts at command dispatch and ends when Hyprland first reports the layer. The second series used the deployed changes after restarting the Quickshell host and the GTK service. The baseline GTK service was already warm. The warm column is a separate idle-desktop run, with three reopens per menu.
+
+| Menu | First map before, ms | First map after, ms | Warm map after, median ms |
+| --- | ---: | ---: | ---: |
+| Application Launcher | 46.3 | 50.4 | 44.2 |
+| Workspace Layout | 213.9 | 66.8 | 37.0 |
+| SSH Manager | 50.4 | 80.0 | 51.2 |
+| Google Search | 246.1 | 51.2 | 36.1 |
+| Emoji Picker | 248.8 | 60.5 | 65.9 |
+| Clipboard History | 40.0 | 50.8 | 74.9 |
+| Wallpaper Effects | 49.0 | 90.5 | 50.7 |
+| Wallpaper Picker | 179.6 | 44.5 | 42.1 |
+| Keyboard Shortcuts | 58.4 | 131.0 | 43.5 |
+| Monitor Layout | 49.8 | 53.4 | 36.0 |
+| Calendar | 195.0 | 51.7 | 43.1 |
+| Battery | 177.1 | 41.1 | 34.4 |
+| Quick Settings | 31.1 | 125.4 | 37.5 |
+| Notification Center | 30.9 | 128.1 | 36.5 |
+| Cleanup Manager | — | — | 43.0 |
+
+The layer measurements include command startup and scheduling. An isolated first-buffer probe used 600 emoji and 750 clipboard entries with model delivery delayed by 350 ms. Median warm time from socket dispatch to the first Qt buffer with visible opacity was 28.7 → 23.9 ms for Emoji and 20.2 → 20.5 ms for Clipboard. Each warm opening began at its cached height of 347 or 469 logical px and stayed there when the unchanged response arrived. With a cold, delayed clipboard response, the 140 px loading card expanded to 469 px after receiving the model. Standalone cold Qt startup still exceeded 100 ms. Observed QML animation callbacks were commonly 16–17 ms apart. GTK audio selector first-paint samples ranged from 1.9–20.1 ms across 24 warm opens with the backend busy.
+
+| Surface | Exercised |
+| --- | --- |
+| Launcher, Workspace Layout, Search, SSH | Open, filter, navigate, dismiss, and inspect chrome at DPR 1.0 and 1.2. SSH used fixtures for locked, list, form, and settings pages. A separate GIO fixture verified app additions and removals. |
+| Emoji, Clipboard, Effects, Shortcuts, Monitor Layout | Live open, filtering, rapid handoff, and dismissal. Delayed emoji and clipboard fixtures exercised large models, empty states, and filesystem invalidation. Cleanup mutations used isolated Rust fixtures. |
+| Wallpaper Picker and Cleanup Manager | Inspected compositor captures. Tested three- and 30-tile wallpaper views, scrolling, selection via IPC, repeated reopen, and short CPU and disk load. Cleanup opened with retained category metadata. Under a short concurrent CPU and disk load, Wallpaper mapped in 37–79 ms, Emoji in 80–86 ms, Battery in 43–46 ms, and Quick Settings in 39–43 ms. |
+| Battery and Calendar | Live open, warm reopen, Escape, and GTK-to-QML handoffs at 1.0× and 1.2×. A delayed battery health update grew from 111 to 152 logical px over eight observed frames with fixed top and bottom anchors. |
+| Quick Settings, audio selectors, Notification Center | Live open, Escape, and handoffs. GTK tests exercised selector opening during backend work, top and bottom anchoring, audio hotplug, and stable row identity. |
+| Network and Bluetooth | Observed the native DBusMenu requests from both Waybar tray menus. |
+| Rofi and Power | Parsed the bundled Rasi files and opened window, file browser, run, and dmenu modes. Rendering probes showed the list viewport kept its initial top edge with the new filtering setting. Opened and dismissed the compositor-owned power menu. |
+| Overview and Expose | Restarted both processes and opened from their normal commands without a fixed startup wait. In a two-sample run, standalone launch mapped in 212 and 214 ms, respectively. |
+
+Physical refresh-rate coverage was limited to 60 Hz. A temporary 2× headless output verified centered placement and Battery and Calendar positioning from explicit anchors on a second logical output. Native tray behavior and compositor-rendered animations depend on GTK3, Rofi, and Hyprland. The installed Quickshell build reported a Qt 6.12.0 versus 6.12.1 runtime mismatch. The 30 ms warm and 100 ms cold targets were met in some probes. Full command-to-frame latency, sustained load, and hover frame pacing remain unverified across every surface. Four live launcher hover samples changed compositor pixels 13.0–23.7 ms after virtual pointer dispatch.
+
+## Modified files
+
+<details>
+<summary>Repository paths</summary>
+
+- `.config/arch/notifications/style.css`
+- `.config/hypr/configs/system_keybinds.lua`
+- `.config/hypr/lua/startup.lua`
+- `.config/hypr/rofi/config-layout.rasi`
+- `.config/hypr/rofi/config-ssh.rasi`
+- `.config/hypr/rofi/style.rasi`
+- `.config/quickshell/app_launcher/shell.qml`
+- `.config/quickshell/battery_menu/shell.qml`
+- `.config/quickshell/overview/shell.qml`
+- `.config/quickshell/qs_hyprview/modules/Hyprview.qml`
+- `.config/quickshell/qs_hyprview/shell.qml`
+- `.config/quickshell/shared/PopupTheme.qml`
+- `.config/quickshell/shared/SpotlightPopup.qml`
+- `.config/quickshell/shared/motion/AnchoredPopup.qml`
+- `.config/quickshell/shared/motion/PopupHeight.qml`
+- `.config/quickshell/shared/motion/PopupRows.qml`
+- `.config/quickshell/shared/motion/PopupTransition.qml`
+- `.config/quickshell/shared/popup_motion.json`
+- `.config/quickshell/spotlight_menus/Cleanup.qml`
+- `.config/quickshell/spotlight_menus/shell.qml`
+- `.config/quickshell/wallpaper_picker/shell.qml`
+- `.config/quickshell/web_search/shell.qml`
+- `.config/quickshell/workspace_layout/shell.qml`
+- `.config/waybar/calendar/calendar_rule.lua`
+- `.config/waybar/calendar/shell.qml`
+- `.config/waybar/style.css`
+- `docs/popup-motion.md`
+- `snapshot.json`
+- `src/desktop/apps.rs`
+- `src/desktop/mod.rs`
+- `src/main.rs`
+- `src/notify/motion.rs`
+- `src/notify/quick.rs`
+- `src/notify/ui.rs`
+- `src/waybar/battery.rs`
+- `src/waybar/calendar.rs`
+- `src/workflows/menus.rs`
+- `src/workflows/mod.rs`
+- `src/workflows/runtime.rs`
+- `src/workflows/session.rs`
+- `src/workflows/spotlight.rs`
+- `src/workflows/wallpaper.rs`
+- `tests/native_desktop.rs`
+- `tests/qml/popup_session.py`
+- `tests/qml/spotlight_chrome.py`
+
+</details>
+
+## Earlier layout stability measurements
 
 The December layout-fix probe ran on the local 1920×1200, 60.002 Hz Hyprland
 output at scale 1.0. It used a monotonic clock from fresh process launch or

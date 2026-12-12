@@ -5,10 +5,14 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     env, fs,
-    os::unix::fs::symlink,
+    io::{BufRead, BufReader, Write},
+    os::unix::{
+        fs::symlink,
+        net::{UnixListener, UnixStream},
+    },
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 pub fn backend() -> &'static str {
     if exists("awww") { "awww" } else { "swww" }
@@ -356,7 +360,12 @@ fn pick(title: &str, load: impl FnOnce() -> Result<Vec<PathBuf>>) -> Result<Opti
                         .unwrap_or_default()
                         .to_string_lossy()
                         .replace(['\n', '\r', '\x1f'], " "),
-                    thumbnail(path).unwrap_or_else(|_| path.clone()).display()
+                    match thumbnail_path(path).ok().flatten() {
+                        Some((dest, _)) if preview_is_current(path, &dest) => dest,
+                        Some(_) => PathBuf::from("video-x-generic"),
+                        None => path.clone(),
+                    }
+                    .display()
                 )
             })
             .collect::<Vec<_>>();
@@ -365,107 +374,124 @@ fn pick(title: &str, load: impl FnOnce() -> Result<Vec<PathBuf>>) -> Result<Opti
     }
 
     let startup = lock("wallpaper-picker")?;
-    if Command::new("qs")
-        .args(["ipc", "-p"])
-        .arg(&shell)
-        .args(["call", "wallpaper", "close"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?
-        .success()
-    {
+    let session = tempfile::tempdir_in(runtime()?)?;
+    let socket_path = session.path().join("wallpaper");
+    let listener = UnixListener::bind(&socket_path)?;
+    listener.set_nonblocking(true)?;
+
+    let mut child = match popup_command("wallpaper", serde_json::json!([title, socket_path]))? {
+        Some(false) => return Ok(None),
+        Some(true) => None,
+        None => Some(
+            Command::new("qs")
+                .args(["-n", "-p"])
+                .arg(shell)
+                .env("ARCH_WALLPAPER_SOCKET", &socket_path)
+                .env("ARCH_WALLPAPER_TITLE", title)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .spawn()?,
+        ),
+    };
+    let socket = super::spotlight::connect(listener, child.as_mut());
+    if let Some(mut child) = child {
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+    }
+    drop(startup);
+    let Some(mut socket) = socket? else {
+        return Ok(None);
+    };
+
+    let files = match load() {
+        Ok(files) => files,
+        Err(error) => {
+            if !write_message(
+                &mut socket,
+                &serde_json::json!({"error": error.to_string()}),
+            )? {
+                return Ok(None);
+            }
+            // Leave the loading card available to show the error until dismissed.
+            std::io::copy(&mut socket, &mut std::io::sink())?;
+            return Err(error);
+        }
+    };
+    let items = files
+        .iter()
+        .map(|path| {
+            let preview = match thumbnail_path(path).ok().flatten() {
+                Some((dest, _)) if preview_is_current(path, &dest) => Some(dest),
+                Some(_) => None,
+                None => Some(path.clone()),
+            };
+            serde_json::json!({
+                "key": path.to_str().map(str::to_owned).unwrap_or_else(|| {
+                    format!("invalid-utf8:{}", path_hash(path))
+                }),
+                "name": path.file_name().unwrap_or_default().to_string_lossy(),
+                "thumbnail": preview.as_deref().map(Path::to_string_lossy).unwrap_or_default(),
+            })
+        })
+        .collect::<Vec<_>>();
+    if !write_message(&mut socket, &serde_json::json!({"items": items}))? {
         return Ok(None);
     }
 
-    // Keep the source paths in Rust so the picker only returns an index into
-    // this snapshot. The desktop and greeter retain their existing apply paths.
-    let session = tempfile::tempdir_in(runtime()?)?;
-    let model = session.path().join("wallpapers.json");
-    let result = session.path().join("selection");
-    fs::File::create(&model)?;
-    let mut picker = Command::new("qs")
-        .args(["-n", "-p"])
-        .arg(&shell)
-        .env("ARCH_WALLPAPER_MODEL", &model)
-        .env("ARCH_WALLPAPER_RESULT", &result)
-        .env("ARCH_WALLPAPER_TITLE", title)
-        .stdout(Stdio::null())
-        .spawn()?;
-    let selection = (|| -> Result<Option<PathBuf>> {
-        // Serialize the check/spawn interval until the new IPC handler is ready.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !result.is_file() {
-            if let Some(status) = picker.try_wait()? {
-                return if status.success() {
-                    Ok(None)
-                } else {
-                    fail("Wallpaper Picker exited before opening")
-                };
-            }
-            if Instant::now() >= deadline {
-                return fail("Wallpaper Picker did not start");
-            }
-            sleep(15);
-        }
-        drop(startup);
+    #[derive(serde::Deserialize)]
+    struct Request {
+        index: usize,
+        preview: bool,
+    }
 
-        // Publish the model after the window can open. Generating an uncached
-        // video preview never blocks the shell's event loop.
-        let files = load()?;
-        let mut pending = Vec::new();
-        let mut items = files
-            .iter()
-            .enumerate()
-            .map(|(index, path)| {
-                let preview = match thumbnail_path(path).ok().flatten() {
-                    Some((dest, _)) if preview_is_current(path, &dest) => Some(dest),
-                    Some(_) => {
-                        pending.push(index);
-                        None
-                    }
-                    None => Some(path.clone()),
-                };
-                serde_json::json!({
-                    "index": index,
-                    "name": path.file_name().unwrap_or_default().to_string_lossy(),
-                    "thumbnail": preview.as_deref().map(Path::to_string_lossy).unwrap_or_default(),
-                })
-            })
-            .collect::<Vec<_>>();
-        crate::common::write_atomic(&model, &serde_json::to_vec(&items)?)?;
-        let mut updated = false;
-        for index in pending {
-            if picker.try_wait()?.is_some() {
+    // Decode only previews requested by instantiated tiles. Selection and
+    // cancellation remain available while slow image tools are running.
+    let mut preview_socket = socket.try_clone()?;
+    let (requests, queued) = std::sync::mpsc::channel::<(usize, PathBuf)>();
+    std::thread::spawn(move || {
+        for (index, path) in queued {
+            let preview = thumbnail(&path).ok();
+            let message = serde_json::json!({
+                "index": index,
+                "thumbnail": preview.as_deref().map(Path::to_string_lossy).unwrap_or_default(),
+            });
+            if !matches!(write_message(&mut preview_socket, &message), Ok(true)) {
                 break;
             }
-            if let Ok(preview) = thumbnail(&files[index]) {
-                items[index]["thumbnail"] = serde_json::json!(preview.to_string_lossy());
-                updated = true;
-            }
         }
-        if updated && picker.try_wait()?.is_none() {
-            crate::common::write_atomic(&model, &serde_json::to_vec(&items)?)?;
+    });
+    let mut requested = HashSet::new();
+    for line in BufReader::new(socket).lines() {
+        let request: Request = serde_json::from_str(&line?)?;
+        let Some(path) = files.get(request.index) else {
+            return fail("Invalid wallpaper selection");
+        };
+        if !request.preview {
+            return Ok(Some(path.clone()));
         }
-        if !picker.wait()?.success() {
-            return fail("Wallpaper Picker exited unsuccessfully");
+        if requested.insert(request.index) {
+            let _ = requests.send((request.index, path.clone()));
         }
-
-        let result = fs::read_to_string(result)?;
-        if result == "ready" {
-            return Ok(None);
-        }
-        let index = result.parse::<usize>()?;
-        files
-            .into_iter()
-            .nth(index)
-            .map(Some)
-            .ok_or_else(|| "Invalid wallpaper selection".into())
-    })();
-    if selection.is_err() {
-        let _ = picker.kill();
-        let _ = picker.wait();
     }
-    selection
+    Ok(None)
+}
+
+fn write_message(socket: &mut UnixStream, message: &serde_json::Value) -> Result<bool> {
+    let mut data = serde_json::to_vec(message)?;
+    data.push(b'\n');
+    match socket.write_all(&data) {
+        Ok(()) => Ok(true),
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionReset
+            ) =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn thumbnail_path(path: &Path) -> Result<Option<(PathBuf, String)>> {
@@ -477,14 +503,18 @@ fn thumbnail_path(path: &Path) -> Result<Option<(PathBuf, String)>> {
     if !["gif", "mp4", "mkv", "mov", "webm"].contains(&ext.as_str()) {
         return Ok(None);
     }
-    let hash = Sha256::digest(path.as_os_str().as_encoded_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
+    let hash = path_hash(path);
     let dest = cache()?
         .join("wallpaper-picker")
         .join(format!("{hash}.png"));
     Ok(Some((dest, ext)))
+}
+
+fn path_hash(path: &Path) -> String {
+    Sha256::digest(path.as_os_str().as_encoded_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn preview_is_current(source: &Path, dest: &Path) -> bool {

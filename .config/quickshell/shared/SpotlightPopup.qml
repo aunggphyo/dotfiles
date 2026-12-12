@@ -42,11 +42,11 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: opened && visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     mask: Region {
-        x: Math.floor(surface.x + surface.width * (1 - motion.scale) / 2)
-        y: Math.floor(surface.y + surface.height * (1 - motion.scale) / 2)
-        width: popup.opened ? Math.ceil(surface.width * motion.scale) : 0
-        height: popup.opened ? Math.ceil(surface.height * motion.scale) : 0
-        radius: Math.round(surface.radius * motion.scale)
+        x: Math.floor(surface.x)
+        y: Math.floor(surface.y)
+        width: popup.opened ? Math.ceil(surface.width) : 0
+        height: popup.opened ? Math.ceil(surface.height) : 0
+        radius: surface.radius
     }
 
     property bool preparing: false
@@ -55,9 +55,9 @@ PanelWindow {
             preparing = true;
             openingScreen = Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name);
             // Set width and height before the compositor can request the first buffer.
-            if (!motion.mapped && polishLayoutOnOpen)
+            if (polishLayoutOnOpen)
                 contentLayout.ensurePolished();
-            heightTransition.commit(!motion.mapped);
+            heightTransition.commit(true);
             preparing = false;
         }
         motion.opened = opened && animatedPopupHeight > 0;
@@ -78,7 +78,7 @@ PanelWindow {
             id: heightTransition
             measured: popup.naturalContentHeight
             limit: popup.maximumPopupHeight
-            animate: popup.opened && motion.mapped
+            animate: popup.opened && motion.presented
             frozen: !popup.opened && motion.mapped
             traceName: popup.opened ? popup.WlrLayershell.namespace : ""
             traceItem: surface
@@ -90,7 +90,6 @@ PanelWindow {
         },
         RectangularShadow {
             anchors.fill: surface
-            scale: motion.scale
             opacity: motion.opacity
             radius: surface.radius
             blur: popup.metrics.shadowBlur ?? 0
@@ -108,8 +107,6 @@ PanelWindow {
             color: popup.theme.surface ?? "transparent"
             border.width: popup.metrics.separatorThickness ?? 0
             border.color: popup.theme.border ?? "transparent"
-            scale: motion.scale
-            transformOrigin: Item.Center
             opacity: motion.opacity * (popup.theme.opacity ?? 1)
         }
     ]

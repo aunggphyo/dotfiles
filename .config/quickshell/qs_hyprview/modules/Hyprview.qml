@@ -35,17 +35,6 @@ PanelWindow {
     WlrLayershell.keyboardFocus: isActive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "quickshell:expose"
 
-    Timer {
-        id: searchFocusTimer
-        interval: 25
-        repeat: false
-        onTriggered: {
-            if (root.isActive) {
-                searchBox.focusInput()
-            }
-        }
-    }
-
     // --- IPC & EVENTS ---
     IpcHandler {
         target: "expose"
@@ -128,11 +117,10 @@ PanelWindow {
             searchBox.reset()
             Hyprland.refreshToplevels()
             refreshThumbs()
-            searchFocusTimer.restart()
+            searchBox.focusInput()
         } else {
             root.animateWindows = false
             root.lastPositions = {}
-            searchFocusTimer.stop()
             searchBox.releaseInputFocus()
         }
     }

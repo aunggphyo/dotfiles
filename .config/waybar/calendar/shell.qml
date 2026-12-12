@@ -14,11 +14,12 @@ import Quickshell.Hyprland
 
 ShellRoot {
     id: root
+    property var sessionTheme: null
     Shared.PopupTheme {
-        id: popupTheme
+        id: popupTheme; active: !root.sessionTheme
         styleOverride: Quickshell.env("CALENDAR_STYLE") || ""
     }
-    readonly property var theme: popupTheme.values
+    readonly property var theme: (sessionTheme ?? popupTheme).values
     property date today: new Date()
     property date selected: today
     property date month: today
@@ -29,11 +30,11 @@ ShellRoot {
     }
     Component.onCompleted: requestMonth(today.getFullYear(), today.getMonth())
     // Retain this small initialized surface briefly, then release its resources.
-    property bool wanted: true
+    property bool wanted: !sessionTheme
     property string popupScreen: Quickshell.env("CALENDAR_SCREEN")
     property int popupTop: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
     property bool popupBottom: Quickshell.env("CALENDAR_BOTTOM") === "1"
-    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     function toggle(screen: string, distance: int, bottom: bool) {
         if (wanted) { close(); return; }
         idleUnload.stop();
@@ -56,7 +57,7 @@ ShellRoot {
 
     function close() {
         wanted = false;
-        idleUnload.restart();
+        if (!root.sessionTheme) idleUnload.restart();
     }
     function changeMonth(delta) {
         requestMonth(month.getFullYear(), month.getMonth() + delta);
@@ -116,7 +117,7 @@ ShellRoot {
     Motion.AnchoredPopup {
         id: panel
         card: card
-        opened: root.wanted && popupTheme.ready
+        opened: root.wanted && (root.sessionTheme ?? popupTheme).ready
         screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
         anchorDistance: root.popupTop
         bottom: root.popupBottom

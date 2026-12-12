@@ -3,28 +3,36 @@ import QtQuick
 
 ListModel {
     id: rows
+    property var projectedKeys: []
     // Keep view indexes and delegates alive when a refreshed snapshot has the
     // same keys. Delegates read the current row by key from the owning view.
     function reconcile(keys: var): void {
+        if (keys.length === projectedKeys.length && keys.every((key, i) => key === projectedKeys[i]))
+            return;
         const wanted = new Set(keys);
-        for (let i = count - 1; i >= 0; --i) {
-            if (!wanted.has(get(i).entryKey))
+        const current = projectedKeys.slice();
+        for (let i = current.length - 1; i >= 0; --i) {
+            if (!wanted.has(current[i])) {
                 remove(i);
+                current.splice(i, 1);
+            }
         }
         for (let i = 0; i < keys.length; ++i) {
-            if (i < count && get(i).entryKey === keys[i])
+            if (current[i] === keys[i])
                 continue;
-            let found = i + 1;
-            while (found < count && get(found).entryKey !== keys[i])
-                ++found;
-            if (found < count)
+            const found = current.indexOf(keys[i], i + 1);
+            if (found >= 0) {
                 move(found, i, 1);
-            else if (i === count) {
+                current.splice(found, 1);
+                current.splice(i, 0, keys[i]);
+            } else if (i === current.length) {
                 append(keys.slice(i).map(entryKey => ({ entryKey })));
                 break;
             } else {
                 insert(i, { entryKey: keys[i] });
+                current.splice(i, 0, keys[i]);
             }
         }
+        projectedKeys = keys;
     }
 }

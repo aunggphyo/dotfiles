@@ -10,14 +10,15 @@ import "motion" as Shared
 
 ShellRoot {
     id: root
+    property var sessionTheme: null
 
-    Spotlight.PopupTheme { id: popupTheme }
-    readonly property var theme: popupTheme.values
+    Spotlight.PopupTheme { id: popupTheme; active: !root.sessionTheme }
+    readonly property var theme: (sessionTheme ?? popupTheme).values
     readonly property var metrics: theme.spotlight || ({})
     readonly property color destructive: Qt.tint(theme.error ?? "#a96b6b", "#405c5454")
     readonly property string executable: Quickshell.env("ARCH_CLEAN_EXECUTABLE")
         || Quickshell.env("HOME") + "/.local/bin/arch"
-    property bool opened: true
+    property bool opened: !sessionTheme
     property bool busy: false
     property bool executing: false
     property bool scanned: false
@@ -72,7 +73,7 @@ ShellRoot {
         ListElement { kindId: "cache"; label: "Cache"; icon: "server"; status: "loading"; entries: -1; bytes: -1; note: ""; error: "" }
     }
 
-    Timer { id: idle; interval: 60000; onTriggered: Qt.quit() }
+    Timer { id: idle; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
 
     function size(bytes: var): string {
         if (bytes === null || bytes === undefined || bytes < 0)
@@ -286,7 +287,7 @@ ShellRoot {
             workerStarted = false;
         }
         opened = false;
-        if (!executing)
+        if (!executing && !sessionTheme)
             idle.restart();
     }
 
@@ -354,7 +355,7 @@ ShellRoot {
                     }
                 }
                 root.problem = message.error ?? "";
-                if (!root.opened)
+                if (!root.opened && !root.sessionTheme)
                     idle.restart();
             }
         }
@@ -369,7 +370,7 @@ ShellRoot {
                 root.executing = false;
                 root.problem = "The cleanup backend exited.";
             }
-            if (!root.opened)
+            if (!root.opened && !root.sessionTheme)
                 idle.restart();
         }
     }
@@ -405,7 +406,7 @@ ShellRoot {
     Spotlight.SpotlightPopup {
         id: popup
         theme: root.theme
-        opened: root.opened && popupTheme.ready && root.metrics.itemHeight > 0
+        opened: root.opened && (root.sessionTheme ?? popupTheme).ready && root.metrics.itemHeight > 0
         WlrLayershell.namespace: "arch-spotlight-menus"
         onDismissed: root.close()
         motionKind: "cleanup"

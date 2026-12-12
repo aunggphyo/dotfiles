@@ -529,7 +529,7 @@ menu menuitem:backdrop,
   padding: 5px 12px;
   box-shadow: none;
   text-shadow: none;
-  transition: background-color 60ms ease-out, color 60ms ease-out;
+  transition: background-color 60ms ease-out;
 }
 
 /* Reset Waybar's global wildcard sizing/margins inside menu rows and keep

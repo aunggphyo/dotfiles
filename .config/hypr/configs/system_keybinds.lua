@@ -482,7 +482,7 @@ bind(
   "SUPER CTRL",
   "S",
   exec_cmd(
-    "$HOME/.local/bin/arch rofifocusedwallpaperlink >/dev/null 2>&1 || true; rofi -show window -config $HOME/.config/hypr/rofi/config.rasi"
+    "rofi -show window -config $HOME/.config/hypr/rofi/config.rasi"
   ),
   { description = "window switcher" }
 )

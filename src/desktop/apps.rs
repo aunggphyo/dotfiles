@@ -152,6 +152,10 @@ pub fn launch(id: &str) -> Result<()> {
 }
 
 pub fn launcher_list() -> Result<()> {
+    write_launcher_list(io::stdout().lock())
+}
+
+fn write_launcher_list(mut out: impl Write) -> Result<()> {
     let rows: Vec<_> = sorted_applications()
         .into_iter()
         .filter(|app| app.filename.is_some())
@@ -164,7 +168,39 @@ pub fn launcher_list() -> Result<()> {
             })
         })
         .collect();
-    serde_json::to_writer(io::stdout().lock(), &rows)?;
+    serde_json::to_writer(&mut out, &rows)?;
+    Ok(())
+}
+
+pub fn watch_launcher() -> Result<()> {
+    let monitor = gio::AppInfoMonitor::get();
+    let event_loop = gio::glib::MainLoop::new(None, false);
+    let pending = std::rc::Rc::new(std::cell::Cell::new(false));
+    let publish = || -> Result<()> {
+        let mut out = io::BufWriter::new(io::stdout().lock());
+        write_launcher_list(&mut out)?;
+        writeln!(out)?;
+        out.flush()?;
+        Ok(())
+    };
+    monitor.connect_changed({
+        let event_loop = event_loop.clone();
+        move |_| {
+            if pending.replace(true) {
+                return;
+            }
+            let pending = pending.clone();
+            let event_loop = event_loop.clone();
+            gio::glib::idle_add_local_once(move || {
+                pending.set(false);
+                if publish().is_err() {
+                    event_loop.quit();
+                }
+            });
+        }
+    });
+    publish()?;
+    event_loop.run();
     Ok(())
 }
 
