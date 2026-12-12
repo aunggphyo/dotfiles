@@ -1,16 +1,11 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "." as Icons
-import Quickshell.Widgets
-import "." as Shared
-// Quickshell resolves directory imports inside this shell. Components link to shared/.
+import QtQuick.Window
 import "." as Spotlight
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import QtQuick.Effects
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 
@@ -19,9 +14,8 @@ ShellRoot {
 
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string desktopHelper: Quickshell.env("HOME") + "/.local/bin/arch"
-    readonly property string waybarStylePath: configHome + "/hypr/waybar/style.css"
 
-    Shared.PopupTheme { id: popupTheme }
+    Spotlight.PopupTheme { id: popupTheme }
     readonly property var theme: popupTheme.values
     readonly property bool themeReady: popupTheme.ready
     property bool opened: Quickshell.env("ARCH_SSH_PRELOAD") !== "1"
@@ -29,7 +23,6 @@ ShellRoot {
     readonly property color popupSurface: theme.surface || "#1c1c1e"
     readonly property color foreground: theme.text || "#d1d1d6"
     readonly property color secondary: theme.muted || "#98989d"
-    readonly property int borderWidth: theme.outline ?? 1
     readonly property color borderColor: theme.border || "#2c2c2e"
     readonly property color highlight: theme.hover || "#252527"
     readonly property color highlightText: theme.hoverText || "#f0f0f2"
@@ -57,7 +50,6 @@ ShellRoot {
     property int selectedIndex: 0
     property string errorText: ""
     property var activeBackend: null
-    property bool animateHeight: false
     property bool backendReady: false
 
     // Context menu & modal overlays
@@ -141,7 +133,6 @@ ShellRoot {
         if (value === opened && (!value || activeBackend))
             return;
         if (value) {
-            animateHeight = false;
             backendReady = false;
             unlocked = false;
             hosts = [];
@@ -156,7 +147,6 @@ ShellRoot {
             spawnBackend();
             opened = true;
         } else {
-            animateHeight = false;
             backendReady = false;
             unlocked = false;
             hosts = [];
@@ -384,7 +374,6 @@ ShellRoot {
         }
         if (msg.event === "state") {
             const wasUnlocked = unlocked;
-            const firstLoad = !backendReady;
             backendReady = true;
             vaultExists = !!msg.vaultExists;
             unlocked = !!msg.unlocked;
@@ -404,8 +393,6 @@ ShellRoot {
                 clearSecrets();
                 Qt.callLater(() => {
                     lockMasterInput.forceActiveFocus();
-                    if (firstLoad)
-                        root.animateHeight = true;
                 });
             } else {
                 if (!wasUnlocked) {
@@ -413,8 +400,6 @@ ShellRoot {
                     lockConfirmInput.text = "";
                     Qt.callLater(() => searchInput.forceActiveFocus());
                 }
-                if (firstLoad)
-                    Qt.callLater(() => root.animateHeight = true);
             }
             if (promptKind === "unlock") {
                 promptKind = "";
@@ -530,9 +515,10 @@ ShellRoot {
         property string tip: ""
         property bool active: false
         focusPolicy: Qt.NoFocus
-        implicitWidth: 26
-        implicitHeight: 26
+        implicitWidth: root.metrics.headerActionSize ?? 0
+        implicitHeight: implicitWidth
         padding: 0
+        horizontalPadding: 0
         ToolTip.visible: hovered && tip !== ""
         ToolTip.delay: 400
         ToolTip.text: tip
@@ -543,16 +529,13 @@ ShellRoot {
             value: root.theme.controlRadius
             when: !!btn.ToolTip.toolTip?.background
         }
-        contentItem: Icons.LucideIcon {
+        contentItem: Spotlight.SpotlightIcon {
             text: btn.iconGlyph
             color: btn.active || btn.hovered ? root.highlightText : root.secondary
-            font.family: root.fontFamily
-            font.pixelSize: 13
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: root.metrics.headerActionIconSize ?? 1
         }
         background: Rectangle {
-            radius: root.theme.controlRadius
+            radius: root.theme.controlRadius ?? 0
             color: btn.hovered || btn.active ? root.highlight : "transparent"
             border.width: btn.hovered || btn.active ? 1 : 0
             border.color: root.hoverBorder
@@ -568,13 +551,13 @@ ShellRoot {
         selectionColor: root.accent
         selectedTextColor: root.popupSurface
         font.family: root.fontFamily
-        font.pixelSize: 13
+        font.pixelSize: root.metrics.primaryFontSize ?? 1
         leftPadding: 10
         rightPadding: 10
         topPadding: 7
         bottomPadding: 7
         background: Rectangle {
-            radius: root.theme.rowRadius
+            radius: root.theme.rowRadius ?? 0
             color: root.highlight
             border.width: 1
             border.color: ff.activeFocus ? root.accent : root.borderColor
@@ -593,14 +576,14 @@ ShellRoot {
         contentItem: Text {
             text: seg.text
             font.family: root.fontFamily
-            font.pixelSize: 12
-            font.weight: seg.selected ? Font.Medium : Font.Normal
+            font.pixelSize: root.metrics.secondaryFontSize ?? 1
+            font.weight: Font.Normal
             color: seg.selected ? root.highlightText : root.secondary
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: root.theme.controlRadius
+            radius: root.theme.controlRadius ?? 0
             color: seg.selected ? root.hoverBorder : (seg.hovered ? root.highlight : "transparent")
             border.width: 1
             border.color: seg.selected ? root.accent : root.borderColor
@@ -619,1222 +602,1156 @@ ShellRoot {
         contentItem: Text {
             text: pill.text
             font.family: root.fontFamily
-            font.pixelSize: 12
-            font.weight: pill.primary ? Font.Medium : Font.Normal
+            font.pixelSize: root.metrics.secondaryFontSize ?? 1
+            font.weight: Font.Normal
             color: pill.hovered ? root.highlightText : (pill.enabled ? root.foreground : root.secondary)
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: root.theme.controlRadius
+            radius: root.theme.controlRadius ?? 0
             color: pill.hovered ? root.hoverBorder : (pill.primary ? root.highlight : root.popupSurface)
             border.width: 1
             border.color: pill.hovered || pill.primary ? root.hoverBorder : root.borderColor
         }
     }
 
-    PanelWindow {
+    readonly property int overlayHeight: contextBackdrop.shown ? contextCard.height
+        : deleteOverlay.shown ? deleteCard.height
+        : secretModal.shown ? secretCard.height : 0
+    readonly property Item card: panel.card
+    readonly property var metrics: theme.spotlight || ({})
+
+    Spotlight.SpotlightPopup {
         id: panel
-
-        screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? null
+        theme: root.theme
         visible: root.opened && root.themeReady
-        // Keep the Wayland surface stable while switching views inside the centered card.
-        implicitWidth: 600 + 32
-        implicitHeight: 680 + 32
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ssh-manager"
-        WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        mask: Region { item: root.opened ? card : null }
+        onDismissed: root.setOpened(false)
+        card.implicitHeight: Math.max(layout.implicitHeight, root.overlayHeight)
 
-        HyprlandFocusGrab {
-            windows: [panel]
-            active: root.opened && panel.visible
-            onCleared: root.setOpened(false)
-        }
+        ColumnLayout {
+            id: layout
+            width: card.width
+            readonly property int availableContentHeight: Math.max(0,
+                panel.contentLimit - (errorBanner.visible ? errorBanner.implicitHeight + errorBanner.Layout.bottomMargin : 0))
+            spacing: 0
 
-        RectangularShadow {
-            visible: root.opened
-            anchors.fill: card
-            radius: card.radius
-            blur: 14
-            offset: Qt.vector2d(0, 4)
-            color: "#40000000"
-        }
+            // ===== HEADER =====
+            Spotlight.SpotlightHeader {
+                id: headerRow
+                theme: root.theme
+                searchVisible: root.unlocked && root.view === "list"
 
-        ClippingRectangle {
-            contentInsideBorder: false
-            id: card
-            visible: root.opened
-            anchors.centerIn: parent
-            width: 600
-            height: Math.min(680, layout.implicitHeight)
-            Behavior on height {
-                enabled: root.animateHeight && root.opened && panel.visible
-                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-            }
-            clip: true
-            radius: root.theme.panelRadius
-            color: root.popupSurface
-            border.width: root.borderWidth
-            border.color: root.borderColor
-            opacity: root.theme.opacity ?? 1
+                // Locked header
+                Spotlight.SpotlightIcon {
+                    visible: !root.unlocked
+                    text: "lock-keyhole"
+                    color: root.secondary
+                    font.family: root.fontFamily
+                    font.pixelSize: root.metrics.searchIconSize ?? 1
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                Text {
+                    visible: !root.unlocked
+                    Layout.fillWidth: true
+                    text: (!root.backendReady || root.vaultExists) ? "Vault Locked" : "Set Master Password"
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: root.metrics.searchFontSize ?? 1
+                    font.weight: Font.Normal
+                    Layout.alignment: Qt.AlignVCenter
+                }
 
-            ColumnLayout {
-                id: layout
-                width: card.width
-                spacing: 0
-
-                // ===== HEADER =====
-                Spotlight.SpotlightHeader {
-                    id: headerRow
+                Spotlight.SpotlightSearchField {
                     theme: root.theme
-                    fontFamily: root.fontFamily
-                    searchVisible: root.unlocked && root.view === "list"
-
-                    // Locked header
-                    Icons.LucideIcon {
-                        visible: !root.unlocked
-                        text: "lock-keyhole"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.pixelSize: 14
-                        Layout.alignment: Qt.AlignVCenter
+                    focus: false
+                    id: searchInput
+                    visible: root.unlocked && root.view === "list"
+                    placeholderText: "Search SSH hosts..."
+                    enabled: root.unlocked && root.view === "list" && !root.contextHost && !root.deleteTarget && !root.promptKind
+                    Keys.onUpPressed: root.moveSelection(-1)
+                    Keys.onDownPressed: root.moveSelection(1)
+                    Keys.onEscapePressed: root.setOpened(false)
+                    onAccepted: root.connectHost(root.selectedHost())
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_F3 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_N)) {
+                            root.openAddForm();
+                        } else if (event.key === Qt.Key_F4 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_L)) {
+                            root.toggleVault();
+                        } else if (event.key === Qt.Key_F9 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Comma)) {
+                            root.openSettingsPage();
+                        } else if (event.key === Qt.Key_F2) {
+                            root.openEditForm(root.selectedHost(), false);
+                        } else if (event.key === Qt.Key_F5 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D)) {
+                            root.openEditForm(root.selectedHost(), true);
+                        } else if (event.key === Qt.Key_F8 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Delete)) {
+                            const h = root.selectedHost();
+                            if (h)
+                                root.deleteTarget = h.name;
+                        } else if (event.key === Qt.Key_Menu || ((event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_F10)) {
+                            root.openContextMenu(root.selectedHost());
+                        } else {
+                            return;
+                        }
+                        event.accepted = true;
                     }
-                    Text {
-                        visible: !root.unlocked
+                }
+
+                IconButton {
+                    visible: root.unlocked && root.view === "list"
+                    iconGlyph: "plus"
+                    tip: "Add host (F3)"
+                    onClicked: root.openAddForm()
+                }
+                IconButton {
+                    visible: root.unlocked && root.view === "list"
+                    iconGlyph: "file-input"
+                    tip: "Import private key"
+                    onClicked: {
+                        root.openAddForm();
+                        root.formKeyMode = "import";
+                    }
+                }
+                IconButton {
+                    visible: root.unlocked && root.view === "list"
+                    iconGlyph: "lock-keyhole"
+                    tip: "Lock vault (F4)"
+                    active: true
+                    onClicked: root.toggleVault()
+                }
+                IconButton {
+                    visible: root.unlocked && root.view === "list"
+                    iconGlyph: "settings"
+                    tip: "SSH Settings (F9)"
+                    onClicked: root.openSettingsPage()
+                }
+
+                // Form / Settings header
+                IconButton {
+                    visible: root.unlocked && root.view !== "list"
+                    iconGlyph: "arrow-left"
+                    tip: "Back (Esc)"
+                    onClicked: {
+                        root.errorText = "";
+                        root.clearSecrets();
+                        root.view = "list";
+                        Qt.callLater(() => searchInput.forceActiveFocus());
+                    }
+                }
+                Text {
+                    visible: root.unlocked && root.view !== "list"
+                    Layout.fillWidth: true
+                    text: root.view === "settings"
+                        ? "SSH Settings"
+                        : (root.formSource === null
+                            ? "Add SSH Host"
+                            : (root.formDuplicate ? "Duplicate " + root.formSource : "Edit " + root.formSource))
+                    elide: Text.ElideRight
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: root.metrics.searchFontSize ?? 1
+                    font.weight: Font.Normal
+                    Layout.alignment: Qt.AlignVCenter
+                }
+
+                Text {
+                    text: "SSH"
+                    color: root.secondary
+                    font.family: root.fontFamily
+                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                    Layout.alignment: Qt.AlignVCenter
+                }
+            }
+
+            Spotlight.SpotlightSeparator { theme: root.theme }
+
+            Spotlight.SpotlightList {
+                id: hostList
+                visible: root.unlocked && root.view === "list"
+                theme: root.theme
+                heightLimit: layout.availableContentHeight
+                model: root.filteredHosts
+                rowHeight: Math.max(root.metrics.itemHeight ?? 0,
+                    Math.ceil(primaryMetrics.height) + Math.ceil(secondaryMetrics.height)
+                    + 2 * (root.metrics.itemPaddingY ?? 0))
+
+                FontMetrics {
+                    id: primaryMetrics
+                    font.family: root.fontFamily
+                    font.weight: Font.Normal
+                    font.pixelSize: root.metrics.primaryFontSize ?? 1
+                }
+                FontMetrics {
+                    id: secondaryMetrics
+                    font.family: root.fontFamily
+                    font.weight: Font.Normal
+                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                }
+
+                delegate: Spotlight.SpotlightListItem {
+                    id: hostRow
+                    required property int index
+                    required property var modelData
+                    theme: root.theme
+                    selected: index === root.selectedIndex
+                    width: ListView.view.width
+                    height: hostList.rowHeight
+
+                    Spotlight.SpotlightIcon {
+                        Layout.preferredWidth: font.pixelSize
+                        Layout.preferredHeight: font.pixelSize
+                        text: "server"
+                        font.pixelSize: root.metrics.hostIconSize ?? 1
+                        color: hostRow.selected ? root.accent : root.foreground
+                    }
+
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: (!root.backendReady || root.vaultExists) ? "Vault Locked" : "Set Master Password"
-                        color: root.foreground
-                        font.family: root.fontFamily
-                        font.pixelSize: 15
-                        font.weight: Font.Medium
-                        Layout.alignment: Qt.AlignVCenter
-                    }
+                        spacing: 0
 
-                    Spotlight.SpotlightSearchField {
-                        theme: root.theme
-                        focus: false
-                        id: searchInput
-                        visible: root.unlocked && root.view === "list"
-                        placeholderText: "Search SSH hosts..."
-                        font.pixelSize: 16
-                        enabled: root.unlocked && root.view === "list" && !root.contextHost && !root.deleteTarget && !root.promptKind
-                        Keys.onUpPressed: root.moveSelection(-1)
-                        Keys.onDownPressed: root.moveSelection(1)
-                        Keys.onEscapePressed: root.setOpened(false)
-                        onAccepted: root.connectHost(root.selectedHost())
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_F3 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_N)) {
-                                root.openAddForm();
-                            } else if (event.key === Qt.Key_F4 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_L)) {
-                                root.toggleVault();
-                            } else if (event.key === Qt.Key_F9 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Comma)) {
-                                root.openSettingsPage();
-                            } else if (event.key === Qt.Key_F2) {
-                                root.openEditForm(root.selectedHost(), false);
-                            } else if (event.key === Qt.Key_F5 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D)) {
-                                root.openEditForm(root.selectedHost(), true);
-                            } else if (event.key === Qt.Key_F8 || ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Delete)) {
-                                const h = root.selectedHost();
-                                if (h)
-                                    root.deleteTarget = h.name;
-                            } else if (event.key === Qt.Key_Menu || ((event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_F10)) {
-                                root.openContextMenu(root.selectedHost());
-                            } else {
-                                return;
+                        Spotlight.SpotlightLabel {
+                            Layout.fillWidth: true
+                            theme: root.theme
+                            selected: hostRow.selected
+                            text: hostRow.modelData.name
+                        }
+                        Spotlight.SpotlightLabel {
+                            Layout.fillWidth: true
+                            theme: root.theme
+                            secondary: true
+                            text: {
+                                const addr = hostRow.modelData.hostname || hostRow.modelData.alias;
+                                const base = hostRow.modelData.displayUser ? hostRow.modelData.displayUser + "@" + addr : addr;
+                                return hostRow.modelData.port && hostRow.modelData.port !== 22
+                                    ? base + ":" + hostRow.modelData.port : base;
                             }
-                            event.accepted = true;
                         }
                     }
 
-                    IconButton {
-                        visible: root.unlocked && root.view === "list"
-                        iconGlyph: "plus"
-                        tip: "Add host (F3)"
-                        onClicked: root.openAddForm()
-                    }
-                    IconButton {
-                        visible: root.unlocked && root.view === "list"
-                        iconGlyph: "file-input"
-                        tip: "Lock vault (F4)"
-                        active: true
-                        onClicked: root.toggleVault()
-                    }
-                    IconButton {
-                        visible: root.unlocked && root.view === "list"
-                        iconGlyph: "settings"
-                        tip: "SSH Settings (F9)"
-                        onClicked: root.openSettingsPage()
+                    Spotlight.SpotlightIcon {
+                        Layout.preferredWidth: font.pixelSize
+                        Layout.preferredHeight: font.pixelSize
+                        text: "terminal"
+                        font.pixelSize: root.metrics.headerActionIconSize ?? 1
+                        color: hostRow.selected ? root.accent : root.secondary
                     }
 
-                    // Form / Settings header
-                    IconButton {
-                        visible: root.unlocked && root.view !== "list"
-                        iconGlyph: "arrow-left"
-                        tip: "Back (Esc)"
-                        onClicked: {
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: {
+                            if (hovered && !root.contextHost && !root.deleteTarget && !root.promptKind)
+                                root.selectedIndex = hostRow.index;
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton
+                        onTapped: {
+                            root.selectedIndex = hostRow.index;
+                            root.connectHost(hostRow.modelData);
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: {
+                            root.selectedIndex = hostRow.index;
+                            root.openContextMenu(hostRow.modelData);
+                        }
+                    }
+                }
+
+                Spotlight.SpotlightLabel {
+                    anchors.centerIn: parent
+                    visible: root.filteredHosts.length === 0
+                    theme: root.theme
+                    secondary: true
+                    text: searchInput.text.trim() !== ""
+                        ? "No matching SSH hosts"
+                        : "No SSH hosts configured · Press + or F3 to add"
+                }
+            }
+
+            Flickable {
+                id: details
+                visible: !hostList.visible
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, layout.availableContentHeight)
+                contentWidth: width
+                contentHeight: detailsLayout.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                function revealFocus() {
+                    const focused = card.Window.activeFocusItem;
+                    if (!visible || !focused || !focused.activeFocus)
+                        return;
+                    const y = focused.mapToItem(detailsLayout, 0, 0).y;
+                    if (y < contentY)
+                        contentY = Math.max(0, y);
+                    else if (y + focused.height > contentY + height)
+                        contentY = Math.min(Math.max(0, contentHeight - height), y + focused.height - height);
+                }
+
+                Connections {
+                    target: card.Window.window
+                    function onActiveFocusItemChanged() { Qt.callLater(details.revealFocus); }
+                }
+
+                ColumnLayout {
+                    id: detailsLayout
+                    width: details.width
+                    spacing: 0
+
+                    // ===== LOCKED VIEW =====
+                    ColumnLayout {
+                        visible: !root.unlocked
+                        opacity: !root.unlocked ? 1 : 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        Layout.topMargin: 18
+                        Layout.bottomMargin: 18
+                        spacing: 10
+
+                        Text {
+                            text: (!root.backendReady || root.vaultExists)
+                                ? "Enter your master password to view SSH hosts"
+                                : "Create a master password to protect your SSH hosts"
+                            color: root.secondary
+                            font.family: root.fontFamily
+                            font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        FormField {
+                            id: lockMasterInput
+                            Layout.fillWidth: true
+                            placeholder: "Master password"
+                            echoMode: TextInput.Password
+                            Keys.onEscapePressed: root.setOpened(false)
+                            onAccepted: {
+                                if (root.backendReady && !root.vaultExists)
+                                    lockConfirmInput.forceActiveFocus();
+                                else
+                                    root.submitLockScreen();
+                            }
+                        }
+
+                        FormField {
+                            id: lockConfirmInput
+                            visible: root.backendReady && !root.vaultExists
+                            Layout.fillWidth: true
+                            placeholder: "Confirm master password"
+                            echoMode: TextInput.Password
+                            Keys.onEscapePressed: root.setOpened(false)
+                            onAccepted: root.submitLockScreen()
+                        }
+                    }
+
+                    // ===== SINGLE-FORM ADD / EDIT VIEW =====
+                    ColumnLayout {
+                        visible: root.unlocked && root.view === "form"
+                        opacity: (root.unlocked && root.view === "form") ? 1 : 0
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        Layout.topMargin: 14
+                        Layout.bottomMargin: 14
+                        spacing: 10
+
+                        Keys.onEscapePressed: {
                             root.errorText = "";
                             root.clearSecrets();
                             root.view = "list";
                             Qt.callLater(() => searchInput.forceActiveFocus());
                         }
-                    }
-                    Text {
-                        visible: root.unlocked && root.view !== "list"
-                        Layout.fillWidth: true
-                        text: root.view === "settings"
-                            ? "SSH Settings"
-                            : (root.formSource === null
-                                ? "Add SSH Host"
-                                : (root.formDuplicate ? "Duplicate " + root.formSource : "Edit " + root.formSource))
-                        elide: Text.ElideRight
-                        color: root.foreground
-                        font.family: root.fontFamily
-                        font.pixelSize: 15
-                        font.weight: Font.Medium
-                        Layout.alignment: Qt.AlignVCenter
-                    }
+                        Keys.onPressed: event => {
+                            if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                                root.submitHostForm();
+                                event.accepted = true;
+                            }
+                        }
 
-                    Text {
-                        text: "SSH"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.pixelSize: 11
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-                }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: root.borderColor
-                }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 3
+                                spacing: 4
+                                Text { text: "Host Name"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: formNameInput
+                                    Layout.fillWidth: true
+                                    placeholder: "e.g. prod-vps"
+                                    KeyNavigation.tab: formPortInput
+                                    onAccepted: root.submitHostForm()
+                                }
+                            }
 
-                // ===== LOCKED VIEW =====
-                ColumnLayout {
-                    visible: !root.unlocked
-                    opacity: !root.unlocked ? 1 : 0
-                    Behavior on opacity {
-                        enabled: root.animateHeight
-                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
-                    }
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: 18
-                    Layout.bottomMargin: 18
-                    spacing: 10
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                spacing: 4
+                                Text { text: "Port"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: formPortInput
+                                    Layout.fillWidth: true
+                                    placeholder: String(root.sshSettings.defaultPort || 22)
+                                    KeyNavigation.tab: formHostnameInput
+                                    onAccepted: root.submitHostForm()
+                                }
+                            }
+                        }
 
-                    Text {
-                        text: (!root.backendReady || root.vaultExists)
-                            ? "Enter your master password to view SSH hosts"
-                            : "Create a master password to protect your SSH hosts"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.pixelSize: 12
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
 
-                    FormField {
-                        id: lockMasterInput
-                        Layout.fillWidth: true
-                        placeholder: "Master password"
-                        echoMode: TextInput.Password
-                        Keys.onEscapePressed: root.setOpened(false)
-                        onAccepted: {
-                            if (root.backendReady && !root.vaultExists)
-                                lockConfirmInput.forceActiveFocus();
-                            else
-                                root.submitLockScreen();
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 3
+                                spacing: 4
+                                Text { text: "Hostname / IP"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: formHostnameInput
+                                    Layout.fillWidth: true
+                                    placeholder: "example.org or 192.168.1.10"
+                                    KeyNavigation.tab: formUserInput
+                                    onAccepted: root.submitHostForm()
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 2
+                                spacing: 4
+                                Text { text: "Username"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: formUserInput
+                                    Layout.fillWidth: true
+                                    placeholder: "root"
+                                    onAccepted: root.submitHostForm()
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: "Authentication"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                            RowLayout {
+                                spacing: 8
+                                SegmentButton {
+                                    text: "SSH Key"
+                                    selected: root.formAuth === "key"
+                                    onClicked: {
+                                        root.formAuth = "key";
+                                        root.errorText = "";
+                                    }
+                                }
+                                SegmentButton {
+                                    text: "Password"
+                                    selected: root.formAuth === "password"
+                                    onClicked: {
+                                        root.formAuth = "password";
+                                        root.errorText = "";
+                                    }
+                                }
+                            }
+                        }
+
+                        // Existing credential option when editing/duplicating same auth method
+                        CheckBox {
+                            id: replaceCredBox
+                            visible: root.formHadCredential && root.formAuth === root.formOldAuth
+                            checked: root.formReplaceCredential
+                            onToggled: root.formReplaceCredential = checked
+                            padding: 0
+                            spacing: 8
+                            indicator: Rectangle {
+                                implicitWidth: 16
+                                implicitHeight: 16
+                                radius: root.theme.badgeRadius ?? 0
+                                y: parent.height / 2 - height / 2
+                                color: replaceCredBox.checked ? root.accent : root.highlight
+                                border.width: 1
+                                border.color: replaceCredBox.checked ? root.accent : root.borderColor
+                                Spotlight.SpotlightIcon {
+                                    anchors.centerIn: parent
+                                    visible: replaceCredBox.checked
+                                    text: "check"
+                                    color: root.popupSurface
+                                    font.family: root.fontFamily
+                                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                    font.weight: Font.Normal
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: replaceCredBox.indicator.width + replaceCredBox.spacing
+                                text: "Replace stored credential"
+                                color: root.foreground
+                                font.family: root.fontFamily
+                                font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                        }
+                        }
+
+                        // SSH Key fields (shown only when auth === "key" and replacing or new)
+                        ColumnLayout {
+                            visible: root.formAuth === "key" && (!root.formHadCredential || root.formOldAuth !== "key" || root.formReplaceCredential)
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLayout {
+                                spacing: 8
+                                SegmentButton {
+                                    text: "Use SSH config"
+                                    selected: root.formKeyMode === "config"
+                                    onClicked: root.formKeyMode = "config"
+                                }
+                                SegmentButton {
+                                    text: "Import private key"
+                                    selected: root.formKeyMode === "import"
+                                    onClicked: root.formKeyMode = "import"
+                                }
+                            }
+
+                            ColumnLayout {
+                                visible: root.formKeyMode === "import"
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                Flow {
+                                    visible: root.keyFiles.length > 0
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Repeater {
+                                        model: root.keyFiles
+                                        delegate: SegmentButton {
+                                            required property string modelData
+                                            text: modelData.split("/").pop()
+                                            selected: formKeyPathInput.text === modelData
+                                            onClicked: formKeyPathInput.text = modelData
+                                        }
+                                    }
+                                }
+
+                                Text { text: "Private key path"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: formKeyPathInput
+                                    Layout.fillWidth: true
+                                    placeholder: "~/.ssh/id_ed25519"
+                                    KeyNavigation.tab: formPassphraseInput
+                                    onAccepted: root.submitHostForm()
+                                }
+
+                                Text { text: "Key passphrase (optional)"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: formPassphraseInput
+                                    Layout.fillWidth: true
+                                    placeholder: "Leave empty if unencrypted or prompt on connect"
+                                    echoMode: TextInput.Password
+                                    onAccepted: root.submitHostForm()
+                                }
+                            }
+                        }
+
+                        // Password field (shown only when auth === "password" and replacing or new)
+                        ColumnLayout {
+                            visible: root.formAuth === "password" && (!root.formHadCredential || root.formOldAuth !== "password" || root.formReplaceCredential)
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: "Password"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                            FormField {
+                                id: formPasswordInput
+                                Layout.fillWidth: true
+                                placeholder: "SSH password"
+                                echoMode: TextInput.Password
+                                onAccepted: root.submitHostForm()
+                            }
+                        }
+
+                        // Inline master password prompt when saving an encrypted credential while locked
+                        ColumnLayout {
+                            visible: root.formNeedsMaster && !root.unlocked
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                text: root.vaultExists ? "Master password (to encrypt credential)" : "Create master password"
+                                color: root.accent
+                                font.family: root.fontFamily
+                                font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                font.weight: Font.Normal
+                            }
+                            FormField {
+                                id: formMasterInput
+                                Layout.fillWidth: true
+                                placeholder: "Master password"
+                                echoMode: TextInput.Password
+                                onAccepted: {
+                                    if (!root.vaultExists)
+                                        formConfirmInput.forceActiveFocus();
+                                    else
+                                        root.submitHostForm();
+                                }
+                            }
+                            FormField {
+                                id: formConfirmInput
+                                visible: !root.vaultExists
+                                Layout.fillWidth: true
+                                placeholder: "Confirm master password"
+                                echoMode: TextInput.Password
+                                onAccepted: root.submitHostForm()
+                            }
                         }
                     }
 
-                    FormField {
-                        id: lockConfirmInput
-                        visible: root.backendReady && !root.vaultExists
+                    // ===== SSH SETTINGS VIEW =====
+                    ColumnLayout {
+                        visible: root.unlocked && root.view === "settings"
+                        opacity: (root.unlocked && root.view === "settings") ? 1 : 0
                         Layout.fillWidth: true
-                        placeholder: "Confirm master password"
-                        echoMode: TextInput.Password
-                        Keys.onEscapePressed: root.setOpened(false)
-                        onAccepted: root.submitLockScreen()
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        Layout.topMargin: 14
+                        Layout.bottomMargin: 14
+                        spacing: 12
+
+                        Keys.onEscapePressed: {
+                            root.errorText = "";
+                            root.clearSecrets();
+                            root.view = "list";
+                            Qt.callLater(() => searchInput.forceActiveFocus());
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                spacing: 4
+                                Text { text: "Default Port"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: settingsDefaultPortInput
+                                    Layout.fillWidth: true
+                                    placeholder: "22"
+                                    KeyNavigation.tab: settingsDefaultUserInput
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 2
+                                spacing: 4
+                                Text { text: "Default Username (optional)"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                                FormField {
+                                    id: settingsDefaultUserInput
+                                    Layout.fillWidth: true
+                                    placeholder: "e.g. root or ubuntu"
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: "Preferred Terminal"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                            RowLayout {
+                                spacing: 8
+                                SegmentButton { text: "Auto"; selected: root.settingsTerminal === "auto"; onClicked: root.settingsTerminal = "auto" }
+                                Repeater {
+                                    model: root.terminalOptions
+                                    delegate: SegmentButton {
+                                        required property var modelData
+                                        text: modelData[1]
+                                        selected: root.settingsTerminal === modelData[0]
+                                        onClicked: root.settingsTerminal = modelData[0]
+                                    }
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text { text: "Vault Auto-Lock"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: root.metrics.secondaryFontSize ?? 1 }
+                            RowLayout {
+                                spacing: 8
+                                SegmentButton { text: "1 min"; selected: root.settingsAutoLock === 60; onClicked: root.settingsAutoLock = 60 }
+                                SegmentButton { text: "5 min"; selected: root.settingsAutoLock === 300; onClicked: root.settingsAutoLock = 300 }
+                                SegmentButton { text: "15 min"; selected: root.settingsAutoLock === 900; onClicked: root.settingsAutoLock = 900 }
+                                SegmentButton { text: "On close"; selected: root.settingsAutoLock === 0; onClicked: root.settingsAutoLock = 0 }
+                            }
+                        }
+
+                        CheckBox {
+                            id: lockConnectBox
+                            checked: root.settingsLockOnConnect
+                            onToggled: root.settingsLockOnConnect = checked
+                            padding: 0
+                            spacing: 8
+                            indicator: Rectangle {
+                                implicitWidth: 16
+                                implicitHeight: 16
+                                radius: root.theme.badgeRadius ?? 0
+                                y: parent.height / 2 - height / 2
+                                color: lockConnectBox.checked ? root.accent : root.highlight
+                                border.width: 1
+                                border.color: lockConnectBox.checked ? root.accent : root.borderColor
+                                Spotlight.SpotlightIcon {
+                                    anchors.centerIn: parent
+                                    visible: lockConnectBox.checked
+                                    text: "check"
+                                    color: root.popupSurface
+                                    font.family: root.fontFamily
+                                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                    font.weight: Font.Normal
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: lockConnectBox.indicator.width + lockConnectBox.spacing
+                                text: "Lock vault when a connection starts"
+                                color: root.foreground
+                                font.family: root.fontFamily
+                                font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                        }
+                        }
+
+                        Spotlight.SpotlightSeparator { theme: root.theme }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    text: "Local Vault · " + (root.vaultExists ? (root.unlocked ? "Unlocked" : "Locked") : "Not initialized")
+                                    color: root.foreground
+                                    font.family: root.fontFamily
+                                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                    font.weight: Font.Normal
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.vaultPath
+                                    elide: Text.ElideMiddle
+                                    color: root.secondary
+                                    font.family: root.fontFamily
+                                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                                }
+                            }
+                            ActionPill {
+                                text: root.settingsShowRekey ? "Hide" : (root.vaultExists ? "Change Password" : "Set Password")
+                                onClicked: root.settingsShowRekey = !root.settingsShowRekey
+                            }
+                        }
+
+                        ColumnLayout {
+                            visible: root.settingsShowRekey
+                            Layout.fillWidth: true
+                            spacing: 6
+                            FormField {
+                                id: rekeyCurrentInput
+                                visible: root.vaultExists
+                                Layout.fillWidth: true
+                                placeholder: "Current master password"
+                                echoMode: TextInput.Password
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                FormField {
+                                    id: rekeyNewInput
+                                    Layout.fillWidth: true
+                                    placeholder: "New master password"
+                                    echoMode: TextInput.Password
+                                }
+                                FormField {
+                                    id: rekeyConfirmInput
+                                    Layout.fillWidth: true
+                                    placeholder: "Confirm password"
+                                    echoMode: TextInput.Password
+                                    onAccepted: root.submitRekey()
+                                }
+                                ActionPill {
+                                    text: "Update"
+                                    primary: true
+                                    onClicked: root.submitRekey()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ===== INLINE ERROR BANNER =====
+            Rectangle {
+                id: errorBanner
+                visible: root.errorText !== ""
+                Layout.fillWidth: true
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                Layout.bottomMargin: 10
+                implicitHeight: bannerText.implicitHeight + 12
+                radius: root.theme.controlRadius ?? 0
+                color: root.highlight
+                border.width: 1
+                border.color: root.dangerColor
+
+                Text {
+                    id: bannerText
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    text: root.errorText
+                    wrapMode: Text.WordWrap
+                    color: root.dangerColor
+                    font.family: root.fontFamily
+                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                }
+            }
+
+            Spotlight.SpotlightSeparator { theme: root.theme }
+
+            // ===== FOOTER =====
+            Spotlight.SpotlightFooter {
+                id: footerRow
+                theme: root.theme
+                shortcuts: !root.unlocked
+                    ? [{ keys: ["Esc"], label: "Close" }]
+                    : root.view === "list"
+                        ? [{ keys: ["↑", "↓"], label: "Navigate" }, { keys: ["Esc"], label: "Close" }]
+                        : root.view === "form"
+                            ? [{ keys: ["Ctrl+Enter"], label: "Save" }, { keys: ["Esc"], label: "Back" }]
+                            : [{ keys: ["Esc"], label: "Back" }]
+                Spotlight.SpotlightAction {
+                    theme: root.theme
+                    visible: !root.unlocked
+                    text: (!root.backendReady || root.vaultExists) ? "Unlock" : "Create & Unlock"
+                    onClicked: root.submitLockScreen()
+                }
+
+                Spotlight.SpotlightAction {
+                    theme: root.theme
+                    visible: root.unlocked && root.view === "list"
+                    text: "Connect"
+                    enabled: root.filteredHosts.length > 0
+                    onClicked: root.connectHost(root.selectedHost())
+                }
+
+                Spotlight.SpotlightAction {
+                    theme: root.theme
+                    visible: root.unlocked && root.view !== "list"
+                    text: "Cancel"
+                    showEnter: false
+                    onClicked: {
+                        root.errorText = "";
+                        root.clearSecrets();
+                        root.view = "list";
+                        Qt.callLater(() => searchInput.forceActiveFocus());
                     }
                 }
 
-                // ===== LIST VIEW =====
-                Item {
-                    visible: root.unlocked && root.view === "list"
-                    opacity: (root.unlocked && root.view === "list") ? 1 : 0
-                    Behavior on opacity {
-                        enabled: root.animateHeight
-                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                Spotlight.SpotlightAction {
+                    theme: root.theme
+                    visible: root.unlocked && root.view === "form"
+                    text: "Save Host"
+                    shortcut: "Ctrl+Enter"
+                    onClicked: root.submitHostForm()
+                }
+
+                Spotlight.SpotlightAction {
+                    theme: root.theme
+                    visible: root.unlocked && root.view === "settings"
+                    text: "Save Settings"
+                    showEnter: false
+                    onClicked: root.submitSettings()
+                }
+            }
+        }
+
+        // ===== CONTEXT MENU OVERLAY =====
+        Rectangle {
+            id: contextBackdrop
+            readonly property bool shown: root.contextHost !== null
+            anchors.fill: parent
+            opacity: shown ? 1 : 0
+            visible: shown || opacity > 0
+            color: "#80000000"
+            radius: card.radius
+            focus: shown
+
+            Keys.onUpPressed: root.contextIndex = (root.contextIndex + 3) % 4
+            Keys.onDownPressed: root.contextIndex = (root.contextIndex + 1) % 4
+            Keys.onReturnPressed: root.activateContextOption(root.contextIndex)
+            Keys.onEnterPressed: root.activateContextOption(root.contextIndex)
+            Keys.onEscapePressed: {
+                root.contextHost = null;
+                Qt.callLater(() => searchInput.forceActiveFocus());
+            }
+
+            onShownChanged: {
+                if (shown)
+                    Qt.callLater(() => contextBackdrop.forceActiveFocus());
+            }
+
+            TapHandler {
+                onTapped: {
+                    root.contextHost = null;
+                    Qt.callLater(() => searchInput.forceActiveFocus());
+                }
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                id: contextCard
+            width: Math.min(240, parent.width)
+                height: contextCol.implicitHeight + 16
+                radius: root.theme.panelRadius ?? 0
+                color: root.popupSurface
+                border.width: 1
+                border.color: root.hoverBorder
+
+                TapHandler { onTapped: {} }
+
+                ColumnLayout {
+                    id: contextCol
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 8
+                        Layout.rightMargin: 8
+                        Layout.bottomMargin: 2
+                        text: root.contextHost ? root.contextHost.name : ""
+                        elide: Text.ElideRight
+                        color: root.secondary
+                        font.family: root.fontFamily
+                        font.pixelSize: root.metrics.secondaryFontSize ?? 1
+                        font.weight: Font.Normal
                     }
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    Layout.topMargin: root.theme.listPaddingY
-                    Layout.bottomMargin: root.theme.listPaddingY
-                    implicitHeight: root.filteredHosts.length > 0
-                        ? Math.min(8, root.filteredHosts.length) * 56 + (Math.min(8, root.filteredHosts.length) - 1) * 4
-                        : 76
 
-                    ListView {
-                        id: hostList
-                        anchors.fill: parent
-                        clip: true
-                        spacing: 4
-                        model: root.filteredHosts
-                        currentIndex: -1
-                        keyNavigationEnabled: false
-                        boundsBehavior: Flickable.StopAtBounds
-
+                    Repeater {
+                        model: [
+                            { label: "Connect", shortcut: "↵" },
+                            { label: "Edit", shortcut: "F2" },
+                            { label: "Duplicate", shortcut: "F5" },
+                            { label: "Delete", shortcut: "F8" }
+                        ]
                         delegate: Rectangle {
-                            id: hostRow
+                            id: ctxRow
                             required property int index
                             required property var modelData
-                            readonly property bool selected: index === root.selectedIndex
-                            width: ListView.view.width
-                            height: 56
-                            radius: root.theme.rowRadius
-                            color: selected || rowHover.hovered ? root.highlight : "transparent"
+                            Layout.fillWidth: true
+                            height: 32
+                            radius: root.theme.rowRadius ?? 0
+                            color: root.contextIndex === index || ctxHover.hovered ? root.highlight : "transparent"
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
-                                anchors.topMargin: 8
-                                anchors.bottomMargin: 8
-                                spacing: 12
-
-                                Item {
-                                    Layout.preferredWidth: 26
-                                    Layout.preferredHeight: 26
-                                    Layout.alignment: Qt.AlignVCenter
-                                    Icons.LucideIcon {
-                                        anchors.centerIn: parent
-                                        text: "server"
-                                        font.family: "Symbols Nerd Font Mono"
-                                        font.pixelSize: 22
-                                        color: hostRow.selected ? root.accent : root.foreground
-                                    }
-                                }
-
-                                ColumnLayout {
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                Text {
                                     Layout.fillWidth: true
-                                    Layout.alignment: Qt.AlignVCenter
-                                    spacing: 1
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: hostRow.modelData.name
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        font.family: root.fontFamily
-                                        font.pixelSize: 14
-                                        font.weight: Font.Medium
-                                        color: hostRow.selected ? root.accent : root.foreground
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: {
-                                            const addr = hostRow.modelData.hostname || hostRow.modelData.alias;
-                                            const base = hostRow.modelData.displayUser ? (hostRow.modelData.displayUser + "@" + addr) : addr;
-                                            return (hostRow.modelData.port && hostRow.modelData.port !== 22)
-                                                ? (base + ":" + hostRow.modelData.port)
-                                                : base;
-                                        }
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        font.family: root.fontFamily
-                                        font.pixelSize: 12
-                                        color: hostRow.selected ? root.foreground : root.secondary
-                                        opacity: hostRow.selected ? 0.85 : 0.78
-                                    }
+                                    text: ctxRow.modelData.label
+                                    color: ctxRow.index === 3 ? root.dangerColor : (root.contextIndex === ctxRow.index ? root.highlightText : root.foreground)
+                                    font.family: root.fontFamily
+                                    font.pixelSize: root.metrics.primaryFontSize ?? 1
                                 }
-
-                                Icons.LucideIcon {
-                                    Layout.alignment: Qt.AlignVCenter
-                                    text: "terminal"
-                                    font.family: "Symbols Nerd Font Mono"
-                                    font.pixelSize: 15
-                                    color: hostRow.selected ? root.accent : root.secondary
+                                Text {
+                                    text: ctxRow.modelData.shortcut
+                                    color: root.secondary
+                                    font.family: root.fontFamily
+                                    font.pixelSize: root.metrics.secondaryFontSize ?? 1
                                 }
                             }
 
                             HoverHandler {
-                                id: rowHover
+                                id: ctxHover
                                 cursorShape: Qt.PointingHandCursor
-                                onHoveredChanged: {
-                                    if (hovered && !root.contextHost && !root.deleteTarget && !root.promptKind)
-                                        root.selectedIndex = hostRow.index;
-                                }
+                                onHoveredChanged: if (hovered) root.contextIndex = ctxRow.index
                             }
                             TapHandler {
-                                acceptedButtons: Qt.LeftButton
-                                onTapped: {
-                                    root.selectedIndex = hostRow.index;
-                                    root.connectHost(hostRow.modelData);
-                                }
+                                onTapped: root.activateContextOption(ctxRow.index)
                             }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: {
-                                    root.selectedIndex = hostRow.index;
-                                    root.openContextMenu(hostRow.modelData);
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: root.filteredHosts.length === 0
-                        text: searchInput.text.trim() !== ""
-                            ? "No matching SSH hosts"
-                            : "No SSH hosts configured · Press + or F3 to add"
-                        color: root.secondary
-                        font.family: root.fontFamily
-                        font.pixelSize: 13
-                    }
-                }
-
-                // ===== SINGLE-FORM ADD / EDIT VIEW =====
-                ColumnLayout {
-                    visible: root.unlocked && root.view === "form"
-                    opacity: (root.unlocked && root.view === "form") ? 1 : 0
-                    Behavior on opacity {
-                        enabled: root.animateHeight
-                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
-                    }
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: 14
-                    Layout.bottomMargin: 14
-                    spacing: 10
-
-                    Keys.onEscapePressed: {
-                        root.errorText = "";
-                        root.clearSecrets();
-                        root.view = "list";
-                        Qt.callLater(() => searchInput.forceActiveFocus());
-                    }
-                    Keys.onPressed: event => {
-                        if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-                            root.submitHostForm();
-                            event.accepted = true;
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 3
-                            spacing: 4
-                            Text { text: "Host Name"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: formNameInput
-                                Layout.fillWidth: true
-                                placeholder: "e.g. prod-vps"
-                                KeyNavigation.tab: formPortInput
-                                onAccepted: root.submitHostForm()
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            spacing: 4
-                            Text { text: "Port"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: formPortInput
-                                Layout.fillWidth: true
-                                placeholder: String(root.sshSettings.defaultPort || 22)
-                                KeyNavigation.tab: formHostnameInput
-                                onAccepted: root.submitHostForm()
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 3
-                            spacing: 4
-                            Text { text: "Hostname / IP"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: formHostnameInput
-                                Layout.fillWidth: true
-                                placeholder: "example.org or 192.168.1.10"
-                                KeyNavigation.tab: formUserInput
-                                onAccepted: root.submitHostForm()
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 2
-                            spacing: 4
-                            Text { text: "Username"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: formUserInput
-                                Layout.fillWidth: true
-                                placeholder: "root"
-                                onAccepted: root.submitHostForm()
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text { text: "Authentication"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 8
-                            SegmentButton {
-                                text: "SSH Key"
-                                selected: root.formAuth === "key"
-                                onClicked: {
-                                    root.formAuth = "key";
-                                    root.errorText = "";
-                                }
-                            }
-                            SegmentButton {
-                                text: "Password"
-                                selected: root.formAuth === "password"
-                                onClicked: {
-                                    root.formAuth = "password";
-                                    root.errorText = "";
-                                }
-                            }
-                        }
-                    }
-
-                    // Existing credential option when editing/duplicating same auth method
-                    CheckBox {
-                        id: replaceCredBox
-                        visible: root.formHadCredential && root.formAuth === root.formOldAuth
-                        checked: root.formReplaceCredential
-                        onToggled: root.formReplaceCredential = checked
-                        padding: 0
-                        spacing: 8
-                        indicator: Rectangle {
-                            implicitWidth: 16
-                            implicitHeight: 16
-                            radius: root.theme.badgeRadius
-                            y: parent.height / 2 - height / 2
-                            color: replaceCredBox.checked ? root.accent : root.highlight
-                            border.width: 1
-                            border.color: replaceCredBox.checked ? root.accent : root.borderColor
-                            Icons.LucideIcon {
-                                anchors.centerIn: parent
-                                visible: replaceCredBox.checked
-                                text: "check"
-                                color: root.popupSurface
-                                font.family: root.fontFamily
-                                font.pixelSize: 11
-                                font.weight: Font.Bold
-                            }
-                        }
-                        contentItem: Text {
-                            leftPadding: replaceCredBox.indicator.width + replaceCredBox.spacing
-                            text: "Replace stored credential"
-                            color: root.foreground
-                            font.family: root.fontFamily
-                            font.pixelSize: 12
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    // SSH Key fields (shown only when auth === "key" and replacing or new)
-                    ColumnLayout {
-                        visible: root.formAuth === "key" && (!root.formHadCredential || root.formOldAuth !== "key" || root.formReplaceCredential)
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        RowLayout {
-                            spacing: 8
-                            SegmentButton {
-                                text: "Use SSH config"
-                                selected: root.formKeyMode === "config"
-                                onClicked: root.formKeyMode = "config"
-                            }
-                            SegmentButton {
-                                text: "Import private key"
-                                selected: root.formKeyMode === "import"
-                                onClicked: root.formKeyMode = "import"
-                            }
-                        }
-
-                        ColumnLayout {
-                            visible: root.formKeyMode === "import"
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            Flow {
-                                visible: root.keyFiles.length > 0
-                                Layout.fillWidth: true
-                                spacing: 6
-                                Repeater {
-                                    model: root.keyFiles
-                                    delegate: SegmentButton {
-                                        required property string modelData
-                                        text: modelData.split("/").pop()
-                                        selected: formKeyPathInput.text === modelData
-                                        onClicked: formKeyPathInput.text = modelData
-                                    }
-                                }
-                            }
-
-                            Text { text: "Private key path"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: formKeyPathInput
-                                Layout.fillWidth: true
-                                placeholder: "~/.ssh/id_ed25519"
-                                KeyNavigation.tab: formPassphraseInput
-                                onAccepted: root.submitHostForm()
-                            }
-
-                            Text { text: "Key passphrase (optional)"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: formPassphraseInput
-                                Layout.fillWidth: true
-                                placeholder: "Leave empty if unencrypted or prompt on connect"
-                                echoMode: TextInput.Password
-                                onAccepted: root.submitHostForm()
-                            }
-                        }
-                    }
-
-                    // Password field (shown only when auth === "password" and replacing or new)
-                    ColumnLayout {
-                        visible: root.formAuth === "password" && (!root.formHadCredential || root.formOldAuth !== "password" || root.formReplaceCredential)
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text { text: "Password"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                        FormField {
-                            id: formPasswordInput
-                            Layout.fillWidth: true
-                            placeholder: "SSH password"
-                            echoMode: TextInput.Password
-                            onAccepted: root.submitHostForm()
-                        }
-                    }
-
-                    // Inline master password prompt when saving an encrypted credential while locked
-                    ColumnLayout {
-                        visible: root.formNeedsMaster && !root.unlocked
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Text {
-                            text: root.vaultExists ? "Master password (to encrypt credential)" : "Create master password"
-                            color: root.accent
-                            font.family: root.fontFamily
-                            font.pixelSize: 11
-                            font.weight: Font.Medium
-                        }
-                        FormField {
-                            id: formMasterInput
-                            Layout.fillWidth: true
-                            placeholder: "Master password"
-                            echoMode: TextInput.Password
-                            onAccepted: {
-                                if (!root.vaultExists)
-                                    formConfirmInput.forceActiveFocus();
-                                else
-                                    root.submitHostForm();
-                            }
-                        }
-                        FormField {
-                            id: formConfirmInput
-                            visible: !root.vaultExists
-                            Layout.fillWidth: true
-                            placeholder: "Confirm master password"
-                            echoMode: TextInput.Password
-                            onAccepted: root.submitHostForm()
                         }
                     }
                 }
+            }
+        }
 
-                // ===== SSH SETTINGS VIEW =====
+        // ===== DELETE CONFIRMATION OVERLAY =====
+        Rectangle {
+            id: deleteOverlay
+            readonly property bool shown: root.deleteTarget !== ""
+            anchors.fill: parent
+            opacity: shown ? 1 : 0
+            visible: shown || opacity > 0
+            color: "#80000000"
+            radius: card.radius
+            focus: shown
+
+            Keys.onReturnPressed: {
+                const target = root.deleteTarget;
+                root.deleteTarget = "";
+                root.sendOp({ op: "delete_host", name: target });
+                Qt.callLater(() => searchInput.forceActiveFocus());
+            }
+            Keys.onEscapePressed: {
+                root.deleteTarget = "";
+                Qt.callLater(() => searchInput.forceActiveFocus());
+            }
+            onShownChanged: {
+                if (shown)
+                    Qt.callLater(() => deleteOverlay.forceActiveFocus());
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                id: deleteCard
+            width: Math.min(340, parent.width)
+                height: deleteCol.implicitHeight + 28
+                radius: root.theme.panelRadius ?? 0
+                color: root.popupSurface
+                border.width: 1
+                border.color: root.hoverBorder
+
                 ColumnLayout {
-                    visible: root.unlocked && root.view === "settings"
-                    opacity: (root.unlocked && root.view === "settings") ? 1 : 0
-                    Behavior on opacity {
-                        enabled: root.animateHeight
-                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
-                    }
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.topMargin: 14
-                    Layout.bottomMargin: 14
+                    id: deleteCol
+                    anchors.fill: parent
+                    anchors.margins: 14
                     spacing: 12
 
-                    Keys.onEscapePressed: {
-                        root.errorText = "";
-                        root.clearSecrets();
-                        root.view = "list";
-                        Qt.callLater(() => searchInput.forceActiveFocus());
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Delete host \"" + root.deleteTarget + "\"?"
+                        wrapMode: Text.WordWrap
+                        color: root.foreground
+                        font.family: root.fontFamily
+                        font.pixelSize: root.metrics.primaryFontSize ?? 1
+                        font.weight: Font.Normal
                     }
-
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            spacing: 4
-                            Text { text: "Default Port"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: settingsDefaultPortInput
-                                Layout.fillWidth: true
-                                placeholder: "22"
-                                KeyNavigation.tab: settingsDefaultUserInput
-                            }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 2
-                            spacing: 4
-                            Text { text: "Default Username (optional)"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                            FormField {
-                                id: settingsDefaultUserInput
-                                Layout.fillWidth: true
-                                placeholder: "e.g. root or ubuntu"
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text { text: "Preferred Terminal"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 8
-                            SegmentButton { text: "Auto"; selected: root.settingsTerminal === "auto"; onClicked: root.settingsTerminal = "auto" }
-                            Repeater {
-                                model: root.terminalOptions
-                                delegate: SegmentButton {
-                                    required property var modelData
-                                    text: modelData[1]
-                                    selected: root.settingsTerminal === modelData[0]
-                                    onClicked: root.settingsTerminal = modelData[0]
-                                }
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text { text: "Vault Auto-Lock"; color: root.secondary; font.family: root.fontFamily; font.pixelSize: 11 }
-                        RowLayout {
-                            spacing: 8
-                            SegmentButton { text: "1 min"; selected: root.settingsAutoLock === 60; onClicked: root.settingsAutoLock = 60 }
-                            SegmentButton { text: "5 min"; selected: root.settingsAutoLock === 300; onClicked: root.settingsAutoLock = 300 }
-                            SegmentButton { text: "15 min"; selected: root.settingsAutoLock === 900; onClicked: root.settingsAutoLock = 900 }
-                            SegmentButton { text: "On close"; selected: root.settingsAutoLock === 0; onClicked: root.settingsAutoLock = 0 }
-                        }
-                    }
-
-                    CheckBox {
-                        id: lockConnectBox
-                        checked: root.settingsLockOnConnect
-                        onToggled: root.settingsLockOnConnect = checked
-                        padding: 0
-                        spacing: 8
-                        indicator: Rectangle {
-                            implicitWidth: 16
-                            implicitHeight: 16
-                            radius: root.theme.badgeRadius
-                            y: parent.height / 2 - height / 2
-                            color: lockConnectBox.checked ? root.accent : root.highlight
-                            border.width: 1
-                            border.color: lockConnectBox.checked ? root.accent : root.borderColor
-                            Icons.LucideIcon {
-                                anchors.centerIn: parent
-                                visible: lockConnectBox.checked
-                                text: "check"
-                                color: root.popupSurface
-                                font.family: root.fontFamily
-                                font.pixelSize: 11
-                                font.weight: Font.Bold
-                            }
-                        }
-                        contentItem: Text {
-                            leftPadding: lockConnectBox.indicator.width + lockConnectBox.spacing
-                            text: "Lock vault when a connection starts"
-                            color: root.foreground
-                            font.family: root.fontFamily
-                            font.pixelSize: 12
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 1
-                        color: root.borderColor
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                text: "Local Vault · " + (root.vaultExists ? (root.unlocked ? "Unlocked" : "Locked") : "Not initialized")
-                                color: root.foreground
-                                font.family: root.fontFamily
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: root.vaultPath
-                                elide: Text.ElideMiddle
-                                color: root.secondary
-                                font.family: root.fontFamily
-                                font.pixelSize: 11
+                        Item { Layout.fillWidth: true }
+                        ActionPill {
+                            text: "Cancel"
+                            onClicked: {
+                                root.deleteTarget = "";
+                                Qt.callLater(() => searchInput.forceActiveFocus());
                             }
                         }
                         ActionPill {
-                            text: root.settingsShowRekey ? "Hide" : (root.vaultExists ? "Change Password" : "Set Password")
-                            onClicked: root.settingsShowRekey = !root.settingsShowRekey
-                        }
-                    }
-
-                    ColumnLayout {
-                        visible: root.settingsShowRekey
-                        Layout.fillWidth: true
-                        spacing: 6
-                        FormField {
-                            id: rekeyCurrentInput
-                            visible: root.vaultExists
-                            Layout.fillWidth: true
-                            placeholder: "Current master password"
-                            echoMode: TextInput.Password
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            FormField {
-                                id: rekeyNewInput
-                                Layout.fillWidth: true
-                                placeholder: "New master password"
-                                echoMode: TextInput.Password
-                            }
-                            FormField {
-                                id: rekeyConfirmInput
-                                Layout.fillWidth: true
-                                placeholder: "Confirm password"
-                                echoMode: TextInput.Password
-                                onAccepted: root.submitRekey()
-                            }
-                            ActionPill {
-                                text: "Update"
-                                primary: true
-                                onClicked: root.submitRekey()
+                            text: "Delete"
+                            primary: true
+                            onClicked: {
+                                const target = root.deleteTarget;
+                                root.deleteTarget = "";
+                                root.sendOp({ op: "delete_host", name: target });
+                                Qt.callLater(() => searchInput.forceActiveFocus());
                             }
                         }
                     }
                 }
+            }
+        }
 
-                // ===== INLINE ERROR BANNER =====
-                Rectangle {
-                    visible: root.errorText !== ""
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 20
-                    Layout.rightMargin: 20
-                    Layout.bottomMargin: 10
-                    implicitHeight: bannerText.implicitHeight + 12
-                    radius: root.theme.controlRadius
-                    color: root.highlight
-                    border.width: 1
-                    border.color: root.dangerColor
+        // ===== INLINE MASTER PASSWORD / PASSPHRASE MODAL =====
+        Rectangle {
+            id: secretModal
+            readonly property bool shown: root.promptKind !== ""
+            anchors.fill: parent
+            opacity: shown ? 1 : 0
+            visible: shown || opacity > 0
+            color: "#80000000"
+            radius: card.radius
+
+            TapHandler { onTapped: {} }
+
+            Rectangle {
+                anchors.centerIn: parent
+                id: secretCard
+            width: Math.min(380, parent.width)
+                height: modalCol.implicitHeight + 28
+                radius: root.theme.panelRadius ?? 0
+                color: root.popupSurface
+                border.width: 1
+                border.color: root.hoverBorder
+
+                ColumnLayout {
+                    id: modalCol
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 10
+
+                    Keys.onEscapePressed: {
+                        root.promptKind = "";
+                        root.errorText = "";
+                        modalSecretInput.text = "";
+                        modalConfirmInput.text = "";
+                        Qt.callLater(() => searchInput.forceActiveFocus());
+                    }
 
                     Text {
-                        id: bannerText
-                        anchors.fill: parent
-                        anchors.margins: 6
+                        Layout.fillWidth: true
+                        text: root.promptMessage
+                        wrapMode: Text.WordWrap
+                        color: root.foreground
+                        font.family: root.fontFamily
+                        font.pixelSize: root.metrics.primaryFontSize ?? 1
+                        font.weight: Font.Normal
+                    }
+                    FormField {
+                        id: modalSecretInput
+                        Layout.fillWidth: true
+                        placeholder: root.promptKind === "connect_passphrase" ? "Private key passphrase" : "Master password"
+                        echoMode: TextInput.Password
+                        onAccepted: {
+                            if (root.promptCreating)
+                                modalConfirmInput.forceActiveFocus();
+                            else
+                                root.submitModal();
+                        }
+                    }
+                    FormField {
+                        id: modalConfirmInput
+                        visible: root.promptCreating
+                        Layout.fillWidth: true
+                        placeholder: "Confirm master password"
+                        echoMode: TextInput.Password
+                        onAccepted: root.submitModal()
+                    }
+                    Text {
+                        visible: root.errorText !== ""
+                        Layout.fillWidth: true
                         text: root.errorText
                         wrapMode: Text.WordWrap
                         color: root.dangerColor
                         font.family: root.fontFamily
-                        font.pixelSize: 12
+                        font.pixelSize: root.metrics.secondaryFontSize ?? 1
                     }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: root.borderColor
-                }
-
-                // ===== FOOTER =====
-                Spotlight.SpotlightFooter {
-                    id: footerRow
-                    theme: root.theme
-                    fontFamily: root.fontFamily
-                    shortcuts: !root.unlocked
-                        ? [{ keys: ["↵"], label: "Unlock", sep: true }, { keys: ["Esc"], label: "Close", sep: false }]
-                        : root.view === "list"
-                            ? [{ keys: ["↑", "↓"], label: "Navigate", sep: true }, { keys: ["Esc"], label: "Close", sep: false }]
-                            : root.view === "form"
-                                ? [{ keys: ["Ctrl+Enter"], label: "Save", sep: true }, { keys: ["Esc"], label: "Back", sep: false }]
-                                : [{ keys: ["Esc"], label: "Back", sep: false }]
-                    Spotlight.SpotlightAction {
-                        theme: root.theme
-                        fontFamily: root.fontFamily
-                        visible: !root.unlocked
-                        text: (!root.backendReady || root.vaultExists) ? "Unlock" : "Create & Unlock"
-                        onClicked: root.submitLockScreen()
-                    }
-
-                    Spotlight.SpotlightAction {
-                        theme: root.theme
-                        fontFamily: root.fontFamily
-                        visible: root.unlocked && root.view === "list"
-                        text: "Connect"
-                        enabled: root.filteredHosts.length > 0
-                        onClicked: root.connectHost(root.selectedHost())
-                    }
-
-                    Spotlight.SpotlightAction {
-                        theme: root.theme
-                        fontFamily: root.fontFamily
-                        visible: root.unlocked && root.view !== "list"
-                        text: "Cancel"
-                        showEnter: false
-                        onClicked: {
-                            root.errorText = "";
-                            root.clearSecrets();
-                            root.view = "list";
-                            Qt.callLater(() => searchInput.forceActiveFocus());
-                        }
-                    }
-
-                    Spotlight.SpotlightAction {
-                        theme: root.theme
-                        fontFamily: root.fontFamily
-                        visible: root.unlocked && root.view === "form"
-                        text: "Save Host"
-                        shortcut: "Ctrl+Enter"
-                        onClicked: root.submitHostForm()
-                    }
-
-                    Spotlight.SpotlightAction {
-                        theme: root.theme
-                        fontFamily: root.fontFamily
-                        visible: root.unlocked && root.view === "settings"
-                        text: "Save Settings"
-                        showEnter: false
-                        onClicked: root.submitSettings()
-                    }
-                }
-            }
-
-            // ===== CONTEXT MENU OVERLAY =====
-            Rectangle {
-                id: contextBackdrop
-                readonly property bool shown: root.contextHost !== null
-                anchors.fill: parent
-                opacity: shown ? 1 : 0
-                visible: shown || opacity > 0
-                Behavior on opacity {
-                    enabled: root.animateHeight
-                    NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
-                }
-                color: "#80000000"
-                radius: card.radius
-                focus: shown
-
-                Keys.onUpPressed: root.contextIndex = (root.contextIndex + 3) % 4
-                Keys.onDownPressed: root.contextIndex = (root.contextIndex + 1) % 4
-                Keys.onReturnPressed: root.activateContextOption(root.contextIndex)
-                Keys.onEnterPressed: root.activateContextOption(root.contextIndex)
-                Keys.onEscapePressed: {
-                    root.contextHost = null;
-                    Qt.callLater(() => searchInput.forceActiveFocus());
-                }
-
-                onShownChanged: {
-                    if (shown)
-                        Qt.callLater(() => contextBackdrop.forceActiveFocus());
-                }
-
-                TapHandler {
-                    onTapped: {
-                        root.contextHost = null;
-                        Qt.callLater(() => searchInput.forceActiveFocus());
-                    }
-                }
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 240
-                    height: contextCol.implicitHeight + 16
-                    radius: root.theme.panelRadius
-                    color: root.popupSurface
-                    border.width: 1
-                    border.color: root.hoverBorder
-
-                    TapHandler { onTapped: {} }
-
-                    ColumnLayout {
-                        id: contextCol
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 4
-
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 8
-                            Layout.rightMargin: 8
-                            Layout.bottomMargin: 2
-                            text: root.contextHost ? root.contextHost.name : ""
-                            elide: Text.ElideRight
-                            color: root.secondary
-                            font.family: root.fontFamily
-                            font.pixelSize: 11
-                            font.weight: Font.Medium
-                        }
-
-                        Repeater {
-                            model: [
-                                { label: "Connect", shortcut: "↵" },
-                                { label: "Edit", shortcut: "F2" },
-                                { label: "Duplicate", shortcut: "F5" },
-                                { label: "Delete", shortcut: "F8" }
-                            ]
-                            delegate: Rectangle {
-                                id: ctxRow
-                                required property int index
-                                required property var modelData
-                                Layout.fillWidth: true
-                                height: 32
-                                radius: root.theme.rowRadius
-                                color: root.contextIndex === index || ctxHover.hovered ? root.highlight : "transparent"
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: ctxRow.modelData.label
-                                        color: ctxRow.index === 3 ? root.dangerColor : (root.contextIndex === ctxRow.index ? root.highlightText : root.foreground)
-                                        font.family: root.fontFamily
-                                        font.pixelSize: 13
-                                    }
-                                    Text {
-                                        text: ctxRow.modelData.shortcut
-                                        color: root.secondary
-                                        font.family: root.fontFamily
-                                        font.pixelSize: 11
-                                    }
-                                }
-
-                                HoverHandler {
-                                    id: ctxHover
-                                    cursorShape: Qt.PointingHandCursor
-                                    onHoveredChanged: if (hovered) root.contextIndex = ctxRow.index
-                                }
-                                TapHandler {
-                                    onTapped: root.activateContextOption(ctxRow.index)
-                                }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Item { Layout.fillWidth: true }
+                        ActionPill {
+                            text: "Cancel"
+                            onClicked: {
+                                root.promptKind = "";
+                                root.errorText = "";
+                                modalSecretInput.text = "";
+                                modalConfirmInput.text = "";
+                                Qt.callLater(() => searchInput.forceActiveFocus());
                             }
                         }
-                    }
-                }
-            }
-
-            // ===== DELETE CONFIRMATION OVERLAY =====
-            Rectangle {
-                id: deleteOverlay
-                readonly property bool shown: root.deleteTarget !== ""
-                anchors.fill: parent
-                opacity: shown ? 1 : 0
-                visible: shown || opacity > 0
-                Behavior on opacity {
-                    enabled: root.animateHeight
-                    NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
-                }
-                color: "#80000000"
-                radius: card.radius
-                focus: shown
-
-                Keys.onReturnPressed: {
-                    const target = root.deleteTarget;
-                    root.deleteTarget = "";
-                    root.sendOp({ op: "delete_host", name: target });
-                    Qt.callLater(() => searchInput.forceActiveFocus());
-                }
-                Keys.onEscapePressed: {
-                    root.deleteTarget = "";
-                    Qt.callLater(() => searchInput.forceActiveFocus());
-                }
-                onShownChanged: {
-                    if (shown)
-                        Qt.callLater(() => deleteOverlay.forceActiveFocus());
-                }
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 340
-                    height: deleteCol.implicitHeight + 28
-                    radius: root.theme.panelRadius
-                    color: root.popupSurface
-                    border.width: 1
-                    border.color: root.hoverBorder
-
-                    ColumnLayout {
-                        id: deleteCol
-                        anchors.fill: parent
-                        anchors.margins: 14
-                        spacing: 12
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Delete host \"" + root.deleteTarget + "\"?"
-                            wrapMode: Text.WordWrap
-                            color: root.foreground
-                            font.family: root.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Item { Layout.fillWidth: true }
-                            ActionPill {
-                                text: "Cancel"
-                                onClicked: {
-                                    root.deleteTarget = "";
-                                    Qt.callLater(() => searchInput.forceActiveFocus());
-                                }
-                            }
-                            ActionPill {
-                                text: "Delete"
-                                primary: true
-                                onClicked: {
-                                    const target = root.deleteTarget;
-                                    root.deleteTarget = "";
-                                    root.sendOp({ op: "delete_host", name: target });
-                                    Qt.callLater(() => searchInput.forceActiveFocus());
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ===== INLINE MASTER PASSWORD / PASSPHRASE MODAL =====
-            Rectangle {
-                id: secretModal
-                readonly property bool shown: root.promptKind !== ""
-                anchors.fill: parent
-                opacity: shown ? 1 : 0
-                visible: shown || opacity > 0
-                Behavior on opacity {
-                    enabled: root.animateHeight
-                    NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
-                }
-                color: "#80000000"
-                radius: card.radius
-
-                TapHandler { onTapped: {} }
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 380
-                    height: modalCol.implicitHeight + 28
-                    radius: root.theme.panelRadius
-                    color: root.popupSurface
-                    border.width: 1
-                    border.color: root.hoverBorder
-
-                    ColumnLayout {
-                        id: modalCol
-                        anchors.fill: parent
-                        anchors.margins: 14
-                        spacing: 10
-
-                        Keys.onEscapePressed: {
-                            root.promptKind = "";
-                            root.errorText = "";
-                            modalSecretInput.text = "";
-                            modalConfirmInput.text = "";
-                            Qt.callLater(() => searchInput.forceActiveFocus());
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.promptMessage
-                            wrapMode: Text.WordWrap
-                            color: root.foreground
-                            font.family: root.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                        }
-                        FormField {
-                            id: modalSecretInput
-                            Layout.fillWidth: true
-                            placeholder: root.promptKind === "connect_passphrase" ? "Private key passphrase" : "Master password"
-                            echoMode: TextInput.Password
-                            onAccepted: {
-                                if (root.promptCreating)
-                                    modalConfirmInput.forceActiveFocus();
-                                else
-                                    root.submitModal();
-                            }
-                        }
-                        FormField {
-                            id: modalConfirmInput
-                            visible: root.promptCreating
-                            Layout.fillWidth: true
-                            placeholder: "Confirm master password"
-                            echoMode: TextInput.Password
-                            onAccepted: root.submitModal()
-                        }
-                        Text {
-                            visible: root.errorText !== ""
-                            Layout.fillWidth: true
-                            text: root.errorText
-                            wrapMode: Text.WordWrap
-                            color: root.dangerColor
-                            font.family: root.fontFamily
-                            font.pixelSize: 12
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Item { Layout.fillWidth: true }
-                            ActionPill {
-                                text: "Cancel"
-                                onClicked: {
-                                    root.promptKind = "";
-                                    root.errorText = "";
-                                    modalSecretInput.text = "";
-                                    modalConfirmInput.text = "";
-                                    Qt.callLater(() => searchInput.forceActiveFocus());
-                                }
-                            }
-                            ActionPill {
-                                text: root.promptKind === "unlock" ? "Unlock" : "Continue"
-                                primary: true
-                                onClicked: root.submitModal()
-                            }
+                        ActionPill {
+                            text: root.promptKind === "unlock" ? "Unlock" : "Continue"
+                            primary: true
+                            onClicked: root.submitModal()
                         }
                     }
                 }

@@ -1,7 +1,7 @@
 /* SSH connection picker. Colors and text fonts follow the active Waybar theme. */
 @import "~/.config/hypr/rofi/config.rasi"
 
-window { location: center; anchor: center; width: 600px; padding: 0; margin: 0; }
+window { location: center; anchor: center; width: @spotlight-width; padding: 0; margin: 0; }
 mainbox { children: [ inputbar, message, listview, footer ]; padding: 0; margin: 0; spacing: 0; }
 
 inputbar { children: [ box-search, entry, textbox-ssh ]; }
@@ -12,20 +12,20 @@ listview {
     fixed-height: false;
     dynamic: true;
     lines: 8;
-    spacing: 4px;
+    spacing: @spotlight-item-spacing;
     margin: 0;
-    padding: @content-inset-8;
+    padding: @spotlight-list-padding;
 }
 element {
     children: [ textbox-server, element-text, textbox-terminal ];
-    padding: 12px;
-    spacing: 16px;
-    border-radius: @popup-row;
+    padding: @spotlight-item-padding;
+    spacing: @spotlight-gap;
+    border-radius: @spotlight-row-radius;
 }
 textbox-server {
     str: "􀁉";
     font: "Symbols Nerd Font Mono 26px";
-    width: 28px;
+    width: @spotlight-host-icon;
     expand: false;
     vertical-align: 0.5;
     horizontal-align: 0.5;

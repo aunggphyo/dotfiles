@@ -657,26 +657,16 @@ pub fn controller(args: &[String]) -> Result<()> {
             if saved.is_none_or(|s| s.layouts.is_empty()) && manual_rules()? {
                 return Ok(());
             }
-            let mut resolved = None;
-            if verb == "reapply"
+            let reapplied = if verb == "reapply"
                 && text(state_dir()?.join("active-layout.fingerprint")).trim() == fp
-                && let Ok(layout) = read_json::<Layout>(&state_dir()?.join("active-layout.json"))
             {
-                resolved = Some(("(auto)".to_owned(), layout))
-            }
-            if resolved.is_none()
-                && let Some(set) = saved
-                && let Some((n, l)) = set
-                    .layouts
-                    .get_key_value(&set.default)
-                    .or_else(|| set.layouts.first_key_value())
-            {
-                resolved = Some((n.clone(), assign_ports(l, &live)))
-            }
-            let (name, layout) = if let Some(value) = resolved {
-                value
+                read_json::<Layout>(&state_dir()?.join("active-layout.json")).ok()
             } else {
-                ("(auto)".into(), generated(&live, &data)?)
+                None
+            };
+            let (name, layout) = match reapplied {
+                Some(layout) => ("(auto)".into(), layout),
+                None => automatic_layout(&live, &data, saved)?,
             };
             apply(&layout, &fp, &name, false, dry)?;
         }
@@ -772,34 +762,155 @@ pub fn from_nwg(text: &str, live: &[Value]) -> Result<Layout> {
     Ok(layout)
 }
 
+fn automatic_layout(live: &[Value], data: &Store, saved: Option<&Set>) -> Result<(String, Layout)> {
+    if let Some(set) = saved
+        && let Some((name, layout)) = set
+            .layouts
+            .get_key_value(&set.default)
+            .or_else(|| set.layouts.first_key_value())
+    {
+        return Ok((name.clone(), assign_ports(layout, live)));
+    }
+    Ok(("(auto)".into(), generated(live, data)?))
+}
+
+fn represents_live(layout: &Layout, live: &[Value]) -> bool {
+    live.iter().all(|output| {
+        let configured = layout
+            .monitors
+            .iter()
+            .find(|monitor| monitor.port == strv(output, "name"));
+        if output["disabled"] == true {
+            configured.is_none_or(|monitor| !monitor.enabled)
+        } else {
+            let mirror = strv(output, "mirrorOf");
+            (mirror.is_empty() || mirror == "none")
+                && configured.is_some_and(|monitor| {
+                    monitor.enabled && verified(monitor, std::slice::from_ref(output))
+                })
+        }
+    })
+}
+
+fn layout_row(name: &str, layout: &Layout) -> super::spotlight::Row {
+    let displays = layout
+        .monitors
+        .iter()
+        .filter(|monitor| monitor.enabled)
+        .collect::<Vec<_>>();
+    let screens = displays
+        .iter()
+        .filter_map(|monitor| {
+            let (width, height, _) = mode_dimensions(&monitor.mode).ok()?;
+            let (width, height) = if monitor.transform % 2 == 1 {
+                (height, width)
+            } else {
+                (width, height)
+            };
+            Some([
+                monitor.x as f64,
+                monitor.y as f64,
+                f64::from(width) / monitor.scale,
+                f64::from(height) / monitor.scale,
+            ])
+        })
+        .collect();
+    let ports = displays
+        .iter()
+        .map(|monitor| monitor.port.as_str())
+        .collect::<Vec<_>>();
+    super::spotlight::Row {
+        label: name.into(),
+        screens,
+        detail: ports.join(" · "),
+        ..Default::default()
+    }
+}
+
 pub fn menu_main() -> Result<()> {
-    let live = monitors()?;
-    let fp = fingerprint(&live);
-    let data = store()?;
-    let names = data
-        .fingerprints
-        .get(&fp)
-        .map(|s| s.layouts.keys().cloned().collect::<Vec<_>>())
-        .unwrap_or_default();
-    let mut rows = names.clone();
+    use super::spotlight::{self, Row};
+
     let actions = [
-        "Automatic",
-        "Arrange monitors",
-        "Save current state as…",
-        "Edit parameters",
-        "Set default…",
-        "Rename monitor set…",
-        "Delete layout…",
-        "Reset layout store…",
+        ("Automatic", "monitor"),
+        ("Arrange monitors", "monitor"),
+        ("Save current state as…", "download"),
+        ("Edit parameters", "settings"),
+        ("Set default…", "circle-dot"),
+        ("Rename monitor set…", "file-input"),
+        ("Delete layout…", "trash"),
+        ("Reset layout store…", "rotate-cw"),
     ];
-    rows.extend(actions.iter().map(|s| s.to_string()));
-    let Some(i) = menu("Display layouts", &rows, "config-monitors.rasi")? else {
+    let mut names = Vec::new();
+    let Some(row) = spotlight::pick("monitors", || {
+        let live = monitors()?;
+        let fp = fingerprint(&live);
+        let data = store()?;
+        let saved = data.fingerprints.get(&fp);
+        let mut rows = Vec::new();
+        let current = text(state_dir()?.join("current"));
+        let current = current
+            .lines()
+            .next()
+            .filter(|value| *value == fp)
+            .and_then(|_| current.lines().nth(1));
+        if let Some(set) = saved {
+            names = set.layouts.keys().cloned().collect();
+            for (name, layout) in &set.layouts {
+                let layout = assign_ports(layout, &live);
+                if layout.monitors.len() != live.len() || validate(&layout).is_err() {
+                    continue;
+                }
+                let layout = overridden(&layout);
+                let mut row = layout_row(name, &layout);
+                row.active = represents_live(&layout, &live);
+                row.value = name.clone();
+                rows.push(row);
+            }
+        }
+        // Prefer the last applied name when multiple profiles share geometry.
+        let active_profile = rows
+            .iter()
+            .position(|row| row.active && Some(row.value.as_str()) == current)
+            .or_else(|| rows.iter().position(|row| row.active));
+        for (index, row) in rows.iter_mut().enumerate() {
+            row.active = Some(index) == active_profile;
+        }
+        for (index, (label, icon)) in actions.into_iter().enumerate() {
+            let mut row = Row::new(label);
+            if index == 0 {
+                let no_saved = saved.is_none_or(|set| set.layouts.is_empty());
+                if no_saved && manual_rules()? {
+                    if let Ok(layout) = capture(&live) {
+                        row = layout_row(label, &layout);
+                        row.active = active_profile.is_none();
+                    }
+                } else if let Ok((_, layout)) = automatic_layout(&live, &data, saved)
+                    && validate(&layout).is_ok()
+                {
+                    let layout = overridden(&layout);
+                    row = layout_row(label, &layout);
+                    row.active = active_profile.is_none() && represents_live(&layout, &live);
+                } else {
+                    continue;
+                }
+            } else {
+                row.management = true;
+                row.group = "Manage layouts".into();
+            }
+            row.icon = icon;
+            row.value = format!("action:{index}");
+            rows.push(row);
+        }
+        Ok(rows)
+    })?
+    else {
         return Ok(());
     };
-    if i < names.len() {
-        return controller(&["--".into(), names[i].clone()]);
-    }
-    match i - names.len() {
+    let Some(action) = row.value.strip_prefix("action:") else {
+        return controller(&["--".into(), row.value]);
+    };
+    let i = action.parse::<usize>()?;
+    match i {
         0 => controller(&["auto".into()]),
         1 => arrange(),
         2 => {
@@ -812,12 +923,7 @@ pub fn menu_main() -> Result<()> {
         4 | 6 => {
             if let Some(n) = menu("Select layout", &names, "config-monitors.rasi")? {
                 controller(&[
-                    if i - names.len() == 4 {
-                        "set-default"
-                    } else {
-                        "delete"
-                    }
-                    .into(),
+                    if i == 4 { "set-default" } else { "delete" }.into(),
                     "--".into(),
                     names[n].clone(),
                 ])?

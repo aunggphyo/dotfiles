@@ -14,6 +14,7 @@ Item {
     property font font: Qt.font({ family: "JetBrainsMono Nerd Font", pixelSize: 16 })
     property int horizontalAlignment: Text.AlignHCenter
     property int verticalAlignment: Text.AlignVCenter
+    property real rasterScale: Math.max(1, root.Screen.devicePixelRatio)
     readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
     readonly property string iconName: Registry.resolve(text)
     property url source: iconName ? "file://" + configHome + "/arch/icons/lucide/" + iconName + ".svg" : ""
@@ -25,7 +26,7 @@ Item {
         width: root.font.pixelSize
         height: width
         source: root.source
-        sourceSize: Qt.size(width * Math.max(1, root.Screen.devicePixelRatio), height * Math.max(1, root.Screen.devicePixelRatio))
+        sourceSize: Qt.size(width * root.rasterScale, height * root.rasterScale)
         fillMode: Image.PreserveAspectFit
         cache: true
         color: root.color

@@ -36,18 +36,18 @@ HARNESS = r'''
                 const expectedCounts = [4, 2, 1, 0, 4];
                 const count = expectedCounts[root.testStep];
                 root.check(root.results.length === count, "case-insensitive name filtering");
-                root.check(resultList.rowHeight === 52, "Spotlight row height");
-                root.check(resultList.rowPaddingY === 6, "Spotlight vertical padding");
-                root.check(resultList.spacing === 2, "Spotlight row gap");
+                root.check(resultList.rowHeight === 46, "Spotlight row height");
+                root.check(root.metrics.itemPaddingY === 5, "Spotlight vertical padding");
+                root.check(resultList.spacing === 1, "Spotlight row gap");
                 const visible = Math.max(1, count);
-                root.check(resultList.height === visible * 52 + (visible - 1) * 2, "dynamic list height");
-                root.check(panel.height === card.height + 36, "dynamic popup height");
-                root.check(card.width === panel.cardWidth, "Spotlight popup width");
+                root.check(resultList.height === visible * 46 + (visible - 1), "dynamic list height");
+                root.check(panel.height === card.height + 2 * root.metrics.screenInset, "dynamic popup height");
+                root.check(card.width === root.metrics.popupWidth, "Spotlight popup width");
                 root.check(card.radius === root.theme.panelRadius, "shared popup radius");
                 root.check(root.activeLayout === "master", "backend active state");
                 for (let i = 0; i < count; ++i) {
                     const row = resultList.itemAtIndex(i);
-                    root.check(!!row && row.height === 52, "full delegate geometry");
+                    root.check(!!row && row.height === 46, "full delegate geometry");
                     const content = row.children[0];
                     const icon = content.children[0];
                     const nameGroup = content.children[1].children[0];
@@ -55,24 +55,24 @@ HARNESS = r'''
                     const dot = nameGroup.children[1];
                     const description = content.children[2];
                     root.check(content.x === 10 && content.width === row.width - 20, "horizontal padding");
-                    root.check(content.y === 6 && content.height === 40, "vertical padding");
-                    root.check(icon.width === 40 && icon.height === 40, "Spotlight icon dimensions");
+                    root.check(content.y === 5 && content.height === 36, "vertical padding " + content.y + " " + content.height);
+                    root.check(icon.width === 28 && icon.height === 28, "Spotlight icon dimensions");
                     root.check(icon.children[0].status === Image.Ready, "vector icon loaded");
                     root.check(dot.width === 5 && dot.height === 5, "active dot size");
                     root.check(Qt.colorEqual(dot.color, root.theme.success), "theme success color");
                     root.check(dot.opacity === (row.modelData.id === "master" ? 1 : 0), "active indicator");
                     root.check(description.text === row.modelData.description, "right-side description");
-                    root.check(Math.abs(icon.y + icon.height / 2 - 20) < 0.1, "icon centered");
-                    root.check(Math.abs(description.y + description.height / 2 - 20) < 0.6, "description centered");
-                    root.check(Math.abs(nameGroup.y + nameGroup.height / 2 - 20) < 0.6, "name/dot centered");
+                    root.check(Math.abs(icon.y + icon.height / 2 - 18) < 0.1, "icon centered");
+                    root.check(Math.abs(description.y + description.height / 2 - 18) < 0.6, "description centered");
+                    root.check(Math.abs(nameGroup.parent.y + nameGroup.y + nameGroup.height / 2 - 18) < 0.6, "name/dot centered");
                     const positions = [icon.x, name.x, name.width, dot.x, description.x];
                     root.activeLayout = row.modelData.id === "master" ? "dwindle" : row.modelData.id;
                     root.check(JSON.stringify(positions) === JSON.stringify([icon.x, name.x, name.width, dot.x, description.x]), "no active-state layout shift");
                     root.activeLayout = "master";
                     root.selectedIndex = i;
-                    root.check(row.selected && row.border.width === 1 && row.color.toString() === root.highlight.toString(), "Spotlight keyboard selection");
+                    root.check(row.selected && Qt.colorEqual(row.color, root.theme.hover), "Spotlight keyboard selection");
                     root.check(root.activeLayout === "master", "selection independent of active layout");
-                    root.check(row.contains(Qt.point(1, 1)) && row.contains(Qt.point(row.width - 1, 51)), "full padded mouse area");
+                    root.check(row.contains(Qt.point(1, 1)) && row.contains(Qt.point(row.width - 1, 45)), "full padded mouse area");
                 }
                 if (count) {
                     root.selectedIndex = 0;
@@ -84,7 +84,7 @@ HARNESS = r'''
                 root.check(openButton.enabled === (count > 0), "empty result apply disabled");
                 console.log("SELECTOR PASS query=" + search.text + " results=" + count + " card=" + card.width + "x" + card.height);
                 if (root.testStep === 0 || root.testStep === 2) {
-                    const file = "file://" + Quickshell.env("SELECTOR_TEST_OUTPUT") + (count === 4 ? "/all.png" : "/single.png");
+                    const file = Quickshell.env("SELECTOR_TEST_OUTPUT") + (count === 4 ? "/all.png" : "/single.png");
                     stop();
                     card.grabToImage(result => {
                         result.saveToFile(file);
@@ -114,15 +114,16 @@ esac
 ''')
     backend.chmod(0o755)
     for dependency in SELECTOR.iterdir():
-        if dependency.is_symlink():
+        if dependency.name == 'SpotlightPopup.qml':
+            popup = dependency.read_text().replace('active: popup.visible', 'active: false')
+            popup = popup.replace('visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
+            (folder / dependency.name).write_text(popup)
+        elif dependency.is_symlink():
             (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
     source = (SELECTOR / 'shell.qml').read_text()
     source = source.replace('Quickshell.env("HOME") + "/.local/bin/arch"', '"' + str(backend) + '"')
     source = source.replace('"file://" + root.configHome + "/arch/icons/workspace-layout/"', '"file://' + str(REPO / 'assets/icons/workspace-layout') + '/"')
     # Keep the validation surface from taking keyboard focus from the user's apps.
-    source = source.replace('active: root.opened && panel.visible', 'active: false')
-    source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
-    source = source.replace('enabled: root.opened && panel.visible && search.activeFocus', 'enabled: false')
     source = source.replace('if (code === 0 && status === 0) root.setOpened(false);', 'if (code === 0 && status === 0) Qt.quit();')
     source = source.rstrip()[:-1] + HARNESS + '\n}\n'
     (folder / 'shell.qml').write_text(source)

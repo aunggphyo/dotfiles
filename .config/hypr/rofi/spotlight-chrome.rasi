@@ -1,5 +1,4 @@
-/* Application Launcher chrome. Geometry is extracted into spotlight_metrics.json;
-   arch desktop popup-theme generates these tokens for both renderers. */
+/* Rofi chrome uses the same metrics as Quickshell Spotlight. */
 inputbar {
     children: [ box-search, entry ];
     padding: @spotlight-header-padding;
@@ -10,21 +9,22 @@ inputbar {
 box-search {
     children: [ icon-search ];
     expand: false;
-    width: @spotlight-icon-slot;
+    width: @spotlight-icon-size;
     height: @spotlight-header-height;
 }
 icon-search {
     filename: "~/.config/hypr/rofi/search.svg";
     size: @spotlight-icon-size;
     width: @spotlight-icon-size;
-    margin: @spotlight-icon-margin;
     height: @spotlight-header-height;
     expand: false;
     vertical-align: 0.5;
     horizontal-align: 0.5;
 }
-entry { padding: 0; margin: 0; vertical-align: 0.5; }
+entry { font: @spotlight-search-font; padding: 0; margin: 0; vertical-align: 0.5; }
 footer {
+    orientation: horizontal;
+    expand: false;
     children: [ box-shortcuts, spacer, box-primary ];
     padding: @spotlight-footer-padding;
     margin: 0;
@@ -33,7 +33,6 @@ footer {
 }
 box-shortcuts {
     orientation: horizontal;
-    padding: @spotlight-shortcut-padding;
     children: [ box-navigate, box-close ];
     spacing: @spotlight-shortcut-spacing;
     expand: false;
@@ -66,7 +65,7 @@ textbox-up, textbox-down, textbox-escape, textbox-enter {
 }
 textbox-up { str: "↑"; width: @spotlight-single-keycap-width; }
 textbox-down { str: "↓"; width: @spotlight-single-keycap-width; }
-textbox-escape { str: "Esc"; width: @spotlight-escape-keycap-width; }
+textbox-escape { str: "Esc"; }
 textbox-navigation, textbox-close, textbox-divider {
     padding: 0;
     margin: 0;
@@ -78,12 +77,11 @@ textbox-navigation, textbox-close, textbox-divider {
 }
 textbox-navigation { str: "Navigate"; font: @spotlight-footer-font; }
 textbox-close { str: "Close"; font: @spotlight-footer-font; }
-textbox-divider { font: @spotlight-footer-font; str: "·"; margin: @spotlight-separator-margin; }
+textbox-divider { font: @spotlight-footer-font; str: "·"; }
 box-primary {
     orientation: horizontal;
     children: [ textbox-open, textbox-enter ];
     spacing: @spotlight-shortcut-spacing;
-    padding: @spotlight-action-padding;
     expand: false;
     background-color: transparent;
     border: 0;
@@ -105,7 +103,7 @@ textbox-enter {
     width: @spotlight-single-keycap-width;
     str: "↵";
     text-color: @popup-text;
-    border-color: @popup-hoverBorder;
+    border-color: @popup-border;
     action: "kb-accept-entry";
     cursor: pointer;
 }

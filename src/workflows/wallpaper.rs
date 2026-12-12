@@ -7,7 +7,8 @@ use std::{
     env, fs,
     os::unix::fs::symlink,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    process::{Command, Stdio},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 pub fn backend() -> &'static str {
     if exists("awww") { "awww" } else { "swww" }
@@ -186,6 +187,31 @@ fn persist(path: &Path, monitor: &str, base: bool) -> Result<()> {
     Ok(())
 }
 pub fn apply(path: &Path, monitor: &str, base: bool) -> Result<()> {
+    let _guard = lock(&format!("wallpaper-{monitor}"))?;
+    apply_wallpaper(path, monitor, base, None)
+}
+
+fn effect_state(monitor: &str) -> Result<PathBuf> {
+    Ok(config()?.join(format!(
+        "hypr/wallpaper_effects/.wallpaper_effect_{monitor}"
+    )))
+}
+
+fn record_effect(monitor: &str, effect: Option<&str>) -> Result<()> {
+    let state = effect_state(monitor)?;
+    if let Some(name) = effect {
+        save(state, name)?;
+    } else {
+        match fs::remove_file(state) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
+fn apply_wallpaper(path: &Path, monitor: &str, base: bool, effect: Option<&str>) -> Result<()> {
     if !path.is_file() {
         return fail("Wallpaper does not exist");
     }
@@ -204,10 +230,11 @@ pub fn apply(path: &Path, monitor: &str, base: bool) -> Result<()> {
         .and_then(|s| s.to_str())
         .is_some_and(|s| ["mp4", "mkv", "mov", "webm"].contains(&s.to_lowercase().as_str()))
     {
-        return launch(
+        launch(
             "mpvpaper",
             &[monitor, "-o", "load-scripts=no no-audio --loop", path],
-        );
+        )?;
+        return record_effect(monitor, None);
     }
     ensure()?;
     run(
@@ -228,6 +255,7 @@ pub fn apply(path: &Path, monitor: &str, base: bool) -> Result<()> {
         ],
     )?;
     persist(&p, monitor, base)?;
+    record_effect(monitor, effect)?;
     colors(Some(&p))?;
     focused_link()?;
     Ok(())
@@ -283,29 +311,12 @@ pub fn choose(random: bool, lockscreen: bool) -> Result<()> {
     let index = if random {
         SystemTime::now().duration_since(UNIX_EPOCH)?.subsec_nanos() as usize % files.len()
     } else {
-        let rows = files
-            .iter()
-            .map(|p| {
-                format!(
-                    "{}\0icon\x1f{}",
-                    p.file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .replace(['\n', '\r', '\x1f'], " "),
-                    thumbnail(p).unwrap_or_else(|_| p.clone()).display()
-                )
-            })
-            .collect::<Vec<_>>();
-        let Some(i) = menu(
-            if lockscreen {
-                "Lock screen wallpaper"
-            } else {
-                "Wallpaper"
-            },
-            &rows,
-            "config-wallpaper.rasi",
-        )?
-        else {
+        let title = if lockscreen {
+            "Lock screen wallpaper"
+        } else {
+            "Wallpaper"
+        };
+        let Some(i) = pick(title, &files)? else {
             return Ok(());
         };
         i
@@ -316,6 +327,106 @@ pub fn choose(random: bool, lockscreen: bool) -> Result<()> {
         apply(&files[index], &monitor, true)
     }
 }
+fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
+    let shell = config()?.join("quickshell/wallpaper_picker/shell.qml");
+    if !shell.is_file() || !exists("qs") {
+        let rows = files
+            .iter()
+            .map(|path| {
+                format!(
+                    "{}\0icon\x1f{}",
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .replace(['\n', '\r', '\x1f'], " "),
+                    thumbnail(path).unwrap_or_else(|_| path.clone()).display()
+                )
+            })
+            .collect::<Vec<_>>();
+        return menu(title, &rows, "config-wallpaper.rasi");
+    }
+
+    let startup = lock("wallpaper-picker")?;
+    if Command::new("qs")
+        .args(["ipc", "-p"])
+        .arg(&shell)
+        .args(["call", "wallpaper", "close"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?
+        .success()
+    {
+        return Ok(None);
+    }
+
+    // Keep the source paths in Rust so the picker only returns an index into
+    // this snapshot. The desktop and greeter retain their existing apply paths.
+    let session = tempfile::tempdir_in(runtime()?)?;
+    let model = session.path().join("wallpapers.json");
+    let result = session.path().join("selection");
+    fs::File::create(&model)?;
+    let mut picker = Command::new("qs")
+        .args(["-n", "-p"])
+        .arg(&shell)
+        .env("ARCH_WALLPAPER_MODEL", &model)
+        .env("ARCH_WALLPAPER_RESULT", &result)
+        .env("ARCH_WALLPAPER_TITLE", title)
+        .stdout(Stdio::null())
+        .spawn()?;
+    let selection = (|| -> Result<Option<usize>> {
+        // Serialize the check/spawn interval until the new IPC handler is ready.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !result.is_file() {
+            if let Some(status) = picker.try_wait()? {
+                return if status.success() {
+                    Ok(None)
+                } else {
+                    fail("Wallpaper Picker exited before opening")
+                };
+            }
+            if Instant::now() >= deadline {
+                return fail("Wallpaper Picker did not start");
+            }
+            sleep(15);
+        }
+        drop(startup);
+
+        // Publish the model after the window can open. Generating an uncached
+        // video preview never blocks the shell's event loop.
+        let items = files
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                let preview = thumbnail(path).unwrap_or_else(|_| path.clone());
+                serde_json::json!({
+                    "index": index,
+                    "name": path.file_name().unwrap_or_default().to_string_lossy(),
+                    "thumbnail": preview.to_string_lossy(),
+                })
+            })
+            .collect::<Vec<_>>();
+        crate::common::write_atomic(&model, &serde_json::to_vec(&items)?)?;
+        if !picker.wait()?.success() {
+            return fail("Wallpaper Picker exited unsuccessfully");
+        }
+
+        let result = fs::read_to_string(result)?;
+        if result == "ready" {
+            return Ok(None);
+        }
+        let index = result.parse::<usize>()?;
+        if index >= files.len() {
+            return fail("Invalid wallpaper selection");
+        }
+        Ok(Some(index))
+    })();
+    if selection.is_err() {
+        let _ = picker.kill();
+        let _ = picker.wait();
+    }
+    selection
+}
+
 fn thumbnail(path: &Path) -> Result<PathBuf> {
     let ext = path
         .extension()
@@ -333,7 +444,12 @@ fn thumbnail(path: &Path) -> Result<PathBuf> {
         .join("wallpaper-picker")
         .join(format!("{hash}.png"));
     if !dest.is_file() || fs::metadata(path)?.modified()? > fs::metadata(&dest)?.modified()? {
-        fs::create_dir_all(dest.parent().unwrap())?;
+        let parent = dest.parent().unwrap();
+        fs::create_dir_all(parent)?;
+        let preview = tempfile::Builder::new()
+            .suffix(".png")
+            .tempfile_in(parent)?;
+        let preview_path = preview.path().to_string_lossy();
         if ext == "gif" {
             run(
                 "magick",
@@ -341,7 +457,7 @@ fn thumbnail(path: &Path) -> Result<PathBuf> {
                     &format!("{}[0]", path.display()),
                     "-resize",
                     "160x100",
-                    &dest.to_string_lossy(),
+                    &preview_path,
                 ],
             )?
         } else {
@@ -358,10 +474,11 @@ fn thumbnail(path: &Path) -> Result<PathBuf> {
                     "scale=160:100:force_original_aspect_ratio=decrease",
                     "-frames:v",
                     "1",
-                    &dest.to_string_lossy(),
+                    &preview_path,
                 ],
             )?
         }
+        preview.persist(&dest)?;
     }
     Ok(dest)
 }
@@ -428,14 +545,8 @@ pub fn set_lock(path: &Path) -> Result<()> {
     Ok(())
 }
 pub fn effects() -> Result<()> {
-    let monitor = focused()?;
-    let c = config()?;
-    let base = c.join(format!("hypr/wallpaper_effects/.wallpaper_base_{monitor}"));
-    let source = if base.is_file() {
-        base
-    } else {
-        current(&monitor)?
-    };
+    use super::spotlight::{self, Row};
+
     let effects: [(&str, &[&str]); 18] = [
         ("No Effects", &[]),
         (
@@ -462,30 +573,77 @@ pub fn effects() -> Result<()> {
         ),
         ("Zoomed", &["-gravity", "Center", "-extent", "1:1"]),
     ];
-    let Some(i) = menu(
-        "Wallpaper effect",
-        &effects
+    let presentation = [
+        ("image", "Original wallpaper"),
+        ("circle-dot", "High-contrast grayscale"),
+        ("droplets", "Soft focus"),
+        ("file-input", "Charcoal drawing"),
+        ("scan-line", "Outline edges"),
+        ("layers", "Raised relief"),
+        ("external-link", "Raised border"),
+        ("minimize", "Inset border"),
+        ("circle-half", "Invert colors"),
+        ("paintbrush", "Painted texture"),
+        ("layers", "Reduce tonal levels"),
+        ("camera", "Instant-photo frame"),
+        ("sunset", "Warm brown tones"),
+        ("sun-dim", "Invert bright tones"),
+        ("scan-line", "Enhance detail"),
+        ("focus", "Softened edges"),
+        ("focus", "Blackened edges"),
+        ("search", "Square center crop"),
+    ];
+    let mut target = None;
+    let Some(selection) = spotlight::pick("effects", || {
+        let monitor = focused()?;
+        let config = config()?;
+        let modified = config.join(format!(
+            "hypr/wallpaper_effects/.wallpaper_modified_{monitor}.png"
+        ));
+        let applied =
+            fs::canonicalize(config.join(format!("hypr/rofi/.current_wallpaper_{monitor}"))).ok();
+        let active = if applied.is_some() && applied == fs::canonicalize(&modified).ok() {
+            text(effect_state(&monitor)?)
+        } else {
+            effects[0].0.into()
+        };
+        target = Some((monitor, config, modified));
+        Ok(effects
             .iter()
-            .map(|(n, _)| n.to_string())
-            .collect::<Vec<_>>(),
-        "config-wallpaper-effect.rasi",
-    )?
+            .zip(presentation)
+            .enumerate()
+            .map(|(index, ((name, _), (icon, detail)))| Row {
+                label: (*name).into(),
+                detail: detail.into(),
+                icon,
+                active: *name == active.trim(),
+                value: index.to_string(),
+                ..Row::default()
+            })
+            .collect())
+    })?
     else {
         return Ok(());
     };
-    if i == 0 {
-        return apply(&source, &monitor, false);
+    let (monitor, config, dest) = target.ok_or("Missing wallpaper effect target")?;
+    let _guard = lock(&format!("wallpaper-{monitor}"))?;
+    let index = selection.value.parse::<usize>()?;
+    let base = config.join(format!("hypr/wallpaper_effects/.wallpaper_base_{monitor}"));
+    let source = if base.is_file() {
+        base
+    } else {
+        current(&monitor)?
+    };
+    if index == 0 {
+        return apply_wallpaper(&source, &monitor, false, Some(effects[0].0));
     }
-    let dest = c.join(format!(
-        "hypr/wallpaper_effects/.wallpaper_modified_{monitor}.png"
-    ));
     let src = source.to_string_lossy();
     let dst = dest.to_string_lossy();
     let mut args = vec![src.as_ref()];
-    args.extend(effects[i].1);
+    args.extend(effects[index].1);
     args.push(dst.as_ref());
     run("magick", &args)?;
-    apply(&dest, &monitor, false)
+    apply_wallpaper(&dest, &monitor, false, Some(effects[index].0))
 }
 pub fn wallust_args() -> Result<Vec<String>> {
     let dir = config()?.join("hypr/wallust");
@@ -627,15 +785,7 @@ pub fn sddm(args: &[String]) -> Result<()> {
                 files.insert(0, path);
             }
         }
-        let Some(i) = menu(
-            "SDDM wallpaper",
-            &files
-                .iter()
-                .map(|p| p.file_name().unwrap_or_default().to_string_lossy().into())
-                .collect::<Vec<_>>(),
-            "config-wallpaper.rasi",
-        )?
-        else {
+        let Some(i) = pick("SDDM wallpaper", &files)? else {
             return Ok(());
         };
         files[i].clone()

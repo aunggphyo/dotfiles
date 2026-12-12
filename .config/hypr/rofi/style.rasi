@@ -25,7 +25,7 @@ configuration {
 window {
     location: center;
     anchor: center;
-    width: 560px;
+    width: @spotlight-width;
     transparency: "real";
     background-color: @popup-surface;
     border: @popup-outline;
@@ -39,8 +39,8 @@ mainbox {
 }
 
 entry {
-    border-radius: @popup-row;
-    font: "JetBrainsMono Nerd Font 14";
+    border-radius: @spotlight-row-radius;
+    font: @spotlight-search-font;
     placeholder: "Search applications…";
     placeholder-color: @popup-muted;
     vertical-align: 0.5;
@@ -54,20 +54,20 @@ prompt {
 listview {
     columns: 1;
     lines: 8;
-    fixed-height: true;
+    fixed-height: false;
     dynamic: true;
     scrollbar: false;
-    spacing: 3px;
-    margin: 0 8px;
-    padding: @content-inset-0;
+    spacing: @spotlight-item-spacing;
+    margin: 0;
+    padding: @spotlight-list-padding;
     border: 0;
 }
 element {
     children: [ element-icon, element-text, textbox-application-type ];
-    padding: 8px 12px;
-    spacing: 12px;
+    padding: @spotlight-item-padding;
+    spacing: @spotlight-gap;
     border: 0;
-    border-radius: @popup-row;
+    border-radius: @spotlight-row-radius;
     cursor: pointer;
 }
 element normal.normal, element alternate.normal,
@@ -81,17 +81,18 @@ element selected.normal, element selected.active, element selected.urgent {
     text-color: @popup-hoverText;
 }
 element-icon {
-    size: 24px;
+    size: @spotlight-application-icon;
     vertical-align: 0.5;
 }
 element-text {
-    font: "JetBrainsMono Nerd Font 11";
+    font: @spotlight-primary-font;
     text-color: inherit;
     vertical-align: 0.5;
-    highlight: bold;
+    highlight: none;
 }
 
 message { padding: 0 20px; }
+message textbox { font: @spotlight-secondary-font; }
 textbox { text-color: @popup-muted; }
 error-message { padding: 12px; }
 
@@ -101,7 +102,7 @@ textbox-application-type {
     content: "Application";
     str: "Application";
     expand: false;
-    font: "JetBrainsMono Nerd Font 9";
+    font: @spotlight-secondary-font;
     vertical-align: 0.5;
     text-color: transparent;
 }

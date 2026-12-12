@@ -2,100 +2,63 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-RowLayout {
+Item {
     id: footer
     required property var theme
-    required property string fontFamily
-    property int fontWeight: Font.Normal
     property var shortcuts: [
-        { keys: ["↑", "↓"], label: "Navigate", sep: true },
-        { keys: ["Esc"], label: "Close", sep: false }
+        { keys: ["↑", "↓"], label: "Navigate" },
+        { keys: ["Esc"], label: "Close" }
     ]
     property string description: ""
     default property alias actions: actionArea.data
     readonly property var metrics: theme.spotlight || ({})
     Layout.fillWidth: true
-    Layout.minimumHeight: metrics.footerContentHeight || metrics.footerMinimumHeight || 0
-    Layout.leftMargin: metrics.footerInset || 0
-    Layout.rightMargin: metrics.footerInset || 0
-    Layout.topMargin: footer.theme.footerPaddingY
-    Layout.bottomMargin: footer.theme.footerPaddingY
-    spacing: metrics.footerSpacing || 0
+    implicitHeight: metrics.footerHeight ?? 0
 
-    data: [ RowLayout {
-        Layout.alignment: Qt.AlignVCenter
-        spacing: footer.metrics.shortcutSpacing || 0
+    component FooterText: Text {
+        color: footer.theme.muted ?? "transparent"
+        font.family: footer.theme.fontFamily ?? Qt.application.font.family
+        font.weight: Font.Normal
+        renderType: Text.NativeRendering
+        font.pixelSize: footer.metrics.footerFontSize ?? 1
+        elide: Text.ElideRight
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: footer.metrics.footerInset ?? 0
+        anchors.rightMargin: anchors.leftMargin
+        spacing: footer.metrics.shortcutSpacing ?? 0
 
         Repeater {
             model: footer.shortcuts
             delegate: RowLayout {
-                id: shortcutGroup
+                id: group
                 required property var modelData
-                spacing: footer.metrics.keyGroupSpacing || 0
-                Layout.alignment: Qt.AlignVCenter
+                spacing: footer.metrics.keyGroupSpacing ?? 0
 
                 Repeater {
-                    model: shortcutGroup.modelData.keys
-                    delegate: Rectangle {
-                        id: cap
+                    model: group.modelData.keys
+                    delegate: SpotlightKeycap {
                         required property string modelData
-                        implicitWidth: capText.implicitWidth + 2 * footer.metrics.keycapPaddingX
-                        implicitHeight: capText.implicitHeight + 2 * footer.metrics.keycapPaddingY
-                        radius: footer.theme.badgeRadius
-                        color: (footer.theme.hover || "transparent")
-                        border.width: 1
-                        border.color: (footer.theme.border || "transparent")
-                        Layout.alignment: Qt.AlignVCenter
-
-                        Text {
-                            id: capText
-                            anchors.centerIn: parent
-                            text: cap.modelData
-                            color: (footer.theme.muted || "transparent")
-                            font.family: footer.fontFamily
-                            font.weight: footer.fontWeight
-                            font.pixelSize: footer.metrics.footerFontSize || 0
-                        }
+                        theme: footer.theme
+                        label: modelData
                     }
                 }
 
-                Text {
-                    text: shortcutGroup.modelData.label
-                    color: (footer.theme.muted || "transparent")
-                    font.family: footer.fontFamily
-                    font.weight: footer.fontWeight
-                    font.pixelSize: footer.metrics.footerFontSize || 0
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                Text {
-                    visible: shortcutGroup.modelData.sep
-                    text: "·"
-                    color: (footer.theme.muted || "transparent")
-                    font.family: footer.fontFamily
-                    font.weight: footer.fontWeight
-                    font.pixelSize: footer.metrics.footerFontSize || 0
-                    Layout.leftMargin: footer.metrics.separatorMargin || 0
-                    Layout.rightMargin: footer.metrics.separatorMargin || 0
-                    Layout.alignment: Qt.AlignVCenter
-                }
+                FooterText { text: group.modelData.label }
             }
         }
 
-        Text {
-            visible: footer.description !== ""
+        FooterText {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
             text: footer.description
-            color: footer.theme.muted || "transparent"
-            font.family: footer.fontFamily
-            font.weight: footer.fontWeight
-            font.pixelSize: footer.metrics.footerFontSize || 0
-            Layout.alignment: Qt.AlignVCenter
         }
-    },
-    Item { Layout.fillWidth: true },
-    RowLayout {
-        id: actionArea
-        spacing: footer.metrics.footerSpacing || 0
-        Layout.alignment: Qt.AlignVCenter
-    } ]
+
+        RowLayout {
+            id: actionArea
+            spacing: footer.metrics.shortcutSpacing ?? 0
+        }
+    }
 }

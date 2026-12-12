@@ -1,0 +1,1 @@
+../shared/SpotlightSeparator.qml

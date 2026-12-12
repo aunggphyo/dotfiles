@@ -1,3 +1,4 @@
+# Smileys & emotion
 😀 grinning face face smile happy joy :D grin
 😃 grinning face with big eyes face happy joy haha :D :) smile funny
 😄 grinning face with smiling eyes face happy joy funny haha laugh like :D :) smile
@@ -147,6 +148,7 @@
 🗯️ right anger bubble caption speech thinking mad
 💭 thought balloon bubble cloud speech thinking dream
 💤 zzz sleepy tired dream
+# People & body
 👋 waving hand hands gesture goodbye solong farewell hello hi palm
 🤚 raised back of hand fingers raised backhand
 🖐️ hand with fingers splayed hand fingers palm
@@ -481,6 +483,7 @@
 👤 bust in silhouette user person human
 👥 busts in silhouette user person human group team
 👣 footprints feet tracking walking beach
+# Animals & nature
 🐵 monkey face animal nature circus
 🐒 monkey animal nature banana circus
 🦍 gorilla animal nature circus
@@ -608,6 +611,7 @@
 🍁 maple leaf nature plant vegetable ca fall
 🍂 fallen leaf nature plant vegetable leaves
 🍃 leaf fluttering in wind nature plant tree vegetable grass lawn spring
+# Food & drink
 🍇 grapes fruit food wine
 🍈 melon fruit nature food
 🍉 watermelon fruit food picnic summer
@@ -729,6 +733,7 @@
 🥄 spoon cutlery kitchen tableware
 🔪 kitchen knife knife blade cutlery kitchen weapon
 🏺 amphora vase jar
+# Travel & places
 🌍 globe showing europe africa globe world international
 🌎 globe showing americas globe world USA international
 🌏 globe showing asia australia globe world east international
@@ -939,6 +944,7 @@
 🔥 fire hot cook flame
 💧 droplet water drip faucet spring
 🌊 water wave sea water wave nature tsunami disaster
+# Activities
 🎃 jack o lantern halloween light pumpkin creepy fall
 🎄 christmas tree festival vacation december xmas celebration
 🎆 fireworks photo festival carnival congratulations
@@ -1018,6 +1024,7 @@
 🎨 artist palette design paint draw colors
 🧵 thread needle sewing spool string
 🧶 yarn ball crochet knit
+# Objects
 👓 glasses fashion accessories eyesight nerdy dork geek
 🕶️ sunglasses face cool accessories
 🥽 goggles eyes protection safety
@@ -1251,6 +1258,7 @@
 ⚰️ coffin vampire dead die death rip graveyard cemetery casket funeral box
 ⚱️ funeral urn dead die death rip ashes
 🗿 moai rock easter island moai
+# Symbols
 🏧 atm sign money sales cash blue-square payment bank
 🚮 litter in bin sign blue-square sign human info
 🚰 potable water blue-square liquid restroom cleaning faucet
@@ -1468,6 +1476,7 @@ ycap  symbol blue-square twitter
 🔘 radio button input old music circle
 🔳 white square button shape input
 🔲 black square button shape input frame
+# Flags
 🏁 chequered flag contest finishline race gokart
 🚩 triangular flag mark milestone place
 🎌 crossed flags japanese nation country border
@@ -1736,8 +1745,10 @@ ycap  symbol blue-square twitter
 🏴󠁧󠁢󠁥󠁮󠁧󠁿 flag england flag english
 🏴󠁧󠁢󠁳󠁣󠁴󠁿 flag scotland flag scottish
 🏴󠁧󠁢󠁷󠁬󠁳󠁿 flag wales flag welsh
+# Smileys & emotion
 🥲 smiling face with tear sad cry pretend
 🥸 disguised face pretent brows glasses moustache
+# People & body
 🤌 pinched fingers size tiny small
 🫀 anatomical heart health heartbeat
 🫁 lungs breathe
@@ -1751,6 +1762,7 @@ ycap  symbol blue-square twitter
 🧑‍🍼 person feeding baby birth food
 🧑‍🎄 mx claus christmas
 🫂 people hugging care
+# Animals & nature
 🐈‍⬛ black cat superstition luck
 🦬 bison ox
 🦣 mammoth elephant tusks
@@ -1764,6 +1776,7 @@ ycap  symbol blue-square twitter
 🪰 fly insect
 🪱 worm animal
 🪴 potted plant greenery house
+# Food & drink
 🫐 blueberries fruit
 🫒 olive fruit
 🫑 bell pepper fruit plant
@@ -1772,14 +1785,17 @@ ycap  symbol blue-square twitter
 🫕 fondue cheese pot food
 🫖 teapot drink hot
 🧋 bubble tea taiwan boba milk tea straw
+# Travel & places
 🪨 rock stone
 🪵 wood nature timber trunk
 🛖 hut house structure
 🛻 pickup truck car transportation
+# Activities
 🛼 roller skate footwear sports
 🪄 magic wand supernature power
 🪅 pinata mexico candy celebration
 🪆 nesting dolls matryoshka toy
+# Objects
 🪡 sewing needle stitches
 🪢 knot rope scout
 🩴 thong sandal footwear summer
@@ -1801,15 +1817,20 @@ ycap  symbol blue-square twitter
 🪥 toothbrush hygiene dental
 🪦 headstone death rip grave
 🪧 placard announcement
+# Symbols
 ⚧️ transgender symbol lgbtq
+# Flags
 🏳️‍⚧️ transgender flag lgbtq
+# Smileys & emotion
 😶‍🌫️ face in clouds shower steam dream
 😮‍💨 face exhaling relieve relief tired sigh
 😵‍💫 face with spiral eyes sick ill confused nauseous nausea
 ❤️‍🔥 heart on fire passionate enthusiastic
 ❤️‍🩹 mending heart broken heart bandage wounded
+# People & body
 🧔‍♂️ man beard facial hair
 🧔‍♀️ woman beard facial hair
+# Smileys & emotion
 🫠 melting face hot heat
 🫢 face with open eyes and hand over mouth silence secret shock surprise
 🫣 face with peeking eye scared frightening embarrassing
@@ -1817,6 +1838,7 @@ ycap  symbol blue-square twitter
 🫥 dotted line face invisible lonely isolation depression
 🫤 face with diagonal mouth skeptic confuse frustrated indifferent
 🥹 face holding back tears touched gratitude
+# People & body
 🫱 rightwards hand palm offer
 🫲 leftwards hand palm offer
 🫳 palm down hand palm drop
@@ -1824,26 +1846,35 @@ ycap  symbol blue-square twitter
 🫰 hand with index finger and thumb crossed heart love money expensive
 🫵 index pointing at the viewer you recruit
 🫶 heart hands love appreciation support
+# Smileys & emotion
 🫦 biting lip flirt sexy pain worry
+# People & body
 🫅 person with crown royalty power
 🫃 pregnant man baby belly
 🫄 pregnant person baby belly
 🧌 troll mystical monster
+# Animals & nature
 🪸 coral ocean sea reef
 🪷 lotus flower calm meditation
 🪹 empty nest bird
 🪺 nest with eggs bird
+# Food & drink
 🫘 beans food
 🫗 pouring liquid cup water
 🫙 jar container sauce
+# Travel & places
 🛝 playground slide fun park
 🛞 wheel car transport
 🛟 ring buoy life saver life preserver
+# Objects
 🪬 hamsa religion protection
+# Activities
 🪩 mirror ball disco dance party
+# Objects
 🪫 low battery drained dead
 🩼 crutch accessibility assist
 🩻 x-ray skeleton medicine
 🫧 bubbles soap fun carbonation sparkling
 🪪 identification card document
+# Symbols
 🟰 heavy equals sign math

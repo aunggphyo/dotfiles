@@ -1,5 +1,8 @@
 //! Native Rofi menus, preferences and small media integrations.
-use super::runtime::*;
+use super::{
+    runtime::*,
+    spotlight::{self, Row},
+};
 use crate::common::{Result, fail};
 use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
 
@@ -22,34 +25,145 @@ pub fn media(args: &[String]) -> Result<()> {
     Ok(())
 }
 pub fn keybinds() -> Result<()> {
+    spotlight::pick("shortcuts", shortcut_rows)?;
+    Ok(())
+}
+
+fn shortcut_rows() -> Result<Vec<Row>> {
     let _ = eval("KOOLDOTS_KEYBIND_INDEX:write_cache()");
-    let path = runtime()?.join("kooldots-keybinds.txt");
-    let content = text(&path);
-    let rows = if !content.trim().is_empty() {
-        content.lines().map(str::to_owned).collect::<Vec<_>>()
-    } else {
-        let binds = hypr(&["binds"])?;
-        array(&binds)
+    let content = text(runtime()?.join("kooldots-keybinds.txt"));
+    let pairs = if content.trim().is_empty() {
+        array(&hypr(&["binds"])?)
             .iter()
-            .map(|b| {
-                let mask = b["modmask"].as_u64().unwrap_or(0);
-                let mods = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
-                    .into_iter()
-                    .filter(|(bit, _)| mask & bit != 0)
-                    .map(|(_, s)| s)
-                    .chain(std::iter::once(strv(b, "key")))
-                    .collect::<Vec<_>>()
-                    .join("+");
-                format!("{mods} — {}", strv(b, "description"))
+            .map(|bind| {
+                let mask = bind["modmask"].as_u64().unwrap_or(0);
+                let keycode = bind["keycode"].as_u64().unwrap_or(0);
+                let key = strv(bind, "key");
+                let key = if key.is_empty() && keycode != 0 {
+                    format!("code:{keycode}")
+                } else {
+                    key.to_owned()
+                };
+                let keys = [
+                    (64, "SUPER"),
+                    (4, "CTRL"),
+                    (8, "ALT"),
+                    (1, "SHIFT"),
+                    (2, "CAPS"),
+                    (16, "MOD2"),
+                    (32, "MOD3"),
+                    (128, "MOD5"),
+                ]
+                .into_iter()
+                .filter(|(bit, _)| mask & bit != 0)
+                .map(|(_, name)| name)
+                .chain(std::iter::once(&*key))
+                .collect::<Vec<_>>()
+                .join("+");
+                (keys, strv(bind, "description").to_owned())
+            })
+            .collect::<Vec<_>>()
+    } else {
+        content
+            .lines()
+            .map(|line| {
+                let (keys, label) = line.split_once(" — ").unwrap_or((line, ""));
+                (keys.into(), label.into())
             })
             .collect()
     };
+    let mut rows = pairs
+        .into_iter()
+        .map(|(chord, label)| {
+            let group = shortcut_group(&label);
+            let keys = chord
+                .split('+')
+                .filter(|key| !key.is_empty())
+                .map(|key| {
+                    match key {
+                        "SUPER" => "Super",
+                        "CTRL" => "Ctrl",
+                        "ALT" => "Alt",
+                        "SHIFT" => "Shift",
+                        "CAPS" => "Caps",
+                        "SPACE" => "Space",
+                        key => key,
+                    }
+                    .to_owned()
+                })
+                .collect();
+            Row {
+                label: if label.is_empty() { chord } else { label },
+                group: group.into(),
+                keys,
+                ..Row::default()
+            }
+        })
+        .collect::<Vec<_>>();
+    rows.sort_by_key(|row| match row.group.as_str() {
+        "Spotlight" => 0,
+        "Windows & workspaces" => 1,
+        "Media & hardware" => 2,
+        "Screenshots" => 3,
+        _ => 4,
+    });
     if rows.is_empty() {
         return fail("Keybind list unavailable; reload Hyprland");
-    };
-    let _ = menu("Keybindings", &rows, "config-keybinds.rasi")?;
-    Ok(())
+    }
+    Ok(rows)
 }
+
+fn shortcut_group(description: &str) -> &'static str {
+    let description = description.to_lowercase();
+    if matches!(
+        description.as_str(),
+        "app launcher"
+            | "ssh session manager"
+            | "help / cheat sheet"
+            | "emoji menu"
+            | "web search"
+            | "toggle layouts"
+            | "clipboard manager"
+            | "select wallpaper"
+            | "wallpaper effects"
+            | "search keybinds"
+            | "display layouts: menu for this monitor set"
+    ) {
+        "Spotlight"
+    } else if ["screenshot", "screen capture"]
+        .iter()
+        .any(|term| description.contains(term))
+    {
+        "Screenshots"
+    } else if [
+        "window",
+        "workspace",
+        "master",
+        "dwindle",
+        "column",
+        "scroll",
+    ]
+    .iter()
+    .any(|term| description.contains(term))
+    {
+        "Windows & workspaces"
+    } else if [
+        "volume",
+        "brightness",
+        "mute",
+        "track",
+        "play/pause",
+        "touchpad",
+    ]
+    .iter()
+    .any(|term| description.contains(term))
+    {
+        "Media & hardware"
+    } else {
+        "Other shortcuts"
+    }
+}
+
 pub fn emoji() -> Result<()> {
     let path = env_path("XDG_STATE_HOME")
         .unwrap_or(crate::common::home()?.join(".local/state"))
@@ -57,67 +171,49 @@ pub fn emoji() -> Result<()> {
     let counts = || {
         text(&path)
             .lines()
-            .filter_map(|l| {
-                let (k, v) = l.split_once('\t')?;
-                Some((k.to_owned(), v.parse::<u64>().ok()?))
+            .filter_map(|line| {
+                let (emoji, count) = line.split_once('\t')?;
+                Some((emoji.to_owned(), count.parse::<u64>().ok()?))
             })
             .collect::<BTreeMap<_, _>>()
     };
-    let usage = counts();
-    let mut rows = include_str!("../../assets/data/emoji.txt")
-        .lines()
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    rows.sort_by_key(|line| {
-        std::cmp::Reverse(
-            usage
-                .get(line.split_whitespace().next().unwrap_or(""))
-                .copied()
-                .unwrap_or(0),
-        )
-    });
-    use std::io::Write;
-    use std::process::Stdio;
-    let mut child = Command::new("rofi")
-        .args(["-i", "-dmenu", "-format", "i\tf", "-p", "Emoji", "-config"])
-        .arg(config()?.join("hypr/rofi/config-emoji.rasi"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut stdin = child.stdin.take().ok_or("No emoji menu input")?;
-    let data = rows.join("\n") + "\n";
-    let writer = std::thread::spawn(move || stdin.write_all(data.as_bytes()));
-    let out = child.wait_with_output()?;
-    let written = writer.join().map_err(|_| "Emoji input writer failed")?;
-    if out.status.code() == Some(1) {
-        return Ok(());
+    let selected = spotlight::pick("emoji", || {
+        let usage = counts();
+        let mut group = "";
+        let mut rows = Vec::new();
+        for line in include_str!("../../assets/data/emoji.txt").lines() {
+            if let Some(name) = line.strip_prefix("# ") {
+                group = name;
+            } else if let Some((glyph, keywords)) = line.split_once(' ') {
+                rows.push(Row {
+                    label: glyph.into(),
+                    detail: keywords.into(),
+                    group: group.into(),
+                    active: usage.contains_key(glyph),
+                    ..Row::default()
+                });
+            }
+        }
+        rows.sort_by_key(|row| std::cmp::Reverse(usage.get(&row.label).copied().unwrap_or(0)));
+        Ok(rows)
+    })?;
+    if let Some(row) = selected {
+        if row.label.is_empty() {
+            pipe("wl-copy", &[], row.value.as_bytes())?;
+        } else {
+            pipe("wl-copy", &[], row.label.as_bytes())?;
+            let _lock = lock("emoji-usage")?;
+            let mut updated = counts();
+            *updated.entry(row.label).or_default() += 1;
+            save(
+                path,
+                updated
+                    .iter()
+                    .map(|(key, value)| format!("{key}\t{value}\n"))
+                    .collect::<String>(),
+            )?;
+        }
     }
-    if !out.status.success() {
-        return fail("Emoji menu failed");
-    }
-    written?;
-    let choice = String::from_utf8(out.stdout)?;
-    let (index, filter) = choice
-        .trim_end_matches('\n')
-        .split_once('\t')
-        .unwrap_or((choice.trim(), ""));
-    if let Some(index) = index.parse::<usize>().ok().filter(|i| *i < rows.len()) {
-        let emoji = rows[index].split_whitespace().next().unwrap_or("");
-        pipe("wl-copy", &[], emoji.as_bytes())?;
-        let _lock = lock("emoji-usage")?;
-        let mut updated = counts();
-        *updated.entry(emoji.into()).or_default() += 1;
-        save(
-            path,
-            updated
-                .iter()
-                .map(|(k, v)| format!("{k}\t{v}\n"))
-                .collect::<String>(),
-        )?;
-    } else if let Some(word) = filter.split_whitespace().next() {
-        pipe("wl-copy", &[], word.as_bytes())?;
-    }
-
     Ok(())
 }
 

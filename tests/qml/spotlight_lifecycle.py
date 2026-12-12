@@ -52,12 +52,13 @@ for name in ['app_launcher', 'ssh_manager', 'workspace_layout', 'web_search']:
         folder = Path(temp)
         shell_dir = REPO / '.config/quickshell' / name
         for dependency in shell_dir.iterdir():
-            if dependency.is_symlink():
+            if dependency.name == 'SpotlightPopup.qml':
+                popup = dependency.read_text().replace('active: popup.visible', 'active: false')
+                popup = popup.replace('visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
+                (folder / dependency.name).write_text(popup)
+            elif dependency.is_symlink():
                 (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
         source = (shell_dir / 'shell.qml').read_text()
-        source = source.replace('active: root.opened && panel.visible', 'active: false')
-        source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
-        source = source.replace('onCleared: root.setOpened(false)', 'onCleared: {}')
         source = source.rstrip()[:-1] + HARNESS + '\n}\n'
         (folder / 'shell.qml').write_text(source)
         result = subprocess.run(['qs', '--no-color', '-p', str(folder)], env={**os.environ, 'ARCH_SSH_PRELOAD': '0', 'ARCH_LAUNCHER_PRELOAD': '0'}, text=True, capture_output=True, timeout=15)

@@ -489,11 +489,9 @@ exit 1"#,
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .collect();
         let theme = &args[args.iter().position(|a| a == "-theme-str").unwrap() + 1];
-        // Rofi's outer border contributes the remaining pixel of the
-        // launcher's 16px inset; message/content insets stay unchanged.
-        assert!(theme.contains("inputbar { padding: 15px 15px 16px 15px; }"));
+        assert!(theme.contains(r#"entry { font: "JetBrainsMono Nerd Font 15px";"#));
         assert!(theme.contains("background-color: transparent; border-color:"));
-        assert!(theme.contains("footer { padding: 12px 15px 11px 15px;"));
+        assert!(theme.contains("footer { border-color:"));
         assert!(theme.contains("element selected.normal"));
         assert!(theme.contains(if accent == "#f02468" {
             "rgba(240, 36, 104"
@@ -502,6 +500,45 @@ exit 1"#,
         }));
         assert!(!home.join("wallpaper-changed").exists());
     }
+}
+
+#[test]
+fn wallpaper_picker_keeps_the_selected_path_and_honors_cancel() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    save(home, "config/quickshell/wallpaper_picker/shell.qml", "");
+    save(home, "Pictures/wallpapers/a.png", "first image");
+    save(home, "Pictures/wallpapers/b #.png", "selected image");
+    tool(
+        home,
+        "hyprctl",
+        r#"printf '[{"name":"eDP-1","focused":true}]'"#,
+    );
+    tool(
+        home,
+        "qs",
+        r#"[ "$1" = ipc ] && exit 1
+[ "$ARCH_WALLPAPER_TITLE" = "Lock screen wallpaper" ] || exit 9
+printf ready > "$ARCH_WALLPAPER_RESULT"
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    [ -s "$ARCH_WALLPAPER_MODEL" ] && break
+    /usr/bin/sleep .05
+done
+[ -s "$ARCH_WALLPAPER_MODEL" ] || exit 10
+IFS= read -r model < "$ARCH_WALLPAPER_MODEL"
+printf '%s' "$model" > "$HOME/model.json"
+[ -f "$HOME/apply" ] && printf 1 > "$ARCH_WALLPAPER_RESULT"
+exit 0"#,
+    );
+    let destination = home.join("config/hypr/wallpaper_effects/.wallpaper_lock");
+    success(run(home, &["hyprlockwallpaperselect"]));
+    assert!(!destination.exists());
+    save(home, "apply", "");
+    success(run(home, &["hyprlockwallpaperselect"]));
+    assert_eq!(fs::read_to_string(destination).unwrap(), "selected image");
+    let model: Value = serde_json::from_slice(&fs::read(home.join("model.json")).unwrap()).unwrap();
+    assert_eq!(model[1]["name"], "b #.png");
+    assert_eq!(model[1]["index"], 1);
 }
 
 #[test]

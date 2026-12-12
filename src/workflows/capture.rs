@@ -480,71 +480,86 @@ fn validate_geometry(value: &str) -> Result<()> {
 }
 
 pub fn clipboard() -> Result<()> {
-    loop {
-        let list = output("cliphist", &["list"])?;
-        let theme = config()?.join("hypr/rofi/config-clipboard.rasi");
-        let mut child = Command::new("rofi")
-            .args([
-                "-i",
-                "-dmenu",
-                "-no-custom",
-                "-kb-custom-1",
-                "Control-Delete",
-                "-kb-custom-2",
-                "Alt-Delete",
-                "-config",
-            ])
-            .arg(theme)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()?;
-        child
-            .stdin
-            .take()
-            .ok_or("No menu input")?
-            .write_all(list.as_bytes())?;
-        let out = child.wait_with_output()?;
-        match out.status.code() {
-            Some(1) => return Ok(()),
-            Some(10) => {
-                pipe("cliphist", &["delete"], &out.stdout)?;
-            }
-            Some(11) => {
+    use super::spotlight::{self, Row};
+
+    let selected = spotlight::open(
+        "clipboard",
+        || {
+            Ok(output("cliphist", &["list"])?
+                .lines()
+                .filter_map(|line| {
+                    let (_, preview) = line.split_once('\t')?;
+                    let binary = preview.starts_with("[[ binary data");
+                    let mime = clipboard_image_mime(preview);
+                    let link = preview.starts_with("https://") || preview.starts_with("http://");
+                    let (icon, kind) = if mime.is_some() {
+                        ("image", "Image")
+                    } else if binary {
+                        ("file-input", "Binary data")
+                    } else if link {
+                        ("external-link", "Link")
+                    } else {
+                        ("clipboard", "Text")
+                    };
+                    let (label, detail) = if binary {
+                        let metadata = preview
+                            .trim_start_matches("[[ binary data")
+                            .trim_end_matches(" ]]")
+                            .trim();
+                        (kind, metadata)
+                    } else {
+                        (preview, kind)
+                    };
+                    Some(Row {
+                        label: label.into(),
+                        icon,
+                        detail: detail.into(),
+                        value: format!("{line}\n"),
+                        ..Row::default()
+                    })
+                })
+                .collect())
+        },
+        |action, row| {
+            if let Some(row) = row {
+                pipe("cliphist", &["delete"], row.value.as_bytes())?;
+            } else if action == "clear" {
                 run("cliphist", &["wipe"])?;
                 let _ = run("wl-copy", &["--clear"]);
             }
-            Some(0) => {
-                if out.stdout.is_empty() {
-                    return Ok(());
-                }
-                let decoded = pipe("cliphist", &["decode"], &out.stdout)?;
-                let label = String::from_utf8_lossy(&out.stdout);
-                let mime = [
-                    ("png", "image/png"),
-                    ("jpeg", "image/jpeg"),
-                    ("jpg", "image/jpeg"),
-                    ("gif", "image/gif"),
-                    ("webp", "image/webp"),
-                    ("bmp", "image/bmp"),
-                    ("tiff", "image/tiff"),
-                    ("svg", "image/svg+xml"),
-                ]
-                .into_iter()
-                .find(|(ext, _)| {
-                    label.contains("[[ binary data") && label.contains(&format!(" {ext} "))
-                })
-                .map(|(_, mime)| mime);
-                let args = if let Some(mime) = mime {
-                    vec!["--type", mime]
-                } else {
-                    vec![]
-                };
-                pipe("wl-copy", &args, &decoded)?;
-                return Ok(());
-            }
-            _ => return fail("Clipboard menu failed"),
-        }
+            Ok(())
+        },
+    )?;
+
+    if let Some(row) = selected {
+        let decoded = pipe("cliphist", &["decode"], row.value.as_bytes())?;
+        let args = clipboard_image_mime(&row.value).map(|mime| ["--type", mime]);
+        pipe(
+            "wl-copy",
+            args.as_ref().map_or(&[], |args| args.as_slice()),
+            &decoded,
+        )?;
     }
+    Ok(())
+}
+
+fn clipboard_image_mime(label: &str) -> Option<&'static str> {
+    if !label.contains("[[ binary data") {
+        return None;
+    }
+    [
+        ("png", "image/png"),
+        ("jpeg", "image/jpeg"),
+        ("jpg", "image/jpeg"),
+        ("gif", "image/gif"),
+        ("webp", "image/webp"),
+        ("bmp", "image/bmp"),
+        ("tiff", "image/tiff"),
+        ("svg", "image/svg+xml"),
+    ]
+    .into_iter()
+    .find(|(ext, _)| label.contains(&format!(" {ext} ")))
+    .map(|(_, mime)| mime)
 }
 
 fn crop_geometry(geometry: &str) -> Result<String> {

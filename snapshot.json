@@ -325,7 +325,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-layout.rasi",
-      "sha256": "482b21afa42abd41889a365bee57dc38900d972a3f21cd97de13d1642eae5584",
+      "sha256": "fee732b05a2348862089ae639c8fa89d23310b976ad26c34cc08712e5f2543e9",
       "mode": 420
     },
     {
@@ -350,7 +350,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-ssh.rasi",
-      "sha256": "78f1abfa3c030efa49f8a0b6256ed47013c5730851c883c90e39c35ecf3be1ba",
+      "sha256": "f016062742643cefbf97bd389f5d416202fe03d102286ffbe3a7fe5b66869df5",
       "mode": 420
     },
     {
@@ -370,7 +370,7 @@
     },
     {
       "path": ".config/hypr/rofi/config-wallpaper.rasi",
-      "sha256": "889cea873bbb4fa04329e10b3991773a58975ac4b987c0d3486f878bc8242e91",
+      "sha256": "b6ef68d68ef4c3cfb5cf185d59a23a382edd598980804a89ce3ab23c476ce460",
       "mode": 420
     },
     {
@@ -420,17 +420,17 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "bcb14fc84d4ceb4eea20f2225bbd09baa29926544b3a71e3e9ba9d77ac5c8cce",
+      "sha256": "d7583c35c6e6e21ea6702ea079fb807083d4b52dc55787f0ee666921a3af48de",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/spotlight.rasi",
-      "sha256": "45595bbfc9bcb67d58dc2e409559e828fe6230283ad2c354a99ee9598fca418b",
+      "sha256": "a5c8e47e1dddd4556631ee2a8fbd2b9f3464c95c761367bd7902a6c5b7c6f0ae",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "c76837ab3800325d077802caf8cb892da8f32a7d4c6d233267128ecd85edaf1e",
+      "sha256": "8f64164fe9bd5e57549b8b7ce883fa6fa214584c643027e67053d9ad61fe4cc4",
       "mode": 420
     },
     {
@@ -823,8 +823,36 @@
     },
     {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "1e118529196e7e0a94f8ce6351527a547cd09f30236f056d126bc179f981cc83",
+      "sha256": "0e40307b84a077e065611f259598dac558f9383e096e7dba74dc998234733808",
       "mode": 420
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightIcon.qml",
+      "link": "../shared/SpotlightIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightKeycap.qml",
+      "link": "../shared/SpotlightKeycap.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightLabel.qml",
+      "link": "../shared/SpotlightLabel.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightList.qml",
+      "link": "../shared/SpotlightList.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightListItem.qml",
+      "link": "../shared/SpotlightListItem.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightPopup.qml",
+      "link": "../shared/SpotlightPopup.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightSeparator.qml",
+      "link": "../shared/SpotlightSeparator.qml"
     },
     {
       "path": ".config/quickshell/battery_menu/Lucide.js",
@@ -1109,7 +1137,7 @@
     },
     {
       "path": ".config/quickshell/shared/LucideIcon.qml",
-      "sha256": "910b927031b1f9cb5849db0dcb4af92f441f8ae4af6fc18d2f9ccb76b6c00ccb",
+      "sha256": "ef5f8e63ad62040a82c837ea3afd5bf62c2f92a46298490409d7b233965f951f",
       "mode": 420
     },
     {
@@ -1119,7 +1147,7 @@
     },
     {
       "path": ".config/quickshell/shared/popup_defaults.json",
-      "sha256": "05012ec3dc661efc5cc35debf6c47edaf12f2d66aa4afc62d9fe6d32c83b02dd",
+      "sha256": "ac622b0603dc38c5b7896c5de527695451ad0de44dae5ffb61ba71b9863bc8fb",
       "mode": 420
     },
     {
@@ -1152,8 +1180,36 @@
     },
     {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "1be48ff8c36231363759a3ddd792c3ba2e9961790ff5daa039fc103e86b75314",
+      "sha256": "96a71edb0c04edea6d4b7fc2d3ecc6227321710e336fab6df94b4a468a5e9686",
       "mode": 420
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightIcon.qml",
+      "link": "../shared/SpotlightIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightKeycap.qml",
+      "link": "../shared/SpotlightKeycap.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightLabel.qml",
+      "link": "../shared/SpotlightLabel.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightList.qml",
+      "link": "../shared/SpotlightList.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightListItem.qml",
+      "link": "../shared/SpotlightListItem.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightPopup.qml",
+      "link": "../shared/SpotlightPopup.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightSeparator.qml",
+      "link": "../shared/SpotlightSeparator.qml"
     },
     {
       "path": ".config/quickshell/waybar_calendar/Lucide.js",
@@ -1207,7 +1263,80 @@
     },
     {
       "path": ".config/quickshell/web_search/shell.qml",
-      "sha256": "c37eb4dbc53d205cef026f67fca3dc67ab6607dac7677f9bc90b000b082f866a",
+      "sha256": "42acffa65377c8024c55479f34ae09827060f0397a0e81b51c849291dbc28f66",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightIcon.qml",
+      "link": "../shared/SpotlightIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightKeycap.qml",
+      "link": "../shared/SpotlightKeycap.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightPopup.qml",
+      "link": "../shared/SpotlightPopup.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightSeparator.qml",
+      "link": "../shared/SpotlightSeparator.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/PopupTheme.qml",
+      "link": "../shared/PopupTheme.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightAction.qml",
+      "link": "../shared/SpotlightAction.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightFooter.qml",
+      "link": "../shared/SpotlightFooter.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightGridItem.qml",
+      "link": "../shared/SpotlightGridItem.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightHeader.qml",
+      "link": "../shared/SpotlightHeader.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightIcon.qml",
+      "link": "../shared/SpotlightIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightKeycap.qml",
+      "link": "../shared/SpotlightKeycap.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightLabel.qml",
+      "link": "../shared/SpotlightLabel.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightPopup.qml",
+      "link": "../shared/SpotlightPopup.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightSearchField.qml",
+      "link": "../shared/SpotlightSearchField.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/SpotlightSeparator.qml",
+      "link": "../shared/SpotlightSeparator.qml"
+    },
+    {
+      "path": ".config/quickshell/wallpaper_picker/shell.qml",
+      "sha256": "0cd3b8ed7314cb8d5670ac112bbb6ba50e779f8f1166bd40f5e83c24ee3c3928",
       "mode": 420
     },
     {
@@ -2443,27 +2572,55 @@
     },
     {
       "path": ".config/quickshell/workspace_layout/shell.qml",
-      "sha256": "6d0dbd050a24726655be70eefc66e0be481b0dbbdb3dfd8389d66032dfafe2ed",
+      "sha256": "26b485e5bd1814dd82df03560e94641259f3457cc5e1f4b5c378ed8bf4e02392",
       "mode": 420
     },
     {
+      "path": ".config/quickshell/workspace_layout/SpotlightIcon.qml",
+      "link": "../shared/SpotlightIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightKeycap.qml",
+      "link": "../shared/SpotlightKeycap.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightLabel.qml",
+      "link": "../shared/SpotlightLabel.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightList.qml",
+      "link": "../shared/SpotlightList.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightListItem.qml",
+      "link": "../shared/SpotlightListItem.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightPopup.qml",
+      "link": "../shared/SpotlightPopup.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightSeparator.qml",
+      "link": "../shared/SpotlightSeparator.qml"
+    },
+    {
       "path": "assets/icons/workspace-layout/dwindle.svg",
-      "sha256": "515c682c997cb67d782830ce20d8bfb885d101fbf870a89a21b1587aff22bb99",
+      "sha256": "ce212d8c816526d0a4724ef49fdc28bca18475063fb19a219e610106a8189eef",
       "mode": 420
     },
     {
       "path": "assets/icons/workspace-layout/master.svg",
-      "sha256": "e9e8a30b2dba917c736f16c46cee41152cc014700d1cf535e245a5d6094706f0",
+      "sha256": "1b3bd7dfdb2fe3239fabe0566bfe5207f211d97446da417e2fd383a3d2f713cc",
       "mode": 420
     },
     {
       "path": "assets/icons/workspace-layout/monocle.svg",
-      "sha256": "eef1a4f094e918f9c1b8df78131ce87b0af6b93a9427a90461964e5e43acbfc3",
+      "sha256": "d5d2fcfd958e477d3d338609e8e38d58424723c16de10d25da9e60a82dc4795e",
       "mode": 420
     },
     {
       "path": "assets/icons/workspace-layout/scrolling.svg",
-      "sha256": "8dde6063544fbe95f4d2ac101697367cff8c9e7e4f23e3800b43eae1941a2e1f",
+      "sha256": "5c165b48e53c58dbfbbaaf3a5e8f882fd1e94e3f0a587767fce7da51f144d267",
       "mode": 420
     },
     {
@@ -2473,32 +2630,183 @@
     },
     {
       "path": ".config/hypr/rofi/spotlight-chrome.rasi",
-      "sha256": "172dbb990049e826d059281938b437e1c8f7ff21ac710541b67dddf1308e89dd",
+      "sha256": "53719fb1635ff0a73cbf3b380edab842ca82c30e00f43a173d333464b5766055",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/SpotlightAction.qml",
-      "sha256": "d74970bbfa1177ea136970b740a5a37bff1be8fae1323e193574eca30650bd92",
+      "sha256": "7af588568b24cfccb1e0a3073abb37e489ec14879d6f287030106ccd5f722875",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/SpotlightFooter.qml",
-      "sha256": "97e308ba90f822a29a667865a53da70cb2aef8f2d7497f2b9f5c8fdd8df86b5d",
+      "sha256": "1e9e899dfc94d613a8291af7e7b9fd4d0f9bc2eaa299823f2c52c84e4d55d064",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/SpotlightHeader.qml",
-      "sha256": "b79a9d8376cafdea75e01f29518d60dbf51b5fba05b88e21e5e5fd44a714fc78",
+      "sha256": "4b0264762fa5fd76d8ae0e982f90de356314013ae061832b6f4ccee9fa086689",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/SpotlightSearchField.qml",
-      "sha256": "57edef6fb40ceacdb4e349ad4edf3ea361071bcb2746ff819d213244987c12f5",
+      "sha256": "af0204bd3bb459dc1d5ae55bc2226d4b33172811f86aa0a675452005422ea2fd",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/spotlight_metrics.json",
-      "sha256": "9b6f7b08af5f6d2353f5fa9b0dad7f9bcbe7a985e1ddfd65dd684291633d6d8c",
+      "sha256": "e72ae2bd52a214cc14034798b448a5f92e8bf40b013b297006155d7bad6ab31e",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightGridItem.qml",
+      "sha256": "3020665e707712db37a27c1bc8557dc944ab24bb4015e78a818216de13196d11",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightIcon.qml",
+      "sha256": "ac94ef192f81dd0204edd5f7fa9a1f1a47b8f5f28146732b2d18dc4588fd4b46",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightKeycap.qml",
+      "sha256": "8b529f63530dc76749e3c347cfbf89f963fed59850c590008046dd496ee7e57f",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightLabel.qml",
+      "sha256": "dcf9ab6c0b5e47788b64aa21037fac8181ffd78e0d59146b11a101d94d5a7eb5",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightList.qml",
+      "sha256": "200b995c24e4a858e5aa07b9cedb90083b1f79e6fb85b6e0544a754b06b20eea",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightListItem.qml",
+      "sha256": "0439eba4779b9272e4e2ef41939fc1b2e52e1c0a34969e25d5728844a333c426",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightPopup.qml",
+      "sha256": "660fa60c2c56a7802446f0b8f56bc5f6a02c8e88e89ceafacb24ae23e2242c3d",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/shared/SpotlightSeparator.qml",
+      "sha256": "86b78f369f680c3e6a4ed4f3392fb9eb6b4f099b14627085a66ab912b20ffaf8",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/MonitorDiagram.qml",
+      "sha256": "31fe05ca296c840fa375a2aa396159138af0b9b1fa3b7f5005cd58c12203b344",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/PopupTheme.qml",
+      "link": "../shared/PopupTheme.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightAction.qml",
+      "link": "../shared/SpotlightAction.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightFooter.qml",
+      "link": "../shared/SpotlightFooter.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightHeader.qml",
+      "link": "../shared/SpotlightHeader.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightIcon.qml",
+      "link": "../shared/SpotlightIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightKeycap.qml",
+      "link": "../shared/SpotlightKeycap.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightLabel.qml",
+      "link": "../shared/SpotlightLabel.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightList.qml",
+      "link": "../shared/SpotlightList.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightListItem.qml",
+      "link": "../shared/SpotlightListItem.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightPopup.qml",
+      "link": "../shared/SpotlightPopup.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightSearchField.qml",
+      "link": "../shared/SpotlightSearchField.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/SpotlightSeparator.qml",
+      "link": "../shared/SpotlightSeparator.qml"
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/circle-half.svg",
+      "sha256": "877d74be447b6c4661cfeaeedbf39076c3495cdbc9caabd254412f1c2f3d44b4",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/cup.svg",
+      "sha256": "cde76864b820514de56361894a150d838f333bedcae154bf418eeb53d1e684b1",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/flag.svg",
+      "sha256": "bd84dbf3834c43264acf887086266e5c739f9eb5ba0cee292f2b51b287bf4251",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/focus.svg",
+      "sha256": "b28d19c91520fd147acd81fdc30d503a67cc0207934f6845a4e91a5e1d0de90e",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/gamepad.svg",
+      "sha256": "acb673278fa7862a02aecc54589efe9227d3d28c9fcffc4e62b78aa610b4e8a7",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/layers.svg",
+      "sha256": "6d2931355318422f88539c7f1fd684f955067b187412c467692182c91fff7c12",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/paintbrush.svg",
+      "sha256": "55e7e9798b29806a0fc57f384f6d1ec5133b02814aaa1039f76cdc3296ec2108",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/scan-line.svg",
+      "sha256": "95715a7e1c418ab3618c828a707e1e956fcfe18a90400fb48a595bf77c082959",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/icons/smile.svg",
+      "sha256": "037a9a22b097b10114f9f6b5d4b670bfc088d7dae97e3a6951f50bc32f6b9667",
+      "mode": 420
+    },
+    {
+      "path": ".config/quickshell/spotlight_menus/shell.qml",
+      "sha256": "58cb33a91bedbbfce773bca085efbcaf1a3912f3a3590bd03b7114eae3c375e3",
       "mode": 420
     }
   ]

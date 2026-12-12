@@ -85,29 +85,57 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
         }
     }
     let chrome = &theme["spotlight"];
-    let value = |key: &str| chrome[key].as_u64().expect("launcher chrome metric") as u32;
+    let value = |key: &str| chrome[key].as_u64().expect("Spotlight metric") as u32;
+    let header_y =
+        (value("headerHeight") - value("searchIconSize") - value("separatorThickness")) / 2;
+    let footer_y = (value("footerHeight") - value("keycapHeight")) / 2;
     rofi.push_str(&format!(
-        "    spotlight-header-padding: {}px {}px {HEADER_Y}px {}px;\n    spotlight-footer-padding: {FOOTER_Y}px {}px {}px {}px;\n    spotlight-header-height: {}px;\n    spotlight-icon-size: {}px;\n    spotlight-icon-slot: {}px;\n    spotlight-gap: {}px;\n    spotlight-footer-height: {}px;\n    spotlight-footer-spacing: {}px;\n    spotlight-shortcut-spacing: {}px;\n    spotlight-group-spacing: {}px;\n    spotlight-separator-margin: 0px {}px;\n    spotlight-keycap-padding: {}px {}px;\n    spotlight-action-padding: {}px {}px {}px {}px;\n",
-        HEADER_Y - OUTLINE, value("headerInset") - OUTLINE, value("headerInset") - OUTLINE,
-        value("footerInset") - OUTLINE, FOOTER_Y - OUTLINE, value("footerInset") - OUTLINE,
-        value("headerContentHeight"), value("searchIconSize"), value("searchIconSlotWidth"), theme["iconGap"],
-        value("footerContentHeight"), value("footerSpacing"), value("shortcutSpacing"), value("keyGroupSpacing"), value("separatorMargin"),
-        value("keycapPaddingY") - OUTLINE, value("keycapPaddingX") - OUTLINE,
-        value("actionPaddingY"), value("actionPaddingRight"), value("actionPaddingY"), value("actionPaddingLeft")
+        "    spotlight-header-padding: {header_y}px {}px;\n    spotlight-footer-padding: {footer_y}px {}px;\n",
+        value("headerInset") - OUTLINE, value("footerInset") - OUTLINE
     ));
+    for (token, key) in [
+        ("width", "popupWidth"),
+        ("wallpaper-width", "wallpaperWidth"),
+        ("header-height", "searchIconSize"),
+        ("icon-size", "searchIconSize"),
+        ("gap", "iconGap"),
+        ("footer-spacing", "shortcutSpacing"),
+        ("shortcut-spacing", "shortcutSpacing"),
+        ("group-spacing", "keyGroupSpacing"),
+        ("keycap-height", "keycapHeight"),
+        ("single-keycap-width", "keycapHeight"),
+        ("row-radius", "itemRadius"),
+        ("list-padding", "listPadding"),
+        ("item-spacing", "itemSpacing"),
+        ("application-icon", "applicationIconSize"),
+        ("host-icon", "hostIconSize"),
+        ("action-icon", "headerActionIconSize"),
+    ] {
+        rofi.push_str(&format!("    spotlight-{token}: {}px;\n", value(key)));
+    }
     rofi.push_str(&format!(
-        "    spotlight-icon-margin: 0px -{}px;\n    spotlight-shortcut-padding: {}px 0px;\n    spotlight-keycap-height: {}px;\n    spotlight-single-keycap-width: {}px;\n    spotlight-escape-keycap-width: {}px;\n",
-        (value("searchIconSize") - value("searchIconSlotWidth")) / 2,
-        value("actionPaddingY"), value("keycapHeight"), value("singleKeycapWidth"), value("escapeKeycapWidth")
+        "    spotlight-item-padding: {}px {}px;\n    spotlight-keycap-padding: 0px {}px;\n",
+        value("itemPaddingY"),
+        value("itemPaddingX"),
+        value("keycapPaddingX")
     ));
-    rofi.push_str(&format!(
-        "    spotlight-footer-font: {};\n",
-        serde_json::to_string(&format!(
-            "{} {}px",
-            theme["fontFamily"].as_str().unwrap(),
-            value("footerFontSize")
-        ))?
-    ));
+    for (prefix, family) in [
+        ("", theme["fontFamily"].as_str().unwrap()),
+        ("noto-", "Noto Sans"),
+    ] {
+        for (role, key) in [
+            ("search", "searchFontSize"),
+            ("primary", "primaryFontSize"),
+            ("secondary", "secondaryFontSize"),
+            ("footer", "footerFontSize"),
+            ("wallpaper", "wallpaperFontSize"),
+        ] {
+            rofi.push_str(&format!(
+                "    spotlight-{prefix}{role}-font: {};\n",
+                serde_json::to_string(&format!("{family} {}px", value(key)))?
+            ));
+        }
+    }
     rofi.push_str(&format!("    popup-panel: {PANEL}px;\n    popup-row: {ROW}px;\n    popup-control: {CONTROL}px;\n    popup-radius-xs: {RADIUS_XS}px;\n    popup-radius-compact: {RADIUS_COMPACT}px;\n    popup-radius-sm: {RADIUS_SM}px;\n    popup-radius-md: {RADIUS_MD}px;\n    popup-radius-lg: {RADIUS_LG}px;\n    popup-radius-xl: {RADIUS_XL}px;\n    popup-radius-full: {RADIUS_FULL}px;\n    popup-outline: {OUTLINE}px;\n}}\n"));
     let mut mpv_defaults = theme.clone();
     let mpv_fields = mpv_defaults.as_object_mut().expect("popup theme object");
@@ -441,36 +469,21 @@ pub(crate) fn theme(path: &Path) -> Result<Value> {
     let border = color("border");
     let muted = color("muted");
     let accent = color("accent");
-    let search_padding = format!(
-        "{}px {}px {}px {}px",
-        HEADER_Y - OUTLINE,
-        result["spotlight"]["headerInset"].as_u64().unwrap() - u64::from(OUTLINE),
-        HEADER_Y,
-        result["spotlight"]["headerInset"].as_u64().unwrap() - u64::from(OUTLINE)
-    );
-    let footer_padding = format!(
-        "{FOOTER_Y}px {}px {}px {}px",
-        result["spotlight"]["footerInset"].as_u64().unwrap() - u64::from(OUTLINE),
-        FOOTER_Y - OUTLINE,
-        result["spotlight"]["footerInset"].as_u64().unwrap() - u64::from(OUTLINE)
-    );
     let message_padding = format!("{}px {}px", result["footerPaddingY"], 20);
     result["rofi"] = json!([
         format!("* {{ text-color: {text}; border-color: {border}; font: {}; }}",font(11)),
         format!("window {{ background-color: {}; border: {OUTLINE}px; border-color: {border}; border-radius: {PANEL}px; }}",color("surface")),
-        format!("inputbar {{ padding: {search_padding}; }}"),
         format!("entry {{ font: {}; text-color: {text}; placeholder-color: {muted}; }}", serde_json::to_string(&format!("{family} {}px", result["spotlight"]["searchFontSize"])).unwrap()),
         format!("textbox-google {{ font: {}; text-color: {muted}; }}",font(16)),
         format!("textbox-escape {{ font: {}; text-color: {muted}; }}",font(9)),
         format!("message {{ padding: {message_padding}; border-color: {border}; }}"),
         format!("message textbox {{ text-color: {muted}; }}"),
         format!("textbox-search {{ font: {}; text-color: {muted}; }}",font(16)),
-        format!("element-text {{ font: {}; }}",font(11)),
         format!("element selected.normal, element selected.active, element selected.urgent, element-text selected.normal, element-text selected.active, element-text selected.urgent {{ text-color: var(selected-entry-text, {accent}); }}"),
-        format!("footer {{ padding: {footer_padding}; border-color: {border}; }}"),
+        format!("footer {{ border-color: {border}; }}"),
         format!("textbox-up, textbox-down, textbox-navigation, textbox-divider, textbox-close, textbox-escape, textbox-enter, textbox-open {{ font: {}; }}",serde_json::to_string(&format!("{family} {}px", result["spotlight"]["footerFontSize"])).unwrap()),
-        format!("textbox-navigation {{ font: {}; text-color: {muted}; }}",font(9)),
-        format!("textbox-open {{ font: {}; text-color: {text}; background-color: transparent; border-color: {border}; }}",font(9)),
+        format!("textbox-navigation {{ text-color: {muted}; }}"),
+        format!("textbox-open {{ text-color: {text}; background-color: transparent; border-color: {border}; }}"),
     ].join("\n"));
     Ok(result)
 }

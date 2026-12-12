@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Render Spotlight chrome and compare actual geometry to the Application Launcher.
-No applications, connections, settings, or layouts are applied. SSH list state is
-an in-memory fixture in the copied QML; the real vault is never unlocked.
-"""
+"""Render Spotlight on the local Wayland output without submitting real actions."""
 import json
 import os
 from pathlib import Path
@@ -10,92 +7,179 @@ import subprocess
 import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
-OUTPUT = Path(tempfile.mkdtemp(prefix='spotlight-chrome-captures-'))
+SHARED = REPO / '.config/quickshell/shared'
+OUTPUT = Path(os.environ.get('SPOTLIGHT_CAPTURE_DIR') or tempfile.mkdtemp(prefix='spotlight-chrome-captures-'))
+OUTPUT.mkdir(parents=True, exist_ok=True)
 HARNESS = r'''
-    function chromeCheck(ok, message) { if (!ok) throw new Error(message); }
-    function chromeGeometry(item) {
+    FontInfo { id: resolvedFont; font: SEARCH.font }
+
+    function check(ok, message) { if (!ok) throw new Error(message); }
+    function geometry(item) {
         const p = item.mapToItem(card, 0, 0);
-        return {x:p.x, y:p.y, width:item.width, height:item.height, baseline:p.y + item.baselineOffset};
+        return { x: p.x, y: p.y, width: item.width, height: item.height, baseline: p.y + item.baselineOffset };
     }
-    function findText(item, text) {
-        if (item.text === text && item.visible) return item;
-        for (let i = 0; i < item.children.length; ++i) {
-            const found = findText(item.children[i], text);
-            if (found) return found;
+    function findChild(item, predicate) {
+        if (item.visible && predicate(item)) return item;
+        for (const child of item.children) {
+            const match = findChild(child, predicate);
+            if (match) return match;
         }
         return null;
     }
     Timer {
-        interval: 600; running: true
-        onTriggered: { PREPARE; chromeCapture.start(); }
+        interval: 350
+        running: true
+        onTriggered: { PREPARE; capture.start(); }
     }
     Timer {
-        id: chromeCapture
-        interval: 200
+        id: capture
+        interval: 500
         onTriggered: {
             try {
-                const header = chromeGeometry(headerRow);
-                const field = chromeGeometry(SEARCH);
-                const footer = chromeGeometry(footerRow);
-                const icon = chromeGeometry(headerRow.children[0]);
+                const header = geometry(headerRow);
+                const footer = geometry(footerRow);
+                const field = geometry(SEARCH);
                 const m = root.theme.spotlight;
-                chromeCheck(panel.visible, "popup is visible");
-                chromeCheck(header.x === m.headerInset && header.y === root.theme.searchPaddingY, "header padding");
-                if (CHECK_SEARCH) chromeCheck(header.height === m.headerContentHeight, "header natural height");
-                if (CHECK_SEARCH) chromeCheck(icon.width === m.searchIconSlotWidth, "icon container width");
-                if (CHECK_SEARCH) chromeCheck(field.x === m.headerInset + m.searchIconSlotWidth + root.theme.iconGap, "icon/input gap");
-                chromeCheck(footer.x === m.footerInset && footer.height === m.footerContentHeight, "footer padding/height");
-                for (const key of ["↑", "↓", "Esc", "↵"]) {
-                    const text = findText(footerRow, key);
-                    if (!text) continue;
-                    const cap = text.parent;
-                    chromeCheck(cap.height === m.keycapHeight, "keycap height " + key);
-                    chromeCheck(cap.width === (key === "Esc" ? m.escapeKeycapWidth : m.singleKeycapWidth), "keycap width " + key);
-                    chromeCheck(Qt.colorEqual(cap.color, root.theme.hover), "keycap background");
-                    chromeCheck(cap.border.width === 1, "keycap outline");
+                check(panel.visible, "popup visible");
+                check(card.radius === m.popupRadius, "popup radius");
+                check(card.width === Math.min(WIDTH, panel.widthLimit), "logical popup width");
+                check(card.height + 2 * panel.verticalInset <= panel.screen.height, "fits available logical screen");
+                check(header.x === 0 && header.y === 0 && header.height === m.headerHeight, "header geometry");
+                check(footer.x === 0 && footer.height === m.footerHeight && footer.y + footer.height === card.height, "footer geometry");
+                const separators = headerRow.parent.children.filter(item => item.implicitHeight === m.separatorThickness);
+                check(separators.length === DIVIDERS, "separator count");
+                for (const line of separators) {
+                    check(line.x === 0 && line.width === card.width && line.height === m.separatorThickness, "edge-to-edge separator");
                 }
-                console.log("CHROME_RESULT " + JSON.stringify({header, field, footer, icon, width:card.width}));
+                if (CHECK_SEARCH) {
+                    const icon = geometry(findChild(headerRow, item => item.objectName === "spotlight-search-icon"));
+                    check(icon.x === m.headerInset && icon.width === m.searchIconSize && icon.height === m.searchIconSize, "search icon geometry");
+                    check(icon.y + icon.height / 2 === header.height / 2, "search icon centered");
+                    check(field.x === m.headerInset + m.searchIconSize + m.iconGap, "icon/input gap");
+                    check(resolvedFont.family === root.theme.fontFamily && resolvedFont.styleName === "Regular"
+                        && resolvedFont.weight === Font.Normal && resolvedFont.pixelSize === m.searchFontSize,
+                        "regular font actually resolved: " + resolvedFont.family + "/" + resolvedFont.styleName);
+                }
+                for (const key of ["↑", "↓", "Esc", "↵"]) {
+                    const cap = findChild(footerRow, item => item.label === key);
+                    if (!cap) continue;
+                    check(cap.height === m.keycapHeight && cap.width >= cap.height, "compact keycap " + key);
+                    check(geometry(cap).y + cap.height / 2 === footer.y + footer.height / 2, "keycap centered " + key);
+                    check(Qt.colorEqual(cap.color, root.theme.hover) && cap.border.width === 1, "keycap theme");
+                }
+                const esc = findChild(footerRow, item => item.label === "Esc");
+                check(esc && geometry(esc).x < card.width / 2, "Escape on left");
+                const action = findChild(footerRow, item => item.label === "↵" && geometry(item).x > card.width / 2);
+                if (action) check(geometry(action).x + action.width === card.width - m.footerInset, "action on right " + JSON.stringify(geometry(action)) + " expected " + (card.width - m.footerInset));
+                CHECK_MENU
+                console.log("CHROME_RESULT " + JSON.stringify({
+                    header, field, footer, width: card.width, height: card.height,
+                    screen: [panel.screen.width, panel.screen.height], dpr: panel.devicePixelRatio,
+                    font: [resolvedFont.family, resolvedFont.styleName, resolvedFont.weight]
+                }));
                 card.grabToImage(result => {
-                    result.saveToFile("OUTPUT");
+                    if (!result.saveToFile(OUTPUT)) throw new Error("capture failed");
                     console.log("CHROME PASS");
-                    Qt.quit();
+                    FINISH
                 });
             } catch (error) { console.error("CHROME FAIL " + error); Qt.quit(); }
         }
     }
 '''
+
+HOSTS = [
+    dict(name='Build server', displayUser='deploy', hostname='build.example.test', alias='build', port=22),
+    dict(name='Staging', displayUser='alex', hostname='staging.example.test', alias='staging', port=2222),
+    dict(name='Home lab', displayUser='admin', hostname='lab.example.test', alias='lab', port=22),
+]
+CASES = [
+    ('app_launcher', ''), ('workspace_layout', ''), ('web_search', ''),
+    ('wallpaper_picker', 'few'), ('wallpaper_picker', 'many'),
+    ('ssh_manager', 'list'), ('ssh_manager', 'locked'), ('ssh_manager', 'form'), ('ssh_manager', 'settings')
+]
 reference = None
 results = {}
-for name, state in [('app_launcher', ''), ('workspace_layout', ''), ('web_search', ''), ('ssh_manager', 'list'), ('ssh_manager', 'locked'), ('ssh_manager', 'form'), ('ssh_manager', 'settings')]:
-    tag = name + ('_' + state if state else '')
+for name, state in CASES:
+    tag = '_'.join(filter(None, [name, state]))
     with tempfile.TemporaryDirectory(prefix='spotlight-chrome-test-') as temp:
         folder = Path(temp)
         config = folder / 'config'
         (config / 'quickshell').mkdir(parents=True)
-        (config / 'quickshell/shared').symlink_to(REPO / '.config/quickshell/shared')
+        (config / 'quickshell/shared').symlink_to(SHARED)
         (config / 'hypr').symlink_to(Path.home() / '.config/hypr')
+        (config / 'qt6ct').symlink_to(Path.home() / '.config/qt6ct')
         (config / 'arch').mkdir()
         (config / 'arch/icons').symlink_to(REPO / 'assets/icons')
         shell_dir = REPO / '.config/quickshell' / name
         for dependency in shell_dir.iterdir():
-            if dependency.is_symlink():
+            if dependency.is_symlink() and dependency.name != 'SpotlightPopup.qml':
                 (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
+        popup = (SHARED / 'SpotlightPopup.qml').read_text().replace('active: popup.visible', 'active: false')
+        popup = popup.replace('visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
+        (folder / 'SpotlightPopup.qml').write_text(popup)
         source = (shell_dir / 'shell.qml').read_text()
-        source = source.replace('active: root.opened && panel.visible', 'active: false')
-        source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
-        prepare = ('root.unlocked = false' if state == 'locked' else 'root.unlocked = true; root.view = "' + state + '"; root.hosts = []') if name == 'ssh_manager' else ''
-        harness = HARNESS.replace('CHECK_SEARCH', 'true' if state in ['', 'list'] else 'false').replace('PREPARE', prepare).replace('SEARCH', 'searchInput' if name == 'ssh_manager' else 'search').replace('OUTPUT', str(OUTPUT / (tag + '.png')))
-        source = source.rstrip()[:-1] + harness + '\n}\n'
-        (folder / 'shell.qml').write_text(source)
-        result = subprocess.run(['qs', '--no-color', '-p', str(folder)], env={**os.environ, 'XDG_CONFIG_HOME':str(config), 'ARCH_LAUNCHER_PRELOAD':'0', 'ARCH_SSH_PRELOAD':'0'}, capture_output=True, text=True, timeout=10)
+        if name == 'ssh_manager':
+            source = source.replace('if (themeReady && opened && !activeBackend) spawnBackend()', '')
+        prepare = ''
+        check_menu = ''
+        if name == 'ssh_manager':
+            prepare = 'root.backendReady = true; root.vaultExists = true; '
+            if state != 'locked':
+                prepare += f'root.unlocked = true; root.view = "{state}"; root.hosts = {json.dumps(HOSTS)}'
+            if state == 'list':
+                check_menu = 'check(hostList.itemAtIndex(0).children[0].children[0].width === m.hostIconSize, "SSH icon size");'
+        if name == 'app_launcher':
+            check_menu = 'check(resultList.itemAtIndex(0).children[0].children[0].width === m.applicationIconSize, "app icon size");'
+        if name == 'workspace_layout':
+            check_menu = 'check(resultList.itemAtIndex(0).children[0].children[0].width === m.layoutIconSize, "layout icon size");'
+        if name == 'wallpaper_picker':
+            paths = sorted((Path.home() / 'Pictures/wallpapers').glob('*.jpg'))
+            fixture = [dict(index=i, name=path.name, thumbnail=str(path)) for i, path in enumerate((paths * 4)[:3 if state == 'few' else 30])]
+            if not paths:
+                path = REPO / 'assets/wallpapers/graphite-blue-alpine-lake.png'
+                fixture = [dict(index=i, name=f'Wallpaper {i}', thumbnail=str(path)) for i in range(3 if state == 'few' else 30)]
+            (folder / 'model.json').write_text(json.dumps(fixture))
+            check_menu = '''
+                check(grid.columns === 4, "four wallpaper columns");
+                check(grid.count === root.wallpapers.length, "wallpaper model loaded");
+                if (grid.count <= grid.columns) {
+                    check(grid.height === grid.cellHeight - m.gridGap, "single row has no empty space");
+                } else {
+                    check(grid.height < grid.contentHeight, "later rows scroll");
+                    root.select(grid.count - 1);
+                    check(grid.contentY > 0, "last wallpaper reachable");
+                    root.select(0);
+                }
+            '''
+        replacements = {
+            'CHECK_SEARCH': 'true' if state in ['', 'list', 'few', 'many'] else 'false',
+            'PREPARE': prepare, 'SEARCH': 'searchInput' if name == 'ssh_manager' else 'search',
+            'OUTPUT': json.dumps(str(OUTPUT / (tag + '.png'))),
+            'WIDTH': 'm.wallpaperWidth' if name == 'wallpaper_picker' else 'm.popupWidth',
+            'DIVIDERS': '1' if name == 'web_search' else '2', 'CHECK_MENU': check_menu,
+            'FINISH': 'root.applySelection(1);' if tag == 'wallpaper_picker_few' else 'Qt.quit();'
+        }
+        harness = HARNESS
+        for marker, value in replacements.items():
+            harness = harness.replace(marker, value)
+        (folder / 'shell.qml').write_text(source.rstrip()[:-1] + harness + '\n}\n')
+        env = {**os.environ, 'XDG_CONFIG_HOME': str(config), 'ARCH_LAUNCHER_PRELOAD': '0', 'ARCH_SSH_PRELOAD': '0',
+               'ARCH_WALLPAPER_TITLE': 'Wallpaper', 'ARCH_WALLPAPER_MODEL': str(folder / 'model.json'),
+               'ARCH_WALLPAPER_RESULT': str(folder / 'selection')}
+        result = subprocess.run(['qs', '--no-color', '-p', str(folder)], env=env, capture_output=True, text=True, timeout=10)
         log = result.stdout + result.stderr
         (OUTPUT / (tag + '.log')).write_text(log)
         assert result.returncode == 0 and 'CHROME PASS' in log and 'CHROME FAIL' not in log, log
+        assert not any(error in log for error in ['Binding loop', 'ReferenceError', 'TypeError', 'Unable to assign']), log
+        if tag == 'wallpaper_picker_few':
+            assert (folder / 'selection').read_text() == '1'
         data = json.loads(next(line.split('CHROME_RESULT ', 1)[1] for line in log.splitlines() if 'CHROME_RESULT ' in line))
-        if reference is None: reference = data
-        for field in (['x', 'y', 'height', 'baseline'] if state in ['', 'list'] else []):
-            assert abs(data['field'][field] - reference['field'][field]) < .01, (name, field, data, reference)
+        if reference is None:
+            reference = data
+        if state in ['', 'list', 'few', 'many']:
+            for field in ('x', 'y', 'height', 'baseline'):
+                assert abs(data['field'][field] - reference['field'][field]) < .01, (name, field, data, reference)
         results[tag] = data
-        print('PASS', tag, 'input', data['field'], 'footer height', data['footer']['height'])
+        print('PASS', tag, f"{data['width']}×{data['height']} logical px, DPR {data['dpr']}", data['font'])
 (OUTPUT / 'geometry.json').write_text(json.dumps(results, indent=2) + '\n')
 print('Captures:', OUTPUT)

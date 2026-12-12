@@ -218,6 +218,8 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/workspace_layout",
         "quickshell/ssh_manager",
         "quickshell/web_search",
+        "quickshell/wallpaper_picker",
+        "quickshell/spotlight_menus",
         "quickshell/qml_color.json",
         "quickshell/config.json",
         "sddm",

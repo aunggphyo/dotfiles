@@ -6,7 +6,7 @@
 }
 
 window {
-    width: 880px;
+    width: @spotlight-wallpaper-width;
     padding: 0;
     margin: 0;
     border: 1px;
@@ -28,7 +28,7 @@ listview {
     fixed-columns: true;
     fixed-height: false;
     spacing: 12px;
-    padding: @content-inset-12;
+    padding: @spotlight-list-padding;
     margin: 0;
     border: 0;
 }
@@ -48,9 +48,9 @@ box-thumbnail {
     orientation: vertical;
     children: [ element-icon ];
     margin: 0 7px;
-    border: 2px;
+    border: 1px;
     border-color: transparent;
-    border-radius: @popup-row;
+    border-radius: @spotlight-row-radius;
 }
 
 element-icon {
@@ -65,6 +65,7 @@ element-icon {
 }
 
 element-text {
+    font: @spotlight-wallpaper-font;
     horizontal-align: 0.5;
     padding: 0;
     margin: 0;
