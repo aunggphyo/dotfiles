@@ -19,5 +19,11 @@
       "custom/notifications",
       "custom/battery"
     ]
+  },
+  "group/controls#power": {
+    "orientation": "horizontal",
+    "modules": [
+      "custom/power"
+    ]
   }
 }

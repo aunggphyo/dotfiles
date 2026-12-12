@@ -816,8 +816,12 @@ fn waybar_integrates_with_existing_desktop() {
             "group/connectivity",
             "group/controls",
             "group/status",
-            "custom/power"
+            "group/controls#power"
         ])
+    );
+    assert_eq!(
+        groups["group/controls#power"]["modules"],
+        serde_json::json!(["custom/power"])
     );
     let temp = tempfile::tempdir().unwrap();
     install(&repo(), temp.path(), true, false).unwrap();

@@ -34,6 +34,6 @@
 	"group/connectivity",
 	"group/controls",
 	"group/status",
-	"custom/power",
+	"group/controls#power",
 	],
 }

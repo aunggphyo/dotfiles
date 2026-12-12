@@ -46,7 +46,8 @@
     "tooltip": true
   },
   "custom/power": {
-    "format": " 􀁃 ",
+    "format": "􀁃",
+    "align": 0.5,
     "on-click": "$HOME/.local/bin/arch wlogout",
     "tooltip": true,
     "tooltip-format": "Left Click: Logout Menu"

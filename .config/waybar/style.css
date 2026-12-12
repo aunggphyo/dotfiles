@@ -55,7 +55,7 @@
 }
 
 /* Special Case: Right Margin for Last Module in Right Section */
-.modules-right > widget:last-child .module {
+.modules-right > widget:last-child .module:not(#custom-power) {
   /* margin-right: 2px; */
   margin-right: 0;
 }
@@ -120,6 +120,7 @@ window#waybar.empty {
   color: @waybar_text;
 }
 
+#controls #custom-power,
 #network.disconnected {
   color: #b87c7c;
 }
@@ -278,7 +279,6 @@ tooltip {
 }
 
 #clock:hover,
-#custom-power:hover,
 #custom-notifications:hover,
 #custom-quick_settings:hover,
 #tray > *:hover,
@@ -853,6 +853,7 @@ menu menuitem:active,
 #custom-network_popup,
 #custom-bluetooth_popup,
 #custom-quick_settings,
+#custom-power,
 #status #custom-notifications,
 #status #custom-battery {
   min-width: 24px;

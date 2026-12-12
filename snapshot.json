@@ -580,7 +580,7 @@
     },
     {
       "path": ".config/waybar/config",
-      "sha256": "b07c2b03dfe2d6f197aab37339222e45b585660d6fa39016854759e4fcf4ffbf",
+      "sha256": "482ab01b7605ef336090cfa1fadb6145d940266f65eb7bb05c5056bd2d07cc0e",
       "mode": 420
     },
     {
@@ -590,12 +590,12 @@
     },
     {
       "path": ".config/waybar/modulescustom",
-      "sha256": "bccdf60d474e1f666212ddea7c2ba014b2fec89d65273dee7c1c8a76b158c373",
+      "sha256": "6e8a13b6df9880a36866f9445cbc6816ef8ecdd9d9c80ed2119c9ae9497691af",
       "mode": 420
     },
     {
       "path": ".config/waybar/modulesgroups",
-      "sha256": "ee2532ce2fef47a9d1bd2e9d6fc8ca4d6cbbbb2301bcc2ef6164f76b9371b59a",
+      "sha256": "3ca9d2cec320908c8622e03f7bd15aa2c8e1c25e3656ceb9ae97b0b4e48df284",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "84dd9238d79f2cf8a749011b3a02bb0d33aa8aacd2e3384c2de34673fefe2483",
+      "sha256": "796fe381a3455c0bd654c2e7728dd62ac73cf12feee05be001d9fca5a8ab0596",
       "mode": 420
     },
     {
