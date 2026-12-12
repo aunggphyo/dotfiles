@@ -4,7 +4,8 @@
     "modules": [
       "tray",
       "custom/network_popup",
-      "custom/bluetooth_popup"
+      "custom/bluetooth_popup",
+      "custom/quick_settings"
     ]
   },
   "group/laptop": {

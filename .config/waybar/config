@@ -34,7 +34,6 @@
 
 "modules-right": [
 	"group/connectivity",
-	"custom/quick_settings",
 	"group/laptop",
 	"group/status",
 	],

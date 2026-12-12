@@ -38,15 +38,6 @@
   font-size: 14px;
 }
 
-/* Match Power's 26px surface: 8px content + 16px padding + 2px border.
- * Height, module gaps, colors and the shared 6px radius remain inherited.
- */
-#custom-quick_settings {
-  min-width: 8px;
-  padding-left: 8px;
-  padding-right: 8px;
-}
-
 /* Keep bordered modules uniform inside the 35px Waybar (29px after bar margins).
  * 21px content + 4px vertical padding + 2px border + 2px margins = 29px.
  */
@@ -218,7 +209,7 @@ label:focus {
   background: @waybar_surface;
 }
 
-/* Connectivity contains the tray as a single themed group. */
+/* Connectivity groups the tray and its adjacent controls. */
 #connectivity {
   background: @waybar_surface;
   margin: 1px;
@@ -849,10 +840,14 @@ menu menuitem:active,
   transition-duration: 0ms;
 }
 
-/* Preserve the applets' themed icons on the Arch-owned click targets. */
+/* Match the icon slot on the three Arch-owned connectivity controls. */
+#custom-network_popup,
+#custom-bluetooth_popup,
+#custom-quick_settings {
+  min-width: 24px;
+}
 #custom-network_popup,
 #custom-bluetooth_popup {
-  min-width: 24px;
   background-repeat: no-repeat;
   background-position: center;
   background-size: 20px;
