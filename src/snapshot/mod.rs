@@ -1,4 +1,6 @@
+mod repository;
 pub(crate) mod validation;
+pub use repository::update;
 
 use crate::common::*;
 use regex_lite::Regex;
@@ -621,14 +623,14 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
     );
     write_json(&manifest_path, &Manifest { format: 1, files })
 }
-pub fn main(args: &[String]) -> Result<()> {
+pub fn capture(args: &[String]) -> Result<()> {
     let mut source = home()?;
     let mut output = repo();
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         if ["--help", "-h"].contains(&flag.as_str()) {
             println!(
-                "Usage: arch update [--source-home PATH] [--output PATH]\nBack up active configuration into this repository; does not upgrade packages or push Git changes."
+                "Usage: arch capture [--source-home PATH] [--output PATH]\nBack up active configuration into this repository; does not upgrade packages or push Git changes."
             );
             return Ok(());
         }

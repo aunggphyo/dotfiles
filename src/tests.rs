@@ -374,7 +374,7 @@ fn jsonc_preserves_strings_and_removes_comments() {
     assert!(snapshot::jsonc("{/* unclosed").is_err());
 }
 #[test]
-fn update_preserves_repository_snapshot_after_install() {
+fn capture_preserves_repository_snapshot_after_install() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path().join("home");
     let output = temp.path().join("output");
@@ -402,7 +402,7 @@ fn update_preserves_repository_snapshot_after_install() {
     let actual = fs::read(output.join("snapshot.json")).unwrap();
     assert!(
         actual == manifest,
-        "install followed by update changed the manifest"
+        "install followed by capture changed the manifest"
     );
     assert!(entries(&output).is_ok());
 }
@@ -788,6 +788,7 @@ fn cargo_flag_commands_route_and_reject_conflicting_actions() {
         vec!["--help"],
         vec!["--install", "--help"],
         vec!["--update", "--help"],
+        vec!["capture", "--help"],
         vec!["--install", "--dry-run", "--packages"],
     ] {
         crate::dispatch(&args.into_iter().map(str::to_owned).collect::<Vec<_>>()).unwrap();

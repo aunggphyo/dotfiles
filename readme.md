@@ -42,6 +42,30 @@ up and deploys the configuration. Use `arch install --dry-run` to preview or
 `arch install --config --apply` to deploy without changing packages.
 If you skipped PATH setup, use `~/.local/bin/arch`.
 
+## Update the snapshot
+
+Edit the dotfiles in this checkout, then run:
+
+```sh
+arch update
+arch check
+git diff
+git status --short
+```
+
+`arch update` rebuilds `snapshot.json` from the checkout. It discovers additions,
+edits, symlinks and removals in `.config/`, `assets/icons/`, `assets/hyprlock/`
+and `assets/wallpapers/`. It includes untracked files unless Git ignores them.
+Review new files before sharing the snapshot. Keep private data outside these
+directories. An unchanged snapshot is left untouched.
+
+Run `arch install --config --apply` to deploy the checked snapshot. To import
+changes in the opposite direction, use `arch capture` (also called `arch backup`).
+Capture can overwrite repository files and remove entries absent from the active
+desktop. Preview a separate copy with `arch capture --output "$(mktemp -d)"`.
+The optional `--source-home PATH` selects another home directory for capture.
+Use `arch seal` to refresh only the existing manifest entries.
+
 ## Clean Manager
 
 `arch clean` opens a tabbed manager for history, package caches, build output,
