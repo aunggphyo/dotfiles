@@ -6,13 +6,19 @@ A Rust CLI and desktop configuration for Hyprland on Arch Linux.
 
 ## Install
 
-Build requirements: Rust 1.89+, `base-devel`, `glib2-devel`, `gtk4` (4.12+), and `gtk4-layer-shell`.
+Run the installer as your normal user. On Arch Linux it checks for
+`base-devel`, `glib2-devel`, `gtk4` (4.12+), and `gtk4-layer-shell`, and installs
+missing packages with `pacman -S --needed` using the current package databases.
+If Rust 1.89+ and Cargo are unavailable, it sets up stable Rust with rustup as
+your user.
 
-Run the installer as your normal user. SDDM theme installation requires `sudo`
-and `sddm-greeter-qt6`. Pass `--no-sddm` to skip it or `--no-path` to skip the
-shell PATH update.
+The installer installs `sudo` and `sddm` if needed for the Qt 6 greeter and
+theme. Package installation uses `sudo`, or asks for the root password through
+`su` when `sudo` is missing. Theme deployment needs working sudo access. Pass
+`--no-sddm` to skip SDDM setup or `--no-path` to skip the shell PATH update.
 
-To install from GitHub, install `curl` and `git`, then run:
+To install from GitHub, run this with `curl` available. The installer installs
+Git if needed:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
@@ -28,8 +34,9 @@ To install from a local checkout, run:
 ./install.sh
 ```
 
-Local builds use the Cargo cache by default. Run `./install.sh --online` if
-dependencies need to be downloaded.
+Local builds use the Cargo cache by default. Run `./install.sh --online` on a
+fresh Cargo cache or when dependencies need to be downloaded. Installing
+missing system packages or the Rust toolchain can also require network access.
 
 To install the desktop packages and configuration, open a new terminal in your
 local checkout. If you used the remote installer, first get a checkout with

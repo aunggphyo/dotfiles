@@ -10,11 +10,13 @@ Usage:
   curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- [options]
 
 Builds the release binary and installs it to ~/.local/bin/arch.
+Installs missing Arch Linux prerequisites with pacman and bootstraps Rust 1.89+ with rustup.
 Local builds use cached Cargo dependencies by default. Use --online to allow downloads.
 Remote builds use a temporary Git checkout and allow Cargo downloads automatically.
 Adds ~/.local/bin to your Zsh/Bash PATH unless --no-path is given.
 Installs and selects the Qt 6 SDDM theme unless --no-sddm is given.
-SDDM is not restarted. Run as your normal user; only SDDM installation requests sudo.
+Run as your normal user. Only package and SDDM installation request root privileges.
+SDDM is not started or restarted.
 Desktop packages and configuration are installed separately with arch install.
 USAGE
 }
@@ -29,6 +31,51 @@ require_command() {
 is_checkout() {
     [[ -f "$1/Cargo.toml" && -f "$1/Cargo.lock" &&
        -f "$1/src/main.rs" && -f "$1/snapshot.json" ]]
+}
+
+have_rust() {
+    local version
+    version="$(RUSTUP_AUTO_INSTALL=0 "$@" rustc --version 2>/dev/null)" &&
+        [[ "$version" =~ ^rustc[[:space:]]+([0-9]+)\.([0-9]+)\. ]] &&
+        (( BASH_REMATCH[1] > 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] >= 89) )) &&
+        RUSTUP_AUTO_INSTALL=0 "$@" cargo --version >/dev/null 2>&1
+}
+
+install_packages() {
+    local repo_dir="$1" install_sddm="$2" need_curl="$3" prompt_input="$4"
+    command -v pacman >/dev/null 2>&1 || return 0
+
+    local packages=() package
+    for package in base-devel glib2-devel gtk4 gtk4-layer-shell; do
+        if ! pacman -Qq "$package" >/dev/null 2>&1; then
+            packages+=("$package")
+        elif [[ "$package" == gtk4 ]] && pkg-config --exists gtk4 2>/dev/null &&
+            ! pkg-config --exists 'gtk4 >= 4.12'; then
+            packages+=(gtk4)
+        fi
+    done
+    if [[ -z "$repo_dir" ]] && ! command -v git >/dev/null 2>&1; then
+        packages+=(git)
+    fi
+    if "$need_curl" && ! command -v curl >/dev/null 2>&1; then
+        packages+=(curl)
+    fi
+    if "$install_sddm"; then
+        command -v sudo >/dev/null 2>&1 || packages+=(sudo)
+        command -v sddm-greeter-qt6 >/dev/null 2>&1 || packages+=(sddm)
+    fi
+    (( ${#packages[@]} )) || return 0
+
+    printf 'Installing system prerequisites: %s\n' "${packages[*]}"
+    if command -v sudo >/dev/null 2>&1; then
+        sudo pacman -S --needed -- "${packages[@]}" <"$prompt_input"
+    else
+        require_command su 'Use a root shell to install the listed packages.'
+        # Only the fixed package names above are passed to the root shell.
+        local IFS=' '
+        su -c "exec pacman -S --needed -- ${packages[*]}" <"$prompt_input"
+    fi
+    hash -r
 }
 
 main() {
@@ -49,18 +96,30 @@ main() {
         exit 1
     fi
 
-    local repo_dir= script_dir
+    local repo_dir= script_dir prompt_input=/dev/null
+    if ( : </dev/tty ) 2>/dev/null; then
+        prompt_input=/dev/tty
+    fi
     if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
         script_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
         if is_checkout "$script_dir"; then
             repo_dir="$script_dir"
         fi
     fi
+
+    local cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin" need_curl=false cargo_command=(cargo)
+    if ! have_rust; then
+        if [[ -x "$cargo_bin/rustup" ]]; then
+            export PATH="$cargo_bin:$PATH"
+        elif ! command -v rustup >/dev/null 2>&1; then
+            need_curl=true
+        fi
+    fi
+    install_packages "$repo_dir" "$install_sddm" "$need_curl" "$prompt_input"
+
     if [[ -z "$repo_dir" ]]; then
         require_command git 'Install Git to clone the repository.'
     fi
-    require_command cargo 'Install Rust 1.89 or newer.'
-    require_command rustc 'Install Rust 1.89 or newer.'
     require_command cc 'Install base-devel.'
     require_command pkg-config 'Install base-devel.'
     if ! pkg-config --exists gio-2.0 'gtk4 >= 4.12' 'gtk4-layer-shell-0 >= 1'; then
@@ -70,6 +129,24 @@ main() {
     if "$install_sddm"; then
         require_command sudo 'Install sudo or pass --no-sddm.'
         require_command sddm-greeter-qt6 'Install the Qt 6 SDDM greeter or pass --no-sddm.'
+    fi
+
+    if ! have_rust; then
+        if "$need_curl"; then
+            require_command curl 'Install curl to download rustup.'
+            printf 'Installing Rust with rustup...\n'
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+                sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path
+            export PATH="$cargo_bin:$PATH"
+        elif ! have_rust rustup run stable; then
+            printf 'Installing the stable Rust toolchain...\n'
+            rustup toolchain install stable --profile minimal </dev/null
+        fi
+        if ! have_rust rustup run stable; then
+            printf 'Rust 1.89 or newer and Cargo are required. Check the rustup installation.\n' >&2
+            exit 1
+        fi
+        cargo_command=(rustup run stable cargo)
     fi
 
     if [[ -z "$repo_dir" ]]; then
@@ -92,7 +169,7 @@ main() {
     fi
 
     printf 'Building Arch (release)...\n'
-    (cd -- "$repo_dir" && cargo build --release --locked "${offline[@]}" --target-dir "$repo_dir/target") </dev/null
+    (cd -- "$repo_dir" && "${cargo_command[@]}" build --release --locked "${offline[@]}" --target-dir "$repo_dir/target") </dev/null
     local binary="$repo_dir/target/release/arch"
     if [[ ! -x "$binary" ]]; then
         printf 'Expected native binary at %s; check Cargo target settings.\n' "$binary" >&2
@@ -120,11 +197,7 @@ main() {
         fi
     fi
 
-    local installed="$HOME/.local/bin/arch" prompt_input=/dev/null
-    if ( : </dev/tty ) 2>/dev/null; then
-        prompt_input=/dev/tty
-    fi
-
+    local installed="$HOME/.local/bin/arch"
     "$installed" --version
     if "$install_sddm"; then
         printf '\nInstalling the SDDM theme (sudo may request your password)...\n'
