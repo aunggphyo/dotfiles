@@ -1,5 +1,6 @@
 {
   "custom/battery": {
+    "format": "  {} ",
     "exec": "\"$HOME/.local/bin/arch\" waybar-battery --watch",
     "return-type": "json",
     "restart-interval": 3,

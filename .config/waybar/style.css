@@ -849,10 +849,12 @@ menu menuitem:active,
   transition-duration: 0ms;
 }
 
-/* Match the icon slot on the three Arch-owned connectivity controls. */
+/* Keep the same minimum icon slot while status labels grow with their text. */
 #custom-network_popup,
 #custom-bluetooth_popup,
-#custom-quick_settings {
+#custom-quick_settings,
+#status #custom-notifications,
+#status #custom-battery {
   min-width: 24px;
 }
 #custom-network_popup,
