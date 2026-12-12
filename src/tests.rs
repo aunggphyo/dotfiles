@@ -841,9 +841,9 @@ fn waybar_integrates_with_existing_desktop() {
         groups["group/status"]["modules"],
         serde_json::json!(["custom/notifications", "custom/battery"])
     );
-    // Two icon-font spaces and one text-font space each give the 8px Settings inset.
-    assert_eq!(modules["custom/notifications"]["format"], "  {icon} {text} ");
-    assert_eq!(tray["custom/battery"]["format"], "  {} ");
+    // CSS owns the outer insets. Keep only the icon-to-count separator.
+    assert_eq!(modules["custom/notifications"]["format"], "{icon} {text}");
+    assert_eq!(tray["custom/battery"]["format"], "{}");
     assert_eq!(
         waybar["modules-right"],
         serde_json::json!([

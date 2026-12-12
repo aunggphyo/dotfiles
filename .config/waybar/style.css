@@ -836,14 +836,18 @@ menu menuitem:active,
   transition-duration: 0ms;
 }
 
-/* Keep the same minimum icon slot while status labels grow with their text. */
+/* Match the icon slot to the 20px connectivity images. */
 #custom-network_popup,
 #custom-bluetooth_popup,
 #custom-quick_settings,
-#custom-power,
+#custom-power {
+  min-width: 20px;
+}
 #status #custom-notifications,
 #status #custom-battery {
   min-width: 24px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 #custom-network_popup,
 #custom-bluetooth_popup {
