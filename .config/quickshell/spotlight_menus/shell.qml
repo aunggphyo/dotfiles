@@ -6,13 +6,15 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "." as Spotlight
+import "motion" as Shared
 
 ShellRoot {
     id: root
     Spotlight.PopupTheme { id: popupTheme }
     readonly property var theme: popupTheme.values
     readonly property var metrics: theme.spotlight || ({})
-    readonly property string kind: Quickshell.env("ARCH_SPOTLIGHT_MENU")
+    property string kind: ""
+    property bool opened: false
     readonly property bool emoji: kind === "emoji"
     readonly property bool clipboard: kind === "clipboard"
     readonly property bool shortcuts: kind === "shortcuts"
@@ -41,6 +43,7 @@ ShellRoot {
     property bool loaded: false
     property bool pending: false
     property var rows: []
+    property Socket transport: null
     property int selectedIndex: 0
     readonly property var results: {
         const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -48,7 +51,7 @@ ShellRoot {
         for (let index = 0; index < rows.length; index++) {
             const row = rows[index];
             if (words.length) {
-                const searchable = [row.label, row.detail, row.group, row.keys.join("+"), row.keys.join(" ")].join(" ").toLowerCase();
+                const searchable = row.searchable;
                 if (!words.every(word => searchable.includes(word)))
                     continue;
             } else if (emoji && (category === "Recent" ? !row.active : row.group !== category)) {
@@ -88,11 +91,15 @@ ShellRoot {
     }
 
     function request(action: string, item: var) {
-        if (pending || !socket.connected)
+        if (pending || !transport?.connected)
             return;
         pending = true;
-        socket.write(JSON.stringify({ action, index: item?.index, text: action === "copy-text" ? query : undefined }) + "\n");
-        socket.flush();
+        transport.write(JSON.stringify({ action, index: item?.index, text: action === "copy-text" ? query : undefined }) + "\n");
+        transport.flush();
+        if (action === "apply" || action === "copy-text") {
+            opened = false;
+            idleUnload.restart();
+        }
     }
 
     function apply() {
@@ -100,30 +107,95 @@ ShellRoot {
             request(selection ? "apply" : "copy-text", selection);
     }
 
-    IpcHandler {
-        target: "spotlightMenus"
-        function close(): void { Qt.quit(); }
+    function close() {
+        opened = false;
+        const previous = transport;
+        transport = null;
+        if (previous) {
+            previous.connected = false;
+            previous.destroy();
+        }
+        if (!popup.visible)
+            rows = [];
+        idleUnload.restart();
     }
 
-    Socket {
-        id: socket
-        path: Quickshell.env("ARCH_SPOTLIGHT_SOCKET")
-        Component.onCompleted: connected = true
-        onConnectedChanged: if (!connected) Qt.quit()
-        parser: SplitParser {
-            onRead: line => {
-                const wasLoaded = root.loaded;
-                const oldIndex = root.selectedIndex;
-                root.rows = JSON.parse(line);
-                if (!wasLoaded && root.emoji && root.rows.some(row => row.active))
-                    root.category = "Recent";
-                root.loaded = true;
-                if (wasLoaded) {
-                    root.selectedIndex = Math.max(0, Math.min(oldIndex, root.results.length - 1));
-                    if (root.results.length)
-                        content.item?.view.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+    function toggle(menu: string, path: string): bool {
+        const toggledOff = opened && kind === menu;
+        close();
+        if (toggledOff)
+            return false;
+
+        idleUnload.stop();
+        loaded = false;
+        pending = false;
+        rows = [];
+        category = categories[1].label;
+        kind = menu;
+        search.clear();
+        selectedIndex = 0;
+        transport = client.createObject(root, { path });
+        transport.connected = true;
+        opened = true;
+        search.forceActiveFocus();
+        return true;
+    }
+
+    Component.onCompleted: {
+        const path = Quickshell.env("ARCH_SPOTLIGHT_SOCKET");
+        if (path)
+            toggle(Quickshell.env("ARCH_SPOTLIGHT_MENU"), path);
+        else
+            idleUnload.start();
+    }
+
+    Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+
+    Shared.PopupCommand {
+        name: "spotlightMenus"
+        receive: args => root.toggle(...args)
+    }
+
+    IpcHandler {
+        target: "spotlightMenus"
+        function close(): void { root.close(); }
+        function toggle(menu: string, path: string): bool { return root.toggle(menu, path); }
+    }
+
+    Component {
+        id: client
+        Socket {
+            id: connection
+            onConnectedChanged: {
+                if (!connected && root.transport === connection)
+                    root.close();
+            }
+            onError: {
+                if (!connected && root.transport === connection)
+                    root.close();
+            }
+            parser: SplitParser {
+                onRead: line => {
+                    if (root.transport !== connection)
+                        return;
+                    const wasLoaded = root.loaded;
+                    const oldIndex = root.selectedIndex;
+                    root.rows = JSON.parse(line).map(row => {
+                        row.searchable = [row.label, row.detail, row.group, row.keys.join("+"), row.keys.join(" ")]
+                            .join(" ").toLowerCase();
+                        return row;
+                    });
+                    if (!wasLoaded && root.emoji && root.rows.some(row => row.active))
+                        root.category = "Recent";
+                    root.loaded = true;
+                    Shared.PopupMotion.trace(root.kind, "model-ready");
+                    if (wasLoaded) {
+                        root.selectedIndex = Math.max(0, Math.min(oldIndex, root.results.length - 1));
+                        if (root.results.length)
+                            content.item?.view.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+                    }
+                    root.pending = false;
                 }
-                root.pending = false;
             }
         }
     }
@@ -152,6 +224,10 @@ ShellRoot {
         background: Rectangle {
             radius: root.metrics.itemRadius ?? 0
             color: button.active || button.hovered ? (root.theme.hover ?? "transparent") : "transparent"
+            Behavior on color {
+                enabled: !button.down
+                ColorAnimation { duration: Shared.PopupMotion.duration(button.active ? "active" : "hover") }
+            }
         }
         contentItem: MenuIcon {
             text: button.glyph
@@ -172,9 +248,10 @@ ShellRoot {
     Spotlight.SpotlightPopup {
         id: popup
         theme: root.theme
-        opened: popupTheme.ready
+        opened: root.opened && popupTheme.ready
         WlrLayershell.namespace: "arch-spotlight-menus"
-        onDismissed: Qt.quit()
+        onDismissed: root.close()
+        onExited: if (!root.opened && !root.transport) root.rows = []
         contentLayout: layout
 
         ColumnLayout {
@@ -190,7 +267,7 @@ ShellRoot {
                     theme: root.theme
                     placeholderText: root.placeholder
                     onAccepted: root.apply()
-                    Keys.onEscapePressed: Qt.quit()
+                    Keys.onEscapePressed: root.close()
                     Keys.onUpPressed: root.move(-1, true)
                     Keys.onDownPressed: root.move(1, true)
                     Keys.onLeftPressed: event => {
@@ -509,6 +586,7 @@ ShellRoot {
                         height: width
                         radius: root.metrics.itemRadius ?? 0
                         color: cell.index === root.selectedIndex ? (root.theme.hover ?? "transparent") : "transparent"
+                        Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
                         Text {
                             anchors.centerIn: parent
                             font.family: "Noto Color Emoji"

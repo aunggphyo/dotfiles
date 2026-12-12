@@ -51,38 +51,53 @@ pub fn open(
 ) -> Result<Option<Row>> {
     let shell = config()?.join("quickshell/spotlight_menus/shell.qml");
     let startup = lock("spotlight-menus")?;
-    if Command::new("qs")
-        .args(["ipc", "-p"])
-        .arg(&shell)
-        .args(["call", "spotlightMenus", "close"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?
-        .success()
-    {
-        return Ok(None);
-    }
-
     let directory = tempfile::tempdir_in(runtime()?)?;
     let path = directory.path().join("menu");
     let listener = UnixListener::bind(&path)?;
     listener.set_nonblocking(true)?;
-    let mut child = Command::new("qs")
-        .args(["-p"])
-        .arg(shell)
-        .env("ARCH_SPOTLIGHT_SOCKET", path)
-        .env("ARCH_SPOTLIGHT_MENU", kind)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .spawn()?;
+    let opened = match popup_command("spotlightMenus", serde_json::json!([kind, path]))? {
+        Some(opened) => Some(opened),
+        None if !shell.with_file_name("motion/PopupCommand.qml").is_file() => {
+            let ipc = Command::new("qs")
+                .args(["ipc", "-p"])
+                .arg(&shell)
+                .args(["call", "spotlightMenus", "toggle", kind])
+                .arg(&path)
+                .stderr(Stdio::null())
+                .output()?;
+            ipc.status
+                .success()
+                .then(|| String::from_utf8_lossy(&ipc.stdout).trim() != "false")
+        }
+        None => None,
+    };
+    let mut child = if let Some(opened) = opened {
+        if !opened {
+            return Ok(None);
+        }
+        None
+    } else {
+        Some(
+            Command::new("qs")
+                .args(["-n", "-p"])
+                .arg(shell)
+                .env("ARCH_SPOTLIGHT_SOCKET", &path)
+                .env("ARCH_SPOTLIGHT_MENU", kind)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .spawn()?,
+        )
+    };
 
     let result = (|| {
-        let Some(socket) = connect(listener, &mut child)? else {
+        let Some(socket) = connect(listener, child.as_mut())? else {
             return Ok(None);
         };
         drop(startup);
+        crate::notify::trace::mark("spotlight-component-connected", 0);
         let mut input = BufReader::new(socket);
         let mut rows = load()?;
+        crate::notify::trace::mark("spotlight-model-ready", 0);
         send(&rows, input.get_mut())?;
         let mut message = String::new();
         while input.read_line(&mut message)? != 0 {
@@ -113,27 +128,34 @@ pub fn open(
         Ok(None)
     })();
 
-    // A normal selection closes the socket first so QML can release focus
-    // before the caller applies the selected action.
-    if result.is_err() {
-        let _ = child.kill();
+    // The connection belongs to the request. Keep the shell and its
+    // delegates available for the next shortcut without retaining clipboard data.
+    if let Some(mut child) = child {
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
     }
-    if child.wait()?.success() || result.is_err() {
-        result
-    } else {
-        fail("Spotlight menu exited unsuccessfully")
-    }
+    result
 }
 
-fn connect(listener: UnixListener, child: &mut Child) -> Result<Option<UnixStream>> {
+fn connect(listener: UnixListener, mut child: Option<&mut Child>) -> Result<Option<UnixStream>> {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        match listener.accept() {
-            Ok((socket, _)) => return Ok(Some(socket)),
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+        let mut fds = [PollFd::new(&listener, PollFlags::IN)];
+        let timeout = Timespec {
+            tv_sec: 0,
+            tv_nsec: 50_000_000,
+        };
+        match poll(&mut fds, Some(&timeout)) {
+            Ok(0) | Err(rustix::io::Errno::INTR) => {}
+            Ok(_) => return Ok(Some(listener.accept()?.0)),
             Err(error) => return Err(error.into()),
         }
-        if let Some(status) = child.try_wait()? {
+        if let Some(child) = child.as_deref_mut()
+            && let Some(status) = child.try_wait()?
+        {
             return if status.success() {
                 Ok(None)
             } else {
@@ -143,7 +165,6 @@ fn connect(listener: UnixListener, child: &mut Child) -> Result<Option<UnixStrea
         if Instant::now() >= deadline {
             return fail("Spotlight menu did not connect");
         }
-        sleep(10);
     }
 }
 

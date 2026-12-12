@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "." as Spotlight
+import "motion" as Motion
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -23,6 +24,11 @@ ShellRoot {
             Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
         } else idleUnload.restart();
     }
+    Motion.PopupCommand {
+        name: "search"
+        receive: args => { root.setOpened(!root.opened); return root.opened; }
+    }
+
     IpcHandler {
         target: "search"
         function toggle(): void { root.setOpened(!root.opened); }

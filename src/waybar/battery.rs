@@ -20,21 +20,13 @@ fn number(v: &Value, key: &str) -> Result<f64> {
         .as_f64()
         .ok_or_else(|| format!("Missing numeric {key}").into())
 }
-pub(crate) fn placement(
-    monitors: &Value,
-    cursor: &Value,
-    layers: &Value,
-) -> Result<(String, i64, i64)> {
-    placement_with_size(monitors, cursor, layers, 290.0, 8.0)
-}
-
 pub(crate) fn placement_with_size(
     monitors: &Value,
     cursor: &Value,
     layers: &Value,
     popup_w: f64,
     gap: f64,
-) -> Result<(String, i64, i64)> {
+) -> Result<(String, i64, i64, bool)> {
     let (cx, cy) = (number(cursor, "x")?, number(cursor, "y")?);
     for m in monitors.as_array().ok_or("Invalid monitor list")? {
         let (x, y, scale) = (number(m, "x")?, number(m, "y")?, number(m, "scale")?);
@@ -49,6 +41,7 @@ pub(crate) fn placement_with_size(
             continue;
         }
         let name = m["name"].as_str().ok_or("Missing monitor name")?;
+        let monitor_h = h / scale;
         let bar = layers[name]["levels"]
             .as_object()
             .into_iter()
@@ -58,27 +51,51 @@ pub(crate) fn placement_with_size(
             .filter(|b| {
                 b["namespace"] == "waybar"
                     && b["w"].as_f64().unwrap_or(0.) > b["h"].as_f64().unwrap_or(0.)
-                    && b["y"]
-                        .as_f64()
-                        .is_some_and(|by| by >= y && by - y < h / scale / 2.)
             })
-            .min_by(|a, b| {
-                a["y"]
-                    .as_f64()
-                    .unwrap()
-                    .total_cmp(&b["y"].as_f64().unwrap())
+            .filter_map(|b| Some((b["y"].as_f64()?, b["h"].as_f64()?)))
+            .min_by(|(a, ah), (b, bh)| {
+                (a + ah / 2. - cy)
+                    .abs()
+                    .total_cmp(&(b + bh / 2. - cy).abs())
             })
-            .ok_or("No top Waybar found on the clicked monitor")?;
+            .ok_or("No horizontal Waybar found on the clicked monitor")?;
+        let bottom = bar.0 + bar.1 / 2. >= y + monitor_h / 2.;
+        let distance = if bottom {
+            y + monitor_h - bar.0
+        } else {
+            bar.0 - y + bar.1
+        };
         let monitor_w = w / scale;
         let left = ((cx - x) - popup_w / 2.0).clamp(8.0, (monitor_w - popup_w - 8.0).max(8.0));
         return Ok((
             name.into(),
-            (number(bar, "y")? - y + number(bar, "h")? + gap).round() as i64,
+            (distance + gap).round() as i64,
             left.round() as i64,
+            bottom,
         ));
     }
     fail("No monitor under the pointer")
 }
+pub(crate) fn dismiss_competing_panels(layers: &Value) {
+    let competing = layers
+        .as_object()
+        .into_iter()
+        .flat_map(|outputs| outputs.values())
+        .filter_map(|output| output["levels"].as_object())
+        .flat_map(|levels| levels.values())
+        .filter_map(Value::as_array)
+        .flatten()
+        .any(|layer| {
+            matches!(
+                layer["namespace"].as_str(),
+                Some("nox-quick-settings" | "nox-notification-center")
+            )
+        });
+    if competing {
+        crate::notify::client::dismiss_panels();
+    }
+}
+
 pub fn main(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
         println!("Usage: arch battery-menu");
@@ -105,7 +122,17 @@ pub fn main(args: &[String]) -> Result<()> {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
             let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-            let (screen, top, left) = placement(&monitors, &cursor, &layers)?;
+            dismiss_competing_panels(&layers);
+            let (screen, top, left, bottom) =
+                placement_with_size(&monitors, &cursor, &layers, 290., 8.)?;
+            if crate::workflows::runtime::popup_command(
+                "batteryMenu",
+                serde_json::json!([screen, top, left, bottom]),
+            )?
+            .is_some()
+            {
+                return Ok(());
+            }
             for _ in 0..20 {
                 if Command::new("timeout")
                     .args(["2", "quickshell", "-p"])
@@ -118,6 +145,7 @@ pub fn main(args: &[String]) -> Result<()> {
                         &screen,
                         &top.to_string(),
                         &left.to_string(),
+                        &bottom.to_string(),
                     ])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -133,7 +161,8 @@ pub fn main(args: &[String]) -> Result<()> {
         Err(e) => return Err(e.into()),
     }
     let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-    let (screen, top, left) = placement(&monitors, &cursor, &layers)?;
+    dismiss_competing_panels(&layers);
+    let (screen, top, left, bottom) = placement_with_size(&monitors, &cursor, &layers, 290., 8.)?;
     unsafe extern "C" {
         fn fcntl(fd: i32, cmd: i32, ...) -> i32;
     }
@@ -147,6 +176,7 @@ pub fn main(args: &[String]) -> Result<()> {
         .env("BATTERY_MENU_SCREEN", screen)
         .env("BATTERY_MENU_TOP", top.to_string())
         .env("BATTERY_MENU_LEFT", left.to_string())
+        .env("BATTERY_MENU_BOTTOM", if bottom { "1" } else { "0" })
         .env("QT_QPA_PLATFORM", "wayland")
         .exec()
         .into())
@@ -168,11 +198,11 @@ mod placement_tests {
         });
         assert_eq!(
             placement_with_size(&monitors, &json!({"x":-1900,"y":110}), &layers, 350., 6.).unwrap(),
-            ("left".into(), 44, 8)
+            ("left".into(), 44, 8, false)
         );
         assert_eq!(
             placement_with_size(&monitors, &json!({"x":1270,"y":-180}), &layers, 350., 6.).unwrap(),
-            ("rotated".into(), 44, 922)
+            ("rotated".into(), 44, 922, false)
         );
         assert!(
             placement_with_size(&monitors, &json!({"x":2000,"y":2000}), &layers, 350., 6.).is_err()

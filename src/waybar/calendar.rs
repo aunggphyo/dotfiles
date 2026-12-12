@@ -68,52 +68,14 @@ fn grid(year: i32, month: i32) -> Value {
         .collect();
     json!({"year": year, "month": month, "cells": cells})
 }
-fn number(v: &Value, key: &str) -> Result<f64> {
-    v[key]
-        .as_f64()
-        .ok_or_else(|| format!("Missing numeric {key}").into())
-}
-pub(crate) fn placement(monitors: &Value, cursor: &Value, layers: &Value) -> Result<(String, i64)> {
-    let (cx, cy) = (number(cursor, "x")?, number(cursor, "y")?);
-    for m in monitors.as_array().ok_or("Invalid monitor list")? {
-        let (x, y, scale) = (number(m, "x")?, number(m, "y")?, number(m, "scale")?);
-        if scale <= 0.0 {
-            return fail("Invalid monitor scale");
-        }
-        let (mut w, mut h) = (number(m, "width")?, number(m, "height")?);
-        if m["transform"].as_i64().unwrap_or(0) % 2 != 0 {
-            std::mem::swap(&mut w, &mut h);
-        }
-        if cx < x || cx >= x + w / scale || cy < y || cy >= y + h / scale {
-            continue;
-        }
-        let name = m["name"].as_str().ok_or("Missing monitor name")?;
-        let bar = layers[name]["levels"]
-            .as_object()
-            .into_iter()
-            .flat_map(|o| o.values())
-            .filter_map(Value::as_array)
-            .flatten()
-            .filter(|b| {
-                b["namespace"] == "waybar"
-                    && b["w"].as_f64().unwrap_or(0.) > b["h"].as_f64().unwrap_or(0.)
-                    && b["y"]
-                        .as_f64()
-                        .is_some_and(|by| by >= y && by - y < h / scale / 2.)
-            })
-            .min_by(|a, b| {
-                a["y"]
-                    .as_f64()
-                    .unwrap()
-                    .total_cmp(&b["y"].as_f64().unwrap())
-            })
-            .ok_or("No top Waybar found on the clicked monitor")?;
-        return Ok((
-            name.into(),
-            (number(bar, "y")? - y + number(bar, "h")? + 8.).round() as i64,
-        ));
-    }
-    fail("No monitor under the pointer")
+pub(crate) fn placement(
+    monitors: &Value,
+    cursor: &Value,
+    layers: &Value,
+) -> Result<(String, i64, bool)> {
+    let (monitor, distance, _, bottom) =
+        super::battery::placement_with_size(monitors, cursor, layers, 460., 8.)?;
+    Ok((monitor, distance, bottom))
 }
 pub fn main(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
@@ -157,8 +119,16 @@ pub fn main(args: &[String]) -> Result<()> {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
             let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-            let (screen, top) = placement(&monitors, &cursor, &layers)?;
-            let left = 0;
+            super::battery::dismiss_competing_panels(&layers);
+            let (screen, top, bottom) = placement(&monitors, &cursor, &layers)?;
+            if crate::workflows::runtime::popup_command(
+                "calendar",
+                serde_json::json!([screen, top, bottom]),
+            )?
+            .is_some()
+            {
+                return Ok(());
+            }
             for _ in 0..20 {
                 if Command::new("timeout")
                     .args(["2", "quickshell", "-p"])
@@ -170,7 +140,7 @@ pub fn main(args: &[String]) -> Result<()> {
                         "toggle",
                         &screen,
                         &top.to_string(),
-                        &left.to_string(),
+                        &bottom.to_string(),
                     ])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -186,7 +156,8 @@ pub fn main(args: &[String]) -> Result<()> {
         Err(e) => return Err(e.into()),
     }
     let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-    let (screen, top) = placement(&monitors, &cursor, &layers)?;
+    super::battery::dismiss_competing_panels(&layers);
+    let (screen, top, bottom) = placement(&monitors, &cursor, &layers)?;
     // Keep the flock alive after exec, for exactly the Quickshell lifetime.
     unsafe extern "C" {
         fn fcntl(fd: i32, cmd: i32, ...) -> i32;
@@ -199,9 +170,13 @@ pub fn main(args: &[String]) -> Result<()> {
         .args(["-n", "-p"])
         .arg(shell)
         .env("CALENDAR_EXECUTABLE", exe)
-        .env("CALENDAR_STYLE", waybar_directory(&config).join("style.css"))
+        .env(
+            "CALENDAR_STYLE",
+            waybar_directory(&config).join("style.css"),
+        )
         .env("CALENDAR_SCREEN", screen)
         .env("CALENDAR_TOP", top.to_string())
+        .env("CALENDAR_BOTTOM", if bottom { "1" } else { "0" })
         .env("QT_QPA_PLATFORM", "wayland")
         .exec()
         .into())
@@ -262,10 +237,7 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         ));
     }
     let mut edits = vec![
-        (
-            waybar.join("modules"),
-            serde_json::to_vec_pretty(&modules)?,
-        ),
+        (waybar.join("modules"), serde_json::to_vec_pretty(&modules)?),
         (waybar.join("style.css"), css.into_bytes()),
         (
             config.join("hypr/user_configs/user_layer_rules.lua"),
@@ -285,12 +257,34 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
             edits.push((destination, contents));
         }
     }
-    let defaults = "quickshell/shared/popup_defaults.json";
-    if !config.join(defaults).is_file() {
-        edits.push((
-            config.join(defaults),
-            fs::read(repo().join(".config").join(defaults))?,
-        ));
+    for name in ["popup_defaults.json", "popup_motion.json"] {
+        let relative = PathBuf::from("quickshell/shared").join(name);
+        let bundled = fs::read(repo().join(".config").join(&relative))?;
+        let destination = config.join(relative);
+        if fs::read(&destination).ok().as_ref() != Some(&bundled) {
+            edits.push((destination, bundled));
+        }
+    }
+    let motion = calendar.join("motion");
+    let motion_exists = fs::symlink_metadata(&motion).is_ok();
+    let motion_files = if motion_exists && !motion.is_symlink() {
+        motion.clone()
+    } else {
+        config.join("quickshell/shared/motion")
+    };
+    for name in [
+        "qmldir",
+        "AnchoredPopup.qml",
+        "PopupMotion.qml",
+        "PopupTransition.qml",
+        "TooltipLease.qml",
+        "PopupCommand.qml",
+    ] {
+        let destination = motion_files.join(name);
+        let bundled = fs::read(bundled.join("motion").join(name))?;
+        if fs::read(&destination).ok().as_ref() != Some(&bundled) {
+            edits.push((destination, bundled));
+        }
     }
     edits.push((executable.to_path_buf(), fs::read(env::current_exe()?)?));
     let backup = config.join("calendar-backups").join(
@@ -327,6 +321,9 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         } else {
             fs::write(path, bytes)?;
         }
+    }
+    if !motion_exists {
+        std::os::unix::fs::symlink("../../quickshell/shared/motion", motion)?;
     }
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(executable, fs::Permissions::from_mode(0o755))?;
@@ -432,11 +429,11 @@ mod tests {
         let layers = json!({"left":{"levels":{"2":[{"namespace":"waybar","y":-397,"h":35,"w":700}]}},"rotated":{"levels":{"2":[{"namespace":"waybar","y":3,"h":35,"w":700}]}}});
         assert_eq!(
             placement(&monitors, &json!({"x":-800,"y":-390}), &layers).unwrap(),
-            ("left".into(), 46)
+            ("left".into(), 46, false)
         );
         assert_eq!(
             placement(&monitors, &json!({"x":600,"y":1200}), &layers).unwrap(),
-            ("rotated".into(), 46)
+            ("rotated".into(), 46, false)
         );
         assert!(placement(&monitors, &json!({"x":800,"y":500}), &layers).is_err());
         assert!(placement(&monitors, &json!({"x":-800,"y":-390}), &json!({})).is_err());

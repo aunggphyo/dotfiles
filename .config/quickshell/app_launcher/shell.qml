@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "." as Spotlight
+import "motion" as Motion
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -31,9 +32,7 @@ ShellRoot {
 
         const matches = [];
         for (const app of apps) {
-            const name = app.name.toLowerCase();
-            const nameWords = name.split(/[\s()._+\-/]+/);
-            const categories = app.categories.toLowerCase();
+            const { searchName: name, nameWords, searchCategories: categories } = app;
             let rank = 0;
             for (const word of words) {
                 if (name.startsWith(word))
@@ -91,6 +90,11 @@ ShellRoot {
             Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
     }
 
+    Motion.PopupCommand {
+        name: "launcher"
+        receive: args => { root.setOpened(!root.opened); return root.opened; }
+    }
+
     IpcHandler {
         target: "launcher"
         function toggle(): void { root.setOpened(!root.opened); }
@@ -110,7 +114,13 @@ ShellRoot {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim() && root.appsJson !== text) {
-                    root.apps = JSON.parse(text)
+                    root.apps = JSON.parse(text).map(app => {
+                        app.searchName = app.name.toLowerCase();
+                        app.nameWords = app.searchName.split(/[\s()._+\-/]+/);
+                        app.searchCategories = app.categories.toLowerCase();
+                        return app;
+                    });
+                    Motion.PopupMotion.trace("spotlight", "model-ready");
                     root.appsJson = text
                     root.loadError = ""
                 }

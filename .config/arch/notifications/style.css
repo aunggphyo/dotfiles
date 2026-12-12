@@ -450,3 +450,18 @@ window.arch-notify-backdrop,
 .quick-device-menu row.active {
   color: @popup_accent;
 }
+
+.quick-settings button,
+.quick-device-menu row {
+  transition: background-color 60ms ease-out, color 60ms ease-out;
+}
+
+.quick-settings .quick-languages button.active,
+.quick-device-menu row.active {
+  transition-duration: 80ms;
+}
+
+.quick-settings button:active,
+.quick-device-menu row:active {
+  transition-duration: 0ms;
+}

@@ -240,6 +240,9 @@ pub fn layout_module(args: &[String]) -> Result<()> {
     }
     if a == "menu" {
         let _lock = lock("workspace-layout-menu")?;
+        if popup_command("workspaceLayout", serde_json::json!([]))?.is_some() {
+            return Ok(());
+        }
         let path = config()?.join("quickshell/workspace_layout/shell.qml");
         if status(
             "qs",

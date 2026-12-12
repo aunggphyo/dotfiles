@@ -1,0 +1,17 @@
+{
+  "spotlightEnter": 140,
+  "spotlightExit": 90,
+  "spotlightEnterScale": 0.98,
+  "spotlightExitScale": 0.99,
+  "popupEnter": 120,
+  "popupExit": 80,
+  "popupEnterOffset": 6,
+  "popupExitOffset": 4,
+  "dropdownEnter": 100,
+  "dropdownExit": 70,
+  "dropdownOffset": 4,
+  "height": 160,
+  "hover": 60,
+  "selection": 60,
+  "active": 80
+}

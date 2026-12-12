@@ -28,7 +28,7 @@ apply_layer_rule({
   },
   blur = true,
   ignore_alpha = 0,
-  animation = "slide",
+  animation = "fade",
 })
 
 apply_layer_rule({
@@ -102,4 +102,14 @@ apply_layer_rule({
   },
   blur = true,
   ignore_alpha = 0,
+  animation = "fade",
+})
+
+-- These surfaces animate their own contents and release input before fading out.
+apply_layer_rule({
+  name = "arch-client-popup-motion",
+  match = {
+    namespace = "^(spotlight|arch-spotlight-menus|wallpaper-picker|workspace-layout|ssh-manager|web-search|waybar-battery-menu|nox-quick-settings|nox-notification-center|arch-notify-backdrop|nox-quick-settings-backdrop)$",
+  },
+  no_anim = true,
 })

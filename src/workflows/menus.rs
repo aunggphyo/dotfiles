@@ -30,8 +30,12 @@ pub fn keybinds() -> Result<()> {
 }
 
 fn shortcut_rows() -> Result<Vec<Row>> {
-    let _ = eval("KOOLDOTS_KEYBIND_INDEX:write_cache()");
-    let content = text(runtime()?.join("kooldots-keybinds.txt"));
+    let cache = runtime()?.join("kooldots-keybinds.txt");
+    let mut content = text(&cache);
+    if content.trim().is_empty() {
+        let _ = eval("KOOLDOTS_KEYBIND_INDEX:write_cache()");
+        content = text(&cache);
+    }
     let pairs = if content.trim().is_empty() {
         array(&hypr(&["binds"])?)
             .iter()
@@ -346,6 +350,9 @@ pub fn search(args: &[String]) -> Result<()> {
     let query = match args {
         [] => {
             let _lock = lock("web-search")?;
+            if popup_command("search", serde_json::json!([]))?.is_some() {
+                return Ok(());
+            }
             let path = config()?.join("quickshell/web_search/shell.qml");
             let path = path.to_string_lossy();
             if status("qs", &["ipc", "-p", &path, "call", "search", "toggle"]) {

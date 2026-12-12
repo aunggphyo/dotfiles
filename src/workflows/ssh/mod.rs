@@ -234,6 +234,9 @@ pub fn command(args: &[String]) -> Result<()> {
 
 pub fn manager() -> Result<()> {
     let _guard = lock("popup-ssh-manager")?;
+    if popup_command("ssh", serde_json::json!([]))?.is_some() {
+        return Ok(());
+    }
     let path = config()?.join("quickshell/ssh_manager/shell.qml");
     let path = path.to_string_lossy();
     if status("qs", &["ipc", "-p", &path, "call", "ssh", "toggle"]) {

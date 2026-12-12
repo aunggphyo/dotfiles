@@ -3,9 +3,9 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
+import "motion" as Shared
 
 PanelWindow {
     id: popup
@@ -27,112 +27,95 @@ PanelWindow {
     readonly property int maximumPopupHeight: Math.max(0, (screen?.height ?? 720) - 2 * verticalInset)
     default property alias content: surface.data
     signal dismissed()
+    signal exited()
 
-    screen: Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+    property var openingScreen
+    screen: openingScreen ?? Quickshell.screens[0]
     implicitWidth: surface.width + 2 * shadowInset
     // Layer-shell can move a resized window before its new buffer arrives.
     // Keep the backing window steady and resize the card and its input mask together.
     implicitHeight: maximumPopupHeight + 2 * shadowInset
-    visible: heightTransition.ready
+    visible: motion.mapped
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    mask: Region { item: surface }
-
-    onTargetPopupHeightChanged: {
-        heightTransition.update();
-        if (opened && !heightTransition.ready)
-            Qt.callLater(heightTransition.show);
+    WlrLayershell.keyboardFocus: opened && visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    mask: Region {
+        x: Math.floor(surface.x + surface.width * (1 - motion.scale) / 2)
+        y: Math.floor(surface.y + surface.height * (1 - motion.scale) / 2)
+        width: popup.opened ? Math.ceil(surface.width * motion.scale) : 0
+        height: popup.opened ? Math.ceil(surface.height * motion.scale) : 0
+        radius: Math.round(surface.radius * motion.scale)
     }
+
+    // Layout can emit several size changes while evaluating implicitHeight.
+    // Coalesce these before writing back to the card's allocated height.
+    onTargetPopupHeightChanged: Qt.callLater(heightTransition.synchronize)
     onOpenedChanged: {
         if (opened) {
-            motionPreference.running = true;
-            Qt.callLater(heightTransition.show);
-        } else {
-            heightTransition.hide();
+            openingScreen = Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name);
+            if (!motion.mapped)
+                contentLayout.ensurePolished();
         }
+        heightTransition.synchronize();
     }
     Component.onCompleted: {
-        if (opened) {
-            motionPreference.running = true;
-            Qt.callLater(heightTransition.show);
-        }
+        heightTransition.ready = true;
+        heightTransition.synchronize();
     }
 
     data: [
+        Shared.PopupTransition {
+            id: motion
+            traceItem: surface
+            traceName: popup.WlrLayershell.namespace
+            opened: false
+            onSettled: open => { if (!open) popup.exited(); }
+        },
         QtObject {
             id: heightTransition
-            property bool ready: false
-            property bool motionEnabled: true
-            onMotionEnabledChanged: if (!motionEnabled) update()
             property real value: 0
+            property bool ready: false
 
-            function show() {
-                // Let pending model and layout changes settle before mapping the window.
-                if (!popup.opened || ready)
+            function synchronize() {
+                if (!ready)
                     return;
-
-                popup.contentLayout.ensurePolished();
-                if (popup.targetPopupHeight > 0) {
-                    value = popup.targetPopupHeight;
-                    ready = true;
-                }
-            }
-
-            function hide() {
-                ready = false;
-                resize.stop();
-                value = popup.targetPopupHeight;
+                update();
+                // Mapping can synchronously change the layout. Keep that side
+                // effect outside the binding that computes the target height.
+                motion.opened = popup.opened && (motion.mapped || popup.targetPopupHeight > 0);
             }
 
             function update() {
+                const target = popup.targetPopupHeight;
+                if (resize.running && resize.to === target)
+                    return;
                 resize.stop();
-                if (ready && motionEnabled && Math.round(value) !== popup.targetPopupHeight) {
-                    resize.to = popup.targetPopupHeight;
+                if (popup.opened && motion.mapped && value > 0 && Math.round(value) !== target
+                    && Shared.PopupMotion.duration("height") > 0) {
+                    resize.to = target;
                     resize.start();
-                } else {
-                    value = popup.targetPopupHeight;
+                } else if (popup.opened || !motion.mapped) {
+                    value = target;
                 }
             }
 
             property NumberAnimation resize: NumberAnimation {
                 target: heightTransition
                 property: "value"
-                duration: 160
+                duration: Shared.PopupMotion.duration("height")
                 easing.type: Easing.OutCubic
-            }
-        },
-        Process {
-            id: motionPreference
-            command: ["hyprctl", "-j", "getoption", "animations:enabled"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    try {
-                        const enabled = JSON.parse(text).bool;
-                        if (typeof enabled === "boolean")
-                            heightTransition.motionEnabled = enabled;
-                    } catch (error) {
-                        // Keep the last known preference if Hyprland is unavailable.
-                    }
-                }
-            }
-        },
-        Connections {
-            target: Hyprland
-            enabled: popup.opened
-            function onRawEvent(event) {
-                if (event.name === "configreloaded")
-                    motionPreference.running = true;
             }
         },
         HyprlandFocusGrab {
             windows: [popup]
-            active: popup.visible
-            onCleared: popup.dismissed()
+            active: popup.opened && popup.visible
+            onCleared: if (popup.opened) popup.dismissed()
         },
         RectangularShadow {
             anchors.fill: surface
+            scale: motion.scale
+            opacity: motion.opacity
             radius: surface.radius
             blur: popup.metrics.shadowBlur ?? 0
             offset: Qt.vector2d(0, popup.metrics.shadowOffsetY ?? 0)
@@ -149,7 +132,9 @@ PanelWindow {
             color: popup.theme.surface ?? "transparent"
             border.width: popup.metrics.separatorThickness ?? 0
             border.color: popup.theme.border ?? "transparent"
-            opacity: popup.theme.opacity ?? 1
+            scale: motion.scale
+            transformOrigin: Item.Center
+            opacity: motion.opacity * (popup.theme.opacity ?? 1)
         }
     ]
 }

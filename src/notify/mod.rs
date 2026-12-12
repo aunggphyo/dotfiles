@@ -3,6 +3,7 @@ mod activation;
 pub(crate) mod client;
 pub mod dbus;
 pub mod model;
+mod motion;
 mod quick;
 mod segmented;
 mod sound;
@@ -89,12 +90,20 @@ Control the native notification daemon or stream Waybar status.
             "-sw" | "--skip-wait" => {}
             "--quick-settings" => {
                 let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-                let (monitor, top, left) = crate::waybar::battery::placement_with_size(
+                let (monitor, top, left, bottom) = crate::waybar::battery::placement_with_size(
                     &monitors, &cursor, &layers, 350.0, 6.0,
                 )?;
                 methods.push((
-                    "ToggleQuickSettings",
-                    Some((monitor, top as i32, left as i32).to_variant()),
+                    if bottom {
+                        "ToggleQuickSettingsAt"
+                    } else {
+                        "ToggleQuickSettings"
+                    },
+                    Some(if bottom {
+                        (monitor, top as i32, left as i32, bottom).to_variant()
+                    } else {
+                        (monitor, top as i32, left as i32).to_variant()
+                    }),
                 ));
             }
             "-t" | "--toggle-panel" => methods.push(("ToggleVisibility", None)),

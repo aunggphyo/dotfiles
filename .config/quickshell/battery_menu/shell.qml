@@ -3,6 +3,7 @@ import QtQuick
 import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
+import "motion" as Motion
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
@@ -16,57 +17,31 @@ ShellRoot {
     readonly property var theme: popupTheme.values
     readonly property string exe: Quickshell.env("BATTERY_MENU_EXECUTABLE") || (Quickshell.env("HOME") + "/.local/bin/arch")
     property var info: ({ percentage: 0, state: "unknown", state_label: "Battery", time_remaining: "", power_profile: "balanced", health: null })
-    property bool closing: false
-    property bool ready: false
-    readonly property bool contentReady: ready && popupTheme.ready
-    // Retain this small initialized surface briefly, then release its resources.
     property bool wanted: true
     property string popupScreen: Quickshell.env("BATTERY_MENU_SCREEN")
     property int popupTop: Math.max(8, Number(Quickshell.env("BATTERY_MENU_TOP")) || 46)
     property int popupLeft: Math.max(8, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 8)
+    property bool popupBottom: Quickshell.env("BATTERY_MENU_BOTTOM") === "1"
     Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
-    function toggle(screen: string, top: int, left: int) {
-        if (wanted && !closing) { close(); return; }
-        idleUnload.stop(); quitTimer.stop(); departure.stop();
-        popupScreen = screen; popupTop = top; popupLeft = left;
-        closing = false; wanted = true;
-        tooltipRevision++;
-        tooltipGuard.write("acquire " + tooltipRevision + "\n");
-        if (panel.visible) { entrance.restart(); grabDelay.restart(); card.forceActiveFocus(); }
-        refresh();
-        Qt.callLater(panel.reveal);
+    function toggle(screen: string, distance: int, left: int, bottom: bool) {
+        if (wanted) { close(); return; }
+        idleUnload.stop();
+        popupScreen = screen;
+        popupTop = distance;
+        popupLeft = left;
+        popupBottom = bottom;
+        wanted = true;
     }
-    function releaseTooltip() {
-        tooltipReady = false;
-        tooltipRevision++;
-        if (tooltipGuard.running) tooltipGuard.write("release " + tooltipRevision + "\n");
+    Motion.TooltipLease {
+        executable: root.exe
+        module: "custom-battery"
+        wanted: root.wanted
     }
-    property int tooltipRevision: 0
-    property bool tooltipReady: false
-    Process {
-        id: tooltipGuard
-        command: [root.exe, "__tooltip-guard", "custom-battery", "--persistent"]
-        running: true
-        stdinEnabled: true
-        stdout: SplitParser {
-            onRead: line => {
-                if (line === "ready " + root.tooltipRevision && root.wanted && !root.closing) {
-                    root.tooltipReady = true
-                    if (root.contentReady) Qt.callLater(panel.reveal)
-                }
-            }
-        }
-        onExited: {
-            root.tooltipReady = false
-            if (root.wanted && !root.closing) root.close()
-        }
-    }
-    onContentReadyChanged: if (contentReady) Qt.callLater(panel.reveal)
-    property bool localSet: false
+    property bool statusReady: false
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
-    readonly property color primary: root.theme.text
-    readonly property color secondary: root.theme.muted
-    readonly property color accent: root.theme.accent
+    readonly property color primary: (root.theme.text ?? "transparent")
+    readonly property color secondary: (root.theme.muted ?? "transparent")
+    readonly property color accent: (root.theme.accent ?? "transparent")
     readonly property var allProfiles: [
         { id: "performance", icon: "zap", label: "Performance" },
         { id: "balanced", icon: "scale", label: "Balanced" },
@@ -105,69 +80,46 @@ ShellRoot {
         const time = parts.join(" ")
         return info.state === "charging" ? "Full in " + time : time + " left"
     }
-    function refresh() { if (!statusProc.running) statusProc.running = true }
     function close() {
-        if (closing) return
-        closing = true
-        wanted = false
-        refreshDelay.stop()
-        grabDelay.stop()
-        grab.active = false
-        entrance.stop(); departure.start(); quitTimer.start()
+        wanted = false;
+        idleUnload.restart();
     }
+
     function setProfile(id) {
-        if (!id || id === info.power_profile) return
-        root.localSet = true
-        info = Object.assign({}, info, { power_profile: id })
-        Quickshell.execDetached([root.exe, "cycle-power-profile", "--quiet", id])
-        refreshDelay.restart()
+        if (!id || id === info.power_profile) return;
+        info = Object.assign({}, info, { power_profile: id });
+        Quickshell.execDetached([root.exe, "cycle-power-profile", "--quiet", id]);
     }
 
-    Timer { id: quitTimer; interval: 220; onTriggered: { panel.visible = false; idleUnload.restart() } }
-    Timer { interval: 1500; running: root.wanted && !root.closing; repeat: true; onTriggered: root.refresh() }
-    Timer { id: refreshDelay; interval: 250; onTriggered: root.refresh() }
-
     Process {
-        id: statusProc
         running: true
-        command: [root.exe, "waybar-battery"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const v = JSON.parse(text)
-                    if (v && v.text !== "") {
-                        root.info = Object.assign({}, root.info, v)
-                        root.ready = true
-                    }
-                } catch (e) {}
-            }
-        }
-    }
-    Process {
-        id: setProc
-        onExited: root.refresh()
-    }
-    Process {
-        id: extWatch
-        running: root.wanted && !root.closing
-        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UPower.PowerProfiles", "--object-path", "/org/freedesktop/UPower/PowerProfiles"]
+        command: [root.exe, "waybar-battery", "--watch-quiet"]
         stdout: SplitParser {
             onRead: line => {
-                if (line.indexOf("ActiveProfile") === -1) return
-                const m = line.match(/ActiveProfile.*<'([^']+)'>/)
-                if (m && m[1]) {
-                    const p = m[1]
-                    if (root.localSet) { root.localSet = false; root.refresh(); return }
-                    if (p !== root.info.power_profile) {
-                        info = Object.assign({}, info, { power_profile: p })
+                try {
+                    const value = JSON.parse(line);
+                    if (value.text) {
+                        root.info = value;
+                        root.statusReady = true;
+                        Motion.PopupMotion.trace("waybar-battery-menu", "model-ready");
                     }
-                }
-                root.refresh()
+                } catch (error) {}
             }
         }
     }
 
-    IpcHandler { target: "batteryMenu"; function close(): void { root.close() } function toggle(screen: string, top: int, left: int): void { root.toggle(screen, top, left) } }
+    Motion.PopupCommand {
+        name: "batteryMenu"
+        receive: args => { root.toggle(...args); return root.wanted; }
+    }
+
+    IpcHandler {
+        target: "batteryMenu"
+        function close(): void { root.close(); }
+        function toggle(screen: string, distance: int, left: int, bottom: bool): void {
+            root.toggle(screen, distance, left, bottom);
+        }
+    }
 
     component Label: Text {
         color: root.primary
@@ -176,82 +128,40 @@ ShellRoot {
         renderType: Text.QtRendering
     }
 
-    PanelWindow {
+    Motion.AnchoredPopup {
         id: panel
-        visible: false
-        property bool opened: false
-        function reveal() {
-            if (!root.wanted || !root.contentReady || !root.tooltipReady || root.closing || visible) return
-            // Include conditional rows in the first window size before mapping it.
-            content.ensurePolished()
-            visible = true
-        }
+        card: card
+        opened: root.wanted && popupTheme.ready
         screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
-        anchors.top: true
-        anchors.left: true
-        margins.top: root.popupTop
-        margins.left: root.popupLeft
-        implicitWidth: 290
-        implicitHeight: card.implicitHeight
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
+        anchorDistance: root.popupTop
+        anchorLeft: root.popupLeft
+        bottom: root.popupBottom
         WlrLayershell.namespace: "waybar-battery-menu"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.wanted && !root.closing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        mask: Region { item: card }
-
-        HyprlandFocusGrab {
-            id: grab
-            windows: [panel]
-            onCleared: root.close()
-        }
-        onVisibleChanged: {
-            if (visible) {
-                opened = true
-                entrance.start()
-                grabDelay.start()
-                card.forceActiveFocus()
-            } else {
-                if (opened) root.releaseTooltip()
-                if (opened && !root.closing) root.close()
-            }
-        }
-        Component.onCompleted: if (root.contentReady) Qt.callLater(panel.reveal)
-        Timer { id: grabDelay; interval: 30; onTriggered: if (root.wanted && !root.closing && panel.visible) grab.active = true }
+        onDismissed: root.close()
 
         ClippingRectangle {
             contentInsideBorder: false
             id: card
             width: 290
             implicitHeight: content.implicitHeight
-            color: root.theme.surface
-            radius: root.theme.panelRadius
+            color: (root.theme.surface ?? "transparent")
+            radius: (root.theme.panelRadius ?? 0)
             border.width: 1
-            border.color: root.theme.border
+            border.color: (root.theme.border ?? "transparent")
             focus: true
             Keys.onEscapePressed: root.close()
-            opacity: 0
-            transform: Translate { id: slide; y: -6 }
-            ParallelAnimation {
-                id: entrance
-                NumberAnimation { target: card; property: "opacity"; from: 0; to: root.theme.opacity ?? 1; duration: 120; easing.type: Easing.OutCubic }
-                NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 120; easing.type: Easing.OutCubic }
-            }
-            ParallelAnimation {
-                id: departure
-                NumberAnimation { target: card; property: "opacity"; to: 0; duration: 90; easing.type: Easing.InCubic }
-                NumberAnimation { target: slide; property: "y"; to: -4; duration: 90; easing.type: Easing.InCubic }
-                onFinished: panel.visible = false
-            }
+            height: implicitHeight
+            y: (panel.bottom ? 0 : panel.overscan) + panel.offset
+            opacity: panel.fade * (root.theme.opacity ?? 1)
 
             Rectangle {
                 id: tipBubble
                 visible: false
                 z: 50
-                color: root.theme.surface
+                color: (root.theme.surface ?? "transparent")
                 border.width: 1
-                border.color: root.theme.border
-                radius: root.theme.controlRadius
+                border.color: (root.theme.border ?? "transparent")
+                radius: (root.theme.controlRadius ?? 0)
                 implicitWidth: tipLabel.implicitWidth + 14
                 implicitHeight: tipLabel.implicitHeight + 8
                 width: implicitWidth
@@ -273,7 +183,7 @@ ShellRoot {
                         spacing: 10
                         Layout.alignment: Qt.AlignVCenter
                         Icons.LucideIcon { Layout.alignment: Qt.AlignVCenter; text: root.iconFor(); font.pixelSize: 18; color: root.primary }
-                        Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: Number(root.info.percentage || 0) + "%"; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: root.statusReady ? Number(root.info.percentage || 0) + "%" : "—"; font.pixelSize: 16; font.weight: Font.DemiBold }
                         RowLayout {
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 6
@@ -298,9 +208,9 @@ ShellRoot {
                         readonly property int segmentCount: 24
                         readonly property real level: Math.max(0, Math.min(100, Number(root.info.percentage || 0)))
                         readonly property color fillColor: root.info.state === "charging"
-                            ? root.theme.success
+                            ? (root.theme.success ?? "transparent")
                             : level <= 15 && (root.info.state === "discharging" || root.info.state === "empty")
-                                ? root.theme.error : root.primary
+                                ? (root.theme.error ?? "transparent") : root.primary
                         Row {
                             id: segmentRow
                             anchors.fill: parent
@@ -314,7 +224,7 @@ ShellRoot {
                                     width: Math.max(0, (batterySegments.width - (batterySegments.segmentCount - 1) * segmentRow.spacing) / batterySegments.segmentCount)
                                     height: batterySegments.height
                                     radius: 2
-                                    color: root.theme.hoverBorder
+                                    color: (root.theme.hoverBorder ?? "transparent")
                                     Rectangle {
                                         width: segment.width * segment.fill
                                         height: parent.height
@@ -327,7 +237,7 @@ ShellRoot {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.theme.border }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: (root.theme.border ?? "transparent") }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -338,8 +248,8 @@ ShellRoot {
                     Rectangle {
                         color: "transparent"
                         border.width: 1
-                        border.color: root.theme.border
-                        radius: root.theme.rowRadius
+                        border.color: (root.theme.border ?? "transparent")
+                        radius: (root.theme.rowRadius ?? 0)
                         implicitWidth: modeRow.implicitWidth + 4
                         implicitHeight: modeRow.implicitHeight + 4
                         RowLayout {
@@ -367,10 +277,18 @@ ShellRoot {
                                         verticalAlignment: Text.AlignVCenter
                                         font.pixelSize: 14
                                         color: modeBtn.active ? root.primary : root.secondary
+                                        Behavior on color {
+                                            enabled: !modeBtn.down
+                                            ColorAnimation { duration: Motion.PopupMotion.duration("active") }
+                                        }
                                     }
                                     background: Rectangle {
-                                        radius: root.theme.compactRadius
-                                        color: modeBtn.active ? root.theme.hoverBorder : (modeBtn.hovered ? root.theme.hover : "transparent")
+                                        radius: (root.theme.compactRadius ?? 0)
+                                        color: modeBtn.active ? (root.theme.hoverBorder ?? "transparent") : (modeBtn.hovered ? (root.theme.hover ?? "transparent") : "transparent")
+                                        Behavior on color {
+                                            enabled: !modeBtn.down
+                                            ColorAnimation { duration: Motion.PopupMotion.duration(modeBtn.active ? "active" : "hover") }
+                                        }
                                     }
                                     Timer {
                                         id: tipDelay
@@ -389,7 +307,7 @@ ShellRoot {
                     }
                 }
 
-                Rectangle { visible: root.info.health !== null && root.info.health !== undefined; Layout.fillWidth: true; implicitHeight: 1; color: root.theme.border }
+                Rectangle { visible: root.info.health !== null && root.info.health !== undefined; Layout.fillWidth: true; implicitHeight: 1; color: (root.theme.border ?? "transparent") }
                 RowLayout {
                     visible: root.info.health !== null && root.info.health !== undefined
                     Layout.fillWidth: true

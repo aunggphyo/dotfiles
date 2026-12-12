@@ -314,7 +314,25 @@ fn install_snapshot(
     portable: bool,
     desktop_binary: Option<&Path>,
 ) -> Result<Option<PathBuf>> {
-    let files = preflight(repo, target)?;
+    let mut files = preflight(repo, target)?;
+    // Quickshell reloads as files change. Publish the motion module and its
+    // import links before updating any QML that imports them.
+    files.sort_by_key(|item| {
+        let path = Path::new(&item.path);
+        if path.starts_with(".config/quickshell/shared/motion")
+            || path == Path::new(".config/quickshell/shared/popup_motion.json")
+        {
+            0
+        } else if path.file_name().is_some_and(|name| name == "motion")
+            && item.link.is_some()
+            && (path.starts_with(".config/quickshell")
+                || path.starts_with(".config/waybar/calendar"))
+        {
+            1
+        } else {
+            2
+        }
+    });
     if desktop_binary.is_some() {
         let module = target.join(crate::waybar::tooltips::INSTALL_PATH);
         check_parents(target, &module)?;
@@ -453,19 +471,21 @@ fn install_snapshot(
                 }
             };
             let source = repo.join(&item.path);
-            if is_link(&dest) {
-                fs::remove_file(&dest)?;
-            }
             if item.link.is_some() {
                 let resolved = source.canonicalize()?;
                 let link_destination =
                     installation_path(resolved.strip_prefix(repo.canonicalize()?)?);
                 let link = relative(destination_path.parent().unwrap(), &link_destination);
-                if exists(&dest) {
+                if fs::read_link(&dest).ok().as_deref() != Some(link.as_path()) {
+                    let staged = tempfile::tempdir_in(dest.parent().unwrap())?;
+                    let staged_link = staged.path().join("link");
+                    symlink(link, &staged_link)?;
+                    fs::rename(staged_link, &dest)?;
+                }
+            } else {
+                if is_link(&dest) {
                     fs::remove_file(&dest)?;
                 }
-                symlink(link, &dest)?;
-            } else {
                 let data = fs::read(source)?;
                 let content = if portable && item.path == ".config/hypr/user_configs/monitors.lua" {
                     b"-- Portable monitor fallback; saved configuration remains in the repository.\nhl.monitor({ output = \"\", mode = \"preferred\", position = \"auto\", scale = \"1\" })\n".to_vec()

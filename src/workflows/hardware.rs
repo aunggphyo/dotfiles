@@ -271,19 +271,22 @@ pub fn battery(args: &[String]) -> Result<()> {
         }
         return Ok(());
     }
-    if args != ["--watch"] {
+    let quiet = args == ["--watch-quiet"];
+    if !quiet && args != ["--watch"] {
         return fail("Usage: arch waybar-battery [--watch]");
     }
     let last_profile = std::rc::Rc::new(std::cell::RefCell::new(
-        profiles(&bus)
-            .ok()
+        (!quiet)
+            .then(|| profiles(&bus).ok())
+            .flatten()
             .and_then(|p| p.lookup::<String>("ActiveProfile").ok().flatten()),
     ));
     let update = {
         let bus = bus.clone();
         let last_profile = last_profile.clone();
         move || {
-            if let Ok(props) = profiles(&bus)
+            if !quiet
+                && let Ok(props) = profiles(&bus)
                 && let Ok(Some(profile)) = props.lookup::<String>("ActiveProfile")
             {
                 let mut last = last_profile.borrow_mut();

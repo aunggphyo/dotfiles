@@ -76,6 +76,13 @@ const CTRL_XML: &str = r#"
       <arg name="top" type="i" direction="in"/>
       <arg name="left" type="i" direction="in"/>
     </method>
+    <method name="ToggleQuickSettingsAt">
+      <arg name="monitor" type="s" direction="in"/>
+      <arg name="distance" type="i" direction="in"/>
+      <arg name="left" type="i" direction="in"/>
+      <arg name="bottom" type="b" direction="in"/>
+    </method>
+    <method name="DismissPanels"/>
     <method name="ToggleVisibility"/>
     <method name="SetVisibility">
       <arg name="visible" type="b" direction="in"/>
@@ -532,8 +539,23 @@ impl Daemon {
             }
             "ToggleQuickSettings" => {
                 if let Some((monitor, top, left)) = params.get::<(String, i32, i32)>() {
-                    self.ui.toggle_quick_settings(&monitor, top, left);
+                    self.ui.toggle_quick_settings(&monitor, top, left, false);
                 }
+                invocation.return_value(None);
+            }
+            "ToggleQuickSettingsAt" => {
+                if let Some((monitor, distance, left, bottom)) =
+                    params.get::<(String, i32, i32, bool)>()
+                {
+                    self.ui
+                        .toggle_quick_settings(&monitor, distance, left, bottom);
+                }
+                invocation.return_value(None);
+            }
+            "DismissPanels" => {
+                self.ui.dismiss_quick_settings();
+                self.set_panel_open(false);
+                self.ui.finish_popup_handoff();
                 invocation.return_value(None);
             }
             "ToggleVisibility" => {

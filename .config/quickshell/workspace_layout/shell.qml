@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "." as Spotlight
+import "motion" as Motion
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -58,6 +59,11 @@ ShellRoot {
     }
 
     Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
+    Motion.PopupCommand {
+        name: "workspaceLayout"
+        receive: args => { root.setOpened(!root.opened); return root.opened; }
+    }
+
     IpcHandler {
         target: "workspaceLayout"
         function toggle(): void { root.setOpened(!root.opened); }

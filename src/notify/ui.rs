@@ -3,6 +3,7 @@ use super::model::{
     NotificationParam, NotifyConfig, PositionX, PositionY, RawImageData, SurfaceLayer, css_path,
     recognized_action_icon, safe_pango_markup,
 };
+use super::motion::{MotionBin, TOKENS, backdrop_input};
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use crate::{brightness, bus};
 use gio::glib::{self, ControlFlow, SourceId, VariantDict};
@@ -843,6 +844,7 @@ impl HardwareRow {
 
 struct ControlCenterWidgets {
     window: Window,
+    motion: MotionBin,
     dnd_switch: Switch,
     dnd_updating: Rc<Cell<bool>>,
     mpris_root: GtkBox,
@@ -918,7 +920,8 @@ impl ControlCenterWidgets {
         root.add_css_class("control-center");
         root.set_overflow(Overflow::Hidden);
         window.set_width_request(cfg.control_center_width);
-        window.set_child(Some(&root));
+        let motion = MotionBin::new(&root);
+        window.set_child(Some(&motion));
 
         // 1. DND
         let dnd_box = GtkBox::new(Orientation::Horizontal, 8);
@@ -1139,6 +1142,7 @@ impl ControlCenterWidgets {
 
         let cc = Rc::new(Self {
             window,
+            motion,
             dnd_switch,
             dnd_updating,
             mpris_root,
@@ -1323,7 +1327,8 @@ impl ControlCenterWidgets {
         // Use the same work-area limit for the initial and populated panel.
         // History scrolls inside this space instead of growing the window.
         let height = self.available_height.get().min(self.height_limit.get());
-        self.window.set_height_request(height);
+        self.window
+            .set_height_request(height + TOKENS.popup_enter_offset);
         self.history_scroll
             .set_max_content_height((height - fixed).max(1));
     }
@@ -1664,6 +1669,7 @@ fn fmt_duration(us: i64) -> String {
 
 pub struct NotifyUi {
     tooltip_guard: Rc<RefCell<Option<crate::waybar::tooltips::Guard>>>,
+    panel_revision: Cell<u64>,
     config: RefCell<NotifyConfig>,
     user_provider: CssProvider,
     popup_window: Window,
@@ -1713,6 +1719,7 @@ impl NotifyUi {
         });
         let ui = Rc::new(Self {
             tooltip_guard,
+            panel_revision: Cell::new(0),
             config: RefCell::new(cfg.clone()),
             user_provider,
             popup_window,
@@ -1725,6 +1732,25 @@ impl NotifyUi {
             _mpris_subs: RefCell::new(Vec::new()),
         });
 
+        let weak = Rc::downgrade(&ui);
+        ui.control_center.window.connect_hide(move |_| {
+            if let Some(ui) = weak.upgrade() {
+                for backdrop in ui.backdrops.borrow().iter() {
+                    backdrop.set_visible(false);
+                }
+            }
+        });
+        let weak = Rc::downgrade(&ui);
+        ui.control_center
+            .quick
+            .on_foreign_popup
+            .replace(Some(Rc::new(move || {
+                if let Some(ui) = weak.upgrade()
+                    && ui.control_center.motion.opened()
+                {
+                    (ui.on_action)(UiAction::SetPanelOpen(false));
+                }
+            })));
         ui.apply_window_geometry(&cfg);
         ui.reload_css();
         ui.setup_mpris_watchers();
@@ -1777,7 +1803,10 @@ impl NotifyUi {
             SurfaceLayer::Overlay => Layer::Overlay,
             SurfaceLayer::Top => Layer::Top,
         });
-        cc.set_margin(Edge::Top, cfg.control_center_margin_top);
+        cc.set_margin(
+            Edge::Top,
+            cfg.control_center_margin_top - TOKENS.popup_enter_offset,
+        );
         cc.set_margin(Edge::Bottom, cfg.control_center_margin_bottom);
         cc.set_margin(Edge::Left, cfg.control_center_margin_left);
         cc.set_margin(Edge::Right, cfg.control_center_margin_right);
@@ -1795,7 +1824,7 @@ impl NotifyUi {
             "org.mpris.MediaPlayer2.Player",
             move || {
                 if let Some(ui) = weak.upgrade()
-                    && ui.control_center.window.is_visible()
+                    && ui.control_center.motion.opened()
                 {
                     ui.control_center.refresh_mpris();
                 }
@@ -1805,7 +1834,7 @@ impl NotifyUi {
         let sub_owners = bus::watch_owners(&conn, move |name| {
             if name.starts_with("org.mpris.MediaPlayer2.")
                 && let Some(ui) = weak2.upgrade()
-                && ui.control_center.window.is_visible()
+                && ui.control_center.motion.opened()
             {
                 ui.control_center.refresh_mpris();
             }
@@ -1820,7 +1849,7 @@ impl NotifyUi {
             gio::DBusSignalFlags::NONE,
             move |_| {
                 if let Some(ui) = weak.upgrade()
-                    && ui.control_center.window.is_visible()
+                    && ui.control_center.motion.opened()
                 {
                     ui.control_center.refresh_mpris();
                 }
@@ -1833,12 +1862,12 @@ impl NotifyUi {
             let Some(ui) = weak_tick.upgrade() else {
                 return ControlFlow::Break;
             };
-            if ui.control_center.quick.window.is_visible() {
+            if ui.control_center.quick.is_open() {
                 ui.control_center.watch_audio();
                 ui.control_center.refresh_brightness();
                 ui.control_center.quick.refresh_fcitx();
             }
-            if ui.control_center.window.is_visible() {
+            if ui.control_center.motion.opened() {
                 let mut state = ui.control_center.mpris_state.borrow_mut();
                 if let Some(s) = state.as_mut()
                     && s.status == "Playing"
@@ -1877,36 +1906,85 @@ impl NotifyUi {
         self.control_center.dnd_updating.set(false);
     }
 
-    pub fn toggle_quick_settings(&self, monitor: &str, top: i32, left: i32) {
-        self.control_center.quick.toggle(monitor, top, left);
-        if self.control_center.quick.window.is_visible() {
+    pub(super) fn dismiss_quick_settings(&self) {
+        if self.control_center.quick.is_open() {
+            self.control_center.quick.close();
+        }
+    }
+
+    pub(super) fn finish_popup_handoff(&self) {
+        // Hyprland can clear an incoming Qt grab when the previous exclusive
+        // GTK layer unmaps later. Complete that layer removal before dispatch.
+        self.control_center.quick.window.set_visible(false);
+        self.control_center.window.set_visible(false);
+    }
+
+    pub fn toggle_quick_settings(&self, monitor: &str, distance: i32, left: i32, bottom: bool) {
+        self.control_center
+            .quick
+            .toggle_at(monitor, distance, left, bottom);
+        if self.control_center.quick.is_open() {
             (self.on_action)(UiAction::SetPanelOpen(false));
             self.control_center.watch_audio();
             self.control_center.refresh_hardware();
         }
     }
 
-    pub fn set_panel_open(&self, open: bool) -> bool {
+    pub fn set_panel_open(self: &Rc<Self>, open: bool) -> bool {
         let panel = &self.control_center.window;
-        if open == panel.is_visible() {
+        let motion = &self.control_center.motion;
+        if open == motion.opened() {
             return true;
         }
+        let revision = self.panel_revision.get().wrapping_add(1);
+        self.panel_revision.set(revision);
         if open {
-            match crate::waybar::tooltips::Guard::acquire("custom-notifications") {
-                Ok(guard) => *self.tooltip_guard.borrow_mut() = Some(guard),
-                Err(error) => {
-                    eprintln!("arch: tooltip suppression: {error}");
-                    return false;
+            let weak = Rc::downgrade(self);
+            glib::spawn_future_local(async move {
+                match crate::waybar::tooltips::Guard::acquire_async("custom-notifications").await {
+                    Ok(guard) => {
+                        if let Some(ui) = weak.upgrade()
+                            && ui.panel_revision.get() == revision
+                        {
+                            *ui.tooltip_guard.borrow_mut() = Some(guard);
+                        }
+                    }
+                    Err(error) => eprintln!("arch: tooltip suppression: {error}"),
                 }
-            }
+            });
             self.control_center.quick.close();
             // Catch outside clicks without changing the panel's geometry or
             // intercepting input when it is closed.
-            for monitor in WidgetExt::display(panel)
+            let monitors: Vec<_> = WidgetExt::display(panel)
                 .monitors()
                 .iter::<gdk::Monitor>()
                 .flatten()
-            {
+                .collect();
+            self.control_center
+                .work_areas
+                .borrow_mut()
+                .retain(|monitor, _| monitors.contains(monitor));
+            self.backdrops.borrow_mut().retain(|backdrop| {
+                let keep = backdrop
+                    .monitor()
+                    .is_some_and(|monitor| monitors.contains(&monitor));
+                if !keep {
+                    backdrop.close();
+                }
+                keep
+            });
+            for monitor in monitors {
+                if let Some(backdrop) = self
+                    .backdrops
+                    .borrow()
+                    .iter()
+                    .find(|backdrop| backdrop.monitor().as_ref() == Some(&monitor))
+                {
+                    backdrop.set_layer(panel.layer());
+                    backdrop.present();
+                    backdrop_input(backdrop, true);
+                    continue;
+                }
                 let backdrop = Window::new();
                 backdrop.add_css_class("arch-notify-backdrop");
                 // An empty transparent GTK window can skip its first Wayland
@@ -1952,13 +2030,13 @@ impl NotifyUi {
             self.control_center.watch_audio();
             self.control_center.refresh_hardware();
             self.control_center.refresh_mpris();
-            self.control_center.window.present();
+            motion.popup(panel, true, false);
         } else {
-            panel.set_visible(false);
-            self.control_center.work_areas.borrow_mut().clear();
-            for backdrop in self.backdrops.borrow_mut().drain(..) {
-                backdrop.close();
+            self.tooltip_guard.borrow_mut().take();
+            for backdrop in self.backdrops.borrow().iter() {
+                backdrop_input(backdrop, false);
             }
+            motion.popup(panel, false, false);
         }
         true
     }
@@ -2276,7 +2354,19 @@ mod quick_settings_tests {
         settle();
         let quick = &cc.quick;
         assert_eq!(quick.window.width(), 350);
-        assert_eq!(quick.window.margin(Edge::Top), 44);
+        assert_eq!(
+            quick.window.margin(Edge::Top)
+                + quick
+                    .window
+                    .child()
+                    .and_downcast::<MotionBin>()
+                    .unwrap()
+                    .card_bounds(&quick.window)
+                    .unwrap()
+                    .y()
+                    .round() as i32,
+            44
+        );
         assert_eq!(quick.window.monitor().as_ref(), Some(&monitor));
         let height = quick.window.height();
         let width = quick.window.width();
@@ -2284,7 +2374,8 @@ mod quick_settings_tests {
             .window
             .child()
             .unwrap()
-            .downcast::<gtk4::Overlay>()
+            .first_child()
+            .and_downcast::<gtk4::Overlay>()
             .unwrap()
             .child()
             .unwrap();
@@ -2351,8 +2442,8 @@ mod quick_settings_tests {
             (width, height)
         );
         cc.quick.toggle(&connector, 44, 50);
-        assert!(!quick.window.is_visible());
-        assert!(!input_menu.is_visible());
+        assert!(!quick.is_open());
+        assert!(!input_menu.opened());
         quick.toggle(&connector, monitor.geometry().height() - height - 5, 50);
         settle();
         // A long device list requires opening above this near-bottom anchor.
@@ -2381,13 +2472,13 @@ mod quick_settings_tests {
                     "key-pressed",
                     &[&gdk::Key::Escape, &0u32, &gdk::ModifierType::empty()],
                 );
-                assert!(!input_menu.is_visible());
+                assert!(!input_menu.opened());
                 assert!(quick.window.is_visible());
                 keys.emit_by_name::<bool>(
                     "key-pressed",
                     &[&gdk::Key::Escape, &0u32, &gdk::ModifierType::empty()],
                 );
-                assert!(!quick.window.is_visible());
+                assert!(!quick.is_open());
             }
         }
         quick.window.close();

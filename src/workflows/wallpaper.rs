@@ -292,44 +292,61 @@ pub fn daemon() -> Result<()> {
     let _ = focused_link();
     Ok(())
 }
-pub fn choose(random: bool, lockscreen: bool) -> Result<()> {
-    let monitor = focused()?;
+fn wallpaper_files(monitor: &str) -> Result<Vec<PathBuf>> {
     let mut files = scan(
         &directory()?,
         &[
             "jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp", "mp4", "mkv", "mov", "webm",
         ],
     )?;
-    if let Ok(path) = current(&monitor)
+    if let Ok(path) = current(monitor)
         && !files.contains(&path)
     {
-        files.insert(0, path)
+        files.insert(0, path);
     }
     if files.is_empty() {
         return fail("No wallpaper files found");
     }
-    let index = if random {
-        SystemTime::now().duration_since(UNIX_EPOCH)?.subsec_nanos() as usize % files.len()
+    Ok(files)
+}
+
+pub fn choose(random: bool, lockscreen: bool) -> Result<()> {
+    let mut monitor = None;
+    let mut load = || {
+        let name = focused()?;
+        let files = wallpaper_files(&name)?;
+        monitor = Some(name);
+        Ok(files)
+    };
+    let path = if random {
+        let files = load()?;
+        let index =
+            SystemTime::now().duration_since(UNIX_EPOCH)?.subsec_nanos() as usize % files.len();
+        files.into_iter().nth(index)
     } else {
-        let title = if lockscreen {
-            "Lock screen wallpaper"
-        } else {
-            "Wallpaper"
-        };
-        let Some(i) = pick(title, &files)? else {
-            return Ok(());
-        };
-        i
+        pick(
+            if lockscreen {
+                "Lock screen wallpaper"
+            } else {
+                "Wallpaper"
+            },
+            load,
+        )?
+    };
+    let Some(path) = path else {
+        return Ok(());
     };
     if lockscreen {
-        set_lock(&files[index])
+        set_lock(&path)
     } else {
-        apply(&files[index], &monitor, true)
+        apply(&path, monitor.as_deref().ok_or("No focused monitor")?, true)
     }
 }
-fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
+
+fn pick(title: &str, load: impl FnOnce() -> Result<Vec<PathBuf>>) -> Result<Option<PathBuf>> {
     let shell = config()?.join("quickshell/wallpaper_picker/shell.qml");
     if !shell.is_file() || !exists("qs") {
+        let files = load()?;
         let rows = files
             .iter()
             .map(|path| {
@@ -343,7 +360,8 @@ fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
                 )
             })
             .collect::<Vec<_>>();
-        return menu(title, &rows, "config-wallpaper.rasi");
+        return Ok(menu(title, &rows, "config-wallpaper.rasi")?
+            .and_then(|index| files.into_iter().nth(index)));
     }
 
     let startup = lock("wallpaper-picker")?;
@@ -373,7 +391,7 @@ fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
         .env("ARCH_WALLPAPER_TITLE", title)
         .stdout(Stdio::null())
         .spawn()?;
-    let selection = (|| -> Result<Option<usize>> {
+    let selection = (|| -> Result<Option<PathBuf>> {
         // Serialize the check/spawn interval until the new IPC handler is ready.
         let deadline = Instant::now() + Duration::from_secs(5);
         while !result.is_file() {
@@ -393,19 +411,41 @@ fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
 
         // Publish the model after the window can open. Generating an uncached
         // video preview never blocks the shell's event loop.
-        let items = files
+        let files = load()?;
+        let mut pending = Vec::new();
+        let mut items = files
             .iter()
             .enumerate()
             .map(|(index, path)| {
-                let preview = thumbnail(path).unwrap_or_else(|_| path.clone());
+                let preview = match thumbnail_path(path).ok().flatten() {
+                    Some((dest, _)) if preview_is_current(path, &dest) => Some(dest),
+                    Some(_) => {
+                        pending.push(index);
+                        None
+                    }
+                    None => Some(path.clone()),
+                };
                 serde_json::json!({
                     "index": index,
                     "name": path.file_name().unwrap_or_default().to_string_lossy(),
-                    "thumbnail": preview.to_string_lossy(),
+                    "thumbnail": preview.as_deref().map(Path::to_string_lossy).unwrap_or_default(),
                 })
             })
             .collect::<Vec<_>>();
         crate::common::write_atomic(&model, &serde_json::to_vec(&items)?)?;
+        let mut updated = false;
+        for index in pending {
+            if picker.try_wait()?.is_some() {
+                break;
+            }
+            if let Ok(preview) = thumbnail(&files[index]) {
+                items[index]["thumbnail"] = serde_json::json!(preview.to_string_lossy());
+                updated = true;
+            }
+        }
+        if updated && picker.try_wait()?.is_none() {
+            crate::common::write_atomic(&model, &serde_json::to_vec(&items)?)?;
+        }
         if !picker.wait()?.success() {
             return fail("Wallpaper Picker exited unsuccessfully");
         }
@@ -415,10 +455,11 @@ fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
             return Ok(None);
         }
         let index = result.parse::<usize>()?;
-        if index >= files.len() {
-            return fail("Invalid wallpaper selection");
-        }
-        Ok(Some(index))
+        files
+            .into_iter()
+            .nth(index)
+            .map(Some)
+            .ok_or_else(|| "Invalid wallpaper selection".into())
     })();
     if selection.is_err() {
         let _ = picker.kill();
@@ -427,14 +468,14 @@ fn pick(title: &str, files: &[PathBuf]) -> Result<Option<usize>> {
     selection
 }
 
-fn thumbnail(path: &Path) -> Result<PathBuf> {
+fn thumbnail_path(path: &Path) -> Result<Option<(PathBuf, String)>> {
     let ext = path
         .extension()
         .and_then(|s| s.to_str())
         .unwrap_or("")
         .to_lowercase();
     if !["gif", "mp4", "mkv", "mov", "webm"].contains(&ext.as_str()) {
-        return Ok(path.to_owned());
+        return Ok(None);
     }
     let hash = Sha256::digest(path.as_os_str().as_encoded_bytes())
         .iter()
@@ -443,7 +484,22 @@ fn thumbnail(path: &Path) -> Result<PathBuf> {
     let dest = cache()?
         .join("wallpaper-picker")
         .join(format!("{hash}.png"));
-    if !dest.is_file() || fs::metadata(path)?.modified()? > fs::metadata(&dest)?.modified()? {
+    Ok(Some((dest, ext)))
+}
+
+fn preview_is_current(source: &Path, dest: &Path) -> bool {
+    let modified = |path: &Path| fs::metadata(path).and_then(|info| info.modified());
+    match (modified(source), modified(dest)) {
+        (Ok(source), Ok(dest)) => source <= dest,
+        _ => false,
+    }
+}
+
+fn thumbnail(path: &Path) -> Result<PathBuf> {
+    let Some((dest, ext)) = thumbnail_path(path)? else {
+        return Ok(path.to_owned());
+    };
+    if !preview_is_current(path, &dest) {
         let parent = dest.parent().unwrap();
         fs::create_dir_all(parent)?;
         let preview = tempfile::Builder::new()
@@ -785,10 +841,10 @@ pub fn sddm(args: &[String]) -> Result<()> {
                 files.insert(0, path);
             }
         }
-        let Some(i) = pick("SDDM wallpaper", &files)? else {
+        let Some(picked) = pick("SDDM wallpaper", || Ok(files))? else {
             return Ok(());
         };
-        files[i].clone()
+        picked
     };
     // Stage the exact image, then use the normal sudo executable. No shell or
     // generated administrator script is involved; the desktop never restarts SDDM.

@@ -18,6 +18,7 @@ ShellRoot {
     property bool loaded: false
     property bool submitting: false
     property var wallpapers: []
+    property var previews: []
     property int selectedIndex: 0
     readonly property var results: {
         const words = search.text.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -28,7 +29,7 @@ ShellRoot {
         if (submitting)
             return;
         opened = false;
-        Qt.quit();
+        if (!panel.visible) Qt.quit();
     }
 
     function moveSelection(step: int) {
@@ -98,8 +99,12 @@ ShellRoot {
         onLoaded: {
             const data = text();
             if (data.length) {
-                root.wallpapers = JSON.parse(data);
-                root.loaded = true;
+                const items = JSON.parse(data);
+                root.previews = items.map(item => item.thumbnail);
+                if (!root.loaded) {
+                    root.wallpapers = items;
+                    root.loaded = true;
+                }
             }
         }
     }
@@ -111,6 +116,7 @@ ShellRoot {
         opened: root.opened && root.themeReady
         WlrLayershell.namespace: "wallpaper-picker"
         onDismissed: root.close()
+        onExited: if (!root.opened) Qt.quit()
         contentLayout: layout
 
         ColumnLayout {
@@ -188,7 +194,8 @@ ShellRoot {
                         width: grid.cellWidth - grid.parent.gap
                         height: grid.cellHeight - grid.parent.gap
                         name: modelData.name
-                        thumbnail: "file://" + modelData.thumbnail.split("/").map(encodeURIComponent).join("/")
+                        thumbnail: root.previews[modelData.index]
+                            ? "file://" + root.previews[modelData.index].split("/").map(encodeURIComponent).join("/") : ""
                         selected: index === root.selectedIndex
 
                         HoverHandler {

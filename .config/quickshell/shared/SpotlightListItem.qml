@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "motion" as Shared
 import QtQuick.Layouts
 
 Rectangle {
@@ -11,6 +12,7 @@ Rectangle {
     implicitHeight: Math.max(metrics.itemHeight ?? 0, line.implicitHeight + 2 * (metrics.itemPaddingY ?? 0))
     radius: metrics.itemRadius ?? 0
     color: selected ? (theme.hover ?? "transparent") : "transparent"
+    Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
 
     RowLayout {
         id: line

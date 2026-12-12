@@ -224,6 +224,42 @@ pub fn popup_geometry() -> Result<[Value; 3]> {
         .map_err(|_| "Invalid popup geometry response".into())
 }
 
+/// Dispatch to an initialized popup without starting a second Qt process.
+pub fn popup_command(name: &str, args: serde_json::Value) -> Result<Option<bool>> {
+    use std::io::{BufRead, BufReader, Write};
+
+    let Ok(display) = env::var("WAYLAND_DISPLAY") else {
+        return Ok(None);
+    };
+    if display.is_empty()
+        || !display
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    {
+        return Ok(None);
+    }
+    let path = runtime()?.join(format!("arch-popup-{display}-{name}"));
+    let Ok(mut socket) = std::os::unix::net::UnixStream::connect(path) else {
+        return Ok(None);
+    };
+    socket.set_read_timeout(Some(Duration::from_millis(300)))?;
+    socket.set_write_timeout(Some(Duration::from_millis(300)))?;
+    let request = serde_json::json!({"configHome": config()?, "args": args});
+    let mut bytes = serde_json::to_vec(&request)?;
+    bytes.push(b'\n');
+    // Once delivered, a failed acknowledgement must not replay the toggle.
+    crate::notify::trace::mark("popup-request-dispatched", 0);
+    socket.write_all(&bytes)?;
+    let mut reply = String::new();
+    BufReader::new(socket).read_line(&mut reply)?;
+    match reply.trim() {
+        "opened" => Ok(Some(true)),
+        "closed" => Ok(Some(false)),
+        "unavailable" => Ok(None),
+        _ => fail("Popup did not acknowledge the request"),
+    }
+}
+
 pub fn socket(event: bool) -> Result<PathBuf> {
     let root = runtime()?.join("hypr");
     let filename = if event {

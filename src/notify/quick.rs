@@ -1,4 +1,5 @@
 //! Compact Quick Settings surfaces and shared anchored device selectors.
+use super::motion::{MotionBin, TOKENS, backdrop_input};
 use crate::common::{Result, fail};
 use gtk4::{gdk, gio, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -69,7 +70,8 @@ fn devices(value: &Value, input: bool) -> Vec<Device> {
 
 pub(super) struct DeviceSelector {
     pub button: gtk4::ToggleButton,
-    pub menu: gtk4::Box,
+    pub menu: MotionBin,
+    open_above: Cell<bool>,
     pub list: gtk4::ListBox,
     scroll: gtk4::ScrolledWindow,
     label: gtk4::Label,
@@ -108,9 +110,6 @@ impl DeviceSelector {
         button.set_child(Some(&row));
         let menu = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         menu.add_css_class("quick-device-menu");
-        menu.set_halign(gtk4::Align::Start);
-        menu.set_valign(gtk4::Align::Start);
-        menu.set_visible(false);
         let list = gtk4::ListBox::new();
         list.set_selection_mode(gtk4::SelectionMode::Single);
         list.set_activate_on_single_click(true);
@@ -122,11 +121,16 @@ impl DeviceSelector {
             .child(&list)
             .build();
         menu.append(&scroll);
+        let menu = MotionBin::new(&menu);
+        menu.set_halign(gtk4::Align::Start);
+        menu.set_valign(gtk4::Align::Start);
+        menu.set_visible(false);
         Rc::new(Self {
             button,
             menu,
             list,
             scroll,
+            open_above: Cell::new(false),
             label,
             icon,
             input,
@@ -160,6 +164,7 @@ impl DeviceSelector {
             return false;
         }
         let visible_height = height.min(space - padding).max(1);
+        self.open_above.set(!open_below);
         self.scroll.set_max_content_height(visible_height);
         self.menu.set_width_request(width);
         self.menu.set_margin_start(anchor.x().round() as i32);
@@ -171,8 +176,8 @@ impl DeviceSelector {
         true
     }
     pub fn close(&self) {
-        self.menu.set_visible(false);
         self.button.set_active(false);
+        self.menu.dropdown(false, self.open_above.get());
     }
     fn select(self: &Rc<Self>, name: String) {
         self.pending_selection.replace(Some(name));
@@ -335,7 +340,7 @@ impl DeviceSelector {
                         }
                         s.state.replace(Some((selected, devices)));
                         if topology_changed
-                            && s.menu.is_visible()
+                            && s.menu.opened()
                             && let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
                             && !s.place_menu(&panel)
                         {
@@ -412,10 +417,11 @@ pub(super) struct QuickSettings {
     language_revision: Cell<u64>,
     language_state: RefCell<Option<LanguageState>>,
     backdrops: RefCell<Vec<gtk4::Window>>,
-    opening: Cell<bool>,
+    motion: MotionBin,
     open_revision: Cell<u64>,
     events: RefCell<Option<gio::SocketConnection>>,
     events_connecting: Cell<bool>,
+    pub on_foreign_popup: RefCell<Option<Rc<dyn Fn()>>>,
 }
 impl QuickSettings {
     pub fn new(app: &gtk4::Application) -> Rc<Self> {
@@ -468,7 +474,8 @@ impl QuickSettings {
         root.append(&content);
         let overlay = gtk4::Overlay::new();
         overlay.set_child(Some(&root));
-        window.set_child(Some(&overlay));
+        let motion = MotionBin::new(&overlay);
+        window.set_child(Some(&motion));
         let output = DeviceSelector::new(false);
         let input = DeviceSelector::new(true);
         for selector in [&output, &input] {
@@ -487,10 +494,11 @@ impl QuickSettings {
             language_revision: Cell::new(0),
             language_state: RefCell::default(),
             backdrops: RefCell::default(),
-            opening: Cell::new(false),
+            motion,
             open_revision: Cell::new(0),
             events: RefCell::default(),
             events_connecting: Cell::new(false),
+            on_foreign_popup: RefCell::default(),
         });
         // Keep the dropdown inside the existing GTK surface. Opening it
         // needs neither a Wayland popup/grab nor a new audio query.
@@ -500,7 +508,7 @@ impl QuickSettings {
             selector.button.connect_toggled(move |button| {
                 let Some(s) = weak.upgrade() else { return };
                 if !button.is_active() {
-                    s.menu.set_visible(false);
+                    s.menu.dropdown(false, s.open_above.get());
                     return;
                 }
                 if let Some(other) = other.upgrade() {
@@ -509,7 +517,7 @@ impl QuickSettings {
                 if let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
                     && s.place_menu(&panel)
                 {
-                    s.menu.set_visible(true);
+                    s.menu.dropdown(true, s.open_above.get());
                     if let Some(row) = s.list.selected_row().or_else(|| s.list.row_at_index(0)) {
                         row.grab_focus();
                     }
@@ -529,10 +537,10 @@ impl QuickSettings {
             };
             let point = gtk4::graphene::Point::new(x as f32, y as f32);
             for s in [&q.output, &q.input] {
-                if s.menu.is_visible()
+                if s.menu.opened()
                     && !s
                         .menu
-                        .compute_bounds(&panel)
+                        .card_bounds(&panel)
                         .is_some_and(|r| r.contains_point(&point))
                     && !s
                         .button
@@ -589,6 +597,14 @@ impl QuickSettings {
             }
         });
         q.window.add_controller(keys);
+        let weak = Rc::downgrade(&q);
+        q.window.connect_hide(move |_| {
+            if let Some(q) = weak.upgrade() {
+                for backdrop in q.backdrops.borrow().iter() {
+                    backdrop.set_visible(false);
+                }
+            }
+        });
         q.watch_languages();
         q.output.refresh();
         q.input.refresh();
@@ -596,7 +612,7 @@ impl QuickSettings {
     }
     fn dismiss_device_menu(&self) -> bool {
         for selector in [&self.output, &self.input] {
-            if selector.menu.is_visible() {
+            if selector.menu.opened() {
                 selector.close();
                 selector.button.grab_focus();
                 return true;
@@ -604,19 +620,30 @@ impl QuickSettings {
         }
         false
     }
+    pub fn is_open(&self) -> bool {
+        self.motion.opened()
+    }
+
     pub fn close(&self) {
-        self.opening.set(false);
         self.open_revision
             .set(self.open_revision.get().wrapping_add(1));
         self.output.close();
         self.input.close();
-        self.window.set_visible(false);
+        self.tooltip_guard.borrow_mut().take();
+        self.motion
+            .popup(&self.window, false, self.window.is_anchor(Edge::Bottom));
         for backdrop in self.backdrops.borrow().iter() {
             backdrop.set_visible(false);
         }
     }
+
+    #[cfg(test)]
     pub fn toggle(self: &Rc<Self>, name: &str, top: i32, left: i32) {
-        if self.window.is_visible() || self.opening.get() {
+        self.toggle_at(name, top, left, false);
+    }
+
+    pub fn toggle_at(self: &Rc<Self>, name: &str, distance: i32, left: i32, bottom: bool) {
+        if self.is_open() {
             self.close();
             return;
         }
@@ -632,37 +659,37 @@ impl QuickSettings {
         else {
             return;
         };
-        self.opening.set(true);
         let revision = self.open_revision.get().wrapping_add(1);
         self.open_revision.set(revision);
-        let q = self.clone();
         let monitor = monitor.clone();
+        self.present(&monitor, monitors, distance, left, bottom);
+        let q = self.clone();
         glib::spawn_future_local(async move {
-            let guard =
-                crate::waybar::tooltips::Guard::acquire_async("custom-quick_settings").await;
-            if q.open_revision.get() != revision {
-                return;
-            }
-            q.opening.set(false);
-            match guard {
-                Ok(guard) => *q.tooltip_guard.borrow_mut() = Some(guard),
-                Err(error) => {
-                    eprintln!("arch: tooltip suppression: {error}");
-                    return;
+            match crate::waybar::tooltips::Guard::acquire_async("custom-quick_settings").await {
+                Ok(guard) if q.open_revision.get() == revision => {
+                    *q.tooltip_guard.borrow_mut() = Some(guard);
                 }
+                Ok(_) => {}
+                Err(error) => eprintln!("arch: tooltip suppression: {error}"),
             }
-            q.present(&monitor, monitors, top, left);
         });
     }
+
     fn present(
         self: &Rc<Self>,
         monitor: &gdk::Monitor,
         monitors: Vec<gdk::Monitor>,
-        top: i32,
+        distance: i32,
         left: i32,
+        bottom: bool,
     ) {
         self.window.set_monitor(Some(monitor));
-        self.window.set_margin(Edge::Top, top);
+        self.window.set_anchor(Edge::Top, !bottom);
+        self.window.set_anchor(Edge::Bottom, bottom);
+        self.window.set_margin(
+            if bottom { Edge::Bottom } else { Edge::Top },
+            distance - TOKENS.popup_enter_offset,
+        );
         self.window.set_margin(Edge::Left, left);
         // Keep GTK widgets between opens; discard only disconnected outputs.
         self.backdrops.borrow_mut().retain(|backdrop| {
@@ -680,6 +707,7 @@ impl QuickSettings {
                 .find(|backdrop| backdrop.monitor().as_ref() == Some(&monitor))
             {
                 backdrop.present();
+                backdrop_input(backdrop, true);
                 continue;
             }
             let backdrop = gtk4::Window::new();
@@ -694,7 +722,7 @@ impl QuickSettings {
             backdrop.set_namespace(Some("nox-quick-settings-backdrop"));
             backdrop.set_monitor(Some(&monitor));
             backdrop.set_layer(Layer::Overlay);
-            backdrop.set_exclusive_zone(-1);
+            backdrop.set_exclusive_zone(0);
             backdrop.set_keyboard_mode(KeyboardMode::None);
             for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
                 backdrop.set_anchor(edge, true);
@@ -718,7 +746,7 @@ impl QuickSettings {
             self.refresh_languages();
         }
         self.watch_languages();
-        self.window.present();
+        self.motion.popup(&self.window, true, bottom);
     }
     pub fn refresh_languages(self: &Rc<Self>) {
         self.language_revision
@@ -832,6 +860,27 @@ impl QuickSettings {
                 }
                 if line.starts_with("monitorremoved>>") {
                     q.close();
+                }
+                if matches!(
+                    line.strip_prefix("openlayer>>"),
+                    Some(
+                        "waybar-calendar"
+                            | "waybar-battery-menu"
+                            | "logout_dialog"
+                            | "spotlight"
+                            | "arch-spotlight-menus"
+                            | "workspace-layout"
+                            | "web-search"
+                            | "ssh-manager"
+                            | "wallpaper-picker"
+                    )
+                ) {
+                    if q.is_open() {
+                        q.close();
+                    }
+                    if let Some(callback) = q.on_foreign_popup.borrow().as_ref() {
+                        callback();
+                    }
                 }
             }
             if let Some(q) = weak.upgrade() {
@@ -1072,13 +1121,19 @@ mod tests {
         let wait_open = || {
             let start = std::time::Instant::now();
             let context = glib::MainContext::default();
-            while !q.window.is_visible() && start.elapsed() < std::time::Duration::from_secs(3) {
+            assert!(
+                q.window.is_visible(),
+                "tooltip round trips cannot gate presentation"
+            );
+            while q.tooltip_guard.borrow().is_none()
+                && start.elapsed() < std::time::Duration::from_secs(3)
+            {
                 context.iteration(false);
             }
-            assert!(q.window.is_visible());
+            assert!(q.tooltip_guard.borrow().is_some());
             eprintln!("quick settings open: {:?}", start.elapsed());
         };
-        // Closing during asynchronous tooltip acquisition must cancel presentation.
+        // A completed lease must not reactivate a closed panel.
         q.toggle(&connector, 44, 50);
         q.close();
         let mut cached_backdrops = None;
@@ -1094,9 +1149,9 @@ mod tests {
                 cached_backdrops = Some(current);
             }
             q.toggle(&connector, 44, 50);
-            assert!(!q.window.is_visible());
+            assert!(!q.is_open());
+            assert_eq!(q.window.keyboard_mode(), KeyboardMode::None);
             assert!(q.tooltip_guard.borrow().is_none());
-            assert!(q.backdrops.borrow().iter().all(|w| !w.is_visible()));
         }
         q.toggle(&connector, 44, 50);
         wait_open();
@@ -1116,7 +1171,8 @@ mod tests {
                 );
             }
         }
-        assert!(!q.window.is_visible());
+        assert!(!q.is_open());
+        assert_eq!(q.window.keyboard_mode(), KeyboardMode::None);
         assert!(q.tooltip_guard.borrow().is_none());
         q.toggle(&connector, 44, 50);
         wait_open();
@@ -1128,7 +1184,8 @@ mod tests {
                 click.emit_by_name::<()>("released", &[&1i32, &10f64, &10f64]);
             }
         }
-        assert!(!q.window.is_visible());
+        assert!(!q.is_open());
+        assert_eq!(q.window.keyboard_mode(), KeyboardMode::None);
         assert!(q.tooltip_guard.borrow().is_none());
         q.window.close();
     }
@@ -1219,7 +1276,7 @@ mod tests {
                 } else {
                     selector.close();
                 }
-                assert!(!selector.menu.is_visible());
+                assert!(!selector.menu.opened());
                 assert!(
                     !selector.button.is_active(),
                     "dismissal must reset the toggle"
@@ -1244,10 +1301,10 @@ mod tests {
                 "reopening must stay on the panel's existing Wayland surface"
             );
             q.input.button.set_active(true);
-            assert!(!q.output.menu.is_visible());
+            assert!(!q.output.menu.opened());
             assert!(q.input.menu.is_visible());
             q.close();
-            assert!(!q.output.menu.is_visible() && !q.input.menu.is_visible());
+            assert!(!q.output.menu.opened() && !q.input.menu.opened());
             let start = Instant::now();
             q.toggle(&monitor.connector().unwrap(), 44, 50);
             while !q.window.is_visible() && start.elapsed() < Duration::from_secs(2) {

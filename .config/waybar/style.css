@@ -529,7 +529,7 @@ menu menuitem:backdrop,
   padding: 5px 12px;
   box-shadow: none;
   text-shadow: none;
-  transition: none;
+  transition: background-color 60ms ease-out, color 60ms ease-out;
 }
 
 /* Reset Waybar's global wildcard sizing/margins inside menu rows and keep
@@ -839,4 +839,12 @@ menu > arrow:disabled,
 #connectivity #tray menu > arrow:disabled {
   background: transparent;
   color: transparent;
+}
+
+
+menu menuitem:active,
+.menu menuitem:active,
+.context-menu menuitem:active,
+#connectivity #tray menu menuitem:active {
+  transition-duration: 0ms;
 }

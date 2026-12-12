@@ -4,6 +4,7 @@ import "calendar.js" as Calendar
 import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
+import "motion" as Motion
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
@@ -31,61 +32,31 @@ ShellRoot {
     property bool wanted: true
     property string popupScreen: Quickshell.env("CALENDAR_SCREEN")
     property int popupTop: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
-    property int popupLeft: Math.max(8, Number(Quickshell.env("CALENDAR_LEFT")) || 8)
+    property bool popupBottom: Quickshell.env("CALENDAR_BOTTOM") === "1"
     Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
-    function toggle(screen: string, top: int, left: int) {
-        if (wanted && !closing) { close(); return; }
-        idleUnload.stop(); quitTimer.stop(); departure.stop();
-        popupScreen = screen; popupTop = top; popupLeft = left;
-        closing = false; wanted = true;
-        tooltipRevision++;
-        tooltipGuard.write("acquire " + tooltipRevision + "\n");
-        if (panel.visible) { entrance.restart(); grabDelay.restart(); card.forceActiveFocus(); }
-        today = new Date(); selected = today;
-        requestMonth(today.getFullYear(), today.getMonth());
+    function toggle(screen: string, distance: int, bottom: bool) {
+        if (wanted) { close(); return; }
+        idleUnload.stop();
+        popupScreen = screen;
+        popupTop = distance;
+        popupBottom = bottom;
+        goToday();
+        wanted = true;
     }
-    function releaseTooltip() {
-        tooltipReady = false;
-        tooltipRevision++;
-        if (tooltipGuard.running) tooltipGuard.write("release " + tooltipRevision + "\n");
+    Motion.TooltipLease {
+        executable: Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch"
+        module: "clock"
+        wanted: root.wanted
     }
-    property int tooltipRevision: 0
-    property bool tooltipReady: false
-    Process {
-        id: tooltipGuard
-        command: [Quickshell.env("CALENDAR_EXECUTABLE") || Quickshell.env("HOME") + "/.local/bin/arch", "__tooltip-guard", "clock", "--persistent"]
-        running: true
-        stdinEnabled: true
-        stdout: SplitParser {
-            onRead: line => {
-                if (line === "ready " + root.tooltipRevision && root.wanted && !root.closing) {
-                    root.tooltipReady = true
-                    panel.visible = true
-                }
-            }
-        }
-        onExited: {
-            root.tooltipReady = false
-            if (root.wanted && !root.closing) root.close()
-        }
-    }
-    property bool closing: false
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
-    readonly property color primary: root.theme.text
-    readonly property color secondary: root.theme.muted
-    readonly property color muted: root.theme.muted
-    readonly property color accent: root.theme.accent
+    readonly property color primary: (root.theme.text ?? "transparent")
+    readonly property color secondary: (root.theme.muted ?? "transparent")
+    readonly property color muted: (root.theme.muted ?? "transparent")
+    readonly property color accent: (root.theme.accent ?? "transparent")
 
     function close() {
-        if (closing) return;
-        closing = true
-        wanted = false
-        grabDelay.stop()
-        grab.active = false;
-        entrance.stop();
-        departure.start();
-        // Keep IPC alive through the outside-click release so the clock cannot reopen it.
-        quitTimer.start();
+        wanted = false;
+        idleUnload.restart();
     }
     function changeMonth(delta) {
         requestMonth(month.getFullYear(), month.getMonth() + delta);
@@ -95,9 +66,17 @@ ShellRoot {
         selected = today;
         requestMonth(today.getFullYear(), today.getMonth());
     }
-    Timer { id: quitTimer; interval: 250; onTriggered: { panel.visible = false; idleUnload.restart() } }
-    Timer { interval: 1000; running: root.wanted && !root.closing; repeat: true; onTriggered: root.today = new Date() }
-    IpcHandler { target: "calendar"; function close(): void { root.close(); } function toggle(screen: string, top: int, left: int): void { root.toggle(screen, top, left); } }
+    Timer { interval: 1000; running: root.wanted; repeat: true; onTriggered: root.today = new Date() }
+    Motion.PopupCommand {
+        name: "calendar"
+        receive: args => { root.toggle(...args); return root.wanted; }
+    }
+
+    IpcHandler {
+        target: "calendar"
+        function close(): void { root.close(); }
+        function toggle(screen: string, distance: int, bottom: bool): void { root.toggle(screen, distance, bottom); }
+    }
 
     component Label: Text {
         color: root.primary
@@ -118,8 +97,12 @@ ShellRoot {
             Icons.LucideIcon { anchors.centerIn: parent; visible: control.text.startsWith("chevron-"); text: visible ? control.text : ""; color: root.primary; font.pixelSize: 14 }
         }
         background: Rectangle {
-            radius: root.theme.controlRadius
-            color: control.hovered || control.down ? root.theme.hoverBorder : root.theme.hover
+            radius: (root.theme.controlRadius ?? 0)
+            color: control.hovered || control.down ? (root.theme.hoverBorder ?? "transparent") : (root.theme.hover ?? "transparent")
+            Behavior on color {
+                enabled: !control.down
+                ColorAnimation { duration: Motion.PopupMotion.duration("hover") }
+            }
         }
     }
     component CalendarIcon: Icons.LucideIcon {
@@ -130,64 +113,29 @@ ShellRoot {
         implicitHeight: 16
     }
 
-    PanelWindow {
+    Motion.AnchoredPopup {
         id: panel
-        visible: false
+        card: card
+        opened: root.wanted && popupTheme.ready
         screen: Quickshell.screens.find(s => s.name === root.popupScreen) ?? Quickshell.screens[0]
-        anchors.top: true
-        margins.top: root.popupTop
-        implicitWidth: 460
-        implicitHeight: 280
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
+        anchorDistance: root.popupTop
+        bottom: root.popupBottom
+        centered: true
         WlrLayershell.namespace: "waybar-calendar"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.wanted && !root.closing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        mask: Region { item: card }
+        onDismissed: root.close()
 
-        HyprlandFocusGrab {
-            id: grab
-            windows: [panel]
-            onCleared: root.close()
-        }
-        onVisibleChanged: {
-            if (visible) {
-                entrance.start()
-                grabDelay.start()
-                card.forceActiveFocus()
-            } else {
-                root.releaseTooltip()
-                if (root.wanted && !root.closing) root.close()
-            }
-        }
-        Timer {
-            id: grabDelay
-            interval: 30
-            onTriggered: if (root.wanted && !root.closing && panel.visible) grab.active = true
-        }
         ClippingRectangle {
             contentInsideBorder: false
             id: card
             width: 460; height: 280
-            color: root.theme.surface
-            radius: root.theme.panelRadius
+            color: (root.theme.surface ?? "transparent")
+            radius: (root.theme.panelRadius ?? 0)
             border.width: 1
-            border.color: root.theme.border
+            border.color: (root.theme.border ?? "transparent")
             focus: true
             Keys.onEscapePressed: root.close()
-            opacity: 0
-            transform: Translate { id: slide; y: -6 }
-            ParallelAnimation {
-                id: entrance
-                NumberAnimation { target: card; property: "opacity"; from: 0; to: root.theme.opacity ?? 1; duration: 120; easing.type: Easing.OutCubic }
-                NumberAnimation { target: slide; property: "y"; from: -6; to: 0; duration: 120; easing.type: Easing.OutCubic }
-            }
-            ParallelAnimation {
-                id: departure
-                NumberAnimation { target: card; property: "opacity"; to: 0; duration: 90; easing.type: Easing.InCubic }
-                NumberAnimation { target: slide; property: "y"; to: -4; duration: 90; easing.type: Easing.InCubic }
-                onFinished: panel.visible = false
-            }
+            y: (panel.bottom ? 0 : panel.overscan) + panel.offset
+            opacity: panel.fade * (root.theme.opacity ?? 1)
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 12
@@ -199,10 +147,10 @@ ShellRoot {
                     Rectangle {
                         Layout.preferredWidth: 160
                         Layout.fillHeight: true
-                        color: root.theme.surface
-                        radius: root.theme.rowRadius
+                        color: (root.theme.surface ?? "transparent")
+                        radius: (root.theme.rowRadius ?? 0)
                         border.width: 1
-                        border.color: root.theme.border
+                        border.color: (root.theme.border ?? "transparent")
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 20
@@ -224,7 +172,7 @@ ShellRoot {
                             }
                             Rectangle {
                                 Layout.fillWidth: true; Layout.topMargin: 5; Layout.bottomMargin: 5
-                                implicitHeight: 1; color: root.theme.border
+                                implicitHeight: 1; color: (root.theme.border ?? "transparent")
                             }
                             Label {
                                 Layout.alignment: Qt.AlignHCenter
@@ -291,12 +239,12 @@ ShellRoot {
                                         text: dateButton.modelData.getDate()
                                         font.pixelSize: 11
                                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                        color: dateButton.isSelected ? root.theme.surface : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
+                                        color: dateButton.isSelected ? (root.theme.surface ?? "transparent") : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
                                     }
                                     background: Item {
                                         Rectangle {
-                                            anchors.centerIn: parent; width: 24; height: 24; radius: root.theme.controlRadius
-                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? root.theme.hover : "transparent"
+                                            anchors.centerIn: parent; width: 24; height: 24; radius: (root.theme.controlRadius ?? 0)
+                                            color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? (root.theme.hover ?? "transparent") : "transparent"
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
                                             border.color: root.accent
                                         }
@@ -311,7 +259,7 @@ ShellRoot {
                     Layout.leftMargin: -12
                     Layout.rightMargin: -12
                     implicitHeight: 1
-                    color: root.theme.border
+                    color: (root.theme.border ?? "transparent")
                 }
                 RowLayout {
                     Layout.fillWidth: true

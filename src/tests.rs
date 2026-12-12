@@ -521,6 +521,15 @@ fn normal_installer_includes_calendar() {
             .iter()
             .any(|entry| entry.path == crate::waybar::tooltips::INSTALL_PATH && entry.existed)
     );
+    let installed_at = |path| journal.iter().position(|entry| entry.path == path).unwrap();
+    let motion = installed_at(".config/quickshell/shared/motion/PopupTransition.qml");
+    let ssh_import = installed_at(".config/quickshell/ssh_manager/motion");
+    let calendar_import = installed_at(".config/waybar/calendar/motion");
+    assert!(
+        motion < ssh_import
+            && ssh_import < installed_at(".config/quickshell/shared/SpotlightPopup.qml")
+    );
+    assert!(motion < calendar_import && calendar_import < installed_at(popup));
     let modules: serde_json::Value =
         read_json(&temp.path().join(".config/waybar/modules")).unwrap();
     assert_eq!(

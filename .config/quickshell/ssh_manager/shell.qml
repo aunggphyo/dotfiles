@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import "." as Spotlight
+import "motion" as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Quickshell
@@ -502,6 +503,11 @@ ShellRoot {
         if (themeReady && opened && !activeBackend) spawnBackend()
     }
 
+
+    Shared.PopupCommand {
+        name: "ssh"
+        receive: args => { root.setOpened(!root.opened); return root.opened; }
+    }
 
     IpcHandler {
         target: "ssh"
@@ -1480,11 +1486,18 @@ ShellRoot {
             id: contextBackdrop
             readonly property bool shown: root.contextHost !== null
             anchors.fill: parent
-            opacity: shown ? 1 : 0
-            visible: shown || opacity > 0
+            opacity: contextMotion.opacity
+            visible: contextMotion.mapped
+            enabled: shown
             color: "#80000000"
             radius: card.radius
             focus: shown
+
+            Shared.PopupTransition {
+                id: contextMotion
+                kind: "dropdown"
+                opened: contextBackdrop.shown
+            }
 
             Keys.onUpPressed: root.contextIndex = (root.contextIndex + 3) % 4
             Keys.onDownPressed: root.contextIndex = (root.contextIndex + 1) % 4
@@ -1510,7 +1523,8 @@ ShellRoot {
             Rectangle {
                 anchors.centerIn: parent
                 id: contextCard
-            width: Math.min(240, parent.width)
+                width: Math.min(240, parent.width)
+                transform: Translate { y: contextMotion.offset }
                 height: contextCol.implicitHeight + 16
                 radius: root.theme.panelRadius ?? 0
                 color: root.popupSurface
@@ -1553,6 +1567,7 @@ ShellRoot {
                             height: 32
                             radius: root.theme.rowRadius ?? 0
                             color: root.contextIndex === index || ctxHover.hovered ? root.highlight : "transparent"
+                            Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection") } }
 
                             RowLayout {
                                 anchors.fill: parent

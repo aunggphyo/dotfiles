@@ -101,6 +101,22 @@ pub fn play_sound(kind: &str) -> bool {
         Err(error) => !unavailable(&error),
     }
 }
+/// Release an existing GTK grab before a Waybar layer requests focus.
+pub(crate) fn dismiss_panels() {
+    if let Ok(bus) = crate::bus::connect(gio::BusType::Session) {
+        let _ = bus.call_sync(
+            Some(super::dbus::CTRL_BUS),
+            super::dbus::CTRL_PATH,
+            super::dbus::CTRL_IFACE,
+            "DismissPanels",
+            None,
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            100,
+            gio::Cancellable::NONE,
+        );
+    }
+}
 fn unavailable(error: &gio::glib::Error) -> bool {
     matches!(
         error.kind::<gio::DBusError>(),

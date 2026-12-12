@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "motion" as Shared
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
@@ -24,6 +25,7 @@ Button {
             font.pixelSize: action.metrics.footerFontSize ?? 1
             color: !action.enabled ? (action.theme.muted ?? "transparent")
                 : action.hovered ? (action.theme.hoverText ?? "transparent") : (action.theme.text ?? "transparent")
+            Behavior on color { enabled: !action.down; ColorAnimation { duration: Shared.PopupMotion.duration("hover") } }
         }
         SpotlightKeycap {
             visible: action.showEnter

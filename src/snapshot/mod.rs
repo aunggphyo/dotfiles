@@ -115,7 +115,7 @@ fn add(home: &Path, relative: &str, selected: &mut BTreeSet<PathBuf>) -> Result<
     } else if p.is_dir() {
         for file in walk(&p)? {
             let name = file.to_string_lossy();
-            if file.is_file()
+            if (file.is_file() || (is_link(&file) && file.is_dir()))
                 && !excluded(&file)
                 && !["~", ".pyc", ".bak"].iter().any(|s| name.ends_with(s))
             {
@@ -527,8 +527,18 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
             ));
         }
         check_parents(output, &output.join(mapped))?;
-        if is_link(source) && !selection.files.contains(&source.canonicalize()?) {
-            return fail(format!("Uncaptured symlink target: {}", source.display()));
+        if is_link(source) {
+            let resolved = source.canonicalize()?;
+            let captured = selection.files.contains(&resolved)
+                || (resolved.is_dir()
+                    && selection
+                        .files
+                        .range(resolved.clone()..)
+                        .next()
+                        .is_some_and(|entry| entry.starts_with(&resolved)));
+            if !captured {
+                return fail(format!("Uncaptured symlink target: {}", source.display()));
+            }
         }
         sources.push(source);
     }

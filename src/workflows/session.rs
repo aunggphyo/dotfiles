@@ -100,6 +100,9 @@ pub fn files(args: &[String]) -> Result<()> {
 }
 pub fn launcher() -> Result<()> {
     let _lock = lock("application-launcher")?;
+    if popup_command("launcher", serde_json::json!([]))?.is_some() {
+        return Ok(());
+    }
     let path = config()?.join("quickshell/app_launcher/shell.qml");
     if status(
         "qs",
@@ -357,10 +360,8 @@ pub fn power_menu() -> Result<()> {
     let x = ((w - 640) / 2).max(16).to_string();
     let y = ((h - 360) / 2).max(16).to_string();
     let config = config()?.join("wlogout");
-    let _tooltip = crate::waybar::tooltips::Guard::acquire("custom-power")?;
-    run(
-        "wlogout",
-        &[
+    let mut child = Command::new("wlogout")
+        .args([
             "--protocol",
             "layer-shell",
             "--no-span",
@@ -384,8 +385,14 @@ pub fn power_menu() -> Result<()> {
             &config.join("layout").to_string_lossy(),
             "-C",
             &config.join("style.css").to_string_lossy(),
-        ],
-    )
+        ])
+        .spawn()?;
+    let _tooltip = crate::waybar::tooltips::Guard::acquire("custom-power").ok();
+    if child.wait()?.success() {
+        Ok(())
+    } else {
+        fail("Power menu exited unsuccessfully")
+    }
 }
 
 pub fn waybar(args: &[String]) -> Result<()> {
