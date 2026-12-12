@@ -185,7 +185,7 @@ pub fn run() -> Result<()> {
         )?;
     }
     write(
-        &root.join(".config/arch/fonts/ArchLucide.ttf"),
+        &root.join(".config/arch/fonts/archlucide.ttf"),
         font::build(&manifest, &paths, &license)?,
     )?;
     let mut lua = format!(
@@ -219,7 +219,7 @@ pub fn run() -> Result<()> {
         serde_json::to_string(&lookup)?,
         serde_json::to_string(&manifest["semantic"])?
     );
-    write(&root.join(".config/quickshell/shared/Lucide.js"), js)?;
+    write(&root.join(".config/quickshell/shared/lucide.js"), js)?;
     let greeter: BTreeMap<_, _> = manifest["greeter"]
         .as_object()
         .unwrap()
@@ -227,7 +227,7 @@ pub fn run() -> Result<()> {
         .map(|(alias, name)| (alias, paths[name.as_str().unwrap()].to_svg()))
         .collect();
     write(
-        &root.join(".config/sddm/theme/components/LucidePaths.js"),
+        &root.join(".config/sddm/theme/components/lucidepaths.js"),
         format!(
             "// Generated from the shared Lucide manifest; same ISC/MIT notices as the SVGs.\n/*{license}*/\n.pragma library\nvar paths = {};\n",
             serde_json::to_string(&greeter)?

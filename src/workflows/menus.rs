@@ -405,7 +405,7 @@ pub fn search(args: &[String]) -> Result<()> {
 
 pub fn clock() -> Result<()> {
     let _lock = lock("clock-format")?;
-    let base = config()?.join("hypr/waybar");
+    let base = config()?.join("waybar");
     for name in ["modules", "modulescustom", "config"] {
         let path = base.join(name);
         if !path.is_file() {

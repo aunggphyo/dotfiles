@@ -169,8 +169,14 @@ pub fn notification_file(config: &Path, name: &str) -> PathBuf {
 }
 
 pub fn repository_path(home_relative: &Path) -> PathBuf {
-    if home_relative == Path::new(".zshrc") {
+    let path = if home_relative == Path::new(".zshrc") {
         PathBuf::from(".config/zsh/.zshrc")
+    } else if home_relative == Path::new(".local/share/fonts/ArchLucide.ttf") {
+        PathBuf::from(".config/arch/fonts/archlucide.ttf")
+    } else if let Ok(rest) = home_relative.strip_prefix(".config/hypr/waybar") {
+        Path::new(".config/waybar").join(rest)
+    } else if let Ok(rest) = home_relative.strip_prefix(".config/quickshell/waybar_calendar") {
+        Path::new(".config/waybar/calendar").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix(".config/nox/notifications") {
         Path::new(".config/arch/notifications").join(rest)
     } else if let Ok(rest) = home_relative.strip_prefix(".config/arch/icons") {
@@ -185,12 +191,28 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
         Path::new("assets/wallpapers").join(rest)
     } else {
         home_relative.to_owned()
+    };
+    match path.file_name().and_then(|name| name.to_str()) {
+        Some("README.md") if path == Path::new(".config/mpv/README.md") => {
+            path.with_file_name("readme.md")
+        }
+        Some("Lucide.js")
+            if path.starts_with(".config/quickshell") || path.starts_with(".config/waybar/calendar") =>
+        {
+            path.with_file_name("lucide.js")
+        }
+        Some("LucidePaths.js") if path.starts_with(".config/sddm/theme/components") => {
+            path.with_file_name("lucidepaths.js")
+        }
+        _ => path,
     }
 }
 
 pub fn installation_path(repo_relative: &Path) -> PathBuf {
     if repo_relative == Path::new(".config/zsh/.zshrc") {
         PathBuf::from(".zshrc")
+    } else if repo_relative == Path::new(".config/arch/fonts/archlucide.ttf") {
+        PathBuf::from(".local/share/fonts/ArchLucide.ttf")
     } else if let Ok(rest) = repo_relative.strip_prefix("assets/icons") {
         Path::new(".config/arch/icons").join(rest)
     } else if let Ok(rest) = repo_relative.strip_prefix(".config/arch/fonts") {

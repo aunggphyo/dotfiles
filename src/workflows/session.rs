@@ -393,7 +393,7 @@ pub fn waybar(args: &[String]) -> Result<()> {
     crate::waybar::tooltips::install()?;
     let _lock = lock("waybar")?;
     let bar_config = super::displays::waybar_config()?;
-    let standard = config()?.join("hypr/waybar/config");
+    let standard = config()?.join("waybar/config");
     let service = bar_config == standard
         && status(
             "systemctl",
@@ -427,7 +427,7 @@ pub fn waybar(args: &[String]) -> Result<()> {
             }
         }
     }
-    let style = config()?.join("hypr/waybar/style.css");
+    let style = config()?.join("waybar/style.css");
     let binary = if exists(".waybar-wrapped") {
         ".waybar-wrapped"
     } else {

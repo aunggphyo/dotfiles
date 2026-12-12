@@ -15,8 +15,8 @@ The radius constants in `src/desktop/popup_theme.rs` are the source of truth. Th
 ## Framework mappings
 
 - Hyprland consumes generated `hypr/radius.lua`; existing application rules and rounding power are preserved. Fullscreen uses the compositor's existing square-edge behavior.
-- Waybar consumes generated `hypr/waybar/radius.css`. GTK 3 does not support numeric CSS variables, so the generator emits radius-only selectors. No backgrounds, padding or dimensions are added.
-- Rust notification UI and GTK 3 menus consume generated `hypr/waybar/popup.css`. Duplicate radii were removed from notification and menu styles. Existing GTK overflow clipping on notification surfaces, icons and artwork is retained.
+- Waybar consumes generated `waybar/radius.css`. GTK 3 does not support numeric CSS variables, so the generator emits radius-only selectors. No backgrounds, padding or dimensions are added.
+- Rust notification UI and GTK 3 menus consume generated `waybar/popup.css`. Duplicate radii were removed from notification and menu styles. Existing GTK overflow clipping on notification surfaces, icons and artwork is retained.
 - Rofi consumes generated `hypr/rofi/popup-tokens.rasi`. Wallpaper frames use 8px and their inset images 6px.
 - Quickshell consumes generated `quickshell/shared/popup_defaults.json`. Existing semantic names (`panelRadius`, `rowRadius`, `controlRadius`, `compactRadius`, `badgeRadius`) map to the same shared constants.
 - Rounded popup cards and overview thumbnails use Quickshell's existing `ClippingRectangle`, with `contentInsideBorder: false` to preserve allocations and full-width separators. Shadows follow their target's radius.
@@ -66,9 +66,9 @@ Backups of the previous active files, binary and installed greeter components ar
 - `.config/hypr/rofi/spotlight.rasi`
 - `.config/hypr/rofi/style.rasi`
 - `.config/hypr/user_configs/user_decorations.lua`
-- `.config/hypr/waybar/popup.css`
-- `.config/hypr/waybar/radius.css`
-- `.config/hypr/waybar/style.css`
+- `.config/waybar/popup.css`
+- `.config/waybar/radius.css`
+- `.config/waybar/style.css`
 - `.config/quickshell/app_launcher/shell.qml`
 - `.config/quickshell/battery_menu/shell.qml`
 - `.config/quickshell/overview/common/Appearance.qml`
@@ -79,7 +79,7 @@ Backups of the previous active files, binary and installed greeter components ar
 - `.config/quickshell/qs_hyprview/modules/SearchBox.qml`
 - `.config/quickshell/shared/popup_defaults.json`
 - `.config/quickshell/ssh_manager/shell.qml`
-- `.config/quickshell/waybar_calendar/shell.qml`
+- `.config/waybar/calendar/shell.qml`
 - `.config/quickshell/web_search/shell.qml`
 - `.config/sddm/theme/components/CompactKeyboard.qml`
 - `.config/sddm/theme/components/GlassSurface.qml`

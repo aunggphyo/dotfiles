@@ -30,11 +30,11 @@ impl Theme {
     pub fn load(mode: &str) -> Self {
         let shared = (mode == "arch")
             .then(|| {
-                crate::desktop::system_theme(&config_root().join("hypr/waybar/style.css"))
+                crate::desktop::system_theme(&config_root().join("waybar/style.css"))
                     .ok()
                     .or_else(|| {
                         crate::desktop::system_theme(
-                            &crate::common::repo().join(".config/hypr/waybar/style.css"),
+                            &crate::common::repo().join(".config/waybar/style.css"),
                         )
                         .ok()
                     })

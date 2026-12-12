@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import QtQuick.Controls.impl as NativeIcons
-import "Lucide.js" as Registry
+import "lucide.js" as Registry
 
 // A native cached SVG in the existing mono icon slot. Tint is inherited from
 // each caller's existing semantic color; text fonts and hit regions are untouched.

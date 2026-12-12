@@ -27,7 +27,7 @@
       "mode": 420
     },
     {
-      "path": ".config/arch/fonts/ArchLucide.ttf",
+      "path": ".config/arch/fonts/archlucide.ttf",
       "sha256": "8226fd0eef8c6cf88e43b161da92044dbe4b65f38ac8154011bc3d0224322aa2",
       "mode": 420
     },
@@ -83,7 +83,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "51d999bc01d592e928ce1f502a6d934b4758adcdc37eee70f30132b386be2791",
+      "sha256": "93a826cf4fba6213cd43a0cd69754be96dad3d77f7694a017215d206895ed0b3",
       "mode": 420
     },
     {
@@ -465,7 +465,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_decorations.lua",
-      "sha256": "a98f8ae7b6dd20d9e477f2446e46d21d28f02b160cf6aebbc7a12ed3d8e1d353",
+      "sha256": "532aca8423bbb4c546a0a4da886c144550a304efe64f6580a50b8ff740f8119d",
       "mode": 420
     },
     {
@@ -565,46 +565,46 @@
     },
     {
       "path": ".config/hypr/wallust/wallust.toml",
-      "sha256": "2cc074d65c990cb3c254e3bd06b9f508f80b8f3389e36f1e09128bfef3a90f3f",
+      "sha256": "65a8606ff588cf803f9893e479dc803e782ba843bc63c8dbcf804a5cf5ab1d87",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/config",
-      "sha256": "f30651233c1ccd7ceff17fb2467f9990bfc5607f29041be8656c7b4486b2ab51",
+      "path": ".config/waybar/config",
+      "sha256": "d6f0f2a19652007006ce188e2b5cde721acd7b1aff3ed67fa4419fd89b77c0e9",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/modules",
+      "path": ".config/waybar/modules",
       "sha256": "84ef15502a18e12d682619d5ddf50b40248d47f9a436742d5594b577c3640cd2",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/modulescustom",
+      "path": ".config/waybar/modulescustom",
       "sha256": "2b747ff365f00366bc10ca4dcd18ad98190dfd79c7d4a8ff43268f4aef0ac333",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/modulesgroups",
+      "path": ".config/waybar/modulesgroups",
       "sha256": "fba765d7d9c09bd939ec2886a0efe0349fb0a3ed633810e354dbba2feb04f11b",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/popup.css",
+      "path": ".config/waybar/popup.css",
       "sha256": "7b070a09ec6de369b50bb37c2ce30c3fe1bb992f4b3bc32253efbf4960cb1afe",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/radius.css",
+      "path": ".config/waybar/radius.css",
       "sha256": "ee99165e171f7ea37183773d9f36a33d2e41a2d20b7f456075ef5ab76210c709",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/style.css",
+      "path": ".config/waybar/style.css",
       "sha256": "3eb85da0fc1e567a186491907ccf213e5ff5582f78b5988c89043ee1b5aef738",
       "mode": 420
     },
     {
-      "path": ".config/hypr/waybar/wallust/colors-waybar.css",
+      "path": ".config/waybar/wallust/colors-waybar.css",
       "sha256": "ca3637d6f9656f5989bb73b63fb62f2af00ec7c18e29094af75b10926632d62d",
       "mode": 420
     },
@@ -619,7 +619,7 @@
       "mode": 420
     },
     {
-      "path": ".config/mpv/README.md",
+      "path": ".config/mpv/readme.md",
       "sha256": "8db66a575f8c8903c66e9e8d573ecd3d9f10460d437dee41d49022373a7070e9",
       "mode": 420
     },
@@ -765,7 +765,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "0a72ef72ad50af4020ccac035ba542886cc76523f414107ebce7f087981fece7",
+      "sha256": "79fe445a093569662f3ef8c2506070e63a00f3e528b02c9085ada84a89d21e31",
       "mode": 420
     },
     {
@@ -794,8 +794,8 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/app_launcher/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/app_launcher/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/app_launcher/LucideIcon.qml",
@@ -855,8 +855,8 @@
       "link": "../shared/SpotlightSeparator.qml"
     },
     {
-      "path": ".config/quickshell/battery_menu/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/battery_menu/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/battery_menu/LucideIcon.qml",
@@ -864,7 +864,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/PopupTheme.qml",
-      "sha256": "0773b77b6888bfd9e7a968d100042eb8ddde48ebf2b708a2ef30b8d72591845e",
+      "sha256": "25f89518f4d785b2b5b84596a54fd6e5fbb2953f816726463ad9e1f0a15e2450",
       "mode": 420
     },
     {
@@ -1131,18 +1131,18 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/shared/Lucide.js",
+      "path": ".config/quickshell/shared/lucide.js",
       "sha256": "571d58a1cb68c5b28dafd5f0efcb84bd44d3e1a6798ea8922d8b7bbda4f2a4e8",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/LucideIcon.qml",
-      "sha256": "ef5f8e63ad62040a82c837ea3afd5bf62c2f92a46298490409d7b233965f951f",
+      "sha256": "5a092cfa5d0701e4a1647e292e21f3d2b0c509b6348b4a3a618276a02227b5ec",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/PopupTheme.qml",
-      "sha256": "0773b77b6888bfd9e7a968d100042eb8ddde48ebf2b708a2ef30b8d72591845e",
+      "sha256": "7f1b160b9e62da87d313d52af525e0e90aa8938bee9fd3afa1816b168763b5dc",
       "mode": 420
     },
     {
@@ -1151,8 +1151,8 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/ssh_manager/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/ssh_manager/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/ssh_manager/LucideIcon.qml",
@@ -1212,25 +1212,25 @@
       "link": "../shared/SpotlightSeparator.qml"
     },
     {
-      "path": ".config/quickshell/waybar_calendar/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/waybar/calendar/lucide.js",
+      "link": "../../quickshell/shared/lucide.js"
     },
     {
-      "path": ".config/quickshell/waybar_calendar/LucideIcon.qml",
-      "link": "../shared/LucideIcon.qml"
+      "path": ".config/waybar/calendar/LucideIcon.qml",
+      "link": "../../quickshell/shared/LucideIcon.qml"
     },
     {
-      "path": ".config/quickshell/waybar_calendar/PopupTheme.qml",
-      "link": "../shared/PopupTheme.qml"
+      "path": ".config/waybar/calendar/PopupTheme.qml",
+      "link": "../../quickshell/shared/PopupTheme.qml"
     },
     {
-      "path": ".config/quickshell/waybar_calendar/calendar.js",
+      "path": ".config/waybar/calendar/calendar.js",
       "sha256": "419077fef4a1cdbc2b33b2dcc350fd918ef401b9fd17641402a14fca4688dc97",
       "mode": 420
     },
     {
-      "path": ".config/quickshell/waybar_calendar/shell.qml",
-      "sha256": "9127747acf4deb885b123452a0eaf9baf082bbf9bff843967d506491eedfdb56",
+      "path": ".config/waybar/calendar/shell.qml",
+      "sha256": "c0fb95ea5e4418f1e6bd65f9fed2522217c076af243ea1d41421b15d9364dc15",
       "mode": 420
     },
     {
@@ -1238,8 +1238,8 @@
       "link": "../shared/PopupTheme.qml"
     },
     {
-      "path": ".config/quickshell/web_search/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/web_search/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/web_search/LucideIcon.qml",
@@ -1283,8 +1283,8 @@
       "link": "../shared/SpotlightSeparator.qml"
     },
     {
-      "path": ".config/quickshell/wallpaper_picker/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/wallpaper_picker/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/wallpaper_picker/LucideIcon.qml",
@@ -1384,7 +1384,7 @@
     },
     {
       "path": ".config/sddm/theme/components/Icon.qml",
-      "sha256": "505acaa35074cc851e6eed2892ec89d62307417575a3b06acd733ce006f1ad9a",
+      "sha256": "1064099d5abecac9de2f0fee797ae76c79285ee77501d8c6f52b85d5a8d7b541",
       "mode": 420
     },
     {
@@ -1393,7 +1393,7 @@
       "mode": 420
     },
     {
-      "path": ".config/sddm/theme/components/LucidePaths.js",
+      "path": ".config/sddm/theme/components/lucidepaths.js",
       "sha256": "9b85e77edf1eb2dd69620cf3f698ad5445f1d6c012bc1dcc1ac982f7259abcd3",
       "mode": 420
     },
@@ -1494,7 +1494,7 @@
     },
     {
       "path": ".config/wlogout/popup.css",
-      "sha256": "f5aac3a3b8d1c6b7fc69687a7b4598c82bac7c1f54be6614337ee8c47da668ef",
+      "sha256": "1dbffa871491875ec75e83cc1178a5d6093d5ff0b7b57bfdb1fe9b96884115c4",
       "mode": 420
     },
     {
@@ -2543,8 +2543,8 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/workspace_layout/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/workspace_layout/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/workspace_layout/LucideIcon.qml",
@@ -2699,8 +2699,8 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/spotlight_menus/Lucide.js",
-      "link": "../shared/Lucide.js"
+      "path": ".config/quickshell/spotlight_menus/lucide.js",
+      "link": "../shared/lucide.js"
     },
     {
       "path": ".config/quickshell/spotlight_menus/LucideIcon.qml",
@@ -2807,6 +2807,16 @@
     {
       "path": ".config/quickshell/spotlight_menus/shell.qml",
       "sha256": "ce5a96278d9f53dc0f870affeacb3cae3009f624574fa656fc6d97b61a967aee",
+      "mode": 420
+    },
+    {
+      "path": ".config/waybar/calendar/calendar_palette.css",
+      "sha256": "93359f11acb4a06f5849e65e334d5a2c8def6eb998e6ff9d2eb4185b5186aac7",
+      "mode": 420
+    },
+    {
+      "path": ".config/waybar/calendar/calendar_rule.lua",
+      "sha256": "702b3c802c744bd650f9d2a0fce8c82fbf7bcffd6b52e08fcc346f3adf3557c0",
       "mode": 420
     }
   ]

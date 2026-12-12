@@ -1061,10 +1061,10 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         ".config/systemd/user/arch-notify.service",
         ".config/arch/notifications/config.json",
         ".config/arch/notifications/style.css",
-        ".config/hypr/waybar/config",
-        ".config/hypr/waybar/modulescustom",
-        ".config/hypr/waybar/modulesgroups",
-        ".config/quickshell/waybar_calendar/shell.qml",
+        ".config/waybar/config",
+        ".config/waybar/modulescustom",
+        ".config/waybar/modulesgroups",
+        ".config/waybar/calendar/shell.qml",
         ".config/quickshell/app_launcher/shell.qml",
         ".config/quickshell/ssh_manager/shell.qml",
         ".config/fcitx5/config",
@@ -1084,11 +1084,11 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         450
     );
     assert_eq!(
-        json(".config/hypr/waybar/modulesgroups")["group/connectivity"]["modules"],
+        json(".config/waybar/modulesgroups")["group/connectivity"]["modules"],
         serde_json::json!(["tray"])
     );
     assert_eq!(
-        json(".config/hypr/waybar/modulescustom")["custom/quick_settings"]["on-click"],
+        json(".config/waybar/modulescustom")["custom/quick_settings"]["on-click"],
         "$HOME/.local/bin/arch notify-client --quick-settings"
     );
     assert!(
@@ -1112,7 +1112,7 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
             .contains("$HOME/.local/bin")
     );
     assert!(
-        !fs::read_to_string(target.join(".config/hypr/waybar/style.css"))
+        !fs::read_to_string(target.join(".config/waybar/style.css"))
             .unwrap()
             .contains("@@DOTFILES_HOME@@")
     );

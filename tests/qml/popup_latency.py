@@ -73,14 +73,21 @@ HARNESS = r'''
         }
     }
 '''
-for name, env in [('waybar_calendar', 'CALENDAR'), ('battery_menu', 'BATTERY_MENU')]:
+for component, env in [('waybar/calendar', 'CALENDAR'), ('quickshell/battery_menu', 'BATTERY_MENU')]:
+    name = Path(component).name
     with tempfile.TemporaryDirectory(prefix='popup-perf-') as temp:
         folder = Path(temp)
-        for file in ['PopupTheme.qml', 'Lucide.js', 'LucideIcon.qml']:
-            (folder / file).symlink_to(REPO / '.config/quickshell' / name / file)
-        (folder / 'calendar.js').symlink_to(REPO / '.config/quickshell/waybar_calendar/calendar.js')
-        path = f'.config/quickshell/{name}/shell.qml'
-        source = subprocess.check_output(['git', 'show', f'HEAD:{path}'], cwd=REPO, text=True) if args.baseline else (REPO / path).read_text()
+        for file in ['PopupTheme.qml', 'lucide.js', 'LucideIcon.qml']:
+            (folder / file).symlink_to(REPO / '.config' / component / file)
+        (folder / 'calendar.js').symlink_to(REPO / '.config/waybar/calendar/calendar.js')
+        path = f'.config/{component}/shell.qml'
+        if args.baseline:
+            baseline = path
+            if name == 'calendar' and subprocess.run(['git', 'cat-file', '-e', f'HEAD:{path}'], cwd=REPO, capture_output=True).returncode:
+                baseline = '.config/quickshell/waybar_calendar/shell.qml'
+            source = subprocess.check_output(['git', 'show', f'HEAD:{baseline}'], cwd=REPO, text=True)
+        else:
+            source = (REPO / path).read_text()
         source = source.replace('WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand', 'WlrLayershell.keyboardFocus: WlrKeyboardFocus.None')
         source = source.replace('WlrLayershell.keyboardFocus: root.wanted && !root.closing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrLayershell.keyboardFocus: WlrKeyboardFocus.None')
         source = source.replace('onCleared: root.close()', 'onCleared: {}')

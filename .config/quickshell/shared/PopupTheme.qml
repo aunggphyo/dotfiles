@@ -4,7 +4,8 @@ import Quickshell.Io
 
 Scope {
     id: loader
-    readonly property string style: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr/waybar/style.css"
+    property string styleOverride: ""
+    readonly property string style: styleOverride || (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/waybar/style.css"
     readonly property string defaultsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quickshell/shared/popup_defaults.json"
     property var values: ({})
     readonly property bool ready: !!values.surface

@@ -13,7 +13,10 @@ import Quickshell.Hyprland
 
 ShellRoot {
     id: root
-    Shared.PopupTheme { id: popupTheme }
+    Shared.PopupTheme {
+        id: popupTheme
+        styleOverride: Quickshell.env("CALENDAR_STYLE") || ""
+    }
     readonly property var theme: popupTheme.values
     property date today: new Date()
     property date selected: today

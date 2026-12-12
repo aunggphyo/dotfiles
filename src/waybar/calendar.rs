@@ -15,6 +15,17 @@ fn config() -> Result<PathBuf> {
         .map(PathBuf::from)
         .unwrap_or(home()?.join(".config")))
 }
+
+fn waybar_directory(config: &std::path::Path) -> PathBuf {
+    let current = config.join("waybar");
+    let legacy = config.join("hypr/waybar");
+    if !current.join("modules").is_file() && legacy.join("modules").is_file() {
+        legacy
+    } else {
+        current
+    }
+}
+
 fn days(year: i32, month: i32) -> i32 {
     match month {
         1 => {
@@ -122,10 +133,17 @@ pub fn main(args: &[String]) -> Result<()> {
         return fail("Usage: arch calendar [grid YEAR ZERO_BASED_MONTH]");
     }
     let exe = env::current_exe()?;
+    let config = config()?;
     let shell = if exe.starts_with(repo().join("target")) {
-        repo().join(".config/quickshell/waybar_calendar")
+        repo().join(".config/waybar/calendar")
     } else {
-        config()?.join("quickshell/waybar_calendar")
+        let calendar = config.join("waybar/calendar");
+        let legacy = config.join("quickshell/waybar_calendar");
+        if !calendar.join("shell.qml").is_file() && legacy.join("shell.qml").is_file() {
+            legacy
+        } else {
+            calendar
+        }
     };
     if !shell.join("shell.qml").is_file() {
         return fail("Calendar QML is missing; run arch install --calendar");
@@ -181,6 +199,7 @@ pub fn main(args: &[String]) -> Result<()> {
         .args(["-n", "-p"])
         .arg(shell)
         .env("CALENDAR_EXECUTABLE", exe)
+        .env("CALENDAR_STYLE", waybar_directory(&config).join("style.css"))
         .env("CALENDAR_SCREEN", screen)
         .env("CALENDAR_TOP", top.to_string())
         .env("QT_QPA_PLATFORM", "wayland")
@@ -203,8 +222,10 @@ pub fn install(args: &[String]) -> Result<()> {
 }
 
 fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<()> {
-    let mut modules: Value =
-        serde_json::from_slice(&fs::read(config.join("hypr/waybar/modules"))?)?;
+    let waybar = waybar_directory(config);
+    let calendar = config.join("waybar/calendar");
+    let bundled = repo().join(".config/waybar/calendar");
+    let mut modules: Value = serde_json::from_slice(&fs::read(waybar.join("modules"))?)?;
     if !modules["clock"].is_object() {
         return fail("Expected clock module");
     }
@@ -216,19 +237,19 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         quote(executable)
     ));
     modules["clock"]["format-alt-click"] = json!("click-right");
-    let mut css = fs::read_to_string(config.join("hypr/waybar/style.css"))?;
+    let mut css = fs::read_to_string(waybar.join("style.css"))?;
     let start = "/* BEGIN waybar-calendar palette */";
     let end = "/* END waybar-calendar palette */";
     if let Some(a) = css.find(start) {
         let b = css[a..].find(end).ok_or("Unterminated calendar palette")? + a + end.len();
         css.replace_range(
             a..b,
-            include_str!("../../.config/hypr/waybar/calendar/calendar_palette.css").trim_end(),
+            include_str!("../../.config/waybar/calendar/calendar_palette.css").trim_end(),
         );
     } else {
         css.push('\n');
         css.push_str(include_str!(
-            "../../.config/hypr/waybar/calendar/calendar_palette.css"
+            "../../.config/waybar/calendar/calendar_palette.css"
         ));
     }
     let mut rules = fs::read_to_string(config.join("hypr/user_configs/user_layer_rules.lua"))?;
@@ -237,37 +258,41 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     }
     if !rules.contains("name = \"waybar-calendar\"") {
         rules.push_str(include_str!(
-            "../../.config/hypr/waybar/calendar/calendar_rule.lua"
+            "../../.config/waybar/calendar/calendar_rule.lua"
         ));
     }
-    let edits = vec![
+    let mut edits = vec![
         (
-            config.join("hypr/waybar/modules"),
+            waybar.join("modules"),
             serde_json::to_vec_pretty(&modules)?,
         ),
-        (config.join("hypr/waybar/style.css"), css.into_bytes()),
+        (waybar.join("style.css"), css.into_bytes()),
         (
             config.join("hypr/user_configs/user_layer_rules.lua"),
             rules.into_bytes(),
         ),
-        (
-            config.join("quickshell/waybar_calendar/shell.qml"),
-            fs::read(repo().join(".config/quickshell/waybar_calendar/shell.qml"))?,
-        ),
-        (
-            config.join("quickshell/waybar_calendar/calendar.js"),
-            fs::read(repo().join(".config/quickshell/waybar_calendar/calendar.js"))?,
-        ),
-        (
-            config.join("quickshell/waybar_calendar/PopupTheme.qml"),
-            fs::read(repo().join(".config/quickshell/shared/PopupTheme.qml"))?,
-        ),
-        (
-            config.join("quickshell/waybar_calendar/popup_defaults.json"),
-            fs::read(repo().join(".config/quickshell/shared/popup_defaults.json"))?,
-        ),
-        (executable.to_path_buf(), fs::read(env::current_exe()?)?),
     ];
+    for name in [
+        "shell.qml",
+        "calendar.js",
+        "PopupTheme.qml",
+        "LucideIcon.qml",
+        "lucide.js",
+    ] {
+        let destination = calendar.join(name);
+        let contents = fs::read(bundled.join(name))?;
+        if fs::read(&destination).ok().as_ref() != Some(&contents) {
+            edits.push((destination, contents));
+        }
+    }
+    let defaults = "quickshell/shared/popup_defaults.json";
+    if !config.join(defaults).is_file() {
+        edits.push((
+            config.join(defaults),
+            fs::read(repo().join(".config").join(defaults))?,
+        ));
+    }
+    edits.push((executable.to_path_buf(), fs::read(env::current_exe()?)?));
     let backup = config.join("calendar-backups").join(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)?
@@ -288,14 +313,15 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
     }
     for (path, bytes) in edits {
         fs::create_dir_all(path.parent().unwrap())?;
-        if path == executable {
+        if path == executable || fs::symlink_metadata(&path).is_ok_and(|m| m.is_symlink()) {
             use std::io::Write;
             use std::os::unix::fs::PermissionsExt;
+            let mode = if path == executable { 0o755 } else { 0o644 };
             let mut staged = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
             staged.write_all(&bytes)?;
             staged
                 .as_file()
-                .set_permissions(fs::Permissions::from_mode(0o755))?;
+                .set_permissions(fs::Permissions::from_mode(mode))?;
             staged.as_file().sync_all()?;
             staged.persist(&path)?;
         } else {
@@ -353,15 +379,15 @@ mod tests {
         let config = tmp.path().join("config");
         let exe = tmp.path().join("bin/calendar");
         for name in [
-            "hypr/waybar/modules",
-            "hypr/waybar/style.css",
+            "waybar/modules",
+            "waybar/style.css",
             "hypr/user_configs/user_layer_rules.lua",
         ] {
             let target = config.join(name);
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::copy(repo().join(".config").join(name), target).unwrap();
         }
-        let path = config.join("hypr/waybar/modules");
+        let path = config.join("waybar/modules");
         let mut modules: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         modules["custom/test"] = json!({"exec":"unchanged"});
         fs::write(&path, serde_json::to_vec(&modules).unwrap()).unwrap();
@@ -371,7 +397,7 @@ mod tests {
         let current: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(current["custom/test"], modules["custom/test"]);
         assert_eq!(
-            fs::read_to_string(config.join("hypr/waybar/style.css"))
+            fs::read_to_string(config.join("waybar/style.css"))
                 .unwrap()
                 .matches("BEGIN waybar-calendar palette")
                 .count(),
@@ -391,7 +417,7 @@ mod tests {
         backups.sort();
         assert_eq!(backups.len(), 2);
         assert_eq!(
-            fs::read(backups[0].join("hypr/waybar/modules")).unwrap(),
+            fs::read(backups[0].join("waybar/modules")).unwrap(),
             original
         );
         use std::os::unix::fs::PermissionsExt;

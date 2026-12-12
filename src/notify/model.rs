@@ -809,7 +809,7 @@ mod tests {
         assert_eq!(cfg.mic_label, crate::icons::glyph("mic"));
         assert_eq!(cfg.timeout_low, 3);
         let css = include_str!("../../.config/arch/notifications/style.css");
-        assert!(css.contains("../../hypr/waybar/popup.css"));
+        assert!(css.contains("../../waybar/popup.css"));
     }
 
     fn sample(summary: &str) -> NotificationParam {

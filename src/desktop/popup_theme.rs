@@ -151,7 +151,7 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
     fields.remove("sources");
     let defaults = serde_json::to_string_pretty(&defaults)? + "\n";
     let logout = format!(
-        "@import url(\"../hypr/waybar/popup.css\");\nwindow {{ opacity: {opacity}; }}\nbutton {{ border-radius: {ROW}px; }}\n"
+        "@import url(\"../waybar/popup.css\");\nwindow {{ opacity: {opacity}; }}\nbutton {{ border-radius: {ROW}px; }}\n"
     );
     // GTK 3 has no numeric CSS variables. Generate radius-only selectors instead.
     let waybar = format!(
@@ -181,8 +181,8 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
         ("wlogout/popup.css", logout),
         ("hypr/rofi/popup-tokens.rasi", rofi),
         ("hypr/rofi/search.svg", search_svg),
-        ("hypr/waybar/popup.css", gtk),
-        ("hypr/waybar/radius.css", waybar),
+        ("waybar/popup.css", gtk),
+        ("waybar/radius.css", waybar),
         ("hypr/radius.lua", lua),
         ("sddm/theme/components/Radius.qml", greeter),
     ] {
@@ -244,7 +244,7 @@ fn read_css(
         } else {
             path.parent().unwrap().join(import)
         };
-        if import != path.with_file_name("popup.css") || !path.ends_with("hypr/waybar/style.css") {
+        if import != path.with_file_name("popup.css") || !path.ends_with("waybar/style.css") {
             css.push_str(&read_css(&import, sources, visited)?);
         }
         end = full.end();
@@ -439,7 +439,13 @@ pub(crate) fn theme(path: &Path) -> Result<Value> {
     let notification_style = path
         .parent()
         .and_then(Path::parent)
-        .and_then(Path::parent)
+        .and_then(|dir| {
+            if path.ends_with("hypr/waybar/style.css") {
+                dir.parent()
+            } else {
+                Some(dir)
+            }
+        })
         .map(|config| crate::common::notification_file(config, "style.css"));
     let notification_css = notification_style
         .and_then(|path| fs::read_to_string(path).ok())
@@ -513,7 +519,7 @@ pub fn main(args: &[String]) -> Result<()> {
         Some(path) => PathBuf::from(path),
         None => home()?.join(".config"),
     };
-    let result = theme(&style.unwrap_or_else(|| config.join("hypr/waybar/style.css")))?;
+    let result = theme(&style.unwrap_or_else(|| config.join("waybar/style.css")))?;
     if sync {
         sync_styles(&config, &result)?;
     }
@@ -552,7 +558,7 @@ mod tests {
         let palette = dir.path().join("palette.css");
         let style = dir.path().join("style.css");
         let link = dir.path().join("selected.css");
-        let css = fs::read_to_string(crate::common::repo().join(".config/hypr/waybar/style.css"))
+        let css = fs::read_to_string(crate::common::repo().join(".config/waybar/style.css"))
             .unwrap();
         fs::write(dir.path().join("popup.css"), "").unwrap();
         fs::write(dir.path().join("radius.css"), "").unwrap();
@@ -595,13 +601,13 @@ mod tests {
     #[test]
     fn mpv_volume_palette_follows_local_notification_tokens() {
         let dir = tempfile::tempdir().unwrap();
-        let waybar = dir.path().join("hypr/waybar");
+        let waybar = dir.path().join("waybar");
         let notifications = dir.path().join("arch/notifications");
         fs::create_dir_all(&waybar).unwrap();
         fs::create_dir_all(&notifications).unwrap();
         fs::write(
             waybar.join("style.css"),
-            fs::read_to_string(crate::common::repo().join(".config/hypr/waybar/style.css"))
+            fs::read_to_string(crate::common::repo().join(".config/waybar/style.css"))
                 .unwrap(),
         )
         .unwrap();
@@ -622,7 +628,7 @@ mod tests {
     #[test]
     fn radius_mappings_are_shared_and_sync_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
-        let style = crate::common::repo().join(".config/hypr/waybar/style.css");
+        let style = crate::common::repo().join(".config/waybar/style.css");
         let t = theme(&style).unwrap();
         for (key, radius) in [
             ("radiusXs", 4),
@@ -639,15 +645,15 @@ mod tests {
         let read = |name| fs::read_to_string(dir.path().join(name)).unwrap();
         let files = [
             "hypr/radius.lua",
-            "hypr/waybar/radius.css",
-            "hypr/waybar/popup.css",
+            "waybar/radius.css",
+            "waybar/popup.css",
             "hypr/rofi/popup-tokens.rasi",
             "quickshell/shared/popup_defaults.json",
             "sddm/theme/components/Radius.qml",
             "mpv/script-opts/arch-theme.json",
         ];
         let before = files.map(read);
-        let waybar = read("hypr/waybar/radius.css");
+        let waybar = read("waybar/radius.css");
         // Numeric variables are unsupported in GTK 3: every declaration is a radius.
         for block in waybar.split('{').skip(1) {
             let declaration = block.split('}').next().unwrap().trim();

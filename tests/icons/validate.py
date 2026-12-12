@@ -14,7 +14,7 @@ from fontTools.pens.cairoPen import CairoPen
 root=Path(__file__).resolve().parents[2]
 source=root/'assets/icons/lucide'
 m=json.loads((source/'manifest.json').read_text())
-font=TTFont(root/'.config/arch/fonts/ArchLucide.ttf')
+font=TTFont(root/'.config/arch/fonts/archlucide.ttf')
 assert font.getBestCmap()=={point:name for name,point in m['codepoints'].items()}
 assert font['name'].getDebugName(1)=='Arch Lucide'
 assert all(point>=0x100000 for point in font.getBestCmap())

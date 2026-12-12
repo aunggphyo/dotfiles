@@ -483,7 +483,7 @@ fn apply(layout: &Layout, fp: &str, name: &str, persist: bool, dry: bool) -> Res
     Ok(())
 }
 fn generate_waybar(layout: &Layout) -> Result<PathBuf> {
-    let base = env_path("DP_WAYBAR_CONFIG").unwrap_or(config()?.join("hypr/waybar/config"));
+    let base = env_path("DP_WAYBAR_CONFIG").unwrap_or(config()?.join("waybar/config"));
     let mode = layout.waybar["mode"].as_str().unwrap_or("all");
     if mode == "all" {
         return Ok(base);
@@ -519,10 +519,16 @@ fn generate_waybar(layout: &Layout) -> Result<PathBuf> {
 pub fn waybar_config() -> Result<PathBuf> {
     let path = text(state_dir()?.join("waybar-config"));
     let p = PathBuf::from(path.trim());
-    Ok(if !path.trim().is_empty() && p.is_file() {
+    let config = config()?;
+    let default = config.join("waybar/config");
+    let override_path = env_path("DP_WAYBAR_CONFIG");
+    let old_default = p == config.join("hypr/waybar/config")
+        && default.is_file()
+        && override_path.as_deref() != Some(p.as_path());
+    Ok(if p.is_file() && !old_default {
         p
     } else {
-        env_path("DP_WAYBAR_CONFIG").unwrap_or(config()?.join("hypr/waybar/config"))
+        override_path.unwrap_or(default)
     })
 }
 pub fn config_newer() -> Result<bool> {

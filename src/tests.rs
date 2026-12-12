@@ -392,7 +392,7 @@ fn current_snapshot_deploys_to_temporary_home() {
     }
     assert_eq!(
         fs::read(target.join(".local/share/fonts/ArchLucide.ttf")).unwrap(),
-        fs::read(repo().join(".config/arch/fonts/ArchLucide.ttf")).unwrap()
+        fs::read(repo().join(".config/arch/fonts/archlucide.ttf")).unwrap()
     );
     assert_eq!(
         fs::read(target.join(".config/arch/icons/lucide/volume.svg")).unwrap(),
@@ -404,6 +404,13 @@ fn current_snapshot_deploys_to_temporary_home() {
             .join(".config/systemd/user/swaync.service.d")
             .exists()
     );
+    fs::write(target.join(".config/mpv/README.md"), "old readme").unwrap();
+    fs::write(target.join(".config/quickshell/shared/Lucide.js"), "old registry").unwrap();
+    symlink(
+        "../shared/Lucide.js",
+        target.join(".config/quickshell/app_launcher/Lucide.js"),
+    )
+    .unwrap();
     let captured = tempfile::tempdir().unwrap();
     snapshot::snapshot(&target, captured.path()).unwrap();
     let activation = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
@@ -413,9 +420,20 @@ fn current_snapshot_deploys_to_temporary_home() {
     );
     assert!(!captured.path().join(activation).exists());
     assert_eq!(
-        fs::read(captured.path().join(".config/arch/fonts/ArchLucide.ttf")).unwrap(),
-        fs::read(repo().join(".config/arch/fonts/ArchLucide.ttf")).unwrap()
+        fs::read(captured.path().join(".config/arch/fonts/archlucide.ttf")).unwrap(),
+        fs::read(repo().join(".config/arch/fonts/archlucide.ttf")).unwrap()
     );
+    let calendar_icon = Path::new(".config/waybar/calendar/lucide.js");
+    assert_eq!(
+        fs::read_link(captured.path().join(calendar_icon)).unwrap(),
+        fs::read_link(repo().join(calendar_icon)).unwrap()
+    );
+    for path in [".config/mpv/readme.md", ".config/quickshell/shared/lucide.js"] {
+        assert_eq!(
+            fs::read(captured.path().join(path)).unwrap(),
+            fs::read(repo().join(path)).unwrap()
+        );
+    }
     assert_eq!(
         fs::read(captured.path().join("assets/icons/lucide/volume.svg")).unwrap(),
         fs::read(repo().join("assets/icons/lucide/volume.svg")).unwrap()
@@ -478,7 +496,7 @@ fn normal_installer_includes_calendar() {
         temp.path().to_str().unwrap().into(),
     ])
     .unwrap();
-    let popup = ".config/quickshell/waybar_calendar/shell.qml";
+    let popup = ".config/waybar/calendar/shell.qml";
     assert_eq!(
         fs::read(temp.path().join(popup)).unwrap(),
         fs::read(repo().join(popup)).unwrap()
@@ -504,12 +522,12 @@ fn normal_installer_includes_calendar() {
             .any(|entry| entry.path == crate::waybar::tooltips::INSTALL_PATH && entry.existed)
     );
     let modules: serde_json::Value =
-        read_json(&temp.path().join(".config/hypr/waybar/modules")).unwrap();
+        read_json(&temp.path().join(".config/waybar/modules")).unwrap();
     assert_eq!(
         modules["clock"]["on-click"],
         "$HOME/.local/bin/arch calendar"
     );
-    let css = fs::read_to_string(temp.path().join(".config/hypr/waybar/style.css")).unwrap();
+    let css = fs::read_to_string(temp.path().join(".config/waybar/style.css")).unwrap();
     assert!(css.contains("BEGIN waybar-calendar palette"));
     let rules = fs::read_to_string(
         temp.path()
@@ -635,8 +653,13 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     assert!(!output.join(".config/hypr/rofi/themes/unused.rasi").exists());
     assert!(files.iter().any(|e| e.path.ends_with("scripts/used.lua")));
     assert!(!files.iter().any(|e| e.path.ends_with("unused.lua")));
-    let bank: serde_json::Value = read_json(&output.join(".config/hypr/waybar/modules")).unwrap();
+    let bank: serde_json::Value = read_json(&output.join(".config/waybar/modules")).unwrap();
     assert!(bank.get("custom/unused").is_none());
+    assert!(
+        fs::read_to_string(output.join(".config/waybar/config"))
+            .unwrap()
+            .contains("$HOME/.config/waybar/modules")
+    );
     assert_eq!(
         fs::read(output.join("assets/wallpapers/selected.png")).unwrap(),
         [0xff, 0x00, 0x80]
@@ -657,7 +680,7 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
     snapshot::snapshot(&home, &output).unwrap();
     assert!(
         !output
-            .join(".config/hypr/waybar/layouts/selected.jsonc")
+            .join(".config/waybar/layouts/selected.jsonc")
             .exists()
     );
     assert!(!output.join(".config/hypr/scripts/used.lua").exists());
@@ -739,19 +762,19 @@ fn cargo_flag_commands_route_and_reject_conflicting_actions() {
 #[test]
 fn waybar_integrates_with_existing_desktop() {
     let groups: serde_json::Value =
-        read_json(&repo().join(".config/hypr/waybar/modulesgroups")).unwrap();
+        read_json(&repo().join(".config/waybar/modulesgroups")).unwrap();
     assert_eq!(
         groups["group/connectivity"]["modules"],
         serde_json::json!(["tray"])
     );
     let modules: serde_json::Value =
-        read_json(&repo().join(".config/hypr/waybar/modulescustom")).unwrap();
+        read_json(&repo().join(".config/waybar/modulescustom")).unwrap();
     assert_eq!(
         modules["custom/quick_settings"]["on-click"],
         "$HOME/.local/bin/arch notify-client --quick-settings"
     );
     let waybar = crate::snapshot::jsonc(
-        &fs::read_to_string(repo().join(".config/hypr/waybar/config")).unwrap(),
+        &fs::read_to_string(repo().join(".config/waybar/config")).unwrap(),
     )
     .unwrap();
     assert_eq!(
@@ -766,8 +789,8 @@ fn waybar_integrates_with_existing_desktop() {
     let temp = tempfile::tempdir().unwrap();
     install(&repo(), temp.path(), true, false).unwrap();
     assert_eq!(
-        fs::read(temp.path().join(".config/hypr/waybar/modulesgroups")).unwrap(),
-        fs::read(repo().join(".config/hypr/waybar/modulesgroups")).unwrap()
+        fs::read(temp.path().join(".config/waybar/modulesgroups")).unwrap(),
+        fs::read(repo().join(".config/waybar/modulesgroups")).unwrap()
     );
 }
 
@@ -975,7 +998,7 @@ fn icon_and_font_paths_round_trip_through_snapshot_mapping() {
     for path in [
         "assets/icons/lucide/volume.svg",
         "assets/icons/hicolor/index.theme",
-        ".config/arch/fonts/ArchLucide.ttf",
+        ".config/arch/fonts/archlucide.ttf",
     ] {
         assert_eq!(
             repository_path(&installation_path(Path::new(path))),

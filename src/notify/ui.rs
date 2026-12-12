@@ -1859,8 +1859,8 @@ impl NotifyUi {
         } else {
             self.user_provider.load_from_string(
                 &include_str!("../../.config/arch/notifications/style.css").replace(
-                    r#"@import url("../../hypr/waybar/popup.css");"#,
-                    include_str!("../../.config/hypr/waybar/popup.css"),
+                    r#"@import url("../../waybar/popup.css");"#,
+                    include_str!("../../.config/waybar/popup.css"),
                 ),
             );
         }

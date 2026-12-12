@@ -441,19 +441,19 @@ fn wallpaper_menu_uses_current_shared_waybar_theme_without_changing_wallpaper() 
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     let css = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(".config/hypr/waybar/style.css"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(".config/waybar/style.css"),
     )
     .unwrap();
-    save(home, "config/hypr/waybar/style.css", &css);
+    save(home, "config/waybar/style.css", &css);
     save(
         home,
-        "config/hypr/waybar/radius.css",
-        include_str!("../.config/hypr/waybar/radius.css"),
+        "config/waybar/radius.css",
+        include_str!("../.config/waybar/radius.css"),
     );
     save(
         home,
-        "config/hypr/waybar/popup.css",
-        include_str!("../.config/hypr/waybar/popup.css"),
+        "config/waybar/popup.css",
+        include_str!("../.config/waybar/popup.css"),
     );
     save(
         home,
@@ -479,7 +479,7 @@ exit 1"#,
     for accent in ["#f02468", "#12ab34"] {
         save(
             home,
-            "config/hypr/waybar/style.css",
+            "config/waybar/style.css",
             &format!("{css}\n@define-color waybar_accent {accent};\n"),
         );
         success(run(home, &["wallpaperselect"]));

@@ -149,6 +149,25 @@ pub fn collect(home: &Path) -> Result<Selection> {
     let mut selected = BTreeSet::new();
     let mut generated = HashMap::new();
     let hypr = home.join(".config/hypr");
+    let waybar = if home.join(".config/waybar/config").is_file() {
+        ".config/waybar"
+    } else {
+        ".config/hypr/waybar"
+    };
+    let calendar = if home.join(".config/waybar/calendar/shell.qml").is_file() {
+        ".config/waybar/calendar"
+    } else {
+        ".config/quickshell/waybar_calendar"
+    };
+    add(home, calendar, &mut selected)?;
+    for name in [
+        "popup.css",
+        "radius.css",
+        "icons",
+        "wallust/colors-waybar.css",
+    ] {
+        add(home, &format!("{waybar}/{name}"), &mut selected)?;
+    }
     add(home, ".config/pacman/mirrorlist", &mut selected)?;
     // Native menus use these assets directly; filenames no longer appear in shell callers.
     if let Ok(files) = fs::read_dir(home.join(".config/hypr/rofi")) {
@@ -210,7 +229,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
     add(home, ".config/arch/lockscreen", &mut selected)?;
     for root in [
         "quickshell/overview",
-        "quickshell/waybar_calendar",
         "quickshell/qs_hyprview",
         "quickshell/shared",
         "quickshell/battery_menu",
@@ -229,8 +247,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "wlogout/layout",
         "wlogout/style.css",
         "wlogout/popup.css",
-        "hypr/waybar/popup.css",
-        "hypr/waybar/radius.css",
         "hypr/radius.lua",
         "cava/config",
         "swappy/config",
@@ -282,7 +298,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             }
         }
     }
-    let config = hypr.join("waybar/config");
+    let config = home.join(waybar).join("config");
     let layout = jsonc(&fs::read_to_string(&config)?)?;
     let mut banks = Vec::new();
     let mut owners = HashMap::new();
@@ -332,16 +348,10 @@ pub fn collect(home: &Path) -> Result<Selection> {
         selected.insert(source.clone());
         generated.insert(source, formatted(&bank)?);
     }
-    for p in [config, hypr.join("waybar/style.css")] {
+    for p in [config, home.join(waybar).join("style.css")] {
         selected.insert(p.canonicalize()?);
         selected.insert(p);
     }
-    add(home, ".config/hypr/waybar/icons", &mut selected)?;
-    add(
-        home,
-        ".config/hypr/waybar/wallust/colors-waybar.css",
-        &mut selected,
-    )?;
     let mut candidates = vec![];
     for folder in [
         "lua",
@@ -494,6 +504,7 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
             files: vec![],
         }
     };
+    let mut sources = Vec::new();
     let mut mapped_paths = HashSet::new();
     for source in &selection.files {
         let relative = source
@@ -502,6 +513,13 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
             .ok_or("Non-UTF8 source path")?;
         valid_path(relative)?;
         let mapped = repository_path(Path::new(relative));
+        // A deployment can leave the old spelling alongside the installed file.
+        if mapped != Path::new(relative)
+            && mapped.starts_with(".config")
+            && selection.files.contains(&home.join(&mapped))
+        {
+            continue;
+        }
         if !mapped_paths.insert(mapped.clone()) {
             return fail(format!(
                 "Multiple selected files map to {}",
@@ -512,13 +530,14 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
         if is_link(source) && !selection.files.contains(&source.canonicalize()?) {
             return fail(format!("Uncaptured symlink target: {}", source.display()));
         }
+        sources.push(source);
     }
     for entry in &old.files {
         valid_path(&entry.path)?;
         check_parents(output, &output.join(&entry.path))?;
     }
     let mut files = vec![];
-    for source in &selection.files {
+    for source in sources {
         let target = output.join(repository_path(source.strip_prefix(home)?));
         mkdir(target.parent().unwrap())?;
         if is_link(&target) {
@@ -550,6 +569,10 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
                         text,
                         target.extension().is_some_and(|s| s == "lua"),
                     )
+                    .replace("hypr/waybar/", "waybar/")
+                    .replace("quickshell/waybar_calendar/", "waybar/calendar/")
+                    .replace("import \"Lucide.js\"", "import \"lucide.js\"")
+                    .replace("import \"LucidePaths.js\"", "import \"lucidepaths.js\"")
                     .replace(home.to_str().ok_or("Non-UTF8 home")?, "@@DOTFILES_HOME@@"),
                 )?;
             } else {

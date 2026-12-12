@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import "LucidePaths.js" as Lucide
+import "lucidepaths.js" as Lucide
 
 Item {
     id: icon

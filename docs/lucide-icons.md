@@ -25,7 +25,7 @@ separate icon palette or change interface spacing when replacing an icon.
 | Waybar and text icon slots | Generated Arch Lucide font; existing text font remains unchanged                                                    |
 | Native GTK widgets         | Generated `arch-lucide-*-symbolic.svg` assets with expanded stroke contours                                         |
 | mpv                        | Generated [Lua registry](../.config/mpv/arch-icons.lua), ASS vector contours                                        |
-| SDDM greeter               | Generated [LucidePaths.js](../.config/sddm/theme/components/LucidePaths.js), native QML shapes                      |
+| SDDM greeter               | Generated [lucidepaths.js](../.config/sddm/theme/components/lucidepaths.js), native QML shapes                      |
 
 GTK symbolic recoloring requires expanded outlines rather than raw stroke SVGs.
 ASS likewise uses filled outline contours to preserve the official strokes.

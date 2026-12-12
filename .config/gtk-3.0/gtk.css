@@ -1,4 +1,4 @@
-@import url("../hypr/waybar/popup.css");
+@import url("../waybar/popup.css");
 /* Graphite Dark popup menus matched to Waybar's design tokens.
  * Scoped strictly to GTK3 popup menus (tray fallbacks, blueman, nm-applet,
  * and application context menus) without altering general app themes.

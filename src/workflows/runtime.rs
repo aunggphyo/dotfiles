@@ -380,7 +380,7 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
     }
     if matches!(theme, "config-wallpaper.rasi" | "config-ssh.rasi") {
         command.arg("-theme-str").arg(crate::desktop::rofi_theme(
-            &config()?.join("hypr/waybar/style.css"),
+            &config()?.join("waybar/style.css"),
         )?);
     }
     let empty_ssh = theme == "config-ssh.rasi" && rows.is_empty();
