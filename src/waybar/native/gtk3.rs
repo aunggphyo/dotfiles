@@ -50,6 +50,12 @@ pub const POINTER_EVENTS: c_int = (1 << 2) | (1 << 12) | (1 << 13);
 #[link(name = "gtk-3")]
 unsafe extern "C" {
     pub fn gtk_widget_get_type() -> usize;
+    pub fn gtk_label_get_type() -> usize;
+    pub fn gtk_label_get_text(widget: Ptr) -> *const c_char;
+    pub fn gtk_widget_get_visible(widget: Ptr) -> c_int;
+    pub fn gtk_widget_set_visible(widget: Ptr, visible: c_int);
+    #[cfg(test)]
+    pub fn gtk_label_set_text(widget: Ptr, text: *const c_char);
     pub fn gtk_event_box_get_type() -> usize;
     pub fn gtk_container_get_type() -> usize;
     pub fn gtk_widget_get_name(widget: Ptr) -> *const c_char;

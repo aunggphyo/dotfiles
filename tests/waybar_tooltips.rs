@@ -73,6 +73,36 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
         let token = acquire(":wrap".into(), MODULES[0].into());
         assert_ne!(token, 0);
         owner_gone(":wrap");
+        // Use the same GTK thread as the tooltip test.
+        for name in [c"window", c"connectivity", c"controls", c"status"] {
+            let wrapper = gtk_event_box_new();
+            let group = gtk_box_new(0, 0);
+            gtk_widget_set_name(group, name.as_ptr());
+            gtk_container_add(row, wrapper);
+            gtk_container_add(wrapper, group);
+            let first = gtk_label_new(c"title".as_ptr());
+            gtk_container_add(group, first);
+            let second = gtk_event_box_new();
+            gtk_container_add(group, second);
+            gtk_widget_show_all(wrapper);
+            scan(wrapper, null_mut());
+            assert_eq!(gtk_widget_get_visible(wrapper), 1);
+            if name == c"window" {
+                for blank in [c"", c" \t　"] {
+                    gtk_label_set_text(first, blank.as_ptr());
+                    assert_eq!(gtk_widget_get_visible(wrapper), 0);
+                    gtk_label_set_text(first, c"Title".as_ptr());
+                    assert_eq!(gtk_widget_get_visible(wrapper), 1);
+                }
+            } else {
+                gtk_widget_set_visible(first, 0);
+                assert_eq!(gtk_widget_get_visible(wrapper), 1);
+                gtk_widget_set_visible(second, 0);
+                assert_eq!(gtk_widget_get_visible(wrapper), 0);
+                gtk_widget_set_visible(first, 1);
+                assert_eq!(gtk_widget_get_visible(wrapper), 1);
+            }
+        }
         gtk_widget_destroy(window);
         assert!(tips().is_empty());
         assert!(STATE.with(|state| state.borrow().leases.is_empty()));

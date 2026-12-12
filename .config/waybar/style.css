@@ -69,14 +69,6 @@ window#waybar {
   transition: background-color 0.5s;
 }
 
-/* Keep the window surface consistent when no windows are present. */
-window#waybar.empty #window {
-  background-color: @waybar_surface;
-  background: @waybar_surface;
-  /* Waybar scaling: adjust font-size to scale the bar */
-  font-size: 14px;
-}
-
 window#waybar.hidden {
   opacity: 0.2;
   /* Waybar scaling: adjust font-size to scale the bar */

@@ -205,8 +205,84 @@ unsafe extern "C" fn forgotten(data: Ptr, _: Ptr) {
 unsafe fn callback(function: *const ()) -> Option<Callback> {
     Some(unsafe { std::mem::transmute::<*const (), Callback>(function) })
 }
+// Waybar packs each module in an event box. Hide that direct layout child
+// so GTK also removes its input region and the adjacent GtkBox spacing.
+const WATCHED: &CStr = c"arch-visibility";
+
+unsafe extern "C" fn count_visible(child: Ptr, data: Ptr) {
+    unsafe { *data.cast::<bool>() |= gtk_widget_get_visible(child) != 0 }
+}
+
+unsafe extern "C" fn sync_visibility(_: Ptr, _: Ptr, content: Ptr) {
+    // The signal connection is tied to content's lifetime. Look up the
+    // wrapper again because GTK can detach children during a bar reload.
+    unsafe {
+        let mut wrapper = gtk_widget_get_parent(content);
+        if wrapper.is_null() {
+            return;
+        }
+        let visible = if g_type_check_instance_is_a(content, gtk_label_get_type()) != 0 {
+            wrapper = gtk_widget_get_parent(wrapper);
+            !CStr::from_ptr(gtk_label_get_text(content))
+                .to_string_lossy()
+                .trim()
+                .is_empty()
+        } else {
+            // Waybar already hides the tray event box for filtered/passive
+            // items. Respect that decision even when its icons still exist.
+            let mut any = false;
+            gtk_container_foreach(content, count_visible, (&raw mut any).cast());
+            any
+        };
+        if !wrapper.is_null() && g_type_check_instance_is_a(wrapper, gtk_event_box_get_type()) != 0
+        {
+            gtk_widget_set_visible(wrapper, visible.into());
+        }
+    }
+}
+
+unsafe extern "C" fn watch_child(child: Ptr, group: Ptr) {
+    unsafe {
+        let (signal, content) = if CStr::from_ptr(gtk_widget_get_name(group)) == c"window" {
+            if g_type_check_instance_is_a(child, gtk_label_get_type()) == 0 {
+                return;
+            }
+            (c"notify::label", child)
+        } else {
+            (c"notify::visible", group)
+        };
+        g_signal_connect_object(
+            child,
+            signal.as_ptr(),
+            callback(sync_visibility as *const ()),
+            content,
+            0,
+        );
+        if content == child {
+            sync_visibility(null_mut(), null_mut(), content);
+        }
+    }
+}
+
+unsafe fn watch_container(widget: Ptr, name: &[u8]) {
+    unsafe {
+        if !matches!(name, b"window" | b"connectivity" | b"controls" | b"status")
+            || g_type_check_instance_is_a(widget, gtk_container_get_type()) == 0
+            || !g_object_get_data(widget, WATCHED.as_ptr()).is_null()
+        {
+            return;
+        }
+        g_object_set_data(widget, WATCHED.as_ptr(), widget);
+        gtk_container_foreach(widget, watch_child, widget);
+        if name != b"window" {
+            sync_visibility(null_mut(), null_mut(), widget);
+        }
+    }
+}
+
 unsafe extern "C" fn scan(widget: Ptr, _: Ptr) {
     let name = unsafe { CStr::from_ptr(gtk_widget_get_name(widget)) }.to_bytes();
+    unsafe { watch_container(widget, name) };
     if let Some(&module) = MODULES.iter().find(|module| module.as_bytes() == name)
         && unsafe { g_object_get_data(widget, DATA.as_ptr()).is_null() }
     {
