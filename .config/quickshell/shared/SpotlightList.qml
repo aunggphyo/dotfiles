@@ -4,8 +4,10 @@ import QtQuick.Layouts
 ListView {
     required property var theme
     property int rowHeight: theme.spotlight?.itemHeight ?? 0
+    property int itemCount: count
     readonly property int inset: theme.spotlight?.listPadding ?? 0
-    readonly property int visibleRows: Math.min(theme.spotlight?.maxListRows ?? 1, Math.max(1, count))
+    readonly property int visibleRows: Math.min(theme.spotlight?.maxListRows ?? 1, Math.max(1, itemCount))
+    readonly property real naturalHeight: implicitHeight + 2 * inset
     Layout.fillWidth: true
     Layout.fillHeight: true
     Layout.minimumHeight: 0

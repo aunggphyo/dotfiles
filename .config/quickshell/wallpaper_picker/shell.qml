@@ -118,6 +118,9 @@ ShellRoot {
         onDismissed: root.close()
         onExited: if (!root.opened) Qt.quit()
         contentLayout: layout
+        polishLayoutOnOpen: false
+        naturalContentHeight: headerRow.implicitHeight + footerRow.implicitHeight
+            + 2 * (root.metrics.separatorThickness ?? 0) + gridBody.implicitHeight + 2 * gridBody.inset
 
         ColumnLayout {
             id: layout
@@ -149,9 +152,11 @@ ShellRoot {
             Spotlight.SpotlightSeparator { theme: root.theme }
 
             Item {
+                id: gridBody
                 readonly property int inset: root.metrics.listPadding ?? 0
                 readonly property int gap: root.metrics.gridGap ?? 0
-                readonly property int rows: Math.min(root.metrics.gridMaxRows ?? 0, Math.ceil(root.results.length / grid.columns))
+                readonly property int rows: !root.loaded ? (root.metrics.gridMaxRows ?? 0)
+                    : Math.min(root.metrics.gridMaxRows ?? 0, Math.ceil(root.results.length / grid.columns))
                 Layout.fillWidth: true
                 Layout.margins: inset
                 Layout.fillHeight: true
@@ -172,7 +177,7 @@ ShellRoot {
                     anchors.bottom: parent.bottom
                     x: Math.floor(leftover / 2)
                     width: cellWidth * columns
-                    readonly property int availableWidth: parent.width + parent.gap
+                    readonly property int availableWidth: Math.max(0, panel.card.width - 2 * gridBody.inset + gridBody.gap)
                     readonly property int leftover: availableWidth - cellWidth * columns
                     readonly property int columns: Math.max(1, Math.min(root.metrics.gridColumns ?? 1,
                         Math.floor(availableWidth / ((root.metrics.gridMinimumTileWidth ?? 1) + parent.gap))))

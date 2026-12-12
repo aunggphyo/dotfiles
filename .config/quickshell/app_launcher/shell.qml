@@ -20,6 +20,8 @@ ShellRoot {
     property var apps: []
     property string appsJson: ""
     readonly property var results: searchApps(search.text)
+    readonly property var appsById: new Map(apps.map(app => [app.id, app]))
+    Motion.PopupRows { id: appRows }
     property int selectedIndex: 0
     property string loadError: ""
     readonly property string fallbackIcon: Quickshell.hasThemeIcon("application-x-executable")
@@ -81,6 +83,7 @@ ShellRoot {
         if (value) {
             search.clear();
             selectedIndex = 0;
+            synchronizeApps();
             resultList.positionViewAtBeginning();
             if (!appProcess.running)
                 appProcess.running = true;
@@ -102,10 +105,10 @@ ShellRoot {
         function refresh(): void { if (!appProcess.running) appProcess.running = true; }
     }
 
-    onResultsChanged: {
-        selectedIndex = 0;
-        if (resultList)
-            resultList.positionViewAtBeginning();
+    onResultsChanged: Qt.callLater(synchronizeApps)
+    function synchronizeApps() {
+        appRows.reconcile(results.map(app => app.id));
+        selectedIndex = Math.min(selectedIndex, Math.max(0, results.length - 1));
     }
 
     Process {
@@ -115,12 +118,16 @@ ShellRoot {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim() && root.appsJson !== text) {
+                    const selected = root.results[root.selectedIndex]?.id;
                     root.apps = JSON.parse(text).map(app => {
                         app.searchName = app.name.toLowerCase();
                         app.nameWords = app.searchName.split(/[\s()._+\-/]+/);
                         app.searchCategories = app.categories.toLowerCase();
                         return app;
                     });
+                    const retained = root.results.findIndex(app => app.id === selected);
+                    if (retained >= 0)
+                        root.selectedIndex = retained;
                     Motion.PopupMotion.trace("spotlight", "model-ready");
                     root.appsJson = text
                     root.loadError = ""
@@ -142,6 +149,9 @@ ShellRoot {
         WlrLayershell.namespace: "spotlight"
         onDismissed: root.setOpened(false)
         contentLayout: layout
+        polishLayoutOnOpen: false
+        naturalContentHeight: headerRow.implicitHeight + footerRow.implicitHeight
+            + 2 * (root.metrics.separatorThickness ?? 0) + resultList.naturalHeight
 
         ColumnLayout {
             id: layout
@@ -155,6 +165,10 @@ ShellRoot {
                     theme: root.theme
                     id: search
                     placeholderText: "Search applications..."
+                    onTextChanged: {
+                        root.selectedIndex = 0;
+                        resultList.positionViewAtBeginning();
+                    }
                     Keys.onUpPressed: root.moveSelection(-1)
                     Keys.onDownPressed: root.moveSelection(1)
                     Keys.onEscapePressed: root.setOpened(false)
@@ -180,20 +194,22 @@ ShellRoot {
             Spotlight.SpotlightList {
                 id: resultList
                 theme: root.theme
-                model: root.results
+                model: appRows
+                itemCount: root.appsJson || root.loadError ? root.results.length : (root.metrics.maxListRows ?? 1)
 
                 Spotlight.SpotlightLabel {
                     anchors.centerIn: parent
                     theme: root.theme
                     secondary: true
-                    visible: !!root.loadError || (!root.results.length && !!search.text)
-                    text: root.loadError || "No matching applications"
+                    visible: !root.appsJson || !!root.loadError || (!root.results.length && !!search.text)
+                    text: root.loadError || (!root.appsJson ? "Loading applications…" : "No matching applications")
                 }
 
                 delegate: Spotlight.SpotlightListItem {
                     id: row
                     required property int index
-                    required property var modelData
+                    required property string entryKey
+                    readonly property var app: root.appsById.get(entryKey)
                     theme: root.theme
                     selected: index === root.selectedIndex
                     width: ListView.view.width
@@ -204,7 +220,7 @@ ShellRoot {
                         Layout.preferredHeight: logicalSize
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        source: row.modelData.icon.startsWith("/") ? "file://" + row.modelData.icon : Quickshell.iconPath(row.modelData.icon, root.fallbackIcon)
+                        source: !row.app ? "" : row.app.icon.startsWith("/") ? "file://" + row.app.icon : Quickshell.iconPath(row.app.icon, root.fallbackIcon)
                         sourceSize: Qt.size(logicalSize, logicalSize)
                     }
 
@@ -212,7 +228,7 @@ ShellRoot {
                         Layout.fillWidth: true
                         theme: root.theme
                         selected: row.selected
-                        text: row.modelData.name
+                        text: row.app?.name ?? ""
                     }
 
                     Spotlight.SpotlightLabel {

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Write},
     os::unix::net::{UnixListener, UnixStream},
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
@@ -20,6 +21,8 @@ pub struct Row {
     pub active: bool,
     pub screens: Vec<[f64; 4]>,
     pub management: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub key: String,
     #[serde(skip)]
     pub value: String,
 }
@@ -41,15 +44,22 @@ struct Request {
 }
 
 pub fn pick(kind: &str, load: impl FnMut() -> Result<Vec<Row>>) -> Result<Option<Row>> {
-    open(kind, load, |_, _| fail("Unsupported Spotlight action"))
+    open(
+        kind,
+        || None,
+        load,
+        |_, _| fail("Unsupported Spotlight action"),
+    )
 }
 
 pub fn open(
     kind: &str,
+    watch_path: impl FnOnce() -> Option<PathBuf>,
     mut load: impl FnMut() -> Result<Vec<Row>>,
     mut edit: impl FnMut(&str, Option<&Row>) -> Result<()>,
 ) -> Result<Option<Row>> {
     let shell = config()?.join("quickshell/spotlight_menus/shell.qml");
+    let supports_watch_metadata = shell.with_file_name("motion/PopupRows.qml").is_file();
     let startup = lock("spotlight-menus")?;
     let directory = tempfile::tempdir_in(runtime()?)?;
     let path = directory.path().join("menu");
@@ -96,9 +106,10 @@ pub fn open(
         drop(startup);
         crate::notify::trace::mark("spotlight-component-connected", 0);
         let mut input = BufReader::new(socket);
+        let watch_path = supports_watch_metadata.then(watch_path).flatten();
         let mut rows = load()?;
         crate::notify::trace::mark("spotlight-model-ready", 0);
-        send(&rows, input.get_mut())?;
+        send(&rows, watch_path.as_deref(), input.get_mut())?;
         let mut message = String::new();
         while input.read_line(&mut message)? != 0 {
             let request: Request = serde_json::from_str(&message)?;
@@ -123,7 +134,7 @@ pub fn open(
                 _ => return fail("Invalid Spotlight menu request"),
             }
             rows = load()?;
-            send(&rows, input.get_mut())?;
+            send(&rows, watch_path.as_deref(), input.get_mut())?;
             message.clear();
         }
         Ok(None)
@@ -169,8 +180,17 @@ fn connect(listener: UnixListener, mut child: Option<&mut Child>) -> Result<Opti
     }
 }
 
-fn send(rows: &[Row], socket: &mut UnixStream) -> Result<()> {
-    let mut data = serde_json::to_vec(rows)?;
+fn send(rows: &[Row], watch_path: Option<&Path>, socket: &mut UnixStream) -> Result<()> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Snapshot<'a> {
+        rows: &'a [Row],
+        watch_path: &'a Path,
+    }
+    let mut data = match watch_path {
+        Some(watch_path) => serde_json::to_vec(&Snapshot { rows, watch_path })?,
+        None => serde_json::to_vec(rows)?,
+    };
     data.push(b'\n');
     // Dismissing while the backend builds the model is a normal cancellation.
     match socket.write_all(&data) {

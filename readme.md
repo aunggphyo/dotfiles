@@ -55,8 +55,15 @@ arch clean --shell --shell-type zsh --yes --confirm-shell
 
 Clipboard cleanup leaves both active selections in place unless you add
 `--clear-clipboard`. Shell history needs a separate confirmation because
-open shells can write their in-memory history back. Developer backup and
-build maintenance uses `arch clean-dev`.
+open shells can write their in-memory history back. Use
+`arch clean --backups --dry-run` to preview user backup deletion and
+`arch clean --build --yes` to run `cargo clean` in the Arch checkout.
+
+`arch clean --package-caches --node-modules --dry-run` previews cleanup for
+Go, Cargo, Bun, npm, pnpm, Yarn, and Node dependencies under your home directory.
+Use `--root /absolute/path/to/projects` to search a different user-owned project
+tree. See the [cleanup guide](docs/cleanup.md) for individual cache flags.
+Maintenance scopes are selected explicitly and stay outside `--all`.
 
 See [Cleanup Manager](docs/cleanup.md) for storage locations and limits.
 

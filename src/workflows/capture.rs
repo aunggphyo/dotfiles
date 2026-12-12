@@ -485,10 +485,18 @@ pub fn clipboard() -> Result<()> {
     let selected = spotlight::open(
         "clipboard",
         || {
+            let version = output("cliphist", &["version"]).ok()?;
+            version
+                .lines()
+                .find_map(|line| line.strip_prefix("db-path\t"))
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute() && path.to_str().is_some())
+        },
+        || {
             Ok(output("cliphist", &["list"])?
                 .lines()
                 .filter_map(|line| {
-                    let (_, preview) = line.split_once('\t')?;
+                    let (id, preview) = line.split_once('\t')?;
                     let binary = preview.starts_with("[[ binary data");
                     let mime = clipboard_image_mime(preview);
                     let link = preview.starts_with("https://") || preview.starts_with("http://");
@@ -514,6 +522,7 @@ pub fn clipboard() -> Result<()> {
                         label: label.into(),
                         icon,
                         detail: detail.into(),
+                        key: id.into(),
                         value: format!("{line}\n"),
                         ..Row::default()
                     })

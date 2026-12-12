@@ -89,6 +89,14 @@ pub struct JournalEntry {
     pub existed: bool,
 }
 pub fn clean(args: &[String]) -> Result<()> {
+    clean_artifacts(args, true)
+}
+
+pub(crate) fn clean_user_artifacts(args: &[String]) -> Result<()> {
+    clean_artifacts(args, false)
+}
+
+fn clean_artifacts(args: &[String], include_system: bool) -> Result<()> {
     const HELP: &str = "Usage: arch clean-dev [--backups | --build] [--dry-run]
 
 clean-dev                  Remove backups and Cargo build artifacts
@@ -101,7 +109,7 @@ Without a scope flag, both are removed. Installed binaries and configuration are
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/"));
-    if args == ["--sddm-backups"] {
+    if include_system && args == ["--sddm-backups"] {
         return sddm::clean_backups(&sddm_root, false);
     }
     let mut backups = false;
@@ -142,19 +150,34 @@ Without a scope flag, both are removed. Installed binaries and configuration are
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .unwrap_or_else(|| target.join(".config"));
-        let calendar_backups = config_root.join("hypr/calendar-backups");
-        if config_root.starts_with(&target) {
-            check_parents(&target, &calendar_backups.join(".probe"))?;
+        if !include_system
+            && config_root
+                .components()
+                .any(|part| part == std::path::Component::ParentDir)
+        {
+            return fail("Unsafe backup configuration path");
         }
-        if preview {
-            if exists(&calendar_backups) {
-                println!("Would remove {}", calendar_backups.display());
+        let calendar_dirs = [
+            config_root.join("calendar-backups"),
+            config_root.join("hypr/calendar-backups"),
+        ];
+        for calendar_backups in calendar_dirs {
+            if !config_root.starts_with(&target) && !include_system {
+                continue;
             }
-        } else {
-            match fs::remove_dir_all(&calendar_backups) {
-                Ok(()) => println!("Deleted {}", calendar_backups.display()),
-                Err(err) if err.kind() == io::ErrorKind::NotFound => (),
-                Err(err) => return Err(err.into()),
+            if config_root.starts_with(&target) {
+                check_parents(&target, &calendar_backups.join(".probe"))?;
+            }
+            if preview {
+                if exists(&calendar_backups) {
+                    println!("Would remove {}", calendar_backups.display());
+                }
+            } else {
+                match fs::remove_dir_all(&calendar_backups) {
+                    Ok(()) => println!("Deleted {}", calendar_backups.display()),
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => (),
+                    Err(err) => return Err(err.into()),
+                }
             }
         }
 
@@ -163,6 +186,10 @@ Without a scope flag, both are removed. Installed binaries and configuration are
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
             .filter(|p| p.starts_with(&target) && p != &target)
+            .filter(|p| {
+                !p.components()
+                    .any(|part| part == std::path::Component::ParentDir)
+            })
         {
             rc_dirs.push(zdotdir);
         }
@@ -197,7 +224,9 @@ Without a scope flag, both are removed. Installed binaries and configuration are
             }
         }
 
-        sddm::clean_backups(&sddm_root, preview)?;
+        if include_system {
+            sddm::clean_backups(&sddm_root, preview)?;
+        }
     }
     if build {
         let project = repo();

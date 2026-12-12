@@ -80,11 +80,14 @@ pub(super) fn read_text(path: &Path, limit: u64) -> Result<Option<String>> {
 }
 
 pub(super) fn text(file: &mut File, limit: u64) -> Result<String> {
+    Ok(String::from_utf8(bytes(file, limit)?)
+        .map_err(|_| "Could not read the verified text store")?)
+}
+
+pub(super) fn bytes(file: &mut File, limit: u64) -> Result<Vec<u8>> {
     file.seek(SeekFrom::Start(0))?;
-    let mut content = String::new();
-    file.take(limit + 1)
-        .read_to_string(&mut content)
-        .map_err(|_| "Could not read the verified text store")?;
+    let mut content = Vec::new();
+    file.take(limit + 1).read_to_end(&mut content)?;
     if content.len() as u64 > limit {
         return fail("Text store exceeds cleanup's verification limit");
     }
@@ -118,4 +121,46 @@ pub(super) fn regular_at(dir: &File, name: &OsStr) -> Result<File> {
     let path_fd: File = fd.into();
     verify(&path_fd.metadata()?)?;
     Ok(File::open(fd_path(&path_fd))?)
+}
+
+/// Publish a compacted history atomically, provided no writer changed the
+/// checked file while the new version was being prepared.
+pub(super) fn replace_history(path: &Path, previous: &Metadata, data: &[u8]) -> Result<u64> {
+    use rustix::fs::{AtFlags, Gid, fchown, renameat, statat};
+    use std::{io::Write, os::unix::fs::PermissionsExt};
+
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return fail("Invalid shell history path");
+    };
+    let dir = directory(parent)?.ok_or("Shell history directory disappeared")?;
+    let mut staged = tempfile::NamedTempFile::new_in(fd_path(&dir))?;
+    if staged.as_file().metadata()?.gid() != previous.gid() {
+        fchown(staged.as_file(), None, Some(Gid::from_raw(previous.gid())))?;
+    }
+    staged
+        .as_file()
+        .set_permissions(std::fs::Permissions::from_mode(previous.mode() & 0o777))?;
+    staged.write_all(data)?;
+    staged.as_file().sync_all()?;
+    let bytes = allocated(&staged.as_file().metadata()?);
+    let current = statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
+    if current.st_dev as u64 != previous.dev()
+        || current.st_ino as u64 != previous.ino()
+        || current.st_nlink != 1
+        || current.st_size as u64 != previous.len()
+        || (current.st_mtime, current.st_mtime_nsec as i64)
+            != (previous.mtime(), previous.mtime_nsec())
+        || (current.st_ctime, current.st_ctime_nsec as i64)
+            != (previous.ctime(), previous.ctime_nsec())
+    {
+        return fail(
+            "Shell history changed during cleanup. Close the other shell sessions and retry",
+        );
+    }
+    let staged_name = staged
+        .path()
+        .file_name()
+        .ok_or("Invalid staged history path")?;
+    renameat(&dir, staged_name, &dir, name)?;
+    Ok(bytes)
 }

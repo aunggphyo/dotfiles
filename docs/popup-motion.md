@@ -1,12 +1,45 @@
 # Arch popup motion
 
-Shared timing and distance values live in [popup_motion.json](../.config/quickshell/shared/popup_motion.json). [PopupTransition.qml](../.config/quickshell/shared/motion/PopupTransition.qml) animates the current opacity, scale, and offset on the Qt animation driver. [SpotlightPopup.qml](../.config/quickshell/shared/SpotlightPopup.qml) centers the card, retargets its height over 160 ms, and updates its input mask with its visual geometry. [AnchoredPopup.qml](../.config/quickshell/shared/motion/AnchoredPopup.qml) keeps the battery and calendar cards at their stable top or bottom Waybar anchor. GTK panels and audio selectors use the frame clock through [motion.rs](../src/notify/motion.rs). Input is enabled as the popup opens and released when an exit starts.
+Shared timing and distance values live in [popup_motion.json](../.config/quickshell/shared/popup_motion.json). [PopupTransition.qml](../.config/quickshell/shared/motion/PopupTransition.qml) animates opacity, scale, and offset. [PopupHeight.qml](../.config/quickshell/shared/motion/PopupHeight.qml) commits a measured height before mapping and retargets later changes from the current presentation height over 150 ms with OutCubic easing. [SpotlightPopup.qml](../.config/quickshell/shared/SpotlightPopup.qml) centers the clipped card and its input region within a stable layer surface. [AnchoredPopup.qml](../.config/quickshell/shared/motion/AnchoredPopup.qml) grows the battery card away from the Waybar anchor. Calendar uses fixed geometry. GTK panels and audio selectors use the frame clock through [motion.rs](../src/notify/motion.rs). Input is enabled on opening and released when an exit starts.
 
-The Quickshell launcher, SSH manager, workspace selector, and search use their existing initialized views over a local Unix socket. The Rust-backed Spotlight menus share one idle-expiring Qt instance, with a separate connection per request. The popup clears its clipboard preview model on dismissal and keeps the transport off disk. Wallpaper discovery and preview generation run in the CLI process after picker startup, and existing image previews are published ahead of pending video thumbnails. Battery uses UPower events. Waybar tooltip suppression begins independently of popup presentation.
+The Quickshell launcher, SSH manager, workspace selector, and search use their initialized views over a local Unix socket. The Rust-backed Spotlight menus share one idle-expiring Qt instance and open a separate backend connection per request. The catalog, category indexes, and current projections stay in memory across openings. The clipboard preview is retained only when a Cliphist database can be watched. That watch observes metadata without reading the database. Cleanup signals and history changes invalidate the affected previews. Launcher and Spotlight views reconcile delegate keys instead of replacing the entire view model. Wallpaper still uses a process and model snapshot per session. Its first screen reserves the configured grid space while Rust publishes cached previews and generates uncached previews. Battery uses UPower events. SSH keeps its vault lock behavior across openings. Waybar tooltip suppression begins independently of popup presentation.
 
 Hyprland delegates these layer animations to the popup clients through [scoped layer rules](../.config/hypr/configs/system_layer_rules.lua). GTK-to-Quickshell Waybar handoffs remove the outgoing GTK layer immediately because its later unmap can clear the incoming focus grab. Escape and other ordinary closes retain the exit animation. Rofi and wlogout use a compositor fade. Waybar's GTK3 tray menus, including network, Bluetooth, and their submenus, use themed row-color transitions and the compositor's native Wayland popup behavior. The shared client offsets and durations apply to Arch-owned surfaces.
 
-## Local measurements
+## Layout stability measurements
+
+The December layout-fix probe ran on the local 1920×1200, 60.002 Hz Hyprland
+output at scale 1.0. It used a monotonic clock from fresh process launch or
+local socket dispatch to the first Qt buffer with nonzero opacity. Each model
+response was held for 350 ms after the test socket connected, using a 600-emoji
+catalog and a 750-entry clipboard fixture. Each version had one cold and three
+warm samples per menu.
+
+| Menu | First card height before → after | Warm first buffer, median before → after | Cold first buffer before → after |
+| --- | ---: | ---: | ---: |
+| Emoji Picker | 176–177 → 347 logical px | 13.0 → 21.6 ms | 183.2 → 196.9 ms |
+| Clipboard History | 140 → 469 logical px | 14.5 → 16.7 ms | 166.8 → 185.2 ms |
+
+The previous first buffers showed an empty one-row body. On warm opens the
+new first buffer contained the cached model at its final height. The delayed
+reply produced zero height transitions in all six warm samples. On cold
+opens the reserved geometry matched the loaded fixture. Steady opening
+frames commonly arrived 16–17 ms apart. These measurements establish a
+geometry fix. Cold process startup still exceeded 100 ms.
+
+A separate live check exercised Spotlight toggles, search filtering, recent
+emoji invalidation, empty history, battery/calendar handoffs, Quick Settings,
+Notification Center, and both audio device selectors. The centered card
+stayed within half a logical pixel of the same center through measured emoji
+heights of 142, 177, and 203 px. The nine shared Spotlight chrome checks ran
+at device pixel ratios 1.0 and 1.2. A delayed battery fixture contracted from
+152 to 111 logical px. Each of its nine observed resize frames retained the
+anchor and backing height, in both the top and bottom configurations. The
+display exposes one physical monitor
+and one refresh rate. Native Waybar tray menu geometry is owned by GTK3 and
+the tray providers.
+
+## Earlier motion measurements
 
 Measured on the 1920×1200 laptop panel at scale 1.2 and 60.002 Hz. A monotonic clock measured from invocation of the same Arch commands used by the shortcuts and modules until Hyprland reported the layer. Repeated samples were taken with brief pauses between closing and reopening. For processes that have a retained warm state, the warm medians exclude the first cold invocation. The old Emoji Picker and Clipboard History launched a new Qt process every time.
 

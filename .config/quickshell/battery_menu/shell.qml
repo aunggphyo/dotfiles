@@ -38,6 +38,7 @@ ShellRoot {
         wanted: root.wanted
     }
     property bool statusReady: false
+    readonly property bool showHealth: !statusReady || info.health != null
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property color primary: (root.theme.text ?? "transparent")
     readonly property color secondary: (root.theme.muted ?? "transparent")
@@ -47,11 +48,8 @@ ShellRoot {
         { id: "balanced", icon: "scale", label: "Balanced" },
         { id: "power-saver", icon: "leaf", label: "Power Saver" }
     ]
-    readonly property var profiles: {
-        const avail = root.info.available_profiles || []
-        if (!avail || !avail.length) return root.allProfiles
-        return root.allProfiles.filter(p => avail.indexOf(p.id) !== -1)
-    }
+    property var profiles: allProfiles
+    property string profileSet: ""
 
     function iconFor() {
         const p = Math.max(0, Math.min(100, Number(info.percentage || 0)))
@@ -99,6 +97,13 @@ ShellRoot {
                 try {
                     const value = JSON.parse(line);
                     if (value.text) {
+                        const available = value.available_profiles ?? [];
+                        const signature = available.join(",");
+                        if (signature !== root.profileSet) {
+                            root.profileSet = signature;
+                            root.profiles = available.length
+                                ? root.allProfiles.filter(p => available.includes(p.id)) : root.allProfiles;
+                        }
                         root.info = value;
                         root.statusReady = true;
                         Motion.PopupMotion.trace("waybar-battery-menu", "model-ready");
@@ -136,6 +141,10 @@ ShellRoot {
         anchorDistance: root.popupTop
         anchorLeft: root.popupLeft
         bottom: root.popupBottom
+        dynamicHeight: true
+        naturalContentHeight: batterySummary.implicitHeight + 24 + 1
+            + powerModeRow.implicitHeight + 20
+            + (root.showHealth ? 1 + healthRow.implicitHeight + 24 : 0)
         WlrLayershell.namespace: "waybar-battery-menu"
         onDismissed: root.close()
 
@@ -150,8 +159,9 @@ ShellRoot {
             border.color: (root.theme.border ?? "transparent")
             focus: true
             Keys.onEscapePressed: root.close()
-            height: implicitHeight
-            y: (panel.bottom ? 0 : panel.overscan) + panel.offset
+            height: panel.presentationHeight
+            y: panel.cardY
+            clip: true
             opacity: panel.fade * (root.theme.opacity ?? 1)
 
             Rectangle {
@@ -174,6 +184,7 @@ ShellRoot {
                 spacing: 0
 
                 ColumnLayout {
+                    id: batterySummary
                     Layout.fillWidth: true
                     Layout.leftMargin: 14; Layout.rightMargin: 14
                     Layout.topMargin: 12; Layout.bottomMargin: 12
@@ -240,6 +251,7 @@ ShellRoot {
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: (root.theme.border ?? "transparent") }
 
                 RowLayout {
+                    id: powerModeRow
                     Layout.fillWidth: true
                     Layout.leftMargin: 14; Layout.rightMargin: 14
                     Layout.topMargin: 10; Layout.bottomMargin: 10
@@ -307,16 +319,17 @@ ShellRoot {
                     }
                 }
 
-                Rectangle { visible: root.info.health !== null && root.info.health !== undefined; Layout.fillWidth: true; implicitHeight: 1; color: (root.theme.border ?? "transparent") }
+                Rectangle { visible: root.showHealth; Layout.fillWidth: true; implicitHeight: 1; color: (root.theme.border ?? "transparent") }
                 RowLayout {
-                    visible: root.info.health !== null && root.info.health !== undefined
+                    id: healthRow
+                    visible: root.showHealth
                     Layout.fillWidth: true
                     Layout.leftMargin: 14; Layout.rightMargin: 14
                     Layout.topMargin: 12; Layout.bottomMargin: 12
                     spacing: 8
                     Icons.LucideIcon { text: "heart-pulse"; font.pixelSize: 13; color: root.secondary }
                     Label { Layout.fillWidth: true; text: "Battery health"; color: root.secondary; font.pixelSize: 11 }
-                    Label { text: Math.round(Number(root.info.health || 0)) + "%"; color: root.secondary; font.pixelSize: 11 }
+                    Label { text: root.statusReady ? Math.round(Number(root.info.health || 0)) + "%" : "—"; color: root.secondary; font.pixelSize: 11 }
                 }
             }
         }

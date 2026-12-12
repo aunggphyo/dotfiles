@@ -216,6 +216,7 @@ pub fn emoji() -> Result<()> {
                     .map(|(key, value)| format!("{key}\t{value}\n"))
                     .collect::<String>(),
             )?;
+            let _ = popup_command("spotlightMenus", serde_json::json!(["refresh", "emoji"]));
         }
     }
     Ok(())

@@ -277,6 +277,8 @@ fn install_at(config: &std::path::Path, executable: &std::path::Path) -> Result<
         "AnchoredPopup.qml",
         "PopupMotion.qml",
         "PopupTransition.qml",
+        "PopupHeight.qml",
+        "PopupRows.qml",
         "TooltipLease.qml",
         "PopupCommand.qml",
     ] {

@@ -36,6 +36,7 @@ ShellRoot {
     property var hosts: []
     property var keyFiles: []
     property bool vaultExists: false
+    property bool vaultKnown: false
     property bool unlocked: false
     property string vaultPath: ""
     property var sshSettings: ({
@@ -147,16 +148,14 @@ ShellRoot {
             clearSecrets();
             spawnBackend();
             opened = true;
+            lockMasterInput.forceActiveFocus();
         } else {
             backendReady = false;
-            unlocked = false;
-            hosts = [];
+            opened = false;
             clearSecrets();
             contextHost = null;
             deleteTarget = "";
             promptKind = "";
-            view = "list";
-            opened = false;
             closeBackend(false);
         }
     }
@@ -300,6 +299,8 @@ ShellRoot {
     }
 
     function submitLockScreen() {
+        if (!backendReady)
+            return;
         errorText = "";
         sendOp({
             op: "unlock",
@@ -377,12 +378,15 @@ ShellRoot {
             const wasUnlocked = unlocked;
             backendReady = true;
             vaultExists = !!msg.vaultExists;
+            vaultKnown = true;
             unlocked = !!msg.unlocked;
             vaultPath = msg.vaultPath || "";
             keyFiles = msg.keyFiles || [];
             if (msg.settings)
                 sshSettings = msg.settings;
-            hosts = msg.hosts || [];
+            const nextHosts = msg.hosts || [];
+            if (JSON.stringify(hosts) !== JSON.stringify(nextHosts))
+                hosts = nextHosts;
             if (selectedIndex >= filteredHosts.length)
                 selectedIndex = Math.max(0, filteredHosts.length - 1);
             errorText = "";
@@ -481,14 +485,6 @@ ShellRoot {
                 onRead: data => {
                     if (root.activeBackend === proc)
                         root.handleBackendMessage(data);
-                    else {
-                        try {
-                            const parsed = JSON.parse(data);
-                            if (parsed.event === "connected") {
-                                root.handleBackendMessage(data);
-                            }
-                        } catch (e) {}
-                    }
                 }
             }
             onExited: {
@@ -634,8 +630,16 @@ ShellRoot {
         opened: root.opened && root.themeReady
         WlrLayershell.namespace: "ssh-manager"
         onDismissed: root.setOpened(false)
+        onExited: if (!root.opened) {
+            root.unlocked = false;
+            root.hosts = [];
+            root.view = "list";
+        }
         contentLayout: layout
-        naturalContentHeight: Math.max(layout.implicitHeight, root.overlayHeight)
+        naturalContentHeight: root.unlocked ? Math.max(layout.implicitHeight, root.overlayHeight)
+            : headerRow.implicitHeight + footerRow.implicitHeight
+                + 2 * (root.metrics.separatorThickness ?? 0) + details.implicitHeight
+                + (root.errorText ? errorBanner.implicitHeight + 10 : 0)
 
         ColumnLayout {
             id: layout
@@ -660,7 +664,7 @@ ShellRoot {
                 Text {
                     visible: !root.unlocked
                     Layout.fillWidth: true
-                    text: (!root.backendReady || root.vaultExists) ? "Vault Locked" : "Set Master Password"
+                    text: (!root.vaultKnown || root.vaultExists) ? "Vault Locked" : "Set Master Password"
                     color: root.foreground
                     font.family: root.fontFamily
                     font.pixelSize: root.metrics.searchFontSize ?? 1
@@ -776,6 +780,7 @@ ShellRoot {
                 visible: root.unlocked && root.view === "list"
                 theme: root.theme
                 model: root.filteredHosts
+                itemCount: root.filteredHosts.length
                 rowHeight: Math.max(root.metrics.itemHeight ?? 0,
                     Math.ceil(primaryMetrics.height) + Math.ceil(secondaryMetrics.height)
                     + 2 * (root.metrics.itemPaddingY ?? 0))
@@ -921,7 +926,7 @@ ShellRoot {
                         spacing: 10
 
                         Text {
-                            text: (!root.backendReady || root.vaultExists)
+                            text: (!root.vaultKnown || root.vaultExists)
                                 ? "Enter your master password to view SSH hosts"
                                 : "Create a master password to protect your SSH hosts"
                             color: root.secondary
@@ -947,7 +952,11 @@ ShellRoot {
 
                         FormField {
                             id: lockConfirmInput
-                            visible: root.backendReady && !root.vaultExists
+                            // Reserve the uninitialized-vault layout while backend
+                            // state is unknown, without exposing an unusable field.
+                            visible: !root.vaultKnown || !root.vaultExists
+                            opacity: root.vaultKnown ? 1 : 0
+                            enabled: root.backendReady && root.vaultKnown
                             Layout.fillWidth: true
                             placeholder: "Confirm master password"
                             echoMode: TextInput.Password
@@ -1397,6 +1406,7 @@ ShellRoot {
 
             // ===== INLINE ERROR BANNER =====
             Rectangle {
+                id: errorBanner
                 visible: root.errorText !== ""
                 Layout.fillWidth: true
                 Layout.leftMargin: 20
@@ -1438,7 +1448,8 @@ ShellRoot {
                 Spotlight.SpotlightAction {
                     theme: root.theme
                     visible: !root.unlocked
-                    text: (!root.backendReady || root.vaultExists) ? "Unlock" : "Create & Unlock"
+                    text: (!root.vaultKnown || root.vaultExists) ? "Unlock" : "Create & Unlock"
+                    enabled: root.backendReady
                     onClicked: root.submitLockScreen()
                 }
 

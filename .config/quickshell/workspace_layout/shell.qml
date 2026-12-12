@@ -50,12 +50,12 @@ ShellRoot {
     }
 
     function setOpened(value: bool) {
-        opened = value;
         if (value) {
             idleUnload.stop(); search.clear(); selectedIndex = 0;
             if (!currentLayoutProcess.running) currentLayoutProcess.running = true;
             Qt.callLater(() => { if (root.opened) search.forceActiveFocus(); });
         } else idleUnload.restart();
+        opened = value;
     }
 
     Timer { id: idleUnload; interval: 60000; onTriggered: Qt.quit() }
@@ -105,6 +105,9 @@ ShellRoot {
         WlrLayershell.namespace: "workspace-layout"
         onDismissed: root.setOpened(false)
         contentLayout: layout
+        polishLayoutOnOpen: false
+        naturalContentHeight: headerRow.implicitHeight + footerRow.implicitHeight
+            + 2 * (root.metrics.separatorThickness ?? 0) + resultList.naturalHeight
 
         ColumnLayout {
             id: layout
@@ -131,6 +134,7 @@ ShellRoot {
                 id: resultList
                 theme: root.theme
                 model: root.results
+                itemCount: root.results.length
 
                 Spotlight.SpotlightLabel {
                     anchors.centerIn: parent

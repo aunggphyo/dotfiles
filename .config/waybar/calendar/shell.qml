@@ -134,7 +134,7 @@ ShellRoot {
             border.color: (root.theme.border ?? "transparent")
             focus: true
             Keys.onEscapePressed: root.close()
-            y: (panel.bottom ? 0 : panel.overscan) + panel.offset
+            y: panel.cardY
             opacity: panel.fade * (root.theme.opacity ?? 1)
             ColumnLayout {
                 anchors.fill: parent

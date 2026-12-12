@@ -1,5 +1,7 @@
 mod cache;
 mod clipboard;
+mod dependency_dirs;
+mod package_caches;
 mod shell;
 mod storage;
 
@@ -10,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     env,
     io::{self, BufRead, IsTerminal, Write},
+    path::PathBuf,
     process::{Command, Stdio},
 };
 
@@ -18,17 +21,26 @@ const HELP: &str = "Usage: arch clean [CATEGORIES] [OPTIONS]
 With no arguments, open Cleanup Manager.
 Categories: --clipboard --emoji --launcher --search --notifications
             --wallpaper --ssh --shell --cache --all
+Maintenance (explicit CLI scopes):
+  --backups          Delete Arch-generated user backups
+  --build            Run cargo clean in the Arch checkout
+  --package-caches   Clean Go, Cargo, Bun, npm, pnpm, and Yarn caches
+  --go-cache --cargo-cache (alias --rust-cache) --bun-cache
+  --npm-cache --pnpm-cache --yarn-cache
+  --node-modules     Remove project node_modules under your home directory
+  --root PATH        With --node-modules, replace home with this scan root (repeatable)
 Options:
   --dry-run          Scan and report without modifying anything
   --yes              Confirm selected cleanup in a non-interactive session
   --confirm-shell    Additionally confirm shell history with --yes
   --shell-type NAME  Select zsh, bash, or fish instead of the login shell
+  --shell-mode MODE  Select duplicates or all (CLI default: all)
   --clear-clipboard  Also clear active clipboard and primary selection
   --include-pinned   Include pins if the backend has them (Cliphist has none)
   --help             Show this help
 
-A dry run without categories scans all categories. Shell cleanup only affects the selected shell's history file.
-Use the separate clean-dev command for developer backup and build maintenance.";
+A dry run without categories scans desktop categories. Shell cleanup only affects the selected shell's history file.
+Select maintenance scopes separately from history and cache categories. --all selects desktop categories only.";
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -148,6 +160,7 @@ struct Options {
     include_pinned: bool,
     confirm_shell: bool,
     shell_type: Option<String>,
+    shell_mode: Option<shell::Mode>,
 }
 
 impl Options {
@@ -160,7 +173,7 @@ impl Options {
         {
             return fail("Clipboard options require --clipboard or --all");
         }
-        if (self.shell_type.is_some() || self.confirm_shell)
+        if (self.shell_type.is_some() || self.shell_mode.is_some() || self.confirm_shell)
             && !self.categories.contains(&Category::Shell)
         {
             return fail("Shell options require --shell or --all");
@@ -306,7 +319,11 @@ fn run_category(id: Category, options: &Options, execute: bool) -> Row {
         Category::Clipboard => clipboard::history(options, execute),
         Category::Emoji => emoji(execute),
         Category::Notifications => notifications(),
-        Category::Shell => shell::history(options.shell_type.as_deref(), execute),
+        Category::Shell => shell::history(
+            options.shell_type.as_deref(),
+            options.shell_mode.unwrap_or_default(),
+            execute,
+        ),
         Category::Cache => cache::cleanup(execute),
         _ => unreachable!(),
     };
@@ -476,6 +493,13 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
             "--shell-type" => {
                 options.shell_type = Some(args.next().ok_or("--shell-type needs a value")?.clone())
             }
+            "--shell-mode" => {
+                options.shell_mode = Some(match args.next().map(String::as_str) {
+                    Some("duplicates") => shell::Mode::Duplicates,
+                    Some("all") => shell::Mode::All,
+                    _ => return fail("Shell mode must be duplicates or all"),
+                })
+            }
             flag => options.categories.push(
                 CATEGORIES
                     .into_iter()
@@ -498,6 +522,14 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     if args.is_empty() {
         return open();
+    }
+    if args.iter().any(|arg| {
+        matches!(
+            arg.as_str(),
+            "--backups" | "--build" | "--package-caches" | "--node-modules"
+        ) || package_caches::Cache::from_flag(arg).is_some()
+    }) {
+        return maintenance(args);
     }
     let (mut options, dry, yes) = parse(args)?;
     let preview = report(&options, false);
@@ -529,9 +561,15 @@ pub fn main(args: &[String]) -> Result<()> {
             return Ok(());
         }
         if options.categories.contains(&Category::Shell) {
-            options.confirm_shell = confirm(
-                "Clear the selected shell history? Open shells can restore it. Type yes again.",
-            )?;
+            let prompt = match options.shell_mode.unwrap_or_default() {
+                shell::Mode::Duplicates => {
+                    "Remove duplicate shell commands and keep the newest copies? Open shells can restore old entries. Type yes again."
+                }
+                shell::Mode::All => {
+                    "Clear all saved shell history? Open shells can restore it. Type yes again."
+                }
+            };
+            options.confirm_shell = confirm(prompt)?;
             if !options.confirm_shell {
                 println!("Cleanup cancelled.");
                 return Ok(());
@@ -545,6 +583,117 @@ pub fn main(args: &[String]) -> Result<()> {
     } else {
         Ok(())
     }
+}
+
+fn maintenance(args: &[String]) -> Result<()> {
+    let mut scopes = Vec::new();
+    let mut explicit_caches = Vec::new();
+    let mut all_caches = false;
+    let mut node_modules = false;
+    let mut roots = Vec::new();
+    let mut dry_run = false;
+    let mut yes = false;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--backups" | "--build" => scopes.push(arg.clone()),
+            "--package-caches" => all_caches = true,
+            "--node-modules" => node_modules = true,
+            "--root" => {
+                let root = args.next().filter(|value| !value.starts_with("--"))
+                    .ok_or("--root requires a directory path")?;
+                roots.push(PathBuf::from(root));
+            }
+            "--dry-run" => dry_run = true,
+            "--yes" => yes = true,
+            flag => explicit_caches.push(package_caches::Cache::from_flag(flag).ok_or_else(|| {
+                format!("Unknown maintenance option {flag:?}. Select desktop categories in a separate invocation.")
+            })?),
+        }
+    }
+    if !node_modules && !roots.is_empty() {
+        return fail("--root requires --node-modules");
+    }
+    if !dry_run && rustix::process::geteuid().is_root() {
+        return fail("Run Arch maintenance as your normal user");
+    }
+    let mut failed = false;
+    let mut arch_ready = false;
+    if !scopes.is_empty() {
+        let mut preview = scopes.clone();
+        preview.push("--dry-run".into());
+        match crate::install::clean_user_artifacts(&preview) {
+            Ok(()) => arch_ready = true,
+            Err(error) => {
+                eprintln!("Could not preview Arch maintenance: {error}");
+                failed = true;
+            }
+        }
+    }
+    let mut actions = Vec::new();
+    for cache in package_caches::ALL {
+        let explicit = explicit_caches.contains(&cache);
+        if all_caches || explicit {
+            match cache.preview(explicit) {
+                Ok(action) => actions.extend(action),
+                Err(error) => {
+                    eprintln!("{error}");
+                    failed = true;
+                }
+            }
+        }
+    }
+    let mut modules = None;
+    if node_modules {
+        match dependency_dirs::NodeModules::preview(roots) {
+            Ok(plan) => {
+                failed |= plan.had_errors();
+                modules = Some(plan);
+            }
+            Err(error) => {
+                eprintln!("Could not preview node_modules cleanup: {error}");
+                failed = true;
+            }
+        }
+    }
+    if dry_run {
+        return if failed {
+            fail("Some maintenance targets could not be inspected")
+        } else {
+            Ok(())
+        };
+    }
+    if !arch_ready && actions.is_empty() && modules.is_none() {
+        return if failed {
+            fail("No maintenance targets could be inspected")
+        } else {
+            Ok(())
+        };
+    }
+    if !yes {
+        if !io::stdin().is_terminal() {
+            return fail("Use --yes to explicitly authorize cleanup in a non-interactive session");
+        }
+        if !confirm("Run the maintenance shown above? Type yes to confirm.")? {
+            println!("Cleanup cancelled.");
+            return Ok(());
+        }
+    }
+    let _lock = lock("history-cleanup")?;
+    if arch_ready && let Err(error) = crate::install::clean_user_artifacts(&scopes) {
+        eprintln!("Arch maintenance failed: {error}");
+        failed = true;
+    }
+    if let Some(plan) = modules {
+        failed |= plan.execute();
+    }
+    for action in actions {
+        failed |= action.execute();
+    }
+    if failed {
+        return fail("Maintenance finished with errors");
+    }
+    Ok(())
 }
 
 fn confirm(prompt: &str) -> Result<bool> {
@@ -633,6 +782,8 @@ struct Request {
     options: Options,
     #[serde(default)]
     confirmed: bool,
+    #[serde(default)]
+    request_id: u64,
 }
 
 pub fn serve() -> Result<()> {
@@ -640,8 +791,10 @@ pub fn serve() -> Result<()> {
     let mut reviewed = None;
     for line in io::stdin().lock().lines() {
         let line = line?;
+        let mut request_id = 0;
         let response = (|| -> Result<Report> {
             let request: Request = serde_json::from_str(&line)?;
+            request_id = request.request_id;
             request.options.validate()?;
             match request.action.as_str() {
                 "preview" => {
@@ -660,12 +813,12 @@ pub fn serve() -> Result<()> {
                 _ => fail("Invalid cleanup request"),
             }
         })();
-        match response {
-            Ok(report) => serde_json::to_writer(&mut output, &report)?,
-            Err(error) => {
-                serde_json::to_writer(&mut output, &serde_json::json!({"error":error.to_string()}))?
-            }
-        }
+        let mut message = match response {
+            Ok(report) => serde_json::to_value(report)?,
+            Err(error) => serde_json::json!({"error":error.to_string()}),
+        };
+        message["request_id"] = request_id.into();
+        serde_json::to_writer(&mut output, &message)?;
         writeln!(output)?;
         output.flush()?;
     }

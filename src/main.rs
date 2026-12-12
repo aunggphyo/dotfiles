@@ -76,7 +76,11 @@ arch
 ├── update\tCapture active desktop into this checkout
 ├── seal\tRefresh snapshot checksums after config edits
 ├── clean\tManage desktop history and regenerable cache data
-│   ├── --all\tSelect all cleanup categories
+│   ├── --all\tSelect all desktop cleanup categories
+│   ├── --backups\tDelete Arch-generated user backups
+│   ├── --build\tRun cargo clean in the Arch checkout
+│   ├── --package-caches\tClean Go, Cargo, Bun, npm, pnpm, and Yarn caches
+│   ├── --node-modules\tRemove project node_modules under user-owned scan roots
 │   └── --dry-run\tPreview without modifying anything
 └── clean-dev\tManage development backups and build artifacts
 

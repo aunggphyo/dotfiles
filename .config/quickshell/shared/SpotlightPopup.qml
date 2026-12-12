@@ -12,10 +12,11 @@ PanelWindow {
     required property var theme
     required property bool opened
     required property Item contentLayout
+    property string motionKind: "spotlight"
     property int preferredWidth: metrics.popupWidth ?? 0
     property real naturalContentHeight: contentLayout.implicitHeight
-    readonly property int targetPopupHeight: Math.min(maximumPopupHeight, Math.ceil(naturalContentHeight))
-    readonly property int animatedPopupHeight: Math.min(maximumPopupHeight, Math.round(heightTransition.value))
+    property bool polishLayoutOnOpen: true
+    readonly property int animatedPopupHeight: heightTransition.pixels
     readonly property var metrics: theme.spotlight || ({})
     readonly property alias card: surface
     // Keep the card centered while leaving room for reserved layer surfaces.
@@ -48,64 +49,39 @@ PanelWindow {
         radius: Math.round(surface.radius * motion.scale)
     }
 
-    // Layout can emit several size changes while evaluating implicitHeight.
-    // Coalesce these before writing back to the card's allocated height.
-    onTargetPopupHeightChanged: Qt.callLater(heightTransition.synchronize)
+    property bool preparing: false
     onOpenedChanged: {
         if (opened) {
+            preparing = true;
             openingScreen = Quickshell.screens.find(display => display.name === Hyprland.focusedMonitor?.name);
-            if (!motion.mapped)
+            // Set width and height before the compositor can request the first buffer.
+            if (!motion.mapped && polishLayoutOnOpen)
                 contentLayout.ensurePolished();
+            heightTransition.commit(!motion.mapped);
+            preparing = false;
         }
-        heightTransition.synchronize();
+        motion.opened = opened && animatedPopupHeight > 0;
     }
-    Component.onCompleted: {
-        heightTransition.ready = true;
-        heightTransition.synchronize();
-    }
+    onAnimatedPopupHeightChanged: if (opened && !preparing && !motion.mapped && animatedPopupHeight > 0)
+        motion.opened = true
 
     data: [
         Shared.PopupTransition {
             id: motion
+            kind: popup.motionKind
             traceItem: surface
             traceName: popup.WlrLayershell.namespace
             opened: false
             onSettled: open => { if (!open) popup.exited(); }
         },
-        QtObject {
+        Shared.PopupHeight {
             id: heightTransition
-            property real value: 0
-            property bool ready: false
-
-            function synchronize() {
-                if (!ready)
-                    return;
-                update();
-                // Mapping can synchronously change the layout. Keep that side
-                // effect outside the binding that computes the target height.
-                motion.opened = popup.opened && (motion.mapped || popup.targetPopupHeight > 0);
-            }
-
-            function update() {
-                const target = popup.targetPopupHeight;
-                if (resize.running && resize.to === target)
-                    return;
-                resize.stop();
-                if (popup.opened && motion.mapped && value > 0 && Math.round(value) !== target
-                    && Shared.PopupMotion.duration("height") > 0) {
-                    resize.to = target;
-                    resize.start();
-                } else if (popup.opened || !motion.mapped) {
-                    value = target;
-                }
-            }
-
-            property NumberAnimation resize: NumberAnimation {
-                target: heightTransition
-                property: "value"
-                duration: Shared.PopupMotion.duration("height")
-                easing.type: Easing.OutCubic
-            }
+            measured: popup.naturalContentHeight
+            limit: popup.maximumPopupHeight
+            animate: popup.opened && motion.mapped
+            frozen: !popup.opened && motion.mapped
+            traceName: popup.opened ? popup.WlrLayershell.namespace : ""
+            traceItem: surface
         },
         HyprlandFocusGrab {
             windows: [popup]

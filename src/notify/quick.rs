@@ -142,7 +142,7 @@ impl DeviceSelector {
             state: RefCell::default(),
         })
     }
-    fn place_menu(&self, panel: &gtk4::Overlay) -> bool {
+    fn place_menu(&self, panel: &gtk4::Overlay, keep_side: bool) -> bool {
         let Some(anchor) = self.button.compute_bounds(panel) else {
             return false;
         };
@@ -158,7 +158,11 @@ impl DeviceSelector {
             .measure(gtk4::Orientation::Vertical, width - padding)
             .1
             .min(224);
-        let open_below = below >= padding + height || below >= above;
+        let open_below = if keep_side {
+            !self.open_above.get()
+        } else {
+            below >= padding + height || below >= above
+        };
         let space = if open_below { below } else { above };
         if width <= padding || space <= padding {
             return false;
@@ -230,12 +234,12 @@ impl DeviceSelector {
                     get().map_err(|e| e.to_string())
                 })
                 .await;
+                if revision != s.revision.get() {
+                    continue;
+                }
                 if let Ok(Ok(state)) = &result
                     && s.state.borrow().as_ref() == Some(state)
                 {
-                    if revision != s.revision.get() {
-                        continue;
-                    }
                     break;
                 }
                 match result {
@@ -342,7 +346,7 @@ impl DeviceSelector {
                         if topology_changed
                             && s.menu.opened()
                             && let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
-                            && !s.place_menu(&panel)
+                            && !s.place_menu(&panel, true)
                         {
                             s.close();
                         }
@@ -355,9 +359,7 @@ impl DeviceSelector {
                         }
                     }
                 }
-                if revision == s.revision.get() {
-                    break;
-                }
+                break;
             }
             s.busy.set(false);
         });
@@ -521,7 +523,7 @@ impl QuickSettings {
                     other.close();
                 }
                 if let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
-                    && s.place_menu(&panel)
+                    && s.place_menu(&panel, false)
                 {
                     s.menu.dropdown(true, s.open_above.get());
                     if let Some(row) = s.list.selected_row().or_else(|| s.list.row_at_index(0)) {

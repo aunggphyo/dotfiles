@@ -1,5 +1,7 @@
 singleton PopupMotion 1.0 PopupMotion.qml
 PopupTransition 1.0 PopupTransition.qml
+PopupHeight 1.0 PopupHeight.qml
 AnchoredPopup 1.0 AnchoredPopup.qml
 TooltipLease 1.0 TooltipLease.qml
 PopupCommand 1.0 PopupCommand.qml
+PopupRows 1.0 PopupRows.qml

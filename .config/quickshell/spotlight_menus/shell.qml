@@ -19,6 +19,7 @@ ShellRoot {
     readonly property bool clipboard: kind === "clipboard"
     readonly property bool shortcuts: kind === "shortcuts"
     readonly property bool monitors: kind === "monitors"
+    readonly property bool showCategories: emoji && !query
     readonly property string placeholder: ({
         emoji: "Search emojis…",
         clipboard: "Search clipboard history…",
@@ -40,12 +41,25 @@ ShellRoot {
     ]
     readonly property string query: search.text.trim()
     property string category: categories[1].label
-    property bool loaded: false
+    property bool categoryChosen: false
+    property bool listPrepared: false
+    property bool emojiPrepared: false
+    property var snapshots: ({})
+    readonly property var snapshot: snapshots[kind]
+    readonly property bool loaded: !!snapshot
+    readonly property var rows: snapshot?.rows ?? []
+    property bool backendReady: false
     property bool pending: false
-    property var rows: []
+    property var queuedAction: null
+    property string clipboardPath: ""
+    property int clipboardReserve: -1
     property Socket transport: null
     property int selectedIndex: 0
     readonly property var results: {
+        if (!snapshot)
+            return [];
+        if (emoji && !query)
+            return snapshot.groups[category] ?? [];
         const words = query.toLowerCase().split(/\s+/).filter(Boolean);
         const output = [];
         for (let index = 0; index < rows.length; index++) {
@@ -54,10 +68,8 @@ ShellRoot {
                 const searchable = row.searchable;
                 if (!words.every(word => searchable.includes(word)))
                     continue;
-            } else if (emoji && (category === "Recent" ? !row.active : row.group !== category)) {
-                continue;
             }
-            output.push({ row, index });
+            output.push(snapshot.entries[index]);
         }
         return output;
     }
@@ -68,15 +80,33 @@ ShellRoot {
         : emoji && category === "Recent" ? "No recently used emojis"
         : clipboard ? "Clipboard history is empty" : "No results"
 
-    onResultsChanged: {
+    readonly property var entriesByKey: new Map(results.map(entry => [entry.key, entry]))
+    readonly property Item activeView: emoji ? emojiLoader.item?.view : listLoader.item?.view
+    property var presentedResults: null
+    Shared.PopupRows { id: viewRows }
+
+    function resetSelection() {
         selectedIndex = 0;
-        content.item?.view.positionViewAtBeginning();
+        activeView?.positionViewAtBeginning();
     }
+
+    onResultsChanged: Qt.callLater(synchronizeResults)
+    function synchronizeResults() {
+        if (presentedResults === results)
+            return;
+        presentedResults = results;
+        viewRows.reconcile(results.map(entry => entry.key));
+        selectedIndex = Math.max(0, Math.min(selectedIndex, results.length - 1));
+    }
+    onQueryChanged: resetSelection()
+    onCategoryChanged: resetSelection()
 
     function move(step: int, vertical: bool) {
         if (!results.length)
             return;
-        const view = content.item.view;
+        const view = activeView;
+        if (!view)
+            return;
         if (emoji && vertical) {
             const columns = view.columns;
             const rowCount = Math.ceil(results.length / columns);
@@ -91,10 +121,19 @@ ShellRoot {
     }
 
     function request(action: string, item: var) {
-        if (pending || !transport?.connected)
+        if (pending || !transport)
             return;
+        if (!backendReady || !transport.connected) {
+            if (action === "apply" || action === "copy-text")
+                queuedAction = { action, key: item?.key, text: query };
+            return;
+        }
+        sendAction(action, item?.index, query);
+    }
+
+    function sendAction(action: string, index: var, text: string) {
         pending = true;
-        transport.write(JSON.stringify({ action, index: item?.index, text: action === "copy-text" ? query : undefined }) + "\n");
+        transport.write(JSON.stringify({ action, index, text: action === "copy-text" ? text : undefined }) + "\n");
         transport.flush();
         if (action === "apply" || action === "copy-text") {
             opened = false;
@@ -107,25 +146,96 @@ ShellRoot {
             request(selection ? "apply" : "copy-text", selection);
     }
 
+    function buildSnapshot(rows, serial, previous) {
+        const entries = [];
+        const groups = Object.create(null);
+        const occurrences = new Map();
+        const previousByKey = previous?.byKey;
+        for (let index = 0; index < rows.length; index++) {
+            let row = rows[index];
+            const base = row.key || JSON.stringify([row.label, row.detail, row.group, row.keys]);
+            const ordinal = occurrences.get(base) ?? 0;
+            occurrences.set(base, ordinal + 1);
+            const key = JSON.stringify([base, ordinal]);
+            const old = previousByKey?.get(key);
+            if (old && old.row.active === row.active && old.row.detail === row.detail &&
+                    old.row.label === row.label && old.row.icon === row.icon &&
+                    old.row.group === row.group && old.row.management === row.management &&
+                    JSON.stringify(old.row.keys) === JSON.stringify(row.keys) &&
+                    JSON.stringify(old.row.screens) === JSON.stringify(row.screens)) {
+                row = rows[index] = old.row;
+            } else {
+                row.searchable = [row.label, row.detail, row.group, row.keys.join("+"), row.keys.join(" ")]
+                    .join(" ").toLowerCase();
+            }
+            const entry = old && old.row === row && old.index === index ? old : { row, index, key };
+            entries.push(entry);
+            if (emoji) {
+                if (!groups[row.group])
+                    groups[row.group] = [];
+                groups[row.group].push(entry);
+                if (row.active) {
+                    if (!groups.Recent)
+                        groups.Recent = [];
+                    groups.Recent.push(entry);
+                }
+            }
+        }
+        return { rows, serial, entries, groups, byKey: new Map(entries.map(entry => [entry.key, entry])) };
+    }
+
     property bool refreshQueued: false
-    function refreshHistory(menu: string) {
+    function updateRecent(text: string) {
+        const cached = snapshots.emoji;
+        if (!cached)
+            return;
+        const counts = new Map();
+        for (const line of text.split("\n")) {
+            const [glyph, count] = line.split("\t");
+            if (glyph && Number(count) > 0)
+                counts.set(glyph, Number(count));
+        }
+        const recent = cached.entries.filter(entry => counts.has(entry.row.label));
+        recent.sort((a, b) => counts.get(b.row.label) - counts.get(a.row.label));
+        const previous = cached.groups.Recent ?? [];
+        if (recent.length === previous.length && recent.every((entry, i) => entry === previous[i]))
+            return;
+        const groups = Object.assign({}, cached.groups, { Recent: recent });
+        snapshots = Object.assign({}, snapshots, { emoji: Object.assign({}, cached, { groups, serial: "" }) });
+    }
+
+    function invalidateHistory(menu: string) {
+        const old = snapshots[menu];
+        if (old && menu === "emoji") {
+            // Keep the catalog but hide recent records as soon as storage changes.
+            const groups = Object.assign({}, old.groups, { Recent: [] });
+            snapshots = Object.assign({}, snapshots, { emoji: Object.assign({}, old, { groups, serial: "" }) });
+            emojiUsage.reload();
+        } else if (old && menu === "clipboard") {
+            const rowCount = opened && clipboard ? results.length : old.rows.length;
+            clipboardReserve = Math.min(rowCount, metrics.maxListRows ?? 1);
+            const remaining = Object.assign({}, snapshots);
+            delete remaining.clipboard;
+            snapshots = remaining;
+        }
         if (!opened || kind !== menu)
             return;
-        refreshQueued = pending;
-        if (!pending)
+        if (!backendReady || pending) {
+            refreshQueued = true;
+        } else {
             request("refresh", null);
+        }
     }
 
     function close() {
         opened = false;
+        queuedAction = null;
         const previous = transport;
         transport = null;
         if (previous) {
             previous.connected = false;
             previous.destroy();
         }
-        if (!popup.visible)
-            rows = [];
         idleUnload.restart();
     }
 
@@ -136,19 +246,45 @@ ShellRoot {
             return false;
 
         idleUnload.stop();
-        loaded = false;
+        backendReady = false;
         pending = false;
         refreshQueued = false;
-        rows = [];
-        category = categories[1].label;
+        // Cache only clipboard snapshots backed by a known, watched store.
+        if (menu === "clipboard" && !clipboardPath)
+            invalidateHistory(menu);
+        categoryChosen = false;
+        if (menu === "emoji")
+            emojiPrepared = true;
+        else
+            listPrepared = true;
         kind = menu;
+        category = emoji && snapshot?.groups.Recent?.length ? "Recent" : categories[1].label;
         search.clear();
-        selectedIndex = 0;
+        resetSelection();
+        synchronizeResults();
         transport = client.createObject(root, { path });
         transport.connected = true;
         opened = true;
         search.forceActiveFocus();
         return true;
+    }
+
+    FileView {
+        // Watch metadata only. The database contents stay with Cliphist.
+        path: root.clipboardPath
+        preload: false
+        watchChanges: true
+        onFileChanged: root.invalidateHistory("clipboard")
+    }
+
+    FileView {
+        id: emojiUsage
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/rofi-emoji/usage"
+        preload: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: root.invalidateHistory("emoji")
+        onLoaded: root.updateRecent(text())
     }
 
     Component.onCompleted: {
@@ -165,7 +301,7 @@ ShellRoot {
         name: "spotlightMenus"
         receive: args => {
             if (args[0] === "refresh") {
-                root.refreshHistory(args[1]);
+                root.invalidateHistory(args[1]);
                 return true;
             }
             return root.toggle(...args);
@@ -194,25 +330,44 @@ ShellRoot {
                 onRead: line => {
                     if (root.transport !== connection)
                         return;
-                    const wasLoaded = root.loaded;
-                    const oldIndex = root.selectedIndex;
-                    root.rows = JSON.parse(line).map(row => {
-                        row.searchable = [row.label, row.detail, row.group, row.keys.join("+"), row.keys.join(" ")]
-                            .join(" ").toLowerCase();
-                        return row;
-                    });
-                    if (!wasLoaded && root.emoji && root.rows.some(row => row.active))
-                        root.category = "Recent";
-                    root.loaded = true;
-                    Shared.PopupMotion.trace(root.kind, "model-ready");
-                    if (wasLoaded) {
-                        root.selectedIndex = Math.max(0, Math.min(oldIndex, root.results.length - 1));
-                        if (root.results.length)
-                            content.item?.view.positionViewAtIndex(root.selectedIndex, ListView.Contain);
-                    }
+                    root.backendReady = true;
                     root.pending = false;
-                    if (root.refreshQueued)
-                        root.refreshHistory(root.kind);
+                    if (root.snapshot?.serial === line && !root.refreshQueued && !root.queuedAction) {
+                        Shared.PopupMotion.trace(root.kind, "model-ready");
+                        return;
+                    }
+                    if (root.refreshQueued) {
+                        root.refreshQueued = false;
+                        root.request("refresh", null);
+                        return;
+                    }
+                    const old = root.snapshot;
+                    const wasLoaded = !!old;
+                    const focusedKey = root.selection?.key;
+                    let data = JSON.parse(line);
+                    if (!Array.isArray(data)) {
+                        if (root.clipboard)
+                            root.clipboardPath = data.watchPath ?? "";
+                        data = data.rows;
+                    }
+                    if (old?.serial !== line) {
+                        const next = root.buildSnapshot(data, line, old);
+                        root.snapshots = Object.assign({}, root.snapshots, { [root.kind]: next });
+                        if (!wasLoaded && root.emoji && !root.categoryChosen && !root.query &&
+                                next.groups.Recent?.length)
+                            root.category = "Recent";
+                        const retained = root.results.findIndex(entry => entry.key === focusedKey);
+                        if (retained >= 0)
+                            root.selectedIndex = retained;
+                    }
+                    Shared.PopupMotion.trace(root.kind, "model-ready");
+                    if (root.queuedAction) {
+                        const queued = root.queuedAction;
+                        root.queuedAction = null;
+                        const entry = root.snapshot.byKey.get(queued.key);
+                        if (entry || queued.action === "copy-text")
+                            root.sendAction(queued.action, entry?.index, queued.text);
+                    }
                 }
             }
         }
@@ -269,8 +424,12 @@ ShellRoot {
         opened: root.opened && popupTheme.ready
         WlrLayershell.namespace: "arch-spotlight-menus"
         onDismissed: root.close()
-        onExited: if (!root.opened && !root.transport) root.rows = []
         contentLayout: layout
+        polishLayoutOnOpen: false
+        // The body sizes are model metrics, independent of view allocation.
+        naturalContentHeight: (root.metrics.headerHeight ?? 0) + (root.metrics.footerHeight ?? 0)
+            + (root.metrics.separatorThickness ?? 0) * (root.showCategories ? 3 : 2)
+            + (root.showCategories ? categoriesBar.implicitHeight : 0) + body.implicitHeight
 
         ColumnLayout {
             id: layout
@@ -326,7 +485,7 @@ ShellRoot {
 
             Item {
                 id: categoriesBar
-                visible: root.emoji && !root.query
+                visible: root.showCategories
                 Layout.fillWidth: true
                 implicitHeight: root.metrics.emojiCategoryHeight ?? 0
                 Layout.minimumHeight: implicitHeight
@@ -351,6 +510,7 @@ ShellRoot {
                                 glyph: categorySlot.modelData.icon
                                 active: text === root.category
                                 onClicked: {
+                                    root.categoryChosen = true;
                                     root.category = text;
                                     search.forceActiveFocus();
                                 }
@@ -360,18 +520,34 @@ ShellRoot {
                 }
             }
             Spotlight.SpotlightSeparator {
-                visible: categoriesBar.visible
+                visible: root.showCategories
                 theme: root.theme
             }
 
-            Loader {
-                id: content
+            Item {
+                id: body
                 clip: true
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
-                Layout.preferredHeight: item?.implicitHeight ?? 0
-                sourceComponent: root.emoji ? emojiContent : listContent
+                Layout.preferredHeight: implicitHeight
+                implicitHeight: (root.emoji ? emojiLoader.item : listLoader.item)?.implicitHeight
+                    ?? (root.metrics.itemHeight ?? 0)
+
+                Loader {
+                    id: listLoader
+                    anchors.fill: parent
+                    active: root.listPrepared
+                    visible: !root.emoji
+                    sourceComponent: listContent
+                }
+                Loader {
+                    id: emojiLoader
+                    anchors.fill: parent
+                    active: root.emojiPrepared
+                    visible: root.emoji
+                    sourceComponent: emojiContent
+                }
             }
 
             Spotlight.SpotlightSeparator { theme: root.theme }
@@ -400,7 +576,10 @@ ShellRoot {
             id: listArea
             readonly property alias view: list
             readonly property int inset: root.metrics.listPadding ?? 0
-            readonly property int visibleRows: Math.min(root.results.length, root.metrics.maxListRows ?? 1)
+            readonly property int visibleRows: root.loaded
+                ? Math.min(root.results.length, root.metrics.maxListRows ?? 1)
+                : root.clipboard && root.clipboardReserve >= 0
+                    ? root.clipboardReserve : (root.metrics.maxListRows ?? 1)
             readonly property int headings: root.results.slice(0, visibleRows).filter(
                 (item, index) => item.row.group && item.row.group !== root.results[index - 1]?.row.group).length
             implicitHeight: 2 * inset + (visibleRows
@@ -413,13 +592,13 @@ ShellRoot {
                 anchors.fill: parent
                 anchors.margins: listArea.inset
                 theme: root.theme
-                model: root.results
+                model: root.emoji ? null : viewRows
 
                 delegate: Column {
                     id: entry
                     required property int index
-                    required property var modelData
-                    readonly property var row: modelData.row
+                    required property string entryKey
+                    readonly property var row: root.entriesByKey.get(entryKey)?.row ?? ({ keys: [], screens: [] })
                     readonly property bool picked: index === root.selectedIndex
                     width: ListView.view.width
 
@@ -524,7 +703,7 @@ ShellRoot {
                             enabled: !root.pending
                             glyph: "trash"
                             text: "Delete entry"
-                            onClicked: root.request("delete", entry.modelData)
+                            onClicked: root.request("delete", root.entriesByKey.get(entry.entryKey))
                         }
 
                         HoverHandler {
@@ -559,10 +738,13 @@ ShellRoot {
             id: emojiArea
             readonly property alias view: grid
             readonly property int inset: root.metrics.listPadding ?? 0
-            readonly property int headingHeight: heading.visible ? heading.height : 0
-            implicitHeight: 2 * inset + (root.results.length
-                ? headingHeight + grid.cellHeight
-                    * Math.min(root.metrics.emojiMaxRows ?? 1, Math.ceil(root.results.length / grid.columns))
+            readonly property bool reserving: !root.loaded && !root.query && root.category !== "Recent"
+            readonly property int visibleRows: reserving ? (root.metrics.emojiMaxRows ?? 1)
+                : Math.min(root.metrics.emojiMaxRows ?? 1, Math.ceil(root.results.length / grid.columns))
+            readonly property int headingHeight: !root.query && (root.results.length > 0 || reserving)
+                ? (root.metrics.sectionHeight ?? 0) : 0
+            implicitHeight: 2 * inset + (visibleRows
+                ? headingHeight + grid.cellHeight * visibleRows
                 : (root.metrics.itemHeight ?? 0))
 
             Heading {
@@ -580,7 +762,7 @@ ShellRoot {
                 height: Math.max(0, emojiArea.height - y - emojiArea.inset)
                 x: Math.floor((parent.width - width) / 2)
                 width: cellWidth * columns
-                readonly property int available: Math.max(0, emojiArea.width - 2 * emojiArea.inset)
+                readonly property int available: Math.max(0, popup.card.width - 2 * emojiArea.inset)
                 readonly property int columns: Math.max(1, Math.min(root.metrics.emojiColumns ?? 1,
                     Math.floor(available / (root.metrics.emojiCellMinimum ?? 1))))
                 cellWidth: Math.floor(available / columns)
@@ -590,11 +772,11 @@ ShellRoot {
                 keyNavigationEnabled: false
                 currentIndex: -1
                 boundsBehavior: Flickable.StopAtBounds
-                model: root.results
+                model: root.emoji ? viewRows : null
 
                 delegate: Item {
                     id: cell
-                    required property var modelData
+                    required property string entryKey
                     required property int index
                     width: grid.cellWidth
                     height: grid.cellHeight
@@ -612,7 +794,7 @@ ShellRoot {
                             font.pixelSize: root.metrics.emojiGlyphSize ?? 1
                             renderType: Text.NativeRendering
                             textFormat: Text.PlainText
-                            text: cell.modelData.row.label
+                            text: root.entriesByKey.get(cell.entryKey)?.row.label ?? ""
                         }
                         HoverHandler {
                             cursorShape: Qt.PointingHandCursor

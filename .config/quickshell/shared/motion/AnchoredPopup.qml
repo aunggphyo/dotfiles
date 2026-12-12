@@ -13,8 +13,12 @@ PanelWindow {
     property int anchorLeft: 0
     property bool bottom: false
     property bool centered: false
+    property bool dynamicHeight: false
+    property real naturalContentHeight: card.implicitHeight
     readonly property int overscan: Shared.PopupMotion.tokens.popupEnterOffset ?? 0
-    readonly property real offset: motion.offset
+    readonly property int heightLimit: Math.max(0, (screen?.height ?? 720) - anchorDistance)
+    readonly property int presentationHeight: dynamicHeight ? cardHeight.pixels : card.height
+    readonly property real cardY: (bottom ? implicitHeight - overscan - presentationHeight : overscan) + motion.offset
     readonly property real fade: motion.opacity
     signal dismissed()
 
@@ -26,7 +30,8 @@ PanelWindow {
     margins.bottom: bottom ? anchorDistance - overscan : 0
     margins.left: centered ? 0 : anchorLeft
     implicitWidth: card.width
-    implicitHeight: card.height + overscan
+    // Keep the layer geometry fixed while the card grows away from the bar.
+    implicitHeight: (dynamicHeight ? heightLimit : card.height) + overscan
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -43,7 +48,7 @@ PanelWindow {
         id: motion
         traceItem: panel.card
         traceName: panel.WlrLayershell.namespace
-        opened: panel.opened
+        opened: false
         kind: "popup"
         direction: panel.bottom ? 1 : -1
     }
@@ -54,5 +59,31 @@ PanelWindow {
         onCleared: if (panel.opened) panel.dismissed()
     }
 
-    onOpenedChanged: if (opened) card.forceActiveFocus()
+    Shared.PopupHeight {
+        id: cardHeight
+        measured: panel.naturalContentHeight
+        limit: panel.heightLimit
+        animate: panel.opened && motion.mapped
+        frozen: !panel.opened && motion.mapped
+        traceName: panel.opened && panel.dynamicHeight ? panel.WlrLayershell.namespace : ""
+        traceItem: panel.card
+        onPixelsChanged: if (panel.dynamicHeight && panel.opened && !panel.preparing && pixels > 0)
+            motion.opened = true
+    }
+
+    property bool preparing: false
+    function synchronize(): void {
+        preparing = true;
+        if (opened && !motion.mapped && dynamicHeight) {
+            card.ensurePolished();
+            cardHeight.commit(true);
+        }
+        preparing = false;
+        motion.opened = opened && presentationHeight > 0;
+        if (opened)
+            card.forceActiveFocus();
+    }
+
+    onOpenedChanged: synchronize()
+    Component.onCompleted: synchronize()
 }
