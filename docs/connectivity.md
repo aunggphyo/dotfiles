@@ -6,6 +6,19 @@ The [Rust worker](../src/connectivity.rs) subscribes to D-Bus updates, builds sn
 
 [ToggleSwitch.qml](../.config/quickshell/shared/ToggleSwitch.qml) supplies the 32×16 soft rectangle switch for networking, Wi-Fi, Bluetooth and SSH auto-lock on connect. The [Notification Center stylesheet](../.config/arch/notifications/style.css) applies the same geometry and colors to the native GTK Do Not Disturb switch, which retains the toolkit's thumb animation and accessibility behavior. Cleanup and credential replacement retain their checkboxes. Power, language, audio and brightness controls retain their existing selection and slider behavior. The Airplane Mode keybinding controls Wi-Fi rfkill and has a separate state model from NetworkManager's Wi-Fi preference. It remains available as a command and keybinding. Wallpaper Effects remains a single-choice control.
 
+## Docker bridges
+
+The Networking switch still controls NetworkManager networking. The Wi-Fi switch still controls the wireless radio. Install the system service to keep Docker bridges unmanaged by NetworkManager and retain their gateways and routes across Networking toggles.
+
+```sh
+cargo build --release --locked
+sudo ./target/release/arch install --docker-bridge --apply
+```
+
+The service starts with the local rootful Docker daemon. It reads Docker's local bridge networks at startup and when Docker reports network changes. It writes exact bridge names to `/run/udev/rules.d/90-arch-docker-bridges.rules`. The rules require a Linux bridge, so Wi-Fi, Ethernet, and bridges absent from Docker's network list remain outside their scope. Both Docker-generated and custom bridge names work. If NetworkManager registered a bridge before the Docker event arrived, the service also marks that device unmanaged through NetworkManager's API.
+
+The service replaces the earlier POS-only rule if it still contains the installer-provided contents. No Compose changes are needed. An existing POS network named `br-pos-dev` can keep running with its current containers and volumes.
+
 ## Validation
 
 - Opened both menus using their Waybar icons, toggled them off with the same icon, switched directly between them and verified outside-click and Escape dismissal.

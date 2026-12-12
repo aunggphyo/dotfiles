@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep Docker bridges unmanaged by NetworkManager
+After=docker.service NetworkManager.service
+Requisite=docker.service
+PartOf=docker.service
+
+[Service]
+ExecStart=/usr/local/lib/arch/docker-bridges install --docker-bridge --watch
+Restart=always
+RestartSec=2s
+
+[Install]
+WantedBy=docker.service

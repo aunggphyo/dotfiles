@@ -1,3 +1,4 @@
+mod docker_bridge;
 mod merge;
 mod packages;
 mod sddm;
@@ -1062,11 +1063,11 @@ fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> 
     for arg in args {
         if matches!(
             arg.as_str(),
-            "--sddm" | "--binary" | "--calendar" | "--clean-manager"
+            "--sddm" | "--binary" | "--calendar" | "--clean-manager" | "--docker-bridge"
         ) {
             if component.replace(arg.as_str()).is_some() {
                 return fail(
-                    "Choose one install component: --sddm, --binary, --calendar, or --clean-manager",
+                    "Choose one install component: --sddm, --binary, --calendar, --clean-manager, or --docker-bridge",
                 );
             }
         } else {
@@ -1077,6 +1078,7 @@ fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> 
         Some("--sddm") => return sddm::main(&options),
         Some("--binary") => return crate::toolkit::install_binary(&options),
         Some("--calendar") => return crate::waybar::calendar::install(&options),
+        Some("--docker-bridge") => return docker_bridge::main(&options),
         Some("--clean-manager") => {
             let apply = match options.as_slice() {
                 [] => false,
@@ -1116,6 +1118,8 @@ install
 │   └── --apply             Install the binary with backup
 ├── --clean-manager         Install the Clean Manager popup, launcher, and CLI
 │   └── --apply             Apply the scoped installation with backup
+├── --docker-bridge         Preview automatic Docker bridge management
+│   └── --apply             Install the system service with sudo
 ├── --calendar              Install calendar integration
 │   └── --config-dir DIR    Use a different config directory
 └── Desktop installation (default)
