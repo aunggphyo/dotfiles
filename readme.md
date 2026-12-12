@@ -2,8 +2,6 @@
   <img src="assets/logo.png" alt="Arch logo" width="200">
 </p>
 
-# Arch
-
 A Rust CLI and desktop configuration for Hyprland on Arch Linux.
 
 ## Install

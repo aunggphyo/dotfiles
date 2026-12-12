@@ -83,7 +83,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "1175c97ceff233588d9ed93db423c7c1cf252284737264bb83664be1dac1dd4e",
+      "sha256": "7e340acd22b88b072e40bd4a07bbc5eabce0e617ea557362e9b75406d577ca35",
       "mode": 420
     },
     {
@@ -580,12 +580,12 @@
     },
     {
       "path": ".config/waybar/config",
-      "sha256": "0ec3d5890144828c83009d20947f2a4dceecfbd6b35a747a96e6b67e8c00d214",
+      "sha256": "e47275bf6d43397fd1812511cf297715d9a22d20009df29784ecd909892f9299",
       "mode": 420
     },
     {
       "path": ".config/waybar/modules",
-      "sha256": "14acc616b8a3c496a906494fc26b259b6834c9fa8bb14bfea8ccf4f5ed19ed0f",
+      "sha256": "15e122d470f02466ac63b22430c5c9608afb3f8808fd77048b11bece68a30184",
       "mode": 420
     },
     {
@@ -595,7 +595,7 @@
     },
     {
       "path": ".config/waybar/modulesgroups",
-      "sha256": "f269a75a342f7a342ff9ba4366f2ab3c0648f0663d81f2b9548c6bb57c412158",
+      "sha256": "ca30683ceef562c28035906989a1801ee4a23bbb5f6e3b115607e0911414b13e",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "68eef07dbd71a0db609b84d0d1e2caaac8c77a169ff033cb7d64453095799b6a",
+      "sha256": "401ee189d5a4968393f49fb755712613bba2bc380d49be476d1b98f341a662b3",
       "mode": 420
     },
     {

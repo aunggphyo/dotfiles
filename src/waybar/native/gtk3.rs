@@ -50,6 +50,8 @@ pub const POINTER_EVENTS: c_int = (1 << 2) | (1 << 12) | (1 << 13);
 #[link(name = "gtk-3")]
 unsafe extern "C" {
     pub fn gtk_widget_get_style_context(widget: Ptr) -> Ptr;
+    pub fn gtk_style_context_get_state(context: Ptr) -> c_uint;
+    pub fn gtk_style_context_get(context: Ptr, state: c_uint, ...);
     pub fn gtk_style_context_add_class(context: Ptr, class: *const c_char);
     pub fn gtk_style_context_remove_class(context: Ptr, class: *const c_char);
     #[cfg(test)]
@@ -57,6 +59,9 @@ unsafe extern "C" {
     pub fn gtk_widget_get_type() -> usize;
     pub fn gtk_label_get_type() -> usize;
     pub fn gtk_label_get_text(widget: Ptr) -> *const c_char;
+    pub fn gtk_label_get_attributes(widget: Ptr) -> Ptr;
+    pub fn gtk_label_set_attributes(widget: Ptr, attributes: Ptr);
+    pub fn gtk_label_set_yalign(widget: Ptr, align: f32);
     pub fn gtk_widget_get_visible(widget: Ptr) -> c_int;
     pub fn gtk_widget_set_visible(widget: Ptr, visible: c_int);
     #[cfg(test)]
@@ -107,6 +112,7 @@ unsafe extern "C" {
 #[link(name = "gobject-2.0")]
 unsafe extern "C" {
     pub fn g_object_ref(object: Ptr) -> Ptr;
+    pub fn g_object_unref(object: Ptr);
     pub fn g_object_get_data(object: Ptr, key: *const c_char) -> Ptr;
     pub fn g_object_set_data(object: Ptr, key: *const c_char, data: Ptr);
     pub fn g_object_weak_ref(object: Ptr, callback: unsafe extern "C" fn(Ptr, Ptr), data: Ptr);
@@ -185,4 +191,13 @@ unsafe extern "C" {
     pub fn g_variant_unref(value: Ptr);
     #[cfg(test)]
     pub fn g_free(value: Ptr);
+}
+
+#[link(name = "pango-1.0")]
+unsafe extern "C" {
+    pub fn pango_attr_list_new() -> Ptr;
+    pub fn pango_attr_list_copy(list: Ptr) -> Ptr;
+    pub fn pango_attr_list_change(list: Ptr, attribute: Ptr);
+    pub fn pango_attr_list_unref(list: Ptr);
+    pub fn pango_attr_line_height_new_absolute(height: c_int) -> Ptr;
 }

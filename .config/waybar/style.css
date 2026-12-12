@@ -38,8 +38,8 @@
   font-size: 14px;
 }
 
-/* Keep bordered modules uniform inside the 35px Waybar (29px after bar margins).
- * 21px content + 4px vertical padding + 2px border + 2px margins = 29px.
+/* Each button uses 21px content + 4px padding + 2px border + 2px margins.
+ * The group adds 8px around that 29px box. Layer-shell margins are separate.
  */
 .module:not(#custom-separator),
 #connectivity,
@@ -49,8 +49,7 @@
   min-height: 21px;
 }
 
-.modules-left > widget:first-child .module {
-  /* margin-left: 2px; */
+.modules-left > widget:first-child > #status {
   margin-left: 0;
 }
 
@@ -237,12 +236,16 @@ tooltip {
   box-shadow: none;
 }
 
-/* Leave the 35px bar's vertical space to tall Burmese fallback glyphs.
- * fit-height in hyprland/window handles fitting; GTK CSS has no overflow:hidden.
- */
+/* Give fallback glyphs the full height inside the title border. */
 #window {
   color: @waybar_text;
   min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* The layout glyphs need a little more vertical room than the clock text. */
+.modules-left #status #custom-hypr_layout {
   padding-top: 0;
   padding-bottom: 0;
 }
@@ -322,11 +325,10 @@ window#waybar.empty {
 
 /* Waybar sets prelight on each custom module's box. Paint only its label.
  * The tray is also a module, but its children are the individual targets. */
-#controls > widget > box:hover > label,
+#controls > widget > box:not(#window):hover > label,
 #status > widget > box:hover > label,
 .module:not(#custom-separator):not(#tray):hover,
-#window:hover label,
-#window:hover image,
+.modules-left #controls #window:hover,
 #tray > *:hover,
 #tray > *:hover label,
 #tray > *:hover image {
@@ -336,14 +338,32 @@ window#waybar.empty {
 }
 
 window#waybar #controls #clock.calendar-open,
-#controls > widget > box:active > label,
+#controls > widget > box:not(#window):active > label,
 #status > widget > box:active > label,
 .module:not(#custom-separator):not(#tray):active,
-window#waybar.empty #window:active,
+.modules-left #controls #window:active,
 #tray > *:active {
   background-color: @waybar_surface;
   border-color: @waybar_active_border;
   transition-duration: 0ms;
+}
+
+/* Keep the visualizer's allocation by moving the 1px border into padding. */
+.modules-left #status.media #custom-cava_mviz {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  padding: 1px 5px;
+}
+
+/* Preserve the title's text inset and size after removing its inner border. */
+.modules-left #controls.title #window {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  padding: 1px 5px;
 }
 
 #tray > .needs-attention {
@@ -839,6 +859,11 @@ menu menuitem:active,
 #status #custom-notifications,
 #status #custom-battery {
   min-width: 24px;
+}
+
+#status #custom-notifications,
+#status #custom-battery,
+#controls #clock {
   padding-left: 8px;
   padding-right: 8px;
 }

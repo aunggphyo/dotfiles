@@ -385,7 +385,7 @@ menu > arrow:disabled,
 
 /* Thunar shortcut geometry. Keep the theme's selection fill, without the icon gradient. */
 filechooser placessidebar.sidebar {
-  min-width: 293px;
+  min-width: 218px;
   background-image: none;
   background-color: @theme_base_color;
 }
@@ -423,4 +423,35 @@ filechooser placessidebar.sidebar row.sidebar-row button.sidebar-button {
   margin-top: 0;
   margin-bottom: 0;
   padding: 0;
+}
+
+/* Native chooser controls keep the active theme's fills, borders and states. */
+.arch-chooser-dialog headerbar.chooser-header {
+  min-height: 0;
+  padding: 4px 8px;
+  border-bottom: 1px solid @borders;
+}
+
+.arch-chooser-dialog entry.chooser-search {
+  min-height: 20px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid @borders;
+}
+
+.arch-chooser-dialog .chooser-footer {
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+}
+
+.arch-chooser-dialog .chooser-actions > button {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 10px;
+}
+
+.arch-chooser-dialog treeview.chooser-files {
+  -gtk-icon-style: regular;
 }

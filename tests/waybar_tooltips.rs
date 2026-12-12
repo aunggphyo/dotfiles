@@ -118,6 +118,31 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
                 assert_eq!(gtk_widget_get_visible(wrapper), 1);
             }
         }
+        // A grouped title needs normalized metrics before the first map.
+        // Hiding its input box must also hide the outer group.
+        let wrapper = gtk_event_box_new();
+        let controls = gtk_box_new(0, 0);
+        gtk_widget_set_name(controls, c"controls".as_ptr());
+        gtk_container_add(wrapper, controls);
+        let input = gtk_event_box_new();
+        gtk_container_add(controls, input);
+        let title_box = gtk_box_new(0, 0);
+        gtk_widget_set_name(title_box, c"window".as_ptr());
+        gtk_container_add(input, title_box);
+        let title = gtk_label_new(c"မြှင့်တင်ခြင်း".as_ptr());
+        gtk_container_add(title_box, title);
+        assert!(gtk_label_get_attributes(title).is_null());
+        gtk_container_add(row, wrapper);
+        assert!(!gtk_label_get_attributes(title).is_null());
+        gtk_widget_show_all(wrapper);
+        for blank in [c"", c"　"] {
+            gtk_label_set_text(title, blank.as_ptr());
+            assert_eq!(gtk_widget_get_visible(input), 0);
+            assert_eq!(gtk_widget_get_visible(wrapper), 0);
+            gtk_label_set_text(title, c"Brave".as_ptr());
+            assert_eq!(gtk_widget_get_visible(input), 1);
+            assert_eq!(gtk_widget_get_visible(wrapper), 1);
+        }
         gtk_widget_destroy(window);
         assert!(tips().is_empty());
         assert!(STATE.with(|state| state.borrow().leases.is_empty()));

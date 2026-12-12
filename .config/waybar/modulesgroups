@@ -1,4 +1,15 @@
 {
+  "group/status#media": {
+    "orientation": "horizontal",
+    "modules": [
+      "custom/hypr_layout",
+      "custom/cava_mviz"
+    ]
+  },
+  "group/controls#title": {
+    "orientation": "horizontal",
+    "modules": ["hyprland/window"]
+  },
   "group/connectivity": {
     "orientation": "horizontal",
     "modules": [

@@ -250,6 +250,57 @@ unsafe extern "C" fn sync_visibility(_: Ptr, _: Ptr, content: Ptr) {
     }
 }
 
+// Use a one-em logical line so mixed fallback runs have room for different
+// baselines without growing the GTK allocation. The box still provides its
+// full content height for painting the unscaled, shaped text.
+unsafe fn configure_title_label(label: Ptr) {
+    unsafe {
+        gtk_label_set_yalign(label, 0.5);
+        let style = gtk_widget_get_style_context(label);
+        let mut font_px: f64 = 0.0;
+        gtk_style_context_get(
+            style,
+            gtk_style_context_get_state(style),
+            c"font-size".as_ptr(),
+            &raw mut font_px,
+            std::ptr::null::<c_char>(),
+        );
+        const PANGO_SCALE: f64 = 1024.0;
+        let height = (font_px * PANGO_SCALE).round().max(1.0) as c_int;
+        let current = gtk_label_get_attributes(label);
+        let attributes = if current.is_null() {
+            pango_attr_list_new()
+        } else {
+            pango_attr_list_copy(current)
+        };
+        pango_attr_list_change(attributes, pango_attr_line_height_new_absolute(height));
+        gtk_label_set_attributes(label, attributes);
+        pango_attr_list_unref(attributes);
+    }
+}
+
+unsafe extern "C" fn title_attached(_: Ptr, _: c_uint, values: Ptr, _: Ptr) -> c_int {
+    // The title must have its line metrics before the initial size request.
+    // GTK emits this when the packed module enters or leaves the toplevel.
+    unsafe {
+        let label = g_value_get_object(values);
+        if g_type_check_instance_is_a(label, gtk_label_get_type()) != 0 {
+            let group = gtk_widget_get_parent(label);
+            if !group.is_null() && CStr::from_ptr(gtk_widget_get_name(group)) == c"window" {
+                let input = gtk_widget_get_parent(group);
+                if !input.is_null() {
+                    let outer = gtk_widget_get_parent(input);
+                    if !outer.is_null() && CStr::from_ptr(gtk_widget_get_name(outer)) == c"controls"
+                    {
+                        configure_title_label(label);
+                    }
+                }
+            }
+        }
+    }
+    1
+}
+
 unsafe extern "C" fn watch_child(child: Ptr, group: Ptr) {
     unsafe {
         let (signal, content) = if CStr::from_ptr(gtk_widget_get_name(group)) == c"window" {
@@ -467,6 +518,13 @@ pub unsafe extern "C" fn gtk_module_init(_: Ptr, _: Ptr) {
             g_signal_lookup(c"map".as_ptr(), gtk_widget_get_type()),
             0,
             mapped,
+            null_mut(),
+            None,
+        );
+        g_signal_add_emission_hook(
+            g_signal_lookup(c"hierarchy-changed".as_ptr(), gtk_widget_get_type()),
+            0,
+            title_attached,
             null_mut(),
             None,
         );

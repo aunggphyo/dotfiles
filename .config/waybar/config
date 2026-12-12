@@ -16,14 +16,13 @@
 "margin-top": 3,
 "margin-left": 6,
 "margin-right": 6,
-"height": 35,
+// 29px button box + 8px group border, padding, and margins.
+"height": 37,
 "modules-left": [
-	"custom/hypr_layout",
-	"custom/separator#blank",
-	"custom/cava_mviz",
+	"group/status#media",
 	"custom/separator#blank",
 	"custom/separator#blank",
-	"hyprland/window",
+	"group/controls#title",
 	],
 
 "modules-center": [
