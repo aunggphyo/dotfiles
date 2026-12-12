@@ -173,6 +173,7 @@ ShellRoot {
                             }
                             Rectangle {
                                 Layout.fillWidth: true; Layout.topMargin: 5; Layout.bottomMargin: 5
+                                Layout.leftMargin: -9; Layout.rightMargin: -9
                                 implicitHeight: 1; color: (root.theme.border ?? "transparent")
                             }
                             Label {
