@@ -44,6 +44,7 @@ ShellRoot {
         wanted: root.wanted
     }
     property bool statusReady: false
+    property bool statusUnavailable: false
     readonly property bool showHealth: statusReady && info.health != null
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property color primary: (root.theme.text ?? "transparent")
@@ -62,20 +63,18 @@ ShellRoot {
         const icons = ["battery","battery-low","battery-low","battery-low","battery-medium","battery-medium","battery-medium","battery-medium","battery-full","battery-full","battery-full"]
         return icons[Math.floor(p / 10)]
     }
-    function statusIcon() {
-        if (info.state === "charging") return "battery-charging"
-        if (info.state === "plugged") return "plug"
-        return "battery-full"
-    }
     function batteryTimeLabel() {
-        if (info.state === "full") return "Full"
-        if (info.state !== "charging" && info.state !== "discharging") return ""
-        if (typeof info.time_remaining !== "string") return ""
+        if (statusUnavailable) return "—"
+        if (!statusReady) return "Calculating…"
+        if (info.state === "full") return "Fully charged"
+        if (info.state === "plugged") return "Not charging"
+        if (info.state !== "charging" && info.state !== "discharging") return "—"
+        if (typeof info.time_remaining !== "string") return "—"
         // Compact the backend's existing "H h M min" estimate without inventing a time.
         const duration = info.time_remaining.trim().match(/^(?:(\d+)\s*h\s*)?(?:(\d+)\s*(?:min|m))?$/)
-        if (!duration) return ""
+        if (!duration || (duration[1] && Number(duration[2]) >= 60)) return "—"
         const minutes = Number(duration[1] || 0) * 60 + Number(duration[2] || 0)
-        if (!Number.isSafeInteger(minutes) || minutes <= 0) return ""
+        if (!Number.isSafeInteger(minutes) || minutes <= 0) return "—"
         const hours = Math.floor(minutes / 60)
         const remainder = minutes % 60
         const parts = []
@@ -98,10 +97,12 @@ ShellRoot {
     Process {
         running: true
         command: [root.exe, "waybar-battery", "--watch-quiet"]
+        onExited: root.statusUnavailable = true
         stdout: SplitParser {
             onRead: line => {
                 try {
                     const value = JSON.parse(line);
+                    root.statusUnavailable = !value.text;
                     if (value.text) {
                         const available = value.available_profiles ?? [];
                         const signature = available.join(",");
@@ -114,7 +115,7 @@ ShellRoot {
                         root.statusReady = true;
                         Motion.PopupMotion.trace("waybar-battery-menu", "model-ready");
                     }
-                } catch (error) {}
+                } catch (error) { root.statusUnavailable = true; }
             }
         }
     }
@@ -201,21 +202,13 @@ ShellRoot {
                         Layout.alignment: Qt.AlignVCenter
                         Icons.LucideIcon { Layout.alignment: Qt.AlignVCenter; text: root.iconFor(); font.pixelSize: 18; color: root.primary }
                         Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: root.statusReady ? Number(root.info.percentage || 0) + "%" : "—"; font.pixelSize: 16; font.weight: Font.DemiBold }
-                        RowLayout {
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 6
-                            Icons.LucideIcon {
-                                text: root.statusIcon()
-                                font.pixelSize: 13
-                                color: (root.info.state === "charging" || root.info.state === "plugged") ? "#8fa88b" : root.secondary
-                            }
-                            Label {
-                                visible: text.length > 0
-                                text: root.batteryTimeLabel()
-                                horizontalAlignment: Text.AlignRight
-                                color: root.secondary
-                                font.pixelSize: 11
-                            }
+                        Label {
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                            text: root.batteryTimeLabel()
+                            horizontalAlignment: Text.AlignRight
+                            color: root.secondary
+                            font.pixelSize: 11
+                            font.features: ({ "tnum": 1 })
                         }
                     }
                     Item {
