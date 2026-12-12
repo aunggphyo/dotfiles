@@ -242,7 +242,10 @@ ShellRoot {
                                         text: dateButton.modelData.getDate()
                                         font.pixelSize: 11
                                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                        color: dateButton.isSelected ? (root.theme.surface ?? "transparent") : !dateButton.inMonth ? root.muted : dateButton.index % 7 >= 5 ? root.secondary : root.primary
+                                        color: dateButton.isSelected ? (root.theme.surface ?? "transparent")
+                                            : !dateButton.inMonth ? root.muted
+                                            : dateButton.index % 7 < 5 ? root.primary
+                                            : dateButton.isToday ? root.secondary : (root.theme.error ?? root.secondary)
                                     }
                                     background: Item {
                                         Rectangle {
