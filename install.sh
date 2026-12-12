@@ -5,7 +5,7 @@ set -euo pipefail
 usage() {
     cat <<'USAGE'
 Usage:
-  ./install.sh --update
+  ./install.sh --update [or --update-if-needed to skip an unchanged checkout]
   ./install.sh [--online] [--no-path] [--no-sddm]
   curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
   curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- [options]
@@ -82,6 +82,19 @@ install_packages() {
     hash -r
 }
 
+update_notify() {
+    notify-send -a Arch -- "$1" "$2" >/dev/null 2>&1 || true
+}
+
+update_finished() {
+    local code="$1"
+    case "$code" in
+        0) update_notify 'Dotfiles' "$update_result" ;;
+        129|130|143) update_notify 'Dotfiles update cancelled' 'Run the update again to resume.' ;;
+        *) update_notify 'Dotfiles update failed' "$update_stage" ;;
+    esac
+}
+
 prepare_update() {
     local repo="$1" state="$HOME/.local/state/arch" pending head target base changes
     pending="$state/update-base"
@@ -89,21 +102,37 @@ prepare_update() {
         printf 'Update requires an existing main checkout. Run the installer first.\n' >&2
         exit 1
     fi
+    update_stage='Could not lock the dotfiles checkout.'
+    local git_dir
+    git_dir="$(git -C "$repo" rev-parse --absolute-git-dir)"
+    exec 9>"$git_dir/arch-update.lock"
+    if ! flock -n 9; then
+        update_result='An update is already running.'
+        exit 0
+    fi
+    update_stage='Save local checkout changes before updating.'
     changes="$(git -C "$repo" status --porcelain --untracked-files=normal)"
     if [[ -n "$changes" ]]; then
         printf 'Save local checkout changes before updating %s.\n' "$repo" >&2
         exit 1
     fi
+    update_stage='Could not fetch origin/main. Check your connection and Git access.'
     git -C "$repo" fetch origin refs/heads/main:refs/remotes/origin/main </dev/null
     head="$(git -C "$repo" rev-parse HEAD)"
     target="$(git -C "$repo" rev-parse refs/remotes/origin/main)"
+    update_stage='Local main is ahead of or diverged from origin/main.'
     if ! git -C "$repo" merge-base --is-ancestor "$head" "$target"; then
         printf 'Local main is ahead of or diverged from origin/main.\n' >&2
         exit 1
     fi
+    update_stage='Unable to save or recover the previous dotfiles revision.'
     if [[ -L "$HOME/.local" || -L "$HOME/.local/state" || -L "$state" || -L "$pending" ]]; then
         printf 'Refusing a symlink in the update state path.\n' >&2
         exit 1
+    fi
+    if "$if_needed" && [[ "$head" == "$target" && ! -e "$pending" ]]; then
+        update_result='Already up to date.'
+        exit 0
     fi
     mkdir -p -- "$state"
     if [[ -e "$pending" ]]; then
@@ -117,14 +146,16 @@ prepare_update() {
     else
         (set -C; printf '%s' "$head" > "$pending")
     fi
+    update_stage='Could not fast-forward the dotfiles checkout.'
     git -C "$repo" merge --ff-only --no-overwrite-ignore "$target" </dev/null
 }
 
 main() {
     local offline=(--offline)
-    local update=false setup_path=true install_sddm=true arg
+    local update=false if_needed=false setup_path=true install_sddm=true arg
     for arg in "$@"; do
         case "$arg" in
+            --update-if-needed) if_needed=true ;&
             --update) update=true; install_sddm=false; offline=() ;;
             --online) offline=() ;;
             --no-path) setup_path=false ;;
@@ -134,6 +165,15 @@ main() {
         esac
     done
 
+    if "$update"; then
+        update_stage='An existing dotfiles checkout on main is required.'
+        update_result='Dotfiles updated successfully.'
+        trap 'update_finished "$?"' EXIT
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        update_notify 'Dotfiles' 'Checking for updates…'
+    fi
     if (( EUID == 0 )); then
         printf 'Run the installer as your normal user, without sudo.\n' >&2
         exit 1
@@ -163,6 +203,7 @@ main() {
     if "$update"; then
         require_command git 'Install Git before updating.'
         prepare_update "$repo_dir"
+        update_stage='Could not prepare build dependencies.'
     fi
 
     local cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin" need_curl=false cargo_command=(cargo)
@@ -231,6 +272,7 @@ main() {
         repo_dir="$remote_checkout"
     fi
 
+    update_stage='CLI build failed. Run the update again after fixing the build.'
     printf 'Building Arch (release)...\n'
     (cd -- "$repo_dir" && "${cargo_command[@]}" build --release --locked "${offline[@]}" --target-dir "$repo_dir/target") </dev/null
     local binary="$repo_dir/target/release/arch"
@@ -240,7 +282,9 @@ main() {
     fi
     if "$update"; then
         # The desktop installer deploys this executable with the configuration.
-        ARCH_REPO="$repo_dir" "$binary" update <"$prompt_input"
+        update_stage='Desktop update failed during validation or installation. Run the update again to resume.'
+        # Keep the lock in this shell, never in the desktop processes it launches.
+        ARCH_REPO="$repo_dir" "$binary" update 9>&- <"$prompt_input"
         return
     fi
     "$binary" install --binary --apply </dev/null

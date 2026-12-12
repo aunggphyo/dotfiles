@@ -712,6 +712,7 @@ pub fn quick_settings(args: &[String]) -> Result<()> {
         ("Edit System Default Settings", "system_settings.lua"),
     ];
     let actions = [
+        ("Update Dotfiles", "update-dotfiles"),
         ("Select Hyprview Layout", "select-hyprview-layout"),
         ("Toggle Waybar Weather units", "toggle-weather-waybar-units"),
         ("Toggle Waybar Clock", "togglewaybartime"),
@@ -750,6 +751,7 @@ pub fn quick_settings(args: &[String]) -> Result<()> {
         return edit(&config()?.join("hypr/configs").join(system[i].1));
     }
     match actions[i - system.len()].1 {
+        "update-dotfiles" => crate::update::launch(),
         "arrange-monitors" => super::displays::arrange(),
         "nwg-look" | "qt6ct" | "qt5ct" => launch(actions[i - system.len()].1, &[]),
         "rainbow-menu" => rainbow_menu(),

@@ -36,3 +36,25 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     Ok(())
 }
+
+/// Run in a terminal so the installer can prompt for package privileges.
+pub(crate) fn launch() -> Result<()> {
+    let start = || -> Result<()> {
+        let script = home()?.join("dotfiles/install.sh");
+        if !script.is_file() {
+            return fail("Missing ~/dotfiles/install.sh. Run the curl installer first.");
+        }
+        crate::workflows::launch_current_terminal(
+            std::path::Path::new("/usr/bin/bash"),
+            &[
+                script.to_str().ok_or("Invalid installer path")?,
+                "--update-if-needed",
+            ],
+        )
+    };
+    let result = start();
+    if let Err(error) = &result {
+        crate::workflows::runtime::notify("Dotfiles update failed", &error.to_string());
+    }
+    result
+}

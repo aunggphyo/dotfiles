@@ -24,7 +24,9 @@ Run `arch --help` to see available commands and options.
 
 ## Update
 
-For an existing installation, run this before pulling manually.
+Choose **Update Dotfiles** in Desktop settings or click the download icon in Quick Settings. A terminal opens for prompts. Desktop notifications report progress, completion, or why the update stopped. If the checkout is current and no update is pending, the button skips the build.
+
+To rebuild and apply even when already current, run this before pulling manually.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- --update

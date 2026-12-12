@@ -37,16 +37,32 @@ echo update >> "$HOME/log"
 CLI
 chmod +x target/release/arch
 CARGO
+cat > "$tmp/bin/notify-send" <<'NOTIFY'
+#!/bin/bash
+echo "$*" >> "$HOME/notifications"
+NOTIFY
 chmod +x "$tmp/bin/"*
 update() { bash -s -- --update < "$installer"; }
 pending="$HOME/.local/state/arch/update-base"
 touch "$HOME/dotfiles/untracked"
 if update; then exit 1; fi
 [[ ! -e "$pending" && ! -e "$HOME/log" ]]
+grep -q 'Dotfiles update failed.*Save local checkout' "$HOME/notifications"
 rm "$HOME/dotfiles/untracked"
 touch "$HOME/fail"
 if update; then exit 1; fi
 [[ "$(cat "$pending")" == "$base" && "$(git -C "$HOME/dotfiles" rev-parse HEAD)" == "$target" ]]
+grep -q 'Dotfiles update failed.*CLI build failed' "$HOME/notifications"
 rm "$HOME/fail"
-update
+bash -s -- --update-if-needed < "$installer"
 [[ "$(cat "$pending")" == "$base" && "$(cat "$HOME/log")" == $'build\nbuild\nupdate' ]]
+
+grep -q 'Dotfiles updated successfully' "$HOME/notifications"
+# The real CLI removes this file after applying the update.
+rm "$pending"
+bash -s -- --update-if-needed < "$installer"
+tail -1 "$HOME/notifications" | grep -q 'Already up to date'
+[[ ! -e "$pending" && "$(wc -l < "$HOME/log")" == 3 ]]
+flock "$HOME/dotfiles/.git/arch-update.lock" bash -s -- --update-if-needed < "$installer"
+tail -1 "$HOME/notifications" | grep -q 'already running'
+[[ ! -e "$pending" && "$(wc -l < "$HOME/log")" == 3 ]]

@@ -465,7 +465,13 @@ impl QuickSettings {
         cleanup.add_css_class("quick-system-monitor");
         cleanup.set_tooltip_text(Some("Cleanup Manager"));
         cleanup.update_property(&[gtk4::accessible::Property::Label("Cleanup Manager")]);
+        let update = gtk4::Button::with_label(crate::icons::glyph("download"));
+        update.set_widget_name("quick-update-dotfiles");
+        update.add_css_class("quick-system-monitor");
+        update.set_tooltip_text(Some("Update Dotfiles"));
+        update.update_property(&[gtk4::accessible::Property::Label("Update Dotfiles")]);
         header.append(&title);
+        header.append(&update);
         header.append(&cleanup);
         header.append(&monitor);
         root.append(&header);
@@ -561,6 +567,15 @@ impl QuickSettings {
             }
         });
         overlay.add_controller(outside);
+        let weak = Rc::downgrade(&q);
+        update.connect_clicked(move |_| {
+            if let Some(q) = weak.upgrade() {
+                q.close();
+                gio::spawn_blocking(|| {
+                    let _ = crate::update::launch();
+                });
+            }
+        });
         let weak = Rc::downgrade(&q);
         monitor.connect_clicked(move |button| {
             let Some(q) = weak.upgrade() else { return };
