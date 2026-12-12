@@ -172,15 +172,14 @@ ShellRoot {
     Spotlight.SpotlightPopup {
         id: popup
         theme: root.theme
-        visible: popupTheme.ready
+        opened: popupTheme.ready
         WlrLayershell.namespace: "arch-spotlight-menus"
-        headerSeparatorCount: categoriesBar.visible ? 2 : 1
         onDismissed: Qt.quit()
-        card.implicitHeight: layout.implicitHeight
+        contentLayout: layout
 
         ColumnLayout {
             id: layout
-            width: parent.width
+            anchors.fill: parent
             spacing: 0
 
             Spotlight.SpotlightHeader {
@@ -234,7 +233,9 @@ ShellRoot {
                 id: categoriesBar
                 visible: root.emoji && !root.query
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.metrics.emojiCategoryHeight ?? 0
+                implicitHeight: root.metrics.emojiCategoryHeight ?? 0
+                Layout.minimumHeight: implicitHeight
+                Layout.maximumHeight: implicitHeight
 
                 RowLayout {
                     anchors.fill: parent
@@ -270,7 +271,10 @@ ShellRoot {
 
             Loader {
                 id: content
+                clip: true
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
                 Layout.preferredHeight: item?.implicitHeight ?? 0
                 sourceComponent: root.emoji ? emojiContent : listContent
             }
@@ -304,16 +308,16 @@ ShellRoot {
             readonly property int visibleRows: Math.min(root.results.length, root.metrics.maxListRows ?? 1)
             readonly property int headings: root.results.slice(0, visibleRows).filter(
                 (item, index) => item.row.group && item.row.group !== root.results[index - 1]?.row.group).length
-            implicitHeight: 2 * inset + Math.max(0, Math.min(popup.contentLimit - 2 * inset,
-                visibleRows ? visibleRows * list.rowHeight + Math.max(0, visibleRows - 1) * list.spacing
-                    + headings * (root.metrics.sectionHeight ?? 0) : list.rowHeight))
+            implicitHeight: 2 * inset + (visibleRows
+                ? visibleRows * list.rowHeight + (visibleRows - 1) * list.spacing
+                    + headings * (root.metrics.sectionHeight ?? 0)
+                : list.rowHeight)
 
             Spotlight.SpotlightList {
                 id: list
                 anchors.fill: parent
                 anchors.margins: listArea.inset
                 theme: root.theme
-                heightLimit: popup.contentLimit
                 model: root.results
 
                 delegate: Column {
@@ -461,11 +465,10 @@ ShellRoot {
             readonly property alias view: grid
             readonly property int inset: root.metrics.listPadding ?? 0
             readonly property int headingHeight: heading.visible ? heading.height : 0
-            implicitHeight: 2 * inset + Math.max(0, Math.min(
-                popup.contentLimit - (categoriesBar.visible ? categoriesBar.height : 0) - 2 * inset,
-                root.results.length ? headingHeight + grid.cellHeight
+            implicitHeight: 2 * inset + (root.results.length
+                ? headingHeight + grid.cellHeight
                     * Math.min(root.metrics.emojiMaxRows ?? 1, Math.ceil(root.results.length / grid.columns))
-                    : (root.metrics.itemHeight ?? 0)))
+                : (root.metrics.itemHeight ?? 0))
 
             Heading {
                 id: heading

@@ -108,14 +108,14 @@ ShellRoot {
         id: panel
         theme: root.theme
         preferredWidth: root.metrics.wallpaperWidth ?? 0
-        visible: root.opened && root.themeReady
+        opened: root.opened && root.themeReady
         WlrLayershell.namespace: "wallpaper-picker"
         onDismissed: root.close()
-        card.implicitHeight: layout.implicitHeight
+        contentLayout: layout
 
         ColumnLayout {
             id: layout
-            width: parent.width
+            anchors.fill: parent
             spacing: 0
 
             Spotlight.SpotlightHeader {
@@ -148,8 +148,10 @@ ShellRoot {
                 readonly property int rows: Math.min(root.metrics.gridMaxRows ?? 0, Math.ceil(root.results.length / grid.columns))
                 Layout.fillWidth: true
                 Layout.margins: inset
-                Layout.preferredHeight: Math.max(0, Math.min(panel.contentLimit - 2 * inset,
-                    rows ? rows * grid.cellHeight - gap : (root.metrics.itemHeight ?? 0)))
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.preferredHeight: implicitHeight
+                implicitHeight: rows ? rows * grid.cellHeight - gap : (root.metrics.itemHeight ?? 0)
 
                 FontMetrics {
                     id: filenameMetrics

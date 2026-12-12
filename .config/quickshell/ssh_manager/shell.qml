@@ -625,16 +625,15 @@ ShellRoot {
     Spotlight.SpotlightPopup {
         id: panel
         theme: root.theme
-        visible: root.opened && root.themeReady
+        opened: root.opened && root.themeReady
         WlrLayershell.namespace: "ssh-manager"
         onDismissed: root.setOpened(false)
-        card.implicitHeight: Math.max(layout.implicitHeight, root.overlayHeight)
+        contentLayout: layout
+        naturalContentHeight: Math.max(layout.implicitHeight, root.overlayHeight)
 
         ColumnLayout {
             id: layout
-            width: card.width
-            readonly property int availableContentHeight: Math.max(0,
-                panel.contentLimit - (errorBanner.visible ? errorBanner.implicitHeight + errorBanner.Layout.bottomMargin : 0))
+            anchors.fill: parent
             spacing: 0
 
             // ===== HEADER =====
@@ -770,7 +769,6 @@ ShellRoot {
                 id: hostList
                 visible: root.unlocked && root.view === "list"
                 theme: root.theme
-                heightLimit: layout.availableContentHeight
                 model: root.filteredHosts
                 rowHeight: Math.max(root.metrics.itemHeight ?? 0,
                     Math.ceil(primaryMetrics.height) + Math.ceil(secondaryMetrics.height)
@@ -875,7 +873,10 @@ ShellRoot {
                 id: details
                 visible: !hostList.visible
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, layout.availableContentHeight)
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.preferredHeight: implicitHeight
+                implicitHeight: contentHeight
                 contentWidth: width
                 contentHeight: detailsLayout.implicitHeight
                 clip: true
@@ -1390,13 +1391,14 @@ ShellRoot {
 
             // ===== INLINE ERROR BANNER =====
             Rectangle {
-                id: errorBanner
                 visible: root.errorText !== ""
                 Layout.fillWidth: true
                 Layout.leftMargin: 20
                 Layout.rightMargin: 20
                 Layout.bottomMargin: 10
                 implicitHeight: bannerText.implicitHeight + 12
+                Layout.minimumHeight: implicitHeight
+                Layout.maximumHeight: implicitHeight
                 radius: root.theme.controlRadius ?? 0
                 color: root.highlight
                 border.width: 1

@@ -10,6 +10,8 @@ Item {
     readonly property var metrics: theme.spotlight || ({})
     implicitHeight: metrics.headerHeight ?? 0
     Layout.fillWidth: true
+    Layout.minimumHeight: implicitHeight
+    Layout.maximumHeight: implicitHeight
 
     RowLayout {
         id: row

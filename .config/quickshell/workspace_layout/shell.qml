@@ -95,14 +95,14 @@ ShellRoot {
     Spotlight.SpotlightPopup {
         id: panel
         theme: root.theme
-        visible: root.opened && root.themeReady
+        opened: root.opened && root.themeReady
         WlrLayershell.namespace: "workspace-layout"
         onDismissed: root.setOpened(false)
-        card.implicitHeight: layout.implicitHeight
+        contentLayout: layout
 
         ColumnLayout {
             id: layout
-            width: parent.width
+            anchors.fill: parent
             spacing: 0
 
             Spotlight.SpotlightHeader {
@@ -124,7 +124,6 @@ ShellRoot {
             Spotlight.SpotlightList {
                 id: resultList
                 theme: root.theme
-                heightLimit: panel.contentLimit
                 model: root.results
 
                 Spotlight.SpotlightLabel {

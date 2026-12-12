@@ -13,6 +13,8 @@ Item {
     default property alias actions: actionArea.data
     readonly property var metrics: theme.spotlight || ({})
     Layout.fillWidth: true
+    Layout.minimumHeight: implicitHeight
+    Layout.maximumHeight: implicitHeight
     implicitHeight: metrics.footerHeight ?? 0
 
     component FooterText: Text {

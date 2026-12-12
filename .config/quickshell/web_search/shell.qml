@@ -42,15 +42,14 @@ ShellRoot {
     Spotlight.SpotlightPopup {
         id: panel
         theme: root.theme
-        visible: root.opened && root.themeReady
+        opened: root.opened && root.themeReady
         WlrLayershell.namespace: "web-search"
         onDismissed: root.setOpened(false)
-        card.implicitHeight: layout.implicitHeight
-        headerSeparatorCount: 0
+        contentLayout: layout
 
         ColumnLayout {
             id: layout
-            width: card.width
+            anchors.fill: parent
             spacing: 0
 
             Spotlight.SpotlightHeader {
