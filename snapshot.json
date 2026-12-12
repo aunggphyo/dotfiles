@@ -620,12 +620,17 @@
     },
     {
       "path": ".config/mpv/README.md",
-      "sha256": "abca9697e14024ec917e0d6ca6bef4aac096999bc93b4e35d05428ea72964ad9",
+      "sha256": "8db66a575f8c8903c66e9e8d573ecd3d9f10460d437dee41d49022373a7070e9",
       "mode": 420
     },
     {
       "path": ".config/mpv/arch-icons.lua",
       "sha256": "e9570d0c8dcdfcd1de672f35ee029cc539ec8ac61889a38f22c3934e9cd6db89",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/input.conf",
+      "sha256": "4bec722a7394acf7a4c6574826b8b0780c02d0b8937103e101604c51d4dd47ad",
       "mode": 420
     },
     {
@@ -635,7 +640,7 @@
     },
     {
       "path": ".config/mpv/script-opts/arch-osc.conf",
-      "sha256": "f7c0e887b5572a5806fcfd2bc70dd148c0c9a7e95df8661e280c96d56b07fc08",
+      "sha256": "ad1dfdb90e10c6ff3db38c522d80b994ea9ab554ecdad941ce8c951d284f23ab",
       "mode": 420
     },
     {
@@ -645,7 +650,7 @@
     },
     {
       "path": ".config/mpv/scripts/arch-osc.lua",
-      "sha256": "271fefd104f2a57aa7fea8fd5461ced709d3e7c0384299228c50a694fdf7157a",
+      "sha256": "65a5da368e714aba769a3510bc8954da3df3b1190b3fe340c89c7abe44ca6f08",
       "mode": 420
     },
     {
@@ -760,7 +765,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "8a3c608ece5d88199be2daf2cb13fbcf1ec68a104c6c7c95710b2ce15a8ee690",
+      "sha256": "0a72ef72ad50af4020ccac035ba542886cc76523f414107ebce7f087981fece7",
       "mode": 420
     },
     {
@@ -801,8 +806,24 @@
       "link": "../shared/PopupTheme.qml"
     },
     {
+      "path": ".config/quickshell/app_launcher/SpotlightAction.qml",
+      "link": "../shared/SpotlightAction.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightFooter.qml",
+      "link": "../shared/SpotlightFooter.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightHeader.qml",
+      "link": "../shared/SpotlightHeader.qml"
+    },
+    {
+      "path": ".config/quickshell/app_launcher/SpotlightSearchField.qml",
+      "link": "../shared/SpotlightSearchField.qml"
+    },
+    {
       "path": ".config/quickshell/app_launcher/shell.qml",
-      "sha256": "a9c6ea05173b986f8468692ecf0e4749b1002ec52b630ce291f7ab4fc636c502",
+      "sha256": "1e118529196e7e0a94f8ce6351527a547cd09f30236f056d126bc179f981cc83",
       "mode": 420
     },
     {
@@ -1114,8 +1135,24 @@
       "link": "../shared/PopupTheme.qml"
     },
     {
+      "path": ".config/quickshell/ssh_manager/SpotlightAction.qml",
+      "link": "../shared/SpotlightAction.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightFooter.qml",
+      "link": "../shared/SpotlightFooter.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightHeader.qml",
+      "link": "../shared/SpotlightHeader.qml"
+    },
+    {
+      "path": ".config/quickshell/ssh_manager/SpotlightSearchField.qml",
+      "link": "../shared/SpotlightSearchField.qml"
+    },
+    {
       "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "59917e1669eaeae358e135b64b1c06de45cf3ef25133e322c3f769b1b0751efc",
+      "sha256": "1be48ff8c36231363759a3ddd792c3ba2e9961790ff5daa039fc103e86b75314",
       "mode": 420
     },
     {
@@ -1145,8 +1182,32 @@
       "link": "../shared/PopupTheme.qml"
     },
     {
+      "path": ".config/quickshell/web_search/Lucide.js",
+      "link": "../shared/Lucide.js"
+    },
+    {
+      "path": ".config/quickshell/web_search/LucideIcon.qml",
+      "link": "../shared/LucideIcon.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightAction.qml",
+      "link": "../shared/SpotlightAction.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightFooter.qml",
+      "link": "../shared/SpotlightFooter.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightHeader.qml",
+      "link": "../shared/SpotlightHeader.qml"
+    },
+    {
+      "path": ".config/quickshell/web_search/SpotlightSearchField.qml",
+      "link": "../shared/SpotlightSearchField.qml"
+    },
+    {
       "path": ".config/quickshell/web_search/shell.qml",
-      "sha256": "3c56cb59ec5538a9808fe3e898b90e3df0ebe2413c79fa74a55a2e92deaabf84",
+      "sha256": "c37eb4dbc53d205cef026f67fca3dc67ab6607dac7677f9bc90b000b082f866a",
       "mode": 420
     },
     {
@@ -2365,8 +2426,24 @@
       "link": "../shared/PopupTheme.qml"
     },
     {
+      "path": ".config/quickshell/workspace_layout/SpotlightAction.qml",
+      "link": "../shared/SpotlightAction.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightFooter.qml",
+      "link": "../shared/SpotlightFooter.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightHeader.qml",
+      "link": "../shared/SpotlightHeader.qml"
+    },
+    {
+      "path": ".config/quickshell/workspace_layout/SpotlightSearchField.qml",
+      "link": "../shared/SpotlightSearchField.qml"
+    },
+    {
       "path": ".config/quickshell/workspace_layout/shell.qml",
-      "sha256": "afa31f3b62d543c737ab7f76d5ecd58b99ab7441b90d88badbbc3abdfc981698",
+      "sha256": "6d0dbd050a24726655be70eefc66e0be481b0dbbdb3dfd8389d66032dfafe2ed",
       "mode": 420
     },
     {

@@ -2146,25 +2146,8 @@ mod quick_settings_tests {
         let cc = ControlCenterWidgets::new(&app, &NotifyConfig::default(), Rc::new(|_| {}));
         cc.watch_audio();
         settle();
-        let list = |button: &gtk4::MenuButton| {
-            let child = button
-                .popover()
-                .unwrap()
-                .child()
-                .unwrap()
-                .downcast::<gtk4::ScrolledWindow>()
-                .unwrap()
-                .child()
-                .unwrap();
-            let child = if let Ok(viewport) = child.clone().downcast::<gtk4::Viewport>() {
-                viewport.child().unwrap()
-            } else {
-                child
-            };
-            child.downcast::<gtk4::ListBox>().unwrap()
-        };
-        let output = list(&cc.quick.output.button);
-        let input = list(&cc.quick.input.button);
+        let output = &cc.quick.output.list;
+        let input = &cc.quick.input.list;
         let output_row = output.first_child().unwrap();
         let input_row = input.first_child().unwrap();
         let count = |list: &gtk4::ListBox| {
@@ -2176,7 +2159,7 @@ mod quick_settings_tests {
             }
             n
         };
-        let before = (count(&output), count(&input));
+        let before = (count(output), count(input));
         let monitor = gdk::Display::default()
             .unwrap()
             .monitors()
@@ -2186,8 +2169,8 @@ mod quick_settings_tests {
             .unwrap();
         cc.quick.toggle(&monitor.connector().unwrap(), 44, 50);
         settle();
-        cc.quick.output.button.popup();
-        assert!(cc.quick.output.button.popover().unwrap().is_visible());
+        cc.quick.output.button.set_active(true);
+        assert!(cc.quick.output.menu.is_visible());
         restore.modules.push(pactl(&[
             "load-module",
             "module-null-sink",
@@ -2203,13 +2186,10 @@ mod quick_settings_tests {
         ]));
         settle();
         settle();
-        assert_eq!(
-            (count(&output), count(&input)),
-            (before.0 + 1, before.1 + 1)
-        );
+        assert_eq!((count(output), count(input)), (before.0 + 1, before.1 + 1));
         assert_eq!(output.first_child().as_ref(), Some(&output_row));
         assert_eq!(input.first_child().as_ref(), Some(&input_row));
-        let label = |button: &gtk4::MenuButton| {
+        let label = |button: &gtk4::ToggleButton| {
             button
                 .child()
                 .unwrap()
@@ -2223,10 +2203,10 @@ mod quick_settings_tests {
                 .to_string()
         };
         assert!(
-            cc.quick.output.button.popover().unwrap().is_visible(),
+            cc.quick.output.menu.is_visible(),
             "hotplug must not close the selector"
         );
-        cc.quick.input.button.popup();
+        cc.quick.input.button.set_active(true);
         for _ in 0..3 {
             pactl(&["set-default-sink", "arch_popup_latency_test"]);
             pactl(&["set-default-source", "arch_popup_latency_input"]);
@@ -2242,7 +2222,7 @@ mod quick_settings_tests {
         drop(restore);
         settle();
         settle();
-        assert_eq!((count(&output), count(&input)), before);
+        assert_eq!((count(output), count(input)), before);
         assert_eq!(output.first_child().as_ref(), Some(&output_row));
         assert_eq!(input.first_child().as_ref(), Some(&input_row));
         cc.quick.close();
@@ -2300,7 +2280,14 @@ mod quick_settings_tests {
         assert_eq!(quick.window.monitor().as_ref(), Some(&monitor));
         let height = quick.window.height();
         let width = quick.window.width();
-        let root = quick.window.child().unwrap();
+        let root = quick
+            .window
+            .child()
+            .unwrap()
+            .downcast::<gtk4::Overlay>()
+            .unwrap()
+            .child()
+            .unwrap();
         let mut child = root.first_child();
         let mut separators = 0;
         while let Some(widget) = child {
@@ -2341,35 +2328,23 @@ mod quick_settings_tests {
         );
         assert_eq!(cc.volume.scale.upper(), 100.0);
         assert_eq!(cc.mic.scale.upper(), 100.0);
-        quick.output.button.popup();
+        quick.output.button.set_active(true);
         settle();
         assert_eq!(
             (quick.window.width(), quick.window.height()),
             (width, height)
         );
-        let popover = quick
-            .output
-            .button
-            .last_child()
-            .unwrap()
-            .downcast::<gtk4::Popover>()
-            .unwrap();
+        let popover = &quick.output.menu;
         assert!(popover.is_visible());
-        let menu_width = popover.width();
+        let menu_width = popover.compute_bounds(&quick.window).unwrap().width() as i32;
         assert_eq!(
             menu_width, anchor_width as i32,
             "floating menu must match anchor border box"
         );
-        quick.input.button.popup();
+        quick.input.button.set_active(true);
         settle();
         assert!(!popover.is_visible());
-        let input_menu = quick
-            .input
-            .button
-            .last_child()
-            .unwrap()
-            .downcast::<gtk4::Popover>()
-            .unwrap();
+        let input_menu = &quick.input.menu;
         assert!(input_menu.is_visible());
         assert_eq!(
             (quick.window.width(), quick.window.height()),
@@ -2381,17 +2356,17 @@ mod quick_settings_tests {
         quick.toggle(&connector, monitor.geometry().height() - height - 5, 50);
         settle();
         // A long device list requires opening above this near-bottom anchor.
-        let mut widget = input_menu.child().unwrap();
-        while !widget.is::<ListBox>() {
-            widget = widget.first_child().unwrap();
-        }
-        let list = widget.downcast::<ListBox>().unwrap();
         for _ in 0..20 {
-            list.append(&Label::new(Some("Additional audio device")));
+            quick
+                .input
+                .list
+                .append(&Label::new(Some("Additional audio device")));
         }
-        quick.input.button.popup();
+        quick.input.button.set_active(true);
         settle();
-        assert_eq!(input_menu.position(), gtk4::PositionType::Top);
+        let bounds = input_menu.compute_bounds(&quick.window).unwrap();
+        let anchor = quick.input.button.compute_bounds(&quick.window).unwrap();
+        assert!(bounds.y() + bounds.height() <= anchor.y());
         let controllers = quick.window.observe_controllers();
         for index in 0..controllers.n_items() {
             if let Ok(keys) = controllers

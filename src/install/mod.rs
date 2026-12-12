@@ -67,6 +67,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
         .chain([
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
+            PathBuf::from(crate::top::launcher::PATH),
             PathBuf::from(SECRETS_PATH),
         ])
     {
@@ -326,7 +327,7 @@ fn install_snapshot(
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
-        files.len() + 2 * usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
+        files.len() + 3 * usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
         target.display()
     );
     println!(
@@ -370,6 +371,7 @@ fn install_snapshot(
             Snapshot(&'a Entry),
             Binary(&'a Path),
             TooltipModule,
+            TopLauncher,
             SecretsService,
         }
         let destinations = files
@@ -390,6 +392,12 @@ fn install_snapshot(
                 (
                     PathBuf::from(crate::waybar::tooltips::INSTALL_PATH),
                     Source::TooltipModule,
+                )
+            }))
+            .chain(desktop_binary.map(|_| {
+                (
+                    PathBuf::from(crate::top::launcher::PATH),
+                    Source::TopLauncher,
                 )
             }))
             .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
@@ -428,6 +436,10 @@ fn install_snapshot(
                         .as_file()
                         .set_permissions(fs::Permissions::from_mode(0o644))?;
                     staged.persist(dest)?;
+                    continue;
+                }
+                Source::TopLauncher => {
+                    crate::top::launcher::install(target)?;
                     continue;
                 }
                 Source::TooltipModule => {

@@ -76,10 +76,11 @@ for name, state in [('app_launcher', ''), ('workspace_layout', ''), ('web_search
         (config / 'hypr').symlink_to(Path.home() / '.config/hypr')
         (config / 'arch').mkdir()
         (config / 'arch/icons').symlink_to(REPO / 'assets/icons')
-        for file in ['PopupTheme.qml', 'Lucide.js', 'LucideIcon.qml']:
-            (folder / file).symlink_to(REPO / '.config/quickshell/shared' / file)
-        source = (REPO / '.config/quickshell' / name / 'shell.qml').read_text()
-        source = source.replace('import "../shared" as Spotlight', 'import "' + (REPO / '.config/quickshell/shared').as_uri() + '" as Spotlight')
+        shell_dir = REPO / '.config/quickshell' / name
+        for dependency in shell_dir.iterdir():
+            if dependency.is_symlink():
+                (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
+        source = (shell_dir / 'shell.qml').read_text()
         source = source.replace('active: root.opened && panel.visible', 'active: false')
         source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
         prepare = ('root.unlocked = false' if state == 'locked' else 'root.unlocked = true; root.view = "' + state + '"; root.hosts = []') if name == 'ssh_manager' else ''

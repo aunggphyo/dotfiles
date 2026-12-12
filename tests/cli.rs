@@ -1140,3 +1140,97 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
             })
     );
 }
+
+#[test]
+fn top_exits_when_the_terminal_disappears() {
+    use std::{
+        io::Read,
+        os::fd::FromRawFd,
+        time::{Duration, Instant},
+    };
+
+    let mut master_fd = -1;
+    let mut slave_fd = -1;
+    let size = libc::winsize {
+        ws_row: 24,
+        ws_col: 80,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    // SAFETY: openpty supplies two new descriptors. The optional name and
+    // initial termios pointers are null and the window size is initialized.
+    assert_eq!(
+        unsafe {
+            libc::openpty(
+                &mut master_fd,
+                &mut slave_fd,
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                &size,
+            )
+        },
+        0
+    );
+    // SAFETY: openpty succeeded and ownership of both fds passes to File.
+    let (mut master, slave) = unsafe {
+        (
+            fs::File::from_raw_fd(master_fd),
+            fs::File::from_raw_fd(slave_fd),
+        )
+    };
+    for fd in [&master, &slave] {
+        rustix::io::fcntl_setfd(fd, rustix::io::FdFlags::CLOEXEC).unwrap();
+    }
+    let config = tempfile::tempdir().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_arch"))
+        .args(["top", "--processes"])
+        .env("TERM", "xterm-256color")
+        .env("XDG_CONFIG_HOME", config.path())
+        .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
+        .stdin(slave.try_clone().unwrap())
+        .stdout(slave.try_clone().unwrap())
+        .stderr(slave)
+        .spawn()
+        .unwrap();
+
+    let mut output = Vec::new();
+    let startup_deadline = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < startup_deadline && !output.windows(12).any(|s| s == b"Applications") {
+        let readable = {
+            use rustix::event::{PollFd, PollFlags, Timespec, poll};
+            let mut fd = [PollFd::new(&master, PollFlags::IN)];
+            poll(
+                &mut fd,
+                Some(&Timespec {
+                    tv_sec: 0,
+                    tv_nsec: 100_000_000,
+                }),
+            )
+            .unwrap_or(0)
+                > 0
+        };
+        if readable {
+            let mut bytes = [0; 4096];
+            match master.read(&mut bytes) {
+                Ok(n) if n > 0 => output.extend_from_slice(&bytes[..n]),
+                _ => break,
+            }
+        }
+    }
+    drop(master);
+
+    let exit_deadline = Instant::now() + Duration::from_secs(3);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if Instant::now() >= exit_deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("monitor did not exit after terminal hangup");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(output.windows(12).any(|s| s == b"Applications"));
+    assert!(status.success(), "monitor exited with {status}");
+}

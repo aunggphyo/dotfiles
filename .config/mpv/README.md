@@ -1,8 +1,8 @@
 # Arch mpv
 
 `arch-osc.lua` is a native Lua/ASS controller. It keeps video at full window size,
-uses the compositor's existing borders, shadows, and rounding, and leaves mpv's
-keyboard bindings, decoding, shaders, and audio output alone. Audio playback gets
+uses the compositor's existing borders, shadows, and rounding, and preserves
+mpv's decoding, shaders, audio output, and shortcut actions. Audio playback gets
 a window through `force-window=yes`. No third-party OSC, processes, or icon fonts
 are required by the controller; icons are native vectors.
 
@@ -70,6 +70,27 @@ Only an open popup captures Escape and outside clicks. Dragging captures the
 pointer across the window until release; ordinary mouse handling remains
 available outside the panel and paused center button.
 
+## Playback feedback
+
+Keyboard shortcuts and the wheel outside the controller show a top-center card
+for 1.5 seconds. The same Lua script draws it with the controller's Lucide ASS
+vectors, theme and viewport scale. Volume uses the configured `volume-max` and
+only the portion above 100% uses the amber fill. The percentage and the mute
+icon reflect MPV's own volume and mute properties. Wheel or click actions over
+the bottom controller, including timeline drags, leave feedback to that
+controller.
+
+`input.conf` preserves the default keys and action amounts for volume, seeking,
+speed, equalizer controls, track and chapter switching, delay, and pause. It
+suppresses native text and bars for these handled actions. `o` and `P` show
+playback position in the compact card. Unhandled commands, errors, diagnostic
+overlays, and MPV's explicit `O` display-level toggle retain native feedback.
+Hue is observed, so a custom shortcut can use `no-osd add hue 1` without
+replacing an existing key. Direct volume and property changes via IPC are
+observed after media starts. Scripted seeks can opt in with
+`script-message-to arch_osc feedback seek 5`. Ordinary playback time changes
+and initial property values do not show the card.
+
 ## Theme and configuration
 
 Run `arch desktop popup-theme --sync` after theme changes. The existing Rust theme
@@ -87,8 +108,8 @@ reference defaults are 78% / 520px, 92% opacity, 12px radius, 16px bottom inset,
 2s auto-hide, 800ms tooltips, 40 segments, 6px height, 2px gaps, 5% volume steps,
 10s seeks, and a 150ms fade. The default panel radius follows the generated LG
 radius; explicit non-default values override it. Seek tooltip labels reflect the
-configured step. Set `osc=yes` and remove/disable this script to restore stock
-mpv controls (the custom script disables stock OSC while loaded).
+configured step. Set `osc=yes` and disable this script and its accompanying `input.conf` to
+restore stock mpv controls and input feedback.
 
 ASS provides translucency rather than backdrop blur. The compositor owns window
 rounding and shadows; none of its rules are changed. The cursor uses mpv's native

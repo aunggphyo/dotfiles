@@ -66,6 +66,14 @@ fn profiles(bus: &gio::DBusConnection) -> Result<gio::glib::VariantDict> {
     crate::bus::properties(bus, POWER, POWER_PATH, POWER)
 }
 
+pub(crate) fn active_power_profile(bus: &gio::DBusConnection) -> Option<String> {
+    profiles(bus)
+        .ok()?
+        .lookup::<String>("ActiveProfile")
+        .ok()
+        .flatten()
+}
+
 pub fn power_profile(args: &[String]) -> Result<()> {
     let filtered: Vec<String> = args
         .iter()

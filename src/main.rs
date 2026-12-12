@@ -12,6 +12,7 @@ mod snapshot;
 #[cfg(test)]
 mod tests;
 mod toolkit;
+mod top;
 mod waybar;
 mod workflows;
 
@@ -20,6 +21,7 @@ const HELP: &str = "Arch — Minimal. Native. Fast.
 Usage: arch <command> [options]
 
 arch
+├── top\tNative terminal system monitor
 ├── settings\tOpen desktop settings
 ├── display\tOpen display settings
 │   ├── --get\tShow focused monitor scale
@@ -97,6 +99,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("battery-menu") => waybar::battery::main(rest),
         Some("desktop" | "--desktop") => desktop::main(rest),
         Some("icons") => icons::main(rest),
+        Some("top") => top::main(rest),
         Some("commands") => workflows::list(rest),
         Some("airplanemode") => controls::airplanemode(rest),
         Some("brightness") => brightness::main(rest),

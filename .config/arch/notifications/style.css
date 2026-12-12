@@ -419,20 +419,20 @@ window.arch-notify-backdrop,
 .quick-settings .device-selector label {
   font-size: 11px;
 }
-.quick-device-menu {
-  padding: 0;
-  margin: 0;
-  border: none;
-  box-shadow: none;
+.quick-settings button.quick-system-monitor {
+  min-width: 24px;
+  border-radius: 5px;
 }
-.quick-device-menu > contents {
+.quick-settings .device-selector:checked {
+  background: @popup_hoverBorder;
+}
+.quick-device-menu {
   padding: 4px;
   margin: 0;
   border: 1px solid @popup_border;
   border-radius: 6px;
   background: @popup_surface;
   color: @popup_text;
-  box-shadow: none;
 }
 .quick-device-menu list {
   padding: 0;

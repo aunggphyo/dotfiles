@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arch top and btop benchmark</title>
+<style>
+body{font:14px var(--font-sans,system-ui);color:var(--foreground);margin:0}
+.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+figure{margin:0;height:112px;display:flex;flex-direction:column;gap:9px}
+figcaption{font-weight:650} small,p{color:var(--muted-foreground,var(--muted))}
+.pair{display:grid;grid-template-columns:58px minmax(0,1fr) 56px;align-items:center;gap:8px}
+.track{height:7px;background:var(--secondary,color-mix(in srgb,currentColor 12%,transparent));border-radius:10px;overflow:hidden}
+.bar{height:100%;background:var(--chart-1,currentColor);border-radius:10px;width:var(--value)}
+.btop .bar{background:var(--chart-2,color-mix(in srgb,currentColor 55%,transparent))}
+output{font-variant-numeric:tabular-nums;text-align:right}
+</style></head><body><main aria-label="Arch top and btop benchmark"><div class="comparison">
+
+<figure><figcaption>CPU usage <small>· % of one core</small></figcaption>
+<div class="pair arch"><span>arch top</span><div class="track" aria-hidden="true"><div class="bar" style="--value:44.4%"></div></div><output>0.333</output></div>
+<div class="pair btop"><span>btop</span><div class="track" aria-hidden="true"><div class="bar" style="--value:77.7%"></div></div><output>0.583</output></div>
+</figure>
+<figure><figcaption>Resident memory <small>· MiB</small></figcaption>
+<div class="pair arch"><span>arch top</span><div class="track" aria-hidden="true"><div class="bar" style="--value:89.0%"></div></div><output>26.71</output></div>
+<div class="pair btop"><span>btop</span><div class="track" aria-hidden="true"><div class="bar" style="--value:25.4%"></div></div><output>7.62</output></div>
+</figure>
+<figure><figcaption>Startup <small>· ms</small></figcaption>
+<div class="pair arch"><span>arch top</span><div class="track" aria-hidden="true"><div class="bar" style="--value:99.3%"></div></div><output>79.4</output></div>
+<div class="pair btop"><span>btop</span><div class="track" aria-hidden="true"><div class="bar" style="--value:82.5%"></div></div><output>66.0</output></div>
+</figure>
+<figure><figcaption>Filter input <small>· ms</small></figcaption>
+<div class="pair arch"><span>arch top</span><div class="track" aria-hidden="true"><div class="bar" style="--value:57.2%"></div></div><output>3.43</output></div>
+<div class="pair btop"><span>btop</span><div class="track" aria-hidden="true"><div class="bar" style="--value:75.3%"></div></div><output>4.52</output></div>
+</figure>
+</div><p>Three trials per monitor · 1,000 ms refresh · 120 × 36 PTY</p></main></body></html>

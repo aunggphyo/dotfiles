@@ -1,0 +1,78 @@
+{
+  "arch top": [
+    {
+      "startup_ms": 78.91,
+      "input_ms": [
+        3.41,
+        3.24,
+        2.5,
+        2.7
+      ],
+      "cpu_percent": 0.333,
+      "rss_mib": 26.76,
+      "seconds": 12.01
+    },
+    {
+      "startup_ms": 80.84,
+      "input_ms": [
+        2.96,
+        3.45,
+        3.89,
+        3.96
+      ],
+      "cpu_percent": 0.416,
+      "rss_mib": 26.54,
+      "seconds": 12.01
+    },
+    {
+      "startup_ms": 79.42,
+      "input_ms": [
+        3.16,
+        3.47,
+        3.57,
+        3.47
+      ],
+      "cpu_percent": 0.333,
+      "rss_mib": 26.71,
+      "seconds": 12.01
+    }
+  ],
+  "btop": [
+    {
+      "startup_ms": 66.03,
+      "input_ms": [
+        5.19,
+        4.28,
+        5.06,
+        4.14
+      ],
+      "cpu_percent": 0.583,
+      "rss_mib": 7.62,
+      "seconds": 12.01
+    },
+    {
+      "startup_ms": 63.1,
+      "input_ms": [
+        6.82,
+        5.61,
+        4.09,
+        4.29
+      ],
+      "cpu_percent": 0.583,
+      "rss_mib": 7.55,
+      "seconds": 12.01
+    },
+    {
+      "startup_ms": 80.75,
+      "input_ms": [
+        4.07,
+        4.74,
+        4.84,
+        4.12
+      ],
+      "cpu_percent": 0.583,
+      "rss_mib": 7.7,
+      "seconds": 12.01
+    }
+  ]
+}

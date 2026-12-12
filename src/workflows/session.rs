@@ -45,7 +45,20 @@ pub fn terminal(args: &[String]) -> Result<()> {
         vec![]
     };
     let payload: Vec<_> = payload.iter().map(String::as_str).collect();
-    for candidate in std::iter::once(requested.as_str()).chain(TERMINALS.iter().map(|t| t.0)) {
+    select_and_launch(&requested, &payload)
+}
+
+pub(crate) fn launch_current_terminal(executable: &Path, args: &[&str]) -> Result<()> {
+    let executable = executable.to_str().ok_or("Non-UTF8 arch executable path")?;
+    let payload: Vec<_> = std::iter::once(executable)
+        .chain(args.iter().copied())
+        .collect();
+    let requested = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into());
+    select_and_launch(&requested, &payload)
+}
+
+fn select_and_launch(requested: &str, payload: &[&str]) -> Result<()> {
+    for candidate in std::iter::once(requested).chain(TERMINALS.iter().map(|t| t.0)) {
         let argv = words(candidate)?;
         let Some((program, options)) = argv.split_first() else {
             continue;
@@ -54,7 +67,7 @@ pub fn terminal(args: &[String]) -> Result<()> {
             && launch_terminal(
                 program,
                 &options.iter().map(String::as_str).collect::<Vec<_>>(),
-                &payload,
+                payload,
             )
             .is_ok()
         {

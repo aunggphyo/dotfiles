@@ -68,9 +68,9 @@ fn devices(value: &Value, input: bool) -> Vec<Device> {
 }
 
 pub(super) struct DeviceSelector {
-    pub button: gtk4::MenuButton,
-    popover: gtk4::Popover,
-    list: gtk4::ListBox,
+    pub button: gtk4::ToggleButton,
+    pub menu: gtk4::Box,
+    pub list: gtk4::ListBox,
     scroll: gtk4::ScrolledWindow,
     label: gtk4::Label,
     icon: gtk4::Label,
@@ -84,13 +84,13 @@ pub(super) struct DeviceSelector {
 }
 impl DeviceSelector {
     fn new(input: bool) -> Rc<Self> {
-        let button = gtk4::MenuButton::new();
-        // Keep the existing button surface and CSS on MenuButton's button node.
-        // MenuButton itself owns popup layout, focus and grab synchronization.
-        button
-            .first_child()
-            .expect("MenuButton has a button node")
-            .add_css_class("device-selector");
+        let button = gtk4::ToggleButton::new();
+        button.add_css_class("device-selector");
+        button.update_property(&[gtk4::accessible::Property::Label(if input {
+            "Microphone device"
+        } else {
+            "Output device"
+        })]);
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
         let icon = gtk4::Label::new(Some(if input {
             crate::icons::glyph("mic")
@@ -106,12 +106,11 @@ impl DeviceSelector {
         row.append(&label);
         row.append(&gtk4::Label::new(Some(crate::icons::glyph("chevron-down"))));
         button.set_child(Some(&row));
-        let popover = gtk4::Popover::new();
-        popover.add_css_class("quick-device-menu");
-        popover.set_has_arrow(false);
-        popover.set_autohide(true);
-        popover.set_position(gtk4::PositionType::Bottom);
-        popover.set_offset(0, 4);
+        let menu = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        menu.add_css_class("quick-device-menu");
+        menu.set_halign(gtk4::Align::Start);
+        menu.set_valign(gtk4::Align::Start);
+        menu.set_visible(false);
         let list = gtk4::ListBox::new();
         list.set_selection_mode(gtk4::SelectionMode::Single);
         list.set_activate_on_single_click(true);
@@ -122,11 +121,10 @@ impl DeviceSelector {
             .propagate_natural_height(true)
             .child(&list)
             .build();
-        popover.set_child(Some(&scroll));
-        button.set_popover(Some(&popover));
+        menu.append(&scroll);
         Rc::new(Self {
             button,
-            popover,
+            menu,
             list,
             scroll,
             label,
@@ -140,42 +138,41 @@ impl DeviceSelector {
             state: RefCell::default(),
         })
     }
-    fn prepare(&self) {
-        // GTK width() excludes CSS padding and borders; allocation includes them.
-        #[allow(deprecated)]
-        let width = self.button.allocated_width();
-        self.scroll.set_width_request((width - 10).max(1));
-        self.popover.set_width_request(width);
-        let above = self
-            .button
-            .root()
-            .and_downcast::<gtk4::Window>()
-            .is_some_and(|window| {
-                let Some(bounds) = self.button.compute_bounds(&window) else {
-                    return false;
-                };
-                let Some(monitor) = window.monitor() else {
-                    return false;
-                };
-                let menu_height = self
-                    .list
-                    .measure(gtk4::Orientation::Vertical, width - 10)
-                    .1
-                    .min(224)
-                    + 10;
-                window.margin(Edge::Top)
-                    + bounds.y() as i32
-                    + bounds.height() as i32
-                    + 4
-                    + menu_height
-                    > monitor.geometry().height()
-            });
-        self.button.set_direction(if above {
-            gtk4::ArrowType::Up
+    fn place_menu(&self, panel: &gtk4::Overlay) -> bool {
+        let Some(anchor) = self.button.compute_bounds(panel) else {
+            return false;
+        };
+        let padding = 10;
+        let gap = 4;
+        let width = anchor.width().round() as i32;
+        let y = anchor.y().round() as i32;
+        let bottom = (anchor.y() + anchor.height()).round() as i32;
+        let below = panel.height() - bottom - gap;
+        let above = y - gap;
+        let height = self
+            .list
+            .measure(gtk4::Orientation::Vertical, width - padding)
+            .1
+            .min(224);
+        let open_below = below >= padding + height || below >= above;
+        let space = if open_below { below } else { above };
+        if width <= padding || space <= padding {
+            return false;
+        }
+        let visible_height = height.min(space - padding).max(1);
+        self.scroll.set_max_content_height(visible_height);
+        self.menu.set_width_request(width);
+        self.menu.set_margin_start(anchor.x().round() as i32);
+        self.menu.set_margin_top(if open_below {
+            bottom + gap
         } else {
-            gtk4::ArrowType::Down
+            y - gap - visible_height - padding
         });
-        self.popover.set_offset(0, if above { -4 } else { 4 });
+        true
+    }
+    pub fn close(&self) {
+        self.menu.set_visible(false);
+        self.button.set_active(false);
     }
     fn select(self: &Rc<Self>, name: String) {
         self.pending_selection.replace(Some(name));
@@ -317,7 +314,7 @@ impl DeviceSelector {
                                     let Some(s) = weak.upgrade() else {
                                         return;
                                     };
-                                    s.popover.popdown();
+                                    s.close();
                                     s.select(device.name.clone());
                                 });
                             }
@@ -337,6 +334,13 @@ impl DeviceSelector {
                             }
                         }
                         s.state.replace(Some((selected, devices)));
+                        if topology_changed
+                            && s.menu.is_visible()
+                            && let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
+                            && !s.place_menu(&panel)
+                        {
+                            s.close();
+                        }
                     }
                     _ => {
                         // Preserve the last usable snapshot during a backend reconnect.
@@ -437,9 +441,18 @@ impl QuickSettings {
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         root.set_width_request(350);
         root.add_css_class("quick-settings");
-        let header = gtk4::Label::new(Some("Quick Settings"));
-        header.set_xalign(0.0);
+        let header = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
         header.add_css_class("quick-header");
+        let title = gtk4::Label::new(Some("Quick Settings"));
+        title.set_hexpand(true);
+        title.set_xalign(0.0);
+        let monitor = gtk4::Button::with_label("󰄨");
+        monitor.set_widget_name("quick-system-monitor");
+        monitor.add_css_class("quick-system-monitor");
+        monitor.set_tooltip_text(Some("System Monitor"));
+        monitor.update_property(&[gtk4::accessible::Property::Label("System Monitor")]);
+        header.append(&title);
+        header.append(&monitor);
         root.append(&header);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
         let language_padding = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
@@ -453,9 +466,16 @@ impl QuickSettings {
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
         content.add_css_class("quick-content");
         root.append(&content);
-        window.set_child(Some(&root));
+        let overlay = gtk4::Overlay::new();
+        overlay.set_child(Some(&root));
+        window.set_child(Some(&overlay));
         let output = DeviceSelector::new(false);
         let input = DeviceSelector::new(true);
+        for selector in [&output, &input] {
+            overlay.add_overlay(&selector.menu);
+            overlay.set_measure_overlay(&selector.menu, false);
+            overlay.set_clip_overlay(&selector.menu, true);
+        }
         let q = Rc::new(Self {
             tooltip_guard,
             window,
@@ -472,35 +492,96 @@ impl QuickSettings {
             events: RefCell::default(),
             events_connecting: Cell::new(false),
         });
+        // Keep the dropdown inside the existing GTK surface. Opening it
+        // needs neither a Wayland popup/grab nor a new audio query.
         for (selector, other) in [(&q.output, &q.input), (&q.input, &q.output)] {
             let weak = Rc::downgrade(selector);
             let other = Rc::downgrade(other);
-            // GTK invokes this for each opening, before mapping the popup. It
-            // also resets the toggle on Escape, outside click and row selection.
-            selector.button.set_create_popup_func(move |_| {
-                if let Some(other) = other.upgrade() {
-                    other.popover.popdown();
+            selector.button.connect_toggled(move |button| {
+                let Some(s) = weak.upgrade() else { return };
+                if !button.is_active() {
+                    s.menu.set_visible(false);
+                    return;
                 }
-                if let Some(s) = weak.upgrade() {
-                    // Panel opening and audio events already refresh devices.
-                    // Reopening the cached menu needs no new pactl processes.
-                    s.prepare();
+                if let Some(other) = other.upgrade() {
+                    other.close();
+                }
+                if let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
+                    && s.place_menu(&panel)
+                {
+                    s.menu.set_visible(true);
+                    if let Some(row) = s.list.selected_row().or_else(|| s.list.row_at_index(0)) {
+                        row.grab_focus();
+                    }
+                } else {
+                    s.close();
                 }
             });
         }
         let weak = Rc::downgrade(&q);
+        let outside = gtk4::GestureClick::new();
+        outside.set_button(0);
+        outside.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        outside.connect_pressed(move |gesture, _, x, y| {
+            let Some(q) = weak.upgrade() else { return };
+            let Some(panel) = gesture.widget() else {
+                return;
+            };
+            let point = gtk4::graphene::Point::new(x as f32, y as f32);
+            for s in [&q.output, &q.input] {
+                if s.menu.is_visible()
+                    && !s
+                        .menu
+                        .compute_bounds(&panel)
+                        .is_some_and(|r| r.contains_point(&point))
+                    && !s
+                        .button
+                        .compute_bounds(&panel)
+                        .is_some_and(|r| r.contains_point(&point))
+                {
+                    s.close();
+                }
+            }
+        });
+        overlay.add_controller(outside);
+        let weak = Rc::downgrade(&q);
+        monitor.connect_clicked(move |button| {
+            let Some(q) = weak.upgrade() else { return };
+            let revision = q.open_revision.get();
+            let weak = weak.clone();
+            let button = button.clone();
+            glib::spawn_future_local(async move {
+                let result = gio::spawn_blocking(|| {
+                    let launch = || -> Result<()> {
+                        let arch = std::env::current_exe()?;
+                        crate::workflows::launch_current_terminal(&arch, &["top"])
+                    };
+                    launch().map_err(|e| e.to_string())
+                })
+                .await;
+                match result {
+                    Ok(Ok(())) => {
+                        if let Some(q) = weak.upgrade()
+                            && q.open_revision.get() == revision
+                        {
+                            q.close();
+                        }
+                    }
+                    Ok(Err(error)) => button.set_tooltip_text(Some(&error)),
+                    Err(_) => button.set_tooltip_text(Some("Could not launch System Monitor")),
+                }
+            });
+        });
+        let weak = Rc::downgrade(&q);
         let keys = gtk4::EventControllerKey::new();
         keys.set_name(Some("quick-settings-keys"));
+        keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
         keys.connect_key_pressed(move |_, key, _, _| {
             if key == gdk::Key::Escape {
-                if let Some(q) = weak.upgrade() {
-                    if q.output.popover.is_visible() {
-                        q.output.popover.popdown();
-                    } else if q.input.popover.is_visible() {
-                        q.input.popover.popdown();
-                    } else {
-                        q.close();
-                    }
+                if let Some(q) = weak.upgrade()
+                    && !q.dismiss_device_menu()
+                {
+                    q.close();
                 }
                 glib::Propagation::Stop
             } else {
@@ -513,12 +594,22 @@ impl QuickSettings {
         q.input.refresh();
         q
     }
+    fn dismiss_device_menu(&self) -> bool {
+        for selector in [&self.output, &self.input] {
+            if selector.menu.is_visible() {
+                selector.close();
+                selector.button.grab_focus();
+                return true;
+            }
+        }
+        false
+    }
     pub fn close(&self) {
         self.opening.set(false);
         self.open_revision
             .set(self.open_revision.get().wrapping_add(1));
-        self.output.popover.popdown();
-        self.input.popover.popdown();
+        self.output.close();
+        self.input.close();
         self.window.set_visible(false);
         for backdrop in self.backdrops.borrow().iter() {
             backdrop.set_visible(false);
@@ -612,7 +703,9 @@ impl QuickSettings {
             let click = gtk4::GestureClick::new();
             click.set_button(0);
             click.connect_released(move |_, _, _, _| {
-                if let Some(q) = weak.upgrade() {
+                if let Some(q) = weak.upgrade()
+                    && !q.dismiss_device_menu()
+                {
                     q.close();
                 }
             });
@@ -1083,25 +1176,20 @@ mod tests {
             let revision = selector.revision.get();
             // Reopening must stay responsive while a backend refresh is in flight.
             selector.busy.set(true);
-            let toggle = selector
-                .button
-                .first_child()
-                .unwrap()
-                .downcast::<gtk4::ToggleButton>()
-                .unwrap();
+            let toggle = &selector.button;
             for cycle in 0..12 {
                 let start = Instant::now();
                 toggle.emit_clicked();
                 let call = start.elapsed();
-                while !selector.popover.is_mapped() && start.elapsed() < Duration::from_secs(2) {
+                while !selector.menu.is_mapped() && start.elapsed() < Duration::from_secs(2) {
                     context.iteration(false);
                 }
                 assert!(
-                    selector.popover.is_mapped(),
+                    selector.menu.is_mapped(),
                     "{} cycle {cycle}: panel={}, menu={}, toggle={}",
                     if selector.input { "input" } else { "output" },
                     q.window.is_visible(),
-                    selector.popover.is_visible(),
+                    selector.menu.is_visible(),
                     toggle.is_active()
                 );
                 assert!(selector.button.is_active());
@@ -1113,9 +1201,9 @@ mod tests {
                 assert_eq!(selector.list.first_child().as_ref(), Some(&row));
                 let painted = Rc::new(Cell::new(false));
                 let observed = painted.clone();
-                let clock = selector.popover.frame_clock().unwrap();
+                let clock = selector.menu.frame_clock().unwrap();
                 let signal = clock.connect_after_paint(move |_| observed.set(true));
-                selector.popover.queue_draw();
+                selector.menu.queue_draw();
                 while !painted.get() && start.elapsed() < Duration::from_secs(2) {
                     context.iteration(false);
                 }
@@ -1129,9 +1217,9 @@ mod tests {
                 if cycle % 2 == 0 {
                     toggle.emit_clicked();
                 } else {
-                    selector.popover.popdown();
+                    selector.close();
                 }
-                assert!(!selector.popover.is_visible());
+                assert!(!selector.menu.is_visible());
                 assert!(
                     !selector.button.is_active(),
                     "dismissal must reset the toggle"
@@ -1148,13 +1236,18 @@ mod tests {
             );
         }
         for _ in 0..8 {
-            q.output.button.popup();
-            assert!(q.output.popover.is_visible());
-            q.input.button.popup();
-            assert!(!q.output.popover.is_visible());
-            assert!(q.input.popover.is_visible());
+            q.output.button.set_active(true);
+            assert!(q.output.menu.is_visible());
+            assert_eq!(
+                q.output.menu.native(),
+                q.window.native(),
+                "reopening must stay on the panel's existing Wayland surface"
+            );
+            q.input.button.set_active(true);
+            assert!(!q.output.menu.is_visible());
+            assert!(q.input.menu.is_visible());
             q.close();
-            assert!(!q.output.popover.is_visible() && !q.input.popover.is_visible());
+            assert!(!q.output.menu.is_visible() && !q.input.menu.is_visible());
             let start = Instant::now();
             q.toggle(&monitor.connector().unwrap(), 44, 50);
             while !q.window.is_visible() && start.elapsed() < Duration::from_secs(2) {

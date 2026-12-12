@@ -37,6 +37,14 @@ the binary that is running and does not compile Rust source.
 
 Use `arch --help` for CLI options and `arch commands` to list desktop commands.
 
+## System monitor
+
+Run `arch top` to view system resources and manage grouped applications. On
+Hyprland, the process table shows workspace IDs and can focus existing windows.
+Open **Arch System Monitor** from the launcher or the graph button in Quick Settings. Press
+F2 to change the layout and save preferences. See the [system monitor
+guide](docs/arch-top.md) for controls, metric definitions, and hardware support.
+
 ## Notifications
 
 Notifications use the native Rust/GTK4 backend, `arch notifyd`, managed by
@@ -55,6 +63,8 @@ preserving extra local files. Until then, the old location remains readable.
 
 - [Shared radius system](docs/radius_system.md)
 - [Lucide icon registry, generation and deployment](docs/lucide-icons.md)
+- [Native lock screen](docs/lockscreen.md)
+- [Waybar tooltip integration](docs/waybar-tooltips.md)
 
 ## License and credits
 

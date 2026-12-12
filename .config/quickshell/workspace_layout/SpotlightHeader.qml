@@ -1,0 +1,1 @@
+../shared/SpotlightHeader.qml

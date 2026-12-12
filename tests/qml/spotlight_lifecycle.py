@@ -50,11 +50,11 @@ HARNESS = r'''
 for name in ['app_launcher', 'ssh_manager', 'workspace_layout', 'web_search']:
     with tempfile.TemporaryDirectory(prefix='spotlight-lifecycle-') as temp:
         folder = Path(temp)
-        for file in ['PopupTheme.qml', 'Lucide.js', 'LucideIcon.qml']:
-            source = REPO / '.config/quickshell' / name / file
-            if source.exists(): (folder / file).symlink_to(source)
-        source = (REPO / '.config/quickshell' / name / 'shell.qml').read_text()
-        source = source.replace('import "../shared" as Spotlight', 'import "file:' + str(REPO / '.config/quickshell/shared') + '" as Spotlight')
+        shell_dir = REPO / '.config/quickshell' / name
+        for dependency in shell_dir.iterdir():
+            if dependency.is_symlink():
+                (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
+        source = (shell_dir / 'shell.qml').read_text()
         source = source.replace('active: root.opened && panel.visible', 'active: false')
         source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
         source = source.replace('onCleared: root.setOpened(false)', 'onCleared: {}')

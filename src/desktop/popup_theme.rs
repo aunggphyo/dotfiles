@@ -298,7 +298,7 @@ fn byte(value: f64) -> u8 {
     (value.clamp(0., 1.) * 255.).round_ties_even() as u8
 }
 
-fn theme(path: &Path) -> Result<Value> {
+pub(crate) fn theme(path: &Path) -> Result<Value> {
     let mut sources = Vec::new();
     let css = read_css(path, &mut sources, &mut HashSet::new())?;
     let definitions = Regex::new(r"@define-color\s+([\w-]+)\s+([^;]+);")?;

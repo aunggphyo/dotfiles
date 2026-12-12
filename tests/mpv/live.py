@@ -3,7 +3,7 @@
 Requires an existing graphical session, mpv, and ffmpeg. No packages are installed.
 The player opens temporarily and enters fullscreen during the checks.
 """
-import subprocess, socket, json, time, os, tempfile, shutil
+import subprocess, socket, json, time, os, tempfile, shutil, struct
 from pathlib import Path
 root = str(Path(__file__).resolve().parents[2])
 os.chdir(root)
@@ -12,12 +12,31 @@ fixture = workspace.name
 for lang, line in [('en', 'Arch subtitle fixture'), ('fr', 'Sous-titre Arch')]:
     Path(fixture, lang + '.srt').write_text('1\n00:00:00,000 --> 00:00:19,000\n' + line + '\n')
 
+Path(fixture, 'chapters.txt').write_text(''';FFMETADATA1
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=8000
+title=Opening
+[CHAPTER]
+TIMEBASE=1/1000
+START=8000
+END=16000
+title=Middle
+[CHAPTER]
+TIMEBASE=1/1000
+START=16000
+END=20000
+title=Credits
+''')
+
 def ffmpeg(*args):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', *args], check=True)
-ffmpeg('-f', 'lavfi', '-i', 'color=c=0x344555:s=960x540:r=10:d=20', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=20', '-f', 'lavfi', '-i', 'sine=frequency=660:duration=20', '-i', fixture + '/en.srt', '-i', fixture + '/fr.srt', '-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s', '-map', '4:s', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-c:s', 'srt', fixture + '/short.mkv')
+ffmpeg('-f', 'lavfi', '-i', 'color=c=0x344555:s=960x540:r=10:d=20', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=20', '-f', 'lavfi', '-i', 'sine=frequency=660:duration=20', '-i', fixture + '/en.srt', '-i', fixture + '/fr.srt', '-i', fixture + '/chapters.txt', '-map_chapters', '5', '-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3:s', '-map', '4:s', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-c:s', 'srt', fixture + '/short.mkv')
 ffmpeg('-f', 'lavfi', '-i', 'color=c=0x344555:s=32x32:r=1:d=7201', '-c:v', 'libx264', '-preset', 'ultrafast', fixture + '/long.mkv')
 ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=440:duration=10', fixture + '/audio.wav')
-proc = subprocess.Popen(['mpv', '--config-dir=' + root + '/.config/mpv', '--idle=yes', '--pause=yes', '--input-terminal=no', '--input-cursor=no', '--geometry=1280x720', '--input-ipc-server=' + fixture + '/ipc.sock', '--log-file=' + fixture + '/mpv.log', '--title=Arch-OSC-Validation', '--ao=null', '--keep-open=yes', fixture + '/short.mkv'], stdout=open(fixture + '/stdout.log', 'w'), stderr=subprocess.STDOUT)
+config = os.environ.get('ARCH_MPV_TEST_CONFIG_DIR', root + '/.config/mpv')
+proc = subprocess.Popen(['mpv', '--config-dir=' + config, '--idle=yes', '--pause=yes', '--input-terminal=no', '--input-cursor=no', '--geometry=1280x720', '--input-ipc-server=' + fixture + '/ipc.sock', '--log-file=' + fixture + '/mpv.log', '--title=Arch-OSC-Validation', '--ao=null', '--keep-open=yes', fixture + '/short.mkv'], stdout=open(fixture + '/stdout.log', 'w'), stderr=subprocess.STDOUT)
 try:
     for _ in range(80):
         try:
@@ -81,6 +100,91 @@ try:
     sc, w, h, x, y, pw = layout()
     print('layout', sc, w, h, x, y, pw, flush=True)
     assert get('osc') is False
+    def frame(label):
+        path = Path(fixture, label + '.png')
+        cmd('screenshot-to-file', str(path), 'window')
+        png = path.read_bytes()
+        width, height = struct.unpack('>II', png[16:24])
+        pixels = subprocess.check_output(['ffmpeg','-v','error','-threads','1','-i',str(path),
+            '-pix_fmt','rgb24','-f','rawvideo','-threads','1','pipe:1'])
+        return width, height, pixels
+
+    def key(name):
+        cmd('keypress', name)
+        time.sleep(0.12)
+
+    def assert_card(initial, after, logical_w, logical_h):
+        width, height, pixels = after
+        assert initial[:2] == (width, height)
+        # Only the top-center card may change in the top half of a paused,
+        # static video. This rejects native top-left text and mid-video bars.
+        changed = [i // 3 for i in range(0, width * (height // 2) * 3, 3)
+            if pixels[i:i+3] != initial[2][i:i+3]]
+        assert changed, 'Keyboard volume must draw the custom card'
+        scale_x = width / logical_w
+        scale_y = height / logical_h
+        assert all(abs(i % width - width / 2) <= 131 * scale_x
+            and 22 * scale_y <= i // width <= 66 * scale_y for i in changed), 'Duplicate or misplaced volume OSD'
+
+    initial = frame('feedback-startup')
+    iw, ih, startup_pixels = initial
+    reference = startup_pixels[3*(iw*(ih//8)+iw//4):][:3]
+    # Ignore subpixel video dithering and the outside window edge. A startup
+    # card would visibly darken a large region around the center of this strip.
+    assert all(max(abs(startup_pixels[i+k]-reference[k]) for k in range(3)) <= 8
+        for y0 in range(ih//40, ih//8)
+        for i in range(3*(y0*iw+iw//4), 3*(y0*iw+3*iw//4), 3)), 'Unexpected startup OSD'
+    key('0')
+    assert get('volume') == 102
+    volume_frame = frame('feedback-volume')
+    width, height = volume_frame[:2]
+    assert_card(initial, volume_frame, w, h)
+    if screenshot := os.environ.get('ARCH_MPV_FEEDBACK_SCREENSHOT'):
+        shutil.copyfile(Path(fixture, 'feedback-volume.png'), screenshot)
+    move(10, 10)
+    key('WHEEL_UP')
+    assert get('volume') == 104
+    key('m')
+    assert get('mute') is True and get('volume') == 104
+    key('m')
+    assert get('mute') is False
+    for _ in range(8):
+        cmd('keypress', '0')
+    time.sleep(0.12)
+    assert get('volume') == 120
+    time.sleep(1.55)
+    assert frame('feedback-hidden')[2][:width*(height//2)*3] == initial[2][:width*(height//2)*3]
+    key('Shift+RIGHT')
+    assert abs(get('time-pos') - 1) < 0.15
+    key('Shift+LEFT')
+    assert get('time-pos') < 0.15
+    key('PGUP')
+    assert get('chapter') == 1
+    key('PGDWN')
+    assert get('chapter') == 0
+    key(']')
+    assert abs(get('speed') - 1.1) < 0.001
+    key('BS')
+    assert get('speed') == 1
+    for action, prop in [('2','contrast'), ('4','brightness'), ('6','gamma'), ('8','saturation'),
+        ('Ctrl++','audio-delay'), ('x','sub-delay')]:
+        key(action)
+        assert get(prop) > 0, prop
+        setp(prop, 0)
+    setp('hue', 17)
+    assert get('hue') == 17
+    setp('hue', 0)
+    key('SHARP')
+    assert get('aid') == 2
+    key('j')
+    assert get('sid') == 2
+    setp('aid', 1)
+    setp('sid', 1)
+    key('SPACE')
+    assert not get('pause')
+    key('p')
+    assert get('pause')
+    print('PASS custom OSD: startup, keyboard and wheel, gain, mute, auto-hide, no default bar or text, seek, chapter, speed, color, delay, tracks and pause', flush=True)
     for vol in [0, 99, 100]:
         setp('volume', vol)
         click(w / 2, y + 23)
@@ -114,6 +218,9 @@ try:
     time.sleep(0.3)
     sc, w, h, x, y, pw = layout()
     assert pw == 520
+    baseline = frame('fullscreen-baseline')
+    key('0')
+    assert_card(baseline, frame('fullscreen-feedback'), w, h)
     click(x + pw - 89, y + 23)
     my = y - 128 - 10
     mx = min(max(x + pw - 89 - 320 + 22, 8), w - 328)
@@ -151,7 +258,8 @@ try:
     assert get('fullscreen') is False
     # Resize only this temporary player; preserve compositor and other windows.
     if shutil.which('hyprctl') and os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
-        time.sleep(0.2)
+        cmd('loadfile', fixture + '/short.mkv', 'replace')
+        time.sleep(0.4)
         clients = json.loads(subprocess.check_output(['hyprctl', '-j', 'clients']))
         client = next(c for c in clients if c['pid'] == proc.pid)
         for width, height in [(320, 400), (640, 360), (1000, 600), (1440, 900)]:
@@ -174,6 +282,10 @@ try:
                     for b in get('input-bindings'))
                 cmd('keypress', 'ESC')
                 time.sleep(0.1)
+            time.sleep(1.55)
+            baseline = frame(f'resize-{width}-baseline')
+            key('0')
+            assert_card(baseline, frame(f'resize-{width}-feedback'), w, h)
             print('PASS resized player:', width, height, 'panel width:', round(pw, 2), flush=True)
     cmd('seek', 0, 'absolute+exact')
     setp('pause', False)

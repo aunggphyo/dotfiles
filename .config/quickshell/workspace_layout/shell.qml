@@ -4,7 +4,8 @@ import QtQuick
 import "." as Icons
 import Quickshell.Widgets
 import "." as Shared
-import "../shared" as Spotlight
+// Quickshell resolves directory imports inside this shell. Components link to shared/.
+import "." as Spotlight
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Effects

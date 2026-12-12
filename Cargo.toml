@@ -36,6 +36,10 @@ chacha20poly1305 = { version = "0.10", default-features = false, features = [
 getrandom = "0.4"
 zeroize = "1.9"
 glob = "0.3"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+crossterm = "0.29"
+libc = "0.2"
+libloading = "0.9.1"
 
 [[test]]
 name = "cli"

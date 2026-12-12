@@ -12,6 +12,8 @@ local props={pause=true,volume=100,mute=false,duration=120,['time-pos']=0,seekab
 local bindings,areas,enabled,observers,events,messages,clock={},{},{},{},{},{},{}
 local updates,viewport_reads=0,0
 local overlay={update=function() updates=updates+1 end,remove=function(self) self.data='' end}
+local feedback={update=function(self) self.visible=true end,remove=function(self) self.visible=false end}
+local created=0
 local commands={}
 local enabled_flags={}
 local function advance(dt)
@@ -30,8 +32,12 @@ local function update(k,v)
 end
 local mp={msg={error=error},get_property_native=function(k,d) local v=props[k]; if v==nil then return d else return v end end,
     get_osd_size=function() viewport_reads=viewport_reads+1; return w,h end,get_mouse_pos=function() return mx,my end,get_time=function() return now end,
-    create_osd_overlay=function() return overlay end,find_config_file=function(p) return root..p end,
-    add_timeout=function(dt,fn) local t={at=now+dt,fn=fn,kill=function(self) self.dead=true end}; clock[#clock+1]=t; return t end,
+    create_osd_overlay=function() created=created+1; return created==1 and overlay or feedback end,find_config_file=function(p) return root..p end,
+    add_timeout=function(dt,fn)
+        local t={at=now+dt,fn=fn,kill=function(self) self.dead=true end,
+            resume=function(self) self.dead=false; self.at=now+dt end}
+        clock[#clock+1]=t; return t
+    end,
     set_key_bindings=function(list,name,flags) assert(flags=='force'); bindings[name]=list end,
     enable_key_bindings=function(name,flags) assert(flags~='force'); enabled[name]=true; enabled_flags[name]=flags end,
     disable_key_bindings=function(name) enabled[name]=false end,
@@ -39,9 +45,11 @@ local mp={msg={error=error},get_property_native=function(k,d) local v=props[k]; 
     observe_property=function(k,_,fn) observers[k]=observers[k] or {}; table.insert(observers[k],fn) end,
     register_event=function(k,fn) events[k]=fn end,register_script_message=function(k,fn) messages[k]=fn end,
     set_property_native=update,set_property=update}
-mp.commandv=function(cmd,key,value)
+mp.commandv=function(cmd,key,value,extra)
+    if cmd=='no-osd' then cmd,key,value=key,value,extra end
     commands[#commands+1]={cmd,key,value}
-    if cmd=='cycle' then update(key,not props[key]) elseif cmd=='seek' then update('time-pos',key) end
+    if cmd=='cycle' then update(key,not props[key]) elseif cmd=='seek' then update('time-pos',value and value:find('absolute',1,true) and key or props['time-pos']+key) end
+    return true
 end
 package.preload.mp=function() return mp end
 package.preload['mp.options']=function() return {read_options=function() end} end
@@ -78,7 +86,7 @@ update('time-pos',60); click(995,p.y+23); assert(props['time-pos']==70)
 click(925,p.y+23); assert(props['time-pos']==60)
 click(p.x2-23,p.y+23); assert(props.fullscreen)
 click(p.x2-23,p.y+23); assert(not props.fullscreen)
-move(p.x+26,p.y+23); key('arch-volume','WHEEL_UP'); assert(props.volume==100)
+move(p.x+26,p.y+23); key('arch-volume','WHEEL_UP'); assert(props.volume==105)
 update('volume',5); key('arch-volume','WHEEL_DOWN'); assert(props.volume==0)
 key('arch-volume','WHEEL_DOWN'); assert(props.volume==0)
 update('volume',65); click(p.x+26,p.y+23); assert(props.mute and props.volume==65)
@@ -185,5 +193,29 @@ move(w/2,panel().y+23); update('display-hidpi-scale',1.25); advance(.04)
 local sc=(areas['arch-volume'].x2-areas['arch-volume'].x)/65
 click(w/2,panel().y+23*sc); assert(not props.pause)
 click(w/2,panel().y+23*sc); assert(props.pause)
+-- A separate overlay, one idle timeout, and native observations after startup.
+assert(created==2 and not feedback.visible)
+update('volume',85); advance(.1); assert(not feedback.visible,'Startup is silent')
+events['playback-restart']()
+update('volume',105); advance(.04)
+assert(feedback.visible and feedback.data:find('}105%\n',1,true))
+local amplified=feedback.data
+update('volume-max',150); advance(.04); assert(feedback.data~=amplified,'Configured volume maximum scales the gauge')
+local unchanged=feedback.data
+advance(1.2); update('volume',109); advance(.35)
+assert(feedback.visible and feedback.data~=unchanged,'New volume restarts the timeout')
+advance(1.16); assert(not feedback.visible,'Hide after 1500 ms of inactivity')
+update('mute',true); advance(.04); assert(feedback.visible and feedback.data:find('}109%\n',1,true))
+p=panel()
+move(p.x+26*sc,p.y+23*sc); key('arch-volume','WHEEL_UP'); advance(.04)
+assert(props.volume==114 and not feedback.visible,'Controller wheel stays quiet and supports amplification')
+update('time-pos',20); advance(.2); assert(not feedback.visible,'Normal playback is silent')
+messages.feedback('seek','5'); advance(.04)
+assert(feedback.visible and feedback.data:find('+5s',1,true))
+assert(props['time-pos']==25)
+events['playback-restart'](); advance(.04)
+assert(feedback.data:find('00:25',1,true))
+update('audio-delay',-.125); advance(.04); assert(feedback.data:find('-125 ms',1,true))
+events['start-file'](); update('volume',90); advance(.2); assert(not feedback.visible)
 events.shutdown(); for _,v in pairs(enabled) do assert(not v) end
 print('PASS: alignment, volume, mute, tooltips, continuous seeking, segments, menus, playlist scrolling, auto-hide, long timestamps, scaling, cleanup')

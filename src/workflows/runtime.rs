@@ -254,7 +254,7 @@ pub fn request(command: &str) -> Result<Value> {
         command,
     )?)?)
 }
-pub(super) fn socket_reply(path: &Path, command: &str) -> Result<String> {
+pub(crate) fn socket_reply(path: &Path, command: &str) -> Result<String> {
     let mut stream = UnixStream::connect(path)?;
     stream.set_read_timeout(Some(Duration::from_secs(3)))?;
     stream.set_write_timeout(Some(Duration::from_secs(3)))?;

@@ -2,6 +2,7 @@
 local mp = require 'mp'
 local utils = require 'mp.utils'
 local options = require 'mp.options'
+local unpack = table.unpack or unpack
 local icons = dofile(assert(mp.find_config_file('arch-icons.lua'), 'Missing Arch Lucide icon registry'))
 local o = {scale=1, panel_width=78, max_panel_width=520, panel_opacity=0.92,
     panel_radius=12, bottom_offset=16, auto_hide_delay=2, tooltip_delay=0.8,
@@ -33,6 +34,7 @@ local state = {visible=true, alpha=1, x=-1, y=-1, hover=nil, tooltip=false,
     popup=nil, scroll=0, dragging=false, inside=false, dead=false}
 local timers = {}
 local render, request, motion, activity, close_menu
+local render_feedback, clear_feedback
 local function stop(name)
     if timers[name] then timers[name]:kill(); timers[name] = nil end
 end
@@ -56,11 +58,12 @@ if not load_theme() then
     return
 end
 -- #AARRGGBB -> ASS BGR plus inverse alpha; panel and fade multiply source alpha.
+local draw_alpha = 1
 local function color(key, opacity)
     local c = theme[key] or theme.text
     local a,r,g,b = c:match('^#(%x%x)(%x%x)(%x%x)(%x%x)$')
     if not a then return '\\1c&HFFFFFF&' end
-    local alpha = 255 - math.floor(tonumber(a,16) * (opacity or 1) * state.alpha + 0.5)
+    local alpha = 255 - math.floor(tonumber(a,16) * (opacity or 1) * draw_alpha + 0.5)
     return string.format('\\1c&H%s%s%s&\\1a&H%02X&', b,g,r,clamp(alpha,0,255))
 end
 local parts
@@ -70,9 +73,12 @@ end
 local function escape(s)
     return tostring(s):gsub('\\','\\e'):gsub('{','\\{'):gsub('}','\\}'):gsub('[\r\n]',' ')
 end
-local function text(x,y,label,size,key,align)
-    emit(string.format('\\pos(%.3f,%.3f)\\an%d\\fn%s\\fs%.3f',x,y,align or 5,
-        escape(theme.fontFamily),size)..color(key or 'text'),escape(label))
+local function text(x,y,label,size,key,align,clip)
+    local tags=string.format('\\pos(%.3f,%.3f)\\an%d\\fn%s\\fs%.3f',x,y,align or 5,
+        escape(theme.fontFamily),size)
+    if clip then tags=tags..string.format('\\clip(%d,%d,%d,%d)',math.floor(clip[1]),
+        math.floor(clip[2]),math.ceil(clip[3]),math.ceil(clip[4])) end
+    emit(tags..color(key or 'text'),escape(label))
 end
 local function rect(x,y,w,h,r,key,opacity)
     if w<=0 or h<=0 then return end
@@ -85,12 +91,18 @@ local function rect(x,y,w,h,r,key,opacity)
         x,y+r,x,y+r-k,x+r-k,y,x+r,y)
     emit('\\an7\\pos(0,0)\\p1'..color(key,opacity),path..' {\\p0}')
 end
+local function clip_rect(x,y,w,h,r,key,left,right)
+    if right<=left then return end
+    rect(x,y,w,h,r,key)
+    parts[#parts]=parts[#parts]:gsub('\\r','\\r'..string.format(
+        '\\clip(7,m %d %d l %d %d %d %d %d %d)',
+        math.floor(left*64),math.floor(y*64),math.floor(right*64),math.floor(y*64),
+        math.floor(right*64),math.ceil((y+h)*64),math.floor(left*64),math.ceil((y+h)*64)),1)
+end
 local icon_names={forward='fast-forward',subtitles='captions',playlist='list-video',
     fullscreen='maximize',restore='minimize',overflow='ellipsis',muted='volume-x',silent='volume'}
 local function icon(name,x,y,size,key)
-    if name=='volume' then
-        name=prop('volume',0)>30 and 'volume-2' or 'volume-1'
-    else name=icon_names[name] or name end
+    name=icon_names[name] or name
     emit('\\an7\\pos(0,0)\\p1'..color(key or 'text'),icons.path(name,x,y,size)..' {\\p0}')
 end
 local function timestamp(t, hours)
@@ -99,6 +111,27 @@ local function timestamp(t, hours)
     if hours or t>=3600 then return string.format('%d:%02d:%02d',math.floor(t/3600),math.floor(t/60)%60,t%60) end
     return string.format('%02d:%02d',math.floor(t/60),t%60)
 end
+local last_property = {}
+local controller_property
+local function volume_limit() return prop('volume-max',130) end
+local function volume_icon(vol,muted)
+    return muted and 'muted' or vol==0 and 'silent' or vol<=30 and 'volume-1' or 'volume-2'
+end
+local function volume_color(vol,muted)
+    return (muted or vol==0) and 'volume_neutral' or vol>100 and 'volume_amber'
+        or vol<=30 and 'volume_blue' or 'volume_green'
+end
+-- The bottom controller already displays these changes. Keep its writes in
+-- the observer baseline so their asynchronous callbacks don't open a second overlay.
+local function controller_set(name,value)
+    if clear_feedback then clear_feedback() end
+    controller_property=name
+    if type(value)=='string' then mp.set_property(name,value)
+    else mp.set_property_native(name,value) end
+    last_property[name]=prop(name)
+    controller_property=nil
+end
+local function controller_toggle(name) controller_set(name,not prop(name,false)) end
 local function contains(r,x,y)
     return r and x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h
 end
@@ -109,7 +142,10 @@ local function target(id,x,y,w,h,label,action)
 end
 local function can_seek() return prop('seekable',false) and (prop('duration',0) or 0)>0 end
 local function seek_to(t)
-    if can_seek() then mp.commandv('seek',clamp(t,0,prop('duration',0)),'absolute+exact') end
+    if can_seek() then
+        if clear_feedback then clear_feedback() end
+        mp.commandv('no-osd','seek',clamp(t,0,prop('duration',0)),'absolute+exact')
+    end
 end
 local function seek_pointer()
     if layout and layout.timeline then
@@ -140,14 +176,14 @@ close_menu=function()
 end
 local function track_rows(kind)
     local rows={{label='Off',selected=prop(kind=='sub' and 'sid' or 'aid')=='no',
-        action=function() mp.set_property(kind=='sub' and 'sid' or 'aid','no') end}}
+        action=function() controller_set(kind=='sub' and 'sid' or 'aid','no') end}}
     for _,t in ipairs(prop('track-list',{})) do if t.type==kind then
         local id=t.id
         local label=string.format('%d · %s',id,t.title or t.lang or t.codec or kind)
         if t.title and t.lang then label=label..' · '..t.lang end
         rows[#rows+1]={label=label,selected=t.selected,action=function()
-            mp.set_property_native(kind=='sub' and 'sid' or 'aid',id)
-            if kind=='sub' then mp.set_property_native('sub-visibility',true) end
+            controller_set(kind=='sub' and 'sid' or 'aid',id)
+            if kind=='sub' then controller_set('sub-visibility',true) end
         end}
     end end
     return rows
@@ -171,7 +207,7 @@ local function menu_rows()
         for _,speed in ipairs({0.25,0.5,0.75,1,1.25,1.5,1.75,2,3}) do
             local v=speed
             rows[#rows+1]={label=string.format('%g×',v),selected=math.abs(prop('speed',1)-v)<0.001,
-                action=function() mp.set_property_native('speed',v) end}
+                action=function() controller_set('speed',v) end}
         end
         return 'Playback speed',rows
     end
@@ -180,7 +216,7 @@ local function menu_rows()
         for _,entry in ipairs({{'Original',-1},{'16:9',16/9},{'4:3',4/3},{'21:9',21/9},{'Square',1}}) do
             local v=entry[2]
             rows[#rows+1]={label=entry[1],selected=math.abs(prop('video-aspect-override',-1)-v)<0.001,
-                action=function() mp.set_property_native('video-aspect-override',v) end}
+                action=function() controller_set('video-aspect-override',v) end}
         end
         return 'Video aspect ratio',rows
     end
@@ -189,14 +225,14 @@ local function menu_rows()
         {label='Subtitles',action=submenu('subtitles'),keep=true},
         {label='Playlist',action=submenu('playlist'),keep=true},
         {label='Settings',action=submenu('settings'),keep=true},
-        {label=prop('fullscreen',false) and 'Exit fullscreen' or 'Fullscreen',action=function() mp.commandv('cycle','fullscreen') end}}
+        {label=prop('fullscreen',false) and 'Exit fullscreen' or 'Fullscreen',action=function() controller_toggle('fullscreen') end}}
     end
     return 'Settings',{
         {label=string.format('Playback speed · %g×',prop('speed',1)),action=submenu('speed'),keep=true},
         {label='Audio tracks',action=submenu('audio tracks'),keep=true},
         {label='Subtitle tracks',action=submenu('subtitle tracks'),keep=true},
         {label='Loop playback',selected=prop('loop-file','no')~='no',action=function()
-            mp.set_property('loop-file',prop('loop-file','no')=='no' and 'inf' or 'no') end},
+            controller_set('loop-file',prop('loop-file','no')=='no' and 'inf' or 'no') end},
         {label='Video aspect ratio',action=submenu('aspect ratio'),keep=true}}
 end
 local function area(name,r)
@@ -308,7 +344,7 @@ render=function()
         layout_dirty=layout==nil
     end
     targets={}
-    if not layout then overlay:remove(); return end
+    if not layout then overlay:remove(); render_feedback(); return end
     layout.center=nil; layout.menu=nil
     local p=layout.panel
     -- Mouse coordinates come from the VO in pixels, ASS uses logical pixels.
@@ -316,21 +352,24 @@ render=function()
         local mx,my=mp.get_mouse_pos(); state.x=mx/layout.scale; state.y=my/layout.scale
     else state.x=-1; state.y=-1 end
     parts={}
+    draw_alpha=state.alpha
     if state.alpha>0 then
         local radius=o.panel_radius==12 and theme.radiusLg or o.panel_radius
         rect(p.x,p.y,p.w,p.h,radius,'border',o.panel_opacity)
         rect(p.x+1,p.y+1,p.w-2,p.h-2,math.max(0,radius-1),'surface',o.panel_opacity)
-        local vol=clamp(prop('volume',0),0,100)
+        local vol=prop('volume',0)
         local muted=prop('mute',false)
-        local semantic=(muted or vol==0) and 'neutral' or vol<=30 and 'blue' or vol<=70 and 'green' or vol<=85 and 'amber' or 'red'
+        local semantic=(muted or vol==0) and 'volume_neutral' or vol<=30 and 'volume_blue'
+            or vol<=70 and 'volume_green' or vol<=85 and 'volume_amber' or vol<=100 and 'volume_red'
+            or 'volume_amber'
         local vr=layout.volume
-        target('volume',vr.x,vr.y,vr.w,vr.h,muted and 'Unmute' or 'Mute',function() mp.commandv('cycle','mute') end)
+        target('volume',vr.x,vr.y,vr.w,vr.h,muted and 'Unmute' or 'Mute',function() controller_toggle('mute') end)
         if state.hover=='volume' then rect(vr.x,vr.y,vr.w,vr.h,theme.controlRadius,'hover') end
-        icon(muted and 'muted' or vol==0 and 'silent' or 'volume',vr.x+ui.volume_hit/2,layout.cy,20,'volume_'..semantic)
-        text(vr.x+ui.volume_hit+ui.volume_gap+ui.percentage_width/2,layout.cy,string.format('%d%%',math.floor(vol+0.5)),12,'volume_'..semantic)
+        icon(volume_icon(vol,muted),vr.x+ui.volume_hit/2,layout.cy,20,semantic)
+        text(vr.x+ui.volume_hit+ui.volume_gap+ui.percentage_width/2,layout.cy,string.format('%d%%',math.floor(vol+0.5)),12,semantic)
         local cx,cy=layout.cx,layout.cy
         button('rewind',cx-ui.primary_offset,18,'rewind',string.format('Rewind %gs',o.seek_step),function() seek_to(prop('time-pos',0)-o.seek_step) end)
-        target('play',cx-ui.play_hit/2,cy-ui.play_hit/2,ui.play_hit,ui.play_hit,prop('pause',false) and 'Play' or 'Pause',function() mp.commandv('cycle','pause') end)
+        target('play',cx-ui.play_hit/2,cy-ui.play_hit/2,ui.play_hit,ui.play_hit,prop('pause',false) and 'Play' or 'Pause',function() controller_toggle('pause') end)
         if state.hover=='play' then rect(cx-ui.play_hit/2,cy-ui.play_hit/2,ui.play_hit,ui.play_hit,theme.controlRadius,'hover') end
         icon(prop('pause',false) and 'play' or 'pause',cx,cy,24)
         button('forward',cx+ui.primary_offset,18,'forward',string.format('Forward %gs',o.seek_step),function() seek_to(prop('time-pos',0)+o.seek_step) end)
@@ -342,7 +381,7 @@ render=function()
                 local name,label=entry[1],entry[2]
                 local x=right-(4-i)*ui.secondary_pitch
                 button(name,x,ui.secondary_icon,name=='fullscreen' and prop('fullscreen',false) and 'restore' or name,label,function()
-                    if name=='fullscreen' then mp.commandv('cycle','fullscreen') else menu(name,x) end
+                    if name=='fullscreen' then controller_toggle('fullscreen') else menu(name,x) end
                 end)
             end
         end
@@ -361,12 +400,7 @@ render=function()
             -- Clip a complete rounded segment for an accurate partial fill.
             local fill=clamp((t.x+progress*t.w-x)/sw,0,1)
             if fill>0 then
-                rect(x,y,sw,o.timeline_height,1.5,'volume_green')
-                parts[#parts]=parts[#parts]:gsub('\\r','\\r'..string.format(
-                    '\\clip(7,m %d %d l %d %d %d %d %d %d)',
-                    math.floor(x*64),math.floor(y*64),math.floor((x+sw*fill)*64),math.floor(y*64),
-                    math.floor((x+sw*fill)*64),math.ceil((y+o.timeline_height)*64),
-                    math.floor(x*64),math.ceil((y+o.timeline_height)*64)),1)
+                clip_rect(x,y,sw,o.timeline_height,1.5,'volume_green',x,x+sw*fill)
             end
         end
         target('timeline',t.x,t.y,t.w,t.h,nil,function() end)
@@ -375,7 +409,7 @@ render=function()
             if y+26<=p.y then
                 rect(x-26,y-26,52,52,26,'surface',0.65)
                 icon('play',x,y,24)
-                target('center-play',x-26,y-26,52,52,'Play',function() mp.set_property_native('pause',false) end)
+                target('center-play',x-26,y-26,52,52,'Play',function() controller_set('pause',false) end)
                 layout.center={x=x-26,y=y-26,w=52,h=52}
             end
         end
@@ -398,6 +432,7 @@ render=function()
     overlay.res_x=layout.w; overlay.res_y=layout.h
     local data=table.concat(parts)
     if resized or data~=overlay.data then overlay.data=data; overlay:update() end
+    render_feedback()
     local keep_cursor=prop('pause',false) or state.popup~=nil or state.dragging
     if keep_cursor~=state.keep_cursor then
         mp.enable_key_bindings('arch-motion',keep_cursor and 'allow-vo-dragging'
@@ -473,7 +508,7 @@ local function click(event)
     end
 end
 local function volume(delta)
-    mp.set_property_native('volume',clamp(prop('volume',0)+delta*o.volume_step,0,100))
+    controller_set('volume',clamp(prop('volume',0)+delta*o.volume_step,0,volume_limit()))
     hover_reset(); activity(); request()
 end
 local left={'MBTN_LEFT',function() click({event='press'}) end,
@@ -490,6 +525,266 @@ mp.set_key_bindings({{'mouse_move',motion},{'mouse_leave',function()
     activity(); request()
 end}},'arch-motion','force')
 mp.enable_key_bindings('arch-motion','allow-vo-dragging+allow-hide-cursor')
+-- One top-center overlay, independent of the controller's visibility and fade.
+local feedback_overlay = mp.create_osd_overlay('ass-events')
+feedback_overlay.z=101
+local feedback, feedback_layout, pending_seek
+local feedback_visible, ready=false,false
+local feedback_timer=mp.add_timeout(1.5,function() clear_feedback() end)
+feedback_timer:kill()
+
+clear_feedback=function()
+    feedback_timer:kill()
+    feedback=nil; feedback_layout=nil; pending_seek=nil
+    if feedback_visible then feedback_overlay:remove(); feedback_visible=false end
+end
+local function show_feedback(item)
+    feedback=item; feedback_layout=nil; pending_seek=nil
+    feedback_timer:kill(); feedback_timer:resume()
+    request()
+end
+local function truncate(label,count)
+    local chars={}
+    for c in tostring(label):gmatch('[%z\1-\127\194-\244][\128-\191]*') do
+        if #chars==count then
+            chars[count]='…'
+            break
+        end
+        chars[#chars+1]=c
+    end
+    return table.concat(chars)
+end
+local function segments(x,y,w,value,low,high,count,signed,key,warning)
+    local sw=(w-2*(count-1))/count
+    local function boundary(v) return x+w*clamp((v-low)/(high-low),0,1) end
+    local zero=boundary(0)
+    local tip=boundary(value)
+    local first,last=math.min(zero,tip),math.max(zero,tip)
+    local warn=warning and boundary(100) or x+w
+    for i=0,count-1 do
+        local sx=x+i*(sw+2)
+        rect(sx,y,sw,5,1.5,'muted',0.30)
+        clip_rect(sx,y,sw,5,1.5,key,math.max(sx,first),math.min(sx+sw,last,warn))
+        if warning then
+            clip_rect(sx,y,sw,5,1.5,'volume_amber',math.max(sx,first,warn),math.min(sx+sw,last))
+        end
+    end
+    if signed then rect(zero-0.5,y-1,1,7,0.5,'muted',0.75) end
+end
+render_feedback=function()
+    if not layout then
+        if feedback_visible then feedback_overlay:remove(); feedback_visible=false end
+        feedback_layout=nil
+        return
+    end
+    if not feedback or feedback_layout==layout then return end
+    feedback_layout=layout
+    local item=feedback
+    local x,y=(layout.w-260)/2,24
+    local cy=y+20
+    local left,right=x+44,x+248
+    parts={}
+    draw_alpha=1
+    rect(x,y,260,40,math.max(0,(theme.radiusLg or 12)-2),'surface',o.panel_opacity)
+    icon(item.icon,x+22,cy,20,item.color or 'text')
+    if item.bar then
+        local start=left
+        local label_width=item.title and 56 or 38
+        if item.title then
+            text(left,cy,item.title,12,'text',4)
+            start=left+#item.title*7.25+10
+        end
+        segments(start,cy-2.5,right-label_width-start,item.bar,item.low,item.high,
+            item.title and 8 or 10,item.low<0,item.fill or item.color or 'volume_blue',item.warning)
+        text(right,cy,item.value,12,item.color,6)
+    elseif item.value then
+        local n=math.max(4,math.floor((right-left-8)/7.25)-#item.value)
+        text(left,cy,truncate(item.title,n),12,'text',4,{left,y,right-#item.value*7.25-8,y+40})
+        text(right,cy,item.value,12,item.color,6)
+    else
+        text(left,cy,truncate(item.title,27),12,'text',4,{left,y,right,y+40})
+    end
+    feedback_overlay.res_x=layout.w; feedback_overlay.res_y=layout.h
+    feedback_overlay.data=table.concat(parts)
+    feedback_overlay:update()
+    feedback_visible=true
+end
+
+local function volume_feedback()
+    local vol,muted=prop('volume',0),prop('mute',false)
+    local color=volume_color(vol,muted)
+    show_feedback{icon=volume_icon(vol,muted), bar=vol, low=0, high=volume_limit(),
+        value=string.format('%.0f%%',vol), color=color,
+        fill=not muted and vol>100 and 'volume_green' or color, warning=not muted and vol>100}
+end
+local equalizer_names={brightness='Brightness',contrast='Contrast',saturation='Saturation',gamma='Gamma',hue='Hue'}
+local delay_names={['audio-delay']='Audio delay',['sub-delay']='Sub delay'}
+local track_names={aid={'audio','Audio','volume-2'},sid={'sub','Subtitles','subtitles'},
+    ['secondary-sid']={'sub','Secondary subs','subtitles'},vid={'video','Video','playlist'}}
+local toggles={['sub-visibility']={'subtitles','Subtitles'},['secondary-sub-visibility']={'subtitles','Secondary subs'},
+    deband={'settings','Deband'},deinterlace={'settings','Deinterlace'},ontop={'settings','Always on top'}}
+local function property_feedback(name,value)
+    if name=='volume' then volume_feedback()
+    elseif name=='mute' then
+        local vol=prop('volume',0)
+        show_feedback{icon=volume_icon(vol,value),title=value and 'Muted' or 'Unmuted',
+            value=string.format('%.0f%%',vol),color=volume_color(vol,value)}
+    elseif name=='volume-max' then
+        -- Update the scale of an existing volume card without extending its lifetime.
+        if feedback and feedback.low==0 then feedback.high=value; feedback_layout=nil; request() end
+    elseif equalizer_names[name] or delay_names[name] then
+        if type(value)~='number' then return end
+        local delay=delay_names[name]
+        local limit=delay and math.max(1,math.ceil(math.abs(value))) or 100
+        show_feedback{icon=delay and (name=='sub-delay' and 'subtitles' or 'volume-2') or 'settings',
+            title=delay or equalizer_names[name],bar=value,low=-limit,high=limit,
+            value=delay and (math.abs(value)>=10 and string.format('%+.2fs',value)
+                or string.format('%+.0f ms',value*1000)) or string.format('%+.0f',value),
+            color='volume_blue'}
+    elseif track_names[name] then
+        local info=track_names[name]
+        local label='Off'
+        if tonumber(value) then
+            label='Track '..value
+            for _,t in ipairs(prop('track-list',{})) do
+                if t.type==info[1] and t.id==tonumber(value) then
+                    label=t.title or t.lang or label
+                    break
+                end
+            end
+        end
+        show_feedback{icon=info[3],title=info[2]..' · '..label}
+    elseif toggles[name] then
+        local info=toggles[name]
+        show_feedback{icon=info[1],title=info[2],value=value and 'On' or 'Off'}
+    elseif name=='pause' then
+        show_feedback{icon=value and 'pause' or 'play',title=value and 'Paused' or 'Playing'}
+    elseif name=='speed' then
+        show_feedback{icon='forward',title='Playback speed',value=string.format('%.3g×',value)}
+    elseif name=='fullscreen' then
+        show_feedback{icon=value and 'fullscreen' or 'restore',title=value and 'Fullscreen' or 'Windowed'}
+    elseif name=='loop-file' then
+        show_feedback{icon='play',title='Loop playback',value=value=='no' and 'Off' or 'On'}
+    else
+        local labels={['sub-scale']={'subtitles','Subtitle scale'},['sub-pos']={'subtitles','Subtitle position'},
+            ['video-aspect-override']={'settings','Aspect ratio'}}
+        local info=labels[name]
+        if info then
+            local label=mp.get_property_osd(name,tostring(value))
+            show_feedback{icon=info[1],title=info[2],value=label}
+        end
+    end
+end
+
+local function position_text(position)
+    local duration=prop('duration',0) or 0
+    local label=timestamp(position,duration>=3600)
+    return duration>0 and label..' / '..timestamp(duration) or label
+end
+local function chapter_feedback(chapter)
+    local number=(chapter or -1)+1
+    local info=prop('chapter-list',{})[number]
+    local label=info and info.title
+    local position=info and info.time or prop('time-pos',0)
+    show_feedback{icon='playlist',title='Chapter '..number..(label and label~='' and ' · '..label or ''),
+        value=timestamp(position)}
+end
+local function seek_feedback(action,value,mode)
+    if not prop('seekable',false) then
+        mp.osd_message('This stream is not seekable')
+        return
+    end
+    local before=prop('time-pos',0) or 0
+    local delta=tonumber(value)
+    local absolute=mode=='absolute'
+    local duration=prop('duration',0) or 0
+    local position=before
+    if action=='seek' then
+        position=math.max(0,absolute and delta or before+delta)
+        if duration>0 then position=math.min(position,duration) end
+    end
+    local command={'no-osd',action}
+    if value then command[#command+1]=value end
+    if mode then command[#command+1]=mode end
+    if not mp.commandv(unpack(command)) then
+        mp.osd_message('Seek unavailable')
+        return
+    end
+    local title=action=='seek' and (absolute and 'Start' or string.format('%+.0fs',position-before))
+        or action=='sub-seek' and 'Subtitle seek' or 'Return'
+    local item={icon=(delta or 0)<0 and 'rewind' or 'forward',title=title,value=position_text(position)}
+    show_feedback(item)
+    -- Only user requests get a card. Normal time-pos notifications never
+    -- touch it. Reconcile keyframe and subtitle seeks after decoding restarts.
+    pending_seek={item=item,before=before,relative=action=='seek' and not absolute,
+        direction_unknown=action=='revert-seek'}
+end
+local function select_chapter(index)
+    if not mp.commandv('no-osd','set','chapter',index) then
+        mp.osd_message('Chapter unavailable')
+        return
+    end
+    chapter_feedback(index)
+end
+local function feedback_command(action,value,mode)
+    if action=='position' then
+        show_feedback{icon='play',title='Playback position',value=position_text(prop('time-pos',0))}
+    elseif action=='chapter' then
+        if not prop('chapter') then mp.osd_message('No available chapters.'); return end
+        if not mp.commandv('no-osd','add','chapter',value) then
+            mp.osd_message('Chapter unavailable'); return
+        end
+        chapter_feedback(prop('chapter'))
+    elseif action=='chapters' then
+        local chapters=prop('chapter-list',{})
+        if #chapters==0 then mp.osd_message('No available chapters.'); return end
+        local supported,input=pcall(require,'mp.input')
+        if not supported then mp.commandv('script-binding','select/select-chapter'); return end
+        local items={}
+        local hours=prop('duration',0)>=3600
+        for i,chapter in ipairs(chapters) do
+            items[i]=timestamp(chapter.time,hours)..' '..(chapter.title or ('Chapter '..i))
+        end
+        input.select{prompt='Select a chapter:',items=items,default_item=math.max(1,prop('chapter',0)+1),
+            submit=function(index) select_chapter(index-1) end}
+    elseif action=='seek' and tonumber(value) or action=='sub-seek' and tonumber(value) or action=='revert-seek' then
+        seek_feedback(action,value,mode)
+    end
+end
+
+local feedback_properties={'volume','volume-max','mute','pause','speed','brightness','contrast','saturation','gamma','hue',
+    'audio-delay','sub-delay','aid','sid','secondary-sid','vid','sub-visibility','secondary-sub-visibility',
+    'deband','deinterlace','ontop','loop-file','fullscreen','video-aspect-override','sub-scale','sub-pos'}
+for _,name in ipairs(feedback_properties) do
+    mp.observe_property(name,'native',function()
+        local value=prop(name)
+        local previous=last_property[name]
+        last_property[name]=value
+        if ready and controller_property~=name and value~=nil and value~=previous then
+            property_feedback(name,value)
+        end
+    end)
+end
+local function reset_feedback()
+    ready=false
+    clear_feedback()
+end
+mp.register_event('start-file',reset_feedback)
+mp.register_event('end-file',reset_feedback)
+mp.register_event('playback-restart',function()
+    if not ready then
+        for _,name in ipairs(feedback_properties) do last_property[name]=prop(name) end
+        ready=true
+    end
+    if pending_seek and feedback==pending_seek.item then
+        local actual=prop('time-pos',0)
+        feedback.value=position_text(actual)
+        if pending_seek.relative then feedback.title=string.format('%+.0fs',actual-pending_seek.before) end
+        if pending_seek.direction_unknown then feedback.icon=actual<pending_seek.before and 'rewind' or 'forward' end
+        feedback_layout=nil; pending_seek=nil; request()
+    end
+end)
+mp.register_script_message('feedback',feedback_command)
 for _,name in ipairs({'time-pos','duration','pause','volume','mute','fullscreen','track-list',
     'playlist','speed','aid','sid','sub-visibility','loop-file','video-aspect-override','osd-dimensions','osd-width','osd-height','display-hidpi-scale'}) do
     mp.observe_property(name,'native',function()
@@ -503,9 +798,10 @@ for _,name in ipairs({'time-pos','duration','pause','volume','mute','fullscreen'
     end)
 end
 mp.register_event('file-loaded',function() load_theme(); close_menu(); activity(); request() end)
-mp.register_script_message('reload-theme',function() load_theme(); request() end)
+mp.register_script_message('reload-theme',function() load_theme(); feedback_layout=nil; request() end)
 mp.register_event('shutdown',function()
     state.dead=true
+    clear_feedback()
     for name in pairs(timers) do stop(name) end
     for _,name in ipairs({'arch-input','arch-center','arch-volume','arch-scroll','arch-motion','arch-menu-keys'}) do
         mp.disable_key_bindings(name)

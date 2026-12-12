@@ -113,13 +113,13 @@ case "$*" in
 esac
 ''')
     backend.chmod(0o755)
-    for name in ['Lucide.js', 'LucideIcon.qml', 'PopupTheme.qml']:
-        (folder / name).symlink_to(REPO / '.config/quickshell/shared' / name)
+    for dependency in SELECTOR.iterdir():
+        if dependency.is_symlink():
+            (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
     source = (SELECTOR / 'shell.qml').read_text()
     source = source.replace('Quickshell.env("HOME") + "/.local/bin/arch"', '"' + str(backend) + '"')
     source = source.replace('"file://" + root.configHome + "/arch/icons/workspace-layout/"', '"file://' + str(REPO / 'assets/icons/workspace-layout') + '/"')
     # Keep the validation surface from taking keyboard focus from the user's apps.
-    source = source.replace('import "../shared" as Spotlight', 'import "file:' + str(REPO / '.config/quickshell/shared') + '" as Spotlight')
     source = source.replace('active: root.opened && panel.visible', 'active: false')
     source = source.replace('root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
     source = source.replace('enabled: root.opened && panel.visible && search.activeFocus', 'enabled: false')
