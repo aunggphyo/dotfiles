@@ -267,7 +267,7 @@ pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Resul
 }
 #[cfg(test)]
 pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Result<Option<PathBuf>> {
-    install_snapshot(repo, target, apply, portable, None, false)
+    install_snapshot(repo, target, apply, portable, None, false, None)
 }
 
 // Run inside the installation journal: old files remain recoverable even when
@@ -345,16 +345,9 @@ fn install_snapshot(
     portable: bool,
     desktop_binary: Option<&Path>,
     clean_manager: bool,
+    update: Option<&merge::Previous>,
 ) -> Result<Option<PathBuf>> {
     let mut files = preflight(repo, target)?;
-    let update = if apply && !clean_manager {
-        std::env::var("ARCH_UPDATE_BASE")
-            .ok()
-            .map(|base| merge::Previous::load(repo, &base))
-            .transpose()?
-    } else {
-        None
-    };
     if clean_manager {
         files.retain(|entry| {
             matches!(
@@ -573,7 +566,7 @@ fn install_snapshot(
                 } else {
                     data
                 };
-                let content = if let Some(previous) = &update
+                let content = if let Some(previous) = update
                     && existed
                     && !portable
                     && destination_path.starts_with(".config")
@@ -1031,6 +1024,15 @@ pub fn interactive(opt: &mut Options, mut ask: impl FnMut(&str) -> Result<String
     Ok(true)
 }
 pub fn main(args: &[String]) -> Result<()> {
+    run_install(args, None)
+}
+
+pub(crate) fn apply_update(base: &str) -> Result<()> {
+    let previous = merge::Previous::load(&repo(), base)?;
+    run_install(&["--apply".into()], Some(&previous))
+}
+
+fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> {
     if args.first().is_some_and(|arg| arg == "sddm") {
         return sddm::main(&args[1..]);
     }
@@ -1066,7 +1068,15 @@ pub fn main(args: &[String]) -> Result<()> {
             }
             let target = home()?.canonicalize()?;
             let executable = std::env::current_exe()?;
-            install_snapshot(&repo(), &target, apply, false, Some(&executable), true)?;
+            install_snapshot(
+                &repo(),
+                &target,
+                apply,
+                false,
+                Some(&executable),
+                true,
+                None,
+            )?;
             return Ok(());
         }
         _ => (),
@@ -1122,7 +1132,12 @@ Examples:
         return fail("Unsafe target home");
     }
     let apply = opt.apply && !opt.dry_run;
-    entries(&repo)?;
+    if update.is_some() {
+        // Validate before package changes or activation.
+        crate::snapshot::validation::check(&repo)?;
+    } else {
+        entries(&repo)?;
+    }
     if !opt.packages_only {
         preflight(&repo, &target)?;
         if !opt.config_only {
@@ -1152,7 +1167,9 @@ Examples:
         }
     }
     if !opt.packages_only {
-        crate::snapshot::validation::check(&repo)?;
+        if update.is_none() {
+            crate::snapshot::validation::check(&repo)?;
+        }
         let current_home = target == home()?.canonicalize()?;
         if apply
             && current_home
@@ -1182,6 +1199,7 @@ Examples:
             opt.portable,
             Some(&executable),
             false,
+            update,
         )?;
         // Apply the desktop immediately; optional integrations below may fail.
         activate_desktop(

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Exercise the piped installer without touching the real home, packages or CLI.
+set -euo pipefail
+installer="$(cd "$(dirname "$0")/.." && pwd)/install.sh"
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+export HOME="$tmp/home" PATH="$tmp/bin:$PATH"
+mkdir -p "$HOME" "$tmp/bin" "$tmp/origin/src"
+cd "$tmp/origin"
+git init -q -b main
+touch Cargo.toml Cargo.lock src/main.rs snapshot.json
+echo /target/ > .gitignore
+git add .
+git -c user.name=test -c user.email=test@example.org commit -qm base
+base="$(git rev-parse HEAD)"
+git clone -q --depth 1 "file://$PWD" "$HOME/dotfiles"
+echo change >> src/main.rs
+git -c user.name=test -c user.email=test@example.org commit -qam next
+target="$(git rev-parse HEAD)"
+for tool in pacman pkg-config; do
+    printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/$tool"
+done
+printf '#!/bin/sh\necho rustc 1.90.0\n' > "$tmp/bin/rustc"
+cat > "$tmp/bin/cargo" <<'CARGO'
+#!/bin/bash
+set -eu
+[[ "$1" == --version ]] && exit 0
+[[ "$1" == build ]]
+echo build >> "$HOME/log"
+[[ ! -f "$HOME/fail" ]] || exit 8
+mkdir -p target/release
+cat > target/release/arch <<'CLI'
+#!/bin/bash
+set -eu
+[[ "$*" == update && "$ARCH_REPO" == "$HOME/dotfiles" ]]
+echo update >> "$HOME/log"
+CLI
+chmod +x target/release/arch
+CARGO
+chmod +x "$tmp/bin/"*
+update() { bash -s -- --update < "$installer"; }
+pending="$HOME/.local/state/arch/update-base"
+touch "$HOME/dotfiles/untracked"
+if update; then exit 1; fi
+[[ ! -e "$pending" && ! -e "$HOME/log" ]]
+rm "$HOME/dotfiles/untracked"
+touch "$HOME/fail"
+if update; then exit 1; fi
+[[ "$(cat "$pending")" == "$base" && "$(git -C "$HOME/dotfiles" rev-parse HEAD)" == "$target" ]]
+rm "$HOME/fail"
+update
+[[ "$(cat "$pending")" == "$base" && "$(cat "$HOME/log")" == $'build\nbuild\nupdate' ]]

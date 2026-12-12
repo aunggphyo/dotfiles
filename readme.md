@@ -22,6 +22,18 @@ Deployment backs up your configuration, installs packages, and enables NetworkMa
 
 Run `arch --help` to see available commands and options.
 
+## Update
+
+For an existing installation, run this before pulling manually.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- --update
+```
+
+The installer saves the current commit, fast-forwards a clean `main` checkout, builds once and runs the new CLI. It validates the snapshot before applying desktop changes. Local text settings take priority on conflicts. Backups are in `~/.local/state/arch/backups`. If a step fails, rerun the same command to reuse the saved commit.
+
+Use `./install.sh --update` from a local checkout. Running `arch update` alone applies the current checkout without fetching or building. Without a saved commit it treats differences from `HEAD` as local edits.
+
 ## Guides
 
 - [Desktop tools](docs/desktop-tools.md)

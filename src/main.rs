@@ -78,7 +78,7 @@ arch
 ├── doctor\tCheck dependencies and session status
 ├── icons\tGenerate icon assets with the development feature
 ├── check\tValidate snapshot and configuration syntax
-├── update\tFast-forward main, rebuild the CLI and apply the desktop
+├── update\tApply the current checkout and preserve local edits
 ├── snapshot\tRebuild snapshot.json from repository files
 ├── capture\tCopy active desktop settings into this checkout
 ├── seal\tRefresh snapshot checksums after config edits

@@ -5,11 +5,14 @@ set -euo pipefail
 usage() {
     cat <<'USAGE'
 Usage:
+  ./install.sh --update
   ./install.sh [--online] [--no-path] [--no-sddm]
   curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash
   curl -fsSL https://raw.githubusercontent.com/aunggphyo/dotfiles/main/install.sh | bash -s -- [options]
 
-Builds the release binary and installs it to ~/.local/bin/arch.
+Use --update on an existing checkout to fast-forward main, rebuild once and
+apply the desktop with local settings preserved. Rerun --update after a failure.
+Without --update, builds the release binary and installs it to ~/.local/bin/arch.
 Installs missing Arch Linux prerequisites with pacman and bootstraps Rust 1.89+ with rustup.
 Remote installs use ~/dotfiles, shallow-cloning it if missing.
 Existing checkouts use cached Cargo dependencies by default. Use --online to allow downloads.
@@ -79,11 +82,50 @@ install_packages() {
     hash -r
 }
 
+prepare_update() {
+    local repo="$1" state="$HOME/.local/state/arch" pending head target base changes
+    pending="$state/update-base"
+    if [[ -z "$repo" || ! -e "$repo/.git" || "$(git -C "$repo" branch --show-current)" != main ]]; then
+        printf 'Update requires an existing main checkout. Run the installer first.\n' >&2
+        exit 1
+    fi
+    changes="$(git -C "$repo" status --porcelain --untracked-files=normal)"
+    if [[ -n "$changes" ]]; then
+        printf 'Save local checkout changes before updating %s.\n' "$repo" >&2
+        exit 1
+    fi
+    git -C "$repo" fetch origin refs/heads/main:refs/remotes/origin/main </dev/null
+    head="$(git -C "$repo" rev-parse HEAD)"
+    target="$(git -C "$repo" rev-parse refs/remotes/origin/main)"
+    if ! git -C "$repo" merge-base --is-ancestor "$head" "$target"; then
+        printf 'Local main is ahead of or diverged from origin/main.\n' >&2
+        exit 1
+    fi
+    if [[ -L "$HOME/.local" || -L "$HOME/.local/state" || -L "$state" || -L "$pending" ]]; then
+        printf 'Refusing a symlink in the update state path.\n' >&2
+        exit 1
+    fi
+    mkdir -p -- "$state"
+    if [[ -e "$pending" ]]; then
+        [[ -f "$pending" ]] || exit 1
+        base="$(<"$pending")"
+        if [[ ! "$base" =~ ^([a-f0-9]{40}|[a-f0-9]{64})$ ]] ||
+            ! git -C "$repo" merge-base --is-ancestor "$base" "$head"; then
+            printf 'Invalid saved update base for %s.\n' "$repo" >&2
+            exit 1
+        fi
+    else
+        (set -C; printf '%s' "$head" > "$pending")
+    fi
+    git -C "$repo" merge --ff-only --no-overwrite-ignore "$target" </dev/null
+}
+
 main() {
     local offline=(--offline)
-    local setup_path=true install_sddm=true arg
+    local update=false setup_path=true install_sddm=true arg
     for arg in "$@"; do
         case "$arg" in
+            --update) update=true; install_sddm=false; offline=() ;;
             --online) offline=() ;;
             --no-path) setup_path=false ;;
             --no-sddm) install_sddm=false ;;
@@ -116,6 +158,11 @@ main() {
             printf 'Cannot use %s: it exists and is missing the project build files.\n' "$remote_checkout" >&2
             exit 1
         fi
+    fi
+
+    if "$update"; then
+        require_command git 'Install Git before updating.'
+        prepare_update "$repo_dir"
     fi
 
     local cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin" need_curl=false cargo_command=(cargo)
@@ -190,6 +237,11 @@ main() {
     if [[ ! -x "$binary" ]]; then
         printf 'Expected native binary at %s; check Cargo target settings.\n' "$binary" >&2
         exit 1
+    fi
+    if "$update"; then
+        # The desktop installer deploys this executable with the configuration.
+        ARCH_REPO="$repo_dir" "$binary" update <"$prompt_input"
+        return
     fi
     "$binary" install --binary --apply </dev/null
 
