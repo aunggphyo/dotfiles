@@ -619,7 +619,10 @@ enum Hardware {
 
 impl Hardware {
     fn maximum(self) -> u32 {
-        100
+        match self {
+            Self::Volume => crate::controls::OUTPUT_VOLUME_MAX,
+            Self::Microphone | Self::Brightness => 100,
+        }
     }
 
     fn read(self) -> Option<(u32, bool)> {
@@ -2454,7 +2457,7 @@ mod quick_settings_tests {
             anchor_width,
             control_row.compute_bounds(&quick.content).unwrap().width()
         );
-        assert_eq!(cc.volume.scale.upper(), 100.0);
+        assert_eq!(cc.volume.scale.upper(), 150.0);
         assert_eq!(cc.mic.scale.upper(), 100.0);
         quick.output.button.set_active(true);
         settle();
