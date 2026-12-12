@@ -439,7 +439,11 @@ fn current_snapshot_deploys_to_temporary_home() {
             .exists()
     );
     fs::write(target.join(".config/mpv/README.md"), "old readme").unwrap();
-    fs::write(target.join(".config/quickshell/shared/Lucide.js"), "old registry").unwrap();
+    fs::write(
+        target.join(".config/quickshell/shared/Lucide.js"),
+        "old registry",
+    )
+    .unwrap();
     symlink(
         "../shared/Lucide.js",
         target.join(".config/quickshell/app_launcher/Lucide.js"),
@@ -462,7 +466,10 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read_link(captured.path().join(calendar_icon)).unwrap(),
         fs::read_link(repo().join(calendar_icon)).unwrap()
     );
-    for path in [".config/mpv/readme.md", ".config/quickshell/shared/lucide.js"] {
+    for path in [
+        ".config/mpv/readme.md",
+        ".config/quickshell/shared/lucide.js",
+    ] {
         assert_eq!(
             fs::read(captured.path().join(path)).unwrap(),
             fs::read(repo().join(path)).unwrap()
@@ -829,10 +836,9 @@ fn waybar_integrates_with_existing_desktop() {
         modules["custom/quick_settings"]["on-click"],
         "$HOME/.local/bin/arch notify-client --quick-settings"
     );
-    let waybar = crate::snapshot::jsonc(
-        &fs::read_to_string(repo().join(".config/waybar/config")).unwrap(),
-    )
-    .unwrap();
+    let waybar =
+        crate::snapshot::jsonc(&fs::read_to_string(repo().join(".config/waybar/config")).unwrap())
+            .unwrap();
     assert_eq!(waybar["modules-center"], serde_json::json!(["clock"]));
     assert_eq!(
         groups["group/connectivity"]["modules"],

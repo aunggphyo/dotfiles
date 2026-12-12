@@ -209,7 +209,8 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
             path.with_file_name("readme.md")
         }
         Some("Lucide.js")
-            if path.starts_with(".config/quickshell") || path.starts_with(".config/waybar/calendar") =>
+            if path.starts_with(".config/quickshell")
+                || path.starts_with(".config/waybar/calendar") =>
         {
             path.with_file_name("lucide.js")
         }

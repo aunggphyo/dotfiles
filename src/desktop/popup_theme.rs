@@ -558,8 +558,8 @@ mod tests {
         let palette = dir.path().join("palette.css");
         let style = dir.path().join("style.css");
         let link = dir.path().join("selected.css");
-        let css = fs::read_to_string(crate::common::repo().join(".config/waybar/style.css"))
-            .unwrap();
+        let css =
+            fs::read_to_string(crate::common::repo().join(".config/waybar/style.css")).unwrap();
         fs::write(dir.path().join("popup.css"), "").unwrap();
         fs::write(dir.path().join("radius.css"), "").unwrap();
         fs::write(&palette,css.clone()+"\n.module:not(#custom-separator) { border: 2px solid @waybar_border; border-radius: 9px; opacity: 0.85; font-family: 'Noto Sans'; font-weight: normal; }\n.module:hover {border-radius: 99px;}").unwrap();
@@ -607,8 +607,7 @@ mod tests {
         fs::create_dir_all(&notifications).unwrap();
         fs::write(
             waybar.join("style.css"),
-            fs::read_to_string(crate::common::repo().join(".config/waybar/style.css"))
-                .unwrap(),
+            fs::read_to_string(crate::common::repo().join(".config/waybar/style.css")).unwrap(),
         )
         .unwrap();
         fs::write(waybar.join("popup.css"), "").unwrap();

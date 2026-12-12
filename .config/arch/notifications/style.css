@@ -131,6 +131,28 @@ window.arch-notify-backdrop,
   -gtk-icon-size: 10px;
   margin: 2px;
 }
+.widget-mpris .mpris-pages {
+  margin-top: -3px;
+}
+.widget-mpris .mpris-pages > button,
+.widget-mpris .mpris-pages > button:hover {
+  min-width: 13px;
+  min-height: 11px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.mpris-pages .player-dot {
+  min-width: 5px;
+  min-height: 5px;
+  border-radius: 50%;
+  background: @popup_hoverBorder;
+}
+.mpris-pages .current .player-dot {
+  background: @popup_text;
+}
 .widget-mpris-timeline {
   margin-top: 10px;
 }

@@ -583,13 +583,8 @@ fn apply_named_or_file_icon(target: &Image, name: &str) -> bool {
     false
 }
 
-struct MprisState {
-    bus_name: String,
-    track_id: Option<glib::variant::ObjectPath>,
-    status: String,
-    position_us: i64,
-    length_us: i64,
-}
+mod mpris;
+use mpris::Players;
 
 fn media_command(name: String, method: &'static str, args: Option<glib::Variant>) {
     glib::spawn_future_local(async move {
@@ -862,7 +857,11 @@ struct ControlCenterWidgets {
     mpris_duration: Label,
     mpris_play_btn: Button,
     mpris_timeline: GtkBox,
-    mpris_state: Rc<RefCell<Option<MprisState>>>,
+    mpris_state: Rc<RefCell<Players>>,
+    mpris_pages: GtkBox,
+    mpris_header: GtkBox,
+    mpris_animation: Cell<u64>,
+    mpris_loading: Cell<bool>,
     quick: Rc<super::quick::QuickSettings>,
     volume: Rc<HardwareRow>,
     mic: Rc<HardwareRow>,
@@ -1013,6 +1012,12 @@ impl ControlCenterWidgets {
         mpris_timeline.append(&mpris_progress);
         mpris_timeline.append(&mpris_duration);
 
+        let mpris_pages = GtkBox::new(Orientation::Horizontal, 0);
+        mpris_pages.set_halign(Align::Center);
+        mpris_pages.set_visible(false);
+        mpris_pages.add_css_class("mpris-pages");
+        mpris_root.append(&mpris_pages);
+
         let mpris_controls = GtkBox::new(Orientation::Horizontal, 10);
         mpris_controls.set_valign(Align::Center);
         mpris_overlay.append(&mpris_controls);
@@ -1028,7 +1033,7 @@ impl ControlCenterWidgets {
         mpris_controls.append(&mpris_play_btn);
         mpris_controls.append(&next_btn);
 
-        let mpris_state: Rc<RefCell<Option<MprisState>>> = Rc::new(RefCell::new(None));
+        let mpris_state = Rc::new(RefCell::new(Players::default()));
         let seek_state = mpris_state.clone();
         let syncing_timeline = Rc::new(Cell::new(false));
         let seek_guard = syncing_timeline.clone();
@@ -1037,11 +1042,12 @@ impl ControlCenterWidgets {
             if seek_guard.get() {
                 return;
             }
-            if let Some(s) = seek_state.borrow_mut().as_mut()
+            if let Some(s) = seek_state.borrow_mut().current_mut()
                 && let Some(track) = &s.track_id
             {
                 use glib::variant::ToVariant;
                 s.position_us = (scale.value() * s.length_us as f64) as i64;
+                s.sampled = Some(std::time::Instant::now());
                 elapsed.set_text(&fmt_duration(s.position_us));
                 media_command(
                     s.bus_name.clone(),
@@ -1058,7 +1064,7 @@ impl ControlCenterWidgets {
             let st = mpris_state.clone();
             btn.set_tooltip_text(Some(method));
             btn.connect_clicked(move |_| {
-                if let Some(s) = st.borrow().as_ref() {
+                if let Some(s) = st.borrow().current() {
                     media_command(s.bus_name.clone(), method, None);
                 }
             });
@@ -1161,6 +1167,10 @@ impl ControlCenterWidgets {
             mpris_play_btn,
             mpris_timeline,
             mpris_state,
+            mpris_pages,
+            mpris_header: mpris_overlay,
+            mpris_animation: Cell::default(),
+            mpris_loading: Cell::default(),
             quick,
             volume,
             mic,
@@ -1199,6 +1209,7 @@ impl ControlCenterWidgets {
                 cc.stop_audio();
             }
         });
+        cc.setup_pagination();
         cc.track_history_layout();
         cc.sync_placeholder();
         cc
@@ -1467,70 +1478,6 @@ impl ControlCenterWidgets {
         });
     }
 
-    fn refresh_mpris(self: &Rc<Self>) {
-        let revision = self.media_revision.get() + 1;
-        self.media_revision.set(revision);
-        let cc = Rc::clone(self);
-        glib::spawn_future_local(async move {
-            let data = gio::spawn_blocking(fetch_mpris_snapshot)
-                .await
-                .ok()
-                .flatten();
-            if revision != cc.media_revision.get() {
-                return;
-            }
-            match data {
-                Some(snap) => {
-                    cc.mpris_title.set_text(if snap.title.is_empty() {
-                        "Unknown Track"
-                    } else {
-                        &snap.title
-                    });
-                    cc.mpris_subtitle.set_text(if !snap.artist.is_empty() {
-                        &snap.artist
-                    } else if snap.status == "Playing" {
-                        "Now playing"
-                    } else {
-                        "Paused"
-                    });
-                    let play_icon = if snap.status == "Playing" {
-                        "media-playback-pause-symbolic"
-                    } else {
-                        "media-playback-start-symbolic"
-                    };
-                    cc.mpris_play_btn
-                        .set_icon_name(crate::icons::symbolic(play_icon));
-                    cc.set_artwork(snap.art_url);
-                    cc.mpris_progress.set_sensitive(snap.track_id.is_some());
-                    cc.update_mpris_timeline(snap.position_us, snap.length_us);
-                    *cc.mpris_state.borrow_mut() = Some(MprisState {
-                        bus_name: snap.bus_name,
-                        track_id: snap.track_id,
-                        status: snap.status,
-                        position_us: snap.position_us,
-                        length_us: snap.length_us,
-                    });
-                }
-                None => {
-                    cc.set_artwork(String::new());
-                    *cc.mpris_state.borrow_mut() = None;
-                }
-            }
-            let has_media = cc.mpris_state.borrow().is_some();
-            if has_media != cc.mpris_revealer.reveals_child() {
-                let duration = if cc.window.is_mapped() && motion_enabled(&cc.window) {
-                    TOKENS.height
-                } else {
-                    0
-                };
-                cc.mpris_revealer.set_transition_duration(duration);
-                cc.mpris_revealer.set_can_target(has_media);
-                cc.mpris_revealer.set_reveal_child(has_media);
-                cc.fit_history();
-            }
-        });
-    }
-
     fn set_artwork(self: &Rc<Self>, url: String) {
         if *self.art_url.borrow() == url {
             return;
@@ -1558,6 +1505,8 @@ impl ControlCenterWidgets {
     }
 
     fn update_mpris_timeline(&self, pos_us: i64, len_us: i64) {
+        self.mpris_timeline
+            .set_opacity(if len_us > 0 { 1.0 } else { 0.0 });
         if len_us > 0 {
             self.mpris_timeline.set_visible(true);
             self.syncing_timeline.set(true);
@@ -1567,111 +1516,10 @@ impl ControlCenterWidgets {
             self.mpris_elapsed.set_text(&fmt_duration(pos_us));
             self.mpris_duration.set_text(&fmt_duration(len_us));
         } else {
-            self.mpris_timeline.set_visible(false);
+            self.mpris_timeline
+                .set_visible(self.mpris_pages.is_visible());
         }
     }
-}
-
-struct MprisSnapshot {
-    bus_name: String,
-    track_id: Option<glib::variant::ObjectPath>,
-    status: String,
-    title: String,
-    artist: String,
-    art_url: String,
-    position_us: i64,
-    length_us: i64,
-}
-
-fn fetch_mpris_snapshot() -> Option<MprisSnapshot> {
-    let bus = bus::connect(gio::BusType::Session).ok()?;
-    let names = bus::call(
-        &bus,
-        "org.freedesktop.DBus",
-        "/org/freedesktop/DBus",
-        "org.freedesktop.DBus",
-        "ListNames",
-        None,
-    )
-    .ok()?;
-    let mut names: Vec<String> = names.child_value(0).get()?;
-    names.sort();
-
-    let mut best: Option<(u8, MprisSnapshot)> = None;
-    for name in names
-        .into_iter()
-        .filter(|n| n.starts_with("org.mpris.MediaPlayer2."))
-    {
-        let Ok(props) = bus::properties(
-            &bus,
-            &name,
-            "/org/mpris/MediaPlayer2",
-            "org.mpris.MediaPlayer2.Player",
-        ) else {
-            continue;
-        };
-        let status = props
-            .lookup::<String>("PlaybackStatus")
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        let rank = match status.as_str() {
-            "Playing" => 3,
-            "Paused" => 2,
-            _ => continue,
-        };
-        if best.as_ref().is_some_and(|(r, _)| rank <= *r) {
-            continue;
-        }
-        let meta_val = props.lookup_value("Metadata", None);
-        let meta = VariantDict::new(meta_val.as_ref());
-        let title = meta
-            .lookup::<String>("xesam:title")
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        let artist = meta
-            .lookup::<Vec<String>>("xesam:artist")
-            .ok()
-            .flatten()
-            .unwrap_or_default()
-            .join(", ");
-        let art_url = meta
-            .lookup::<String>("mpris:artUrl")
-            .ok()
-            .flatten()
-            .unwrap_or_default();
-        let length_us = meta
-            .lookup_value("mpris:length", None)
-            .and_then(|v| v.get::<i64>().or_else(|| v.get::<u64>().map(|n| n as i64)))
-            .unwrap_or(0);
-        let position_us = props
-            .lookup_value("Position", None)
-            .and_then(|v| v.get::<i64>())
-            .unwrap_or(0);
-
-        best = Some((
-            rank,
-            MprisSnapshot {
-                bus_name: name,
-                track_id: if props.lookup::<bool>("CanSeek").ok().flatten() == Some(true) {
-                    meta.lookup("mpris:trackid").ok().flatten()
-                } else {
-                    None
-                },
-                status,
-                title,
-                artist,
-                art_url,
-                position_us,
-                length_us,
-            },
-        ));
-        if rank == 3 {
-            break;
-        }
-    }
-    best.map(|(_, s)| s)
 }
 
 fn fmt_duration(us: i64) -> String {
@@ -1880,14 +1728,13 @@ impl NotifyUi {
                 ui.control_center.quick.refresh_fcitx();
             }
             if ui.control_center.motion.opened() {
-                let mut state = ui.control_center.mpris_state.borrow_mut();
-                if let Some(s) = state.as_mut()
-                    && s.status == "Playing"
+                let state = ui.control_center.mpris_state.borrow();
+                if let Some(s) = state.current()
+                    && s.playing()
                     && s.length_us > 0
                 {
-                    s.position_us = (s.position_us + 1_000_000).min(s.length_us);
                     ui.control_center
-                        .update_mpris_timeline(s.position_us, s.length_us);
+                        .update_mpris_timeline(s.position(), s.length_us);
                 }
             }
             ControlFlow::Continue
