@@ -9,6 +9,7 @@ pub(super) struct View {
     pub reveal: gtk4::ToggleButton,
     pub submit: gtk4::Button,
     pub message: gtk4::Label,
+    _editor_children: Option<gio::ListModel>,
 }
 fn font(label: &gtk4::Label, pixels: f64, weight: pango::Weight) {
     let attributes = pango::AttrList::new();
@@ -36,6 +37,7 @@ impl View {
             .title("Arch Lock Screen")
             .build();
         window.add_css_class("arch-lock");
+        window.set_cursor_from_name(Some("none"));
         window.connect_close_request(|_| glib::Propagation::Stop);
         let overlay = gtk4::Overlay::new();
         let sizing = gtk4::DrawingArea::new();
@@ -108,6 +110,25 @@ impl View {
                 | gtk4::InputHints::NO_SPELLCHECK
                 | gtk4::InputHints::NO_EMOJI,
         );
+        let editor_children = entry.delegate().and_downcast::<gtk4::Text>().map(|editor| {
+            editor.set_cursor_from_name(Some("none"));
+            // GtkText restores its I-beam when the mouse moves after typing.
+            editor.connect_cursor_notify(|editor| {
+                if editor.cursor().and_then(|cursor| cursor.name()).as_deref() != Some("none") {
+                    editor.set_cursor_from_name(Some("none"));
+                }
+            });
+            // The editor's context menu has its own Wayland surface.
+            let children = editor.observe_children();
+            children.connect_items_changed(|children, position, _, added| {
+                for index in position..position + added {
+                    if let Some(popup) = children.item(index).and_downcast::<gtk4::Popover>() {
+                        popup.set_cursor_from_name(Some("none"));
+                    }
+                }
+            });
+            children
+        });
         row.append(&entry);
         let reveal = gtk4::ToggleButton::new();
         reveal.set_child(Some(&icon("eye", 16)));
@@ -255,6 +276,7 @@ impl View {
             reveal,
             submit,
             message,
+            _editor_children: editor_children,
         }
     }
     pub fn busy(&self, busy: bool) {

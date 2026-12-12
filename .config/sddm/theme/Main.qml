@@ -25,6 +25,15 @@ Item {
     readonly property int inputHeight: Math.round(48 * Math.max(0.9, uiScale))
     readonly property int margin: Math.round(34 * uiScale)
 
+    MouseArea {
+        // Stay above popup content and let clicks reach the greeter controls.
+        parent: root.Window.contentItem
+        anchors.fill: parent
+        z: root.Overlay.overlay ? root.Overlay.overlay.z + 1 : 1
+        acceptedButtons: Qt.NoButton
+        cursorShape: Qt.BlankCursor
+    }
+
     function startLogin() {
         if (!ready || authenticating)
             return;
