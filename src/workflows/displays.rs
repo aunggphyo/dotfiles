@@ -1,5 +1,6 @@
 //! Native display store, validation, geometry and application controller.
 //! Device identity follows make/model/serial, independently of connector names.
+mod scale;
 use super::runtime::*;
 use crate::common::{Result, fail, read_json};
 use serde::{Deserialize, Serialize};
@@ -990,12 +991,23 @@ pub fn display(args: &[String]) -> Result<()> {
     let current = focused["scale"]
         .as_f64()
         .ok_or("Monitor did not report its scale")?;
-    let scale = requested.unwrap_or(current);
-    if scale == current {
+    let Some(scale) = requested else {
         println!("{port}: {current}×");
         return Ok(());
+    };
+    let edit = scale::prepare(port, scale)?;
+    if scale != current {
+        apply_scale(port, scale)?;
     }
+    if let Some((path, contents)) = edit {
+        save(&path, contents)
+            .map_err(|e| format!("Scale applied but could not save {}: {e}", path.display()))?;
+    }
+    println!("{port}: {scale}×");
+    Ok(())
+}
 
+fn apply_scale(port: &str, scale: f64) -> Result<()> {
     eval(&format!(
         "hl.monitor({{ output = {}, scale = {scale} }})",
         lua(port)
@@ -1007,7 +1019,6 @@ pub fn display(args: &[String]) -> Result<()> {
                     .as_f64()
                     .is_some_and(|actual| (actual - scale).abs() < 0.0001)
         }) {
-            println!("{port}: {scale}×");
             return Ok(());
         }
         sleep(100);

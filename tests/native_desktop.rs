@@ -849,5 +849,6 @@ fn scale_uses_selected_command_socket_and_propagates_compositor_rejections() {
         .unwrap();
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("rejected"));
+    assert!(!home.join("config/hypr/user_configs/monitors.lua").exists());
     server.join().unwrap();
 }

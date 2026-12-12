@@ -1518,10 +1518,27 @@ esac"#,
         success(run(home, &["display", "--scale", "1.2"])).trim(),
         "eDP-1: 1.2×"
     );
+    let path = home.join(".config/hypr/user_configs/monitors.lua");
+    let rule = "hl.monitor({ output = \"eDP-1\", scale = 1.2 })\n";
+    assert_eq!(fs::read_to_string(&path).unwrap(), rule);
+    // Existing sessions can already be at the requested scale before it is saved.
+    fs::write(&path, rule.replace("1.2", "1")).unwrap();
     assert_eq!(
         success(run(home, &["display", "--get"])).trim(),
         "eDP-1: 1.2×"
     );
+    assert_eq!(fs::read_to_string(&path).unwrap(), rule.replace("1.2", "1"));
+    success(run(home, &["display", "--scale", "1.2"]));
+    assert_eq!(fs::read_to_string(&path).unwrap(), rule);
+    let linked = home.join("linked.lua");
+    symlink(&path, &linked).unwrap();
+    let rejected = command(home, &["display", "--scale", "1.5"])
+        .env("DP_MONITORS_LUA", &linked)
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(linked.is_symlink());
+    assert_eq!(fs::read_to_string(&path).unwrap(), rule);
 }
 
 #[test]
@@ -2101,53 +2118,33 @@ fn top_exits_when_the_terminal_disappears() {
 }
 
 #[test]
-fn update_only_builds_and_applies_after_a_clean_fast_forward_or_retry() {
+fn update_uses_saved_revision_and_preserves_local_scale_on_validation_failure() {
+    // Git sync and builds are covered by tests/update.sh. The CLI only applies.
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    fs::create_dir(home.join(".git")).unwrap();
-    fs::create_dir_all(home.join("target/release")).unwrap();
-    script(
-        home,
-        "git",
-        r#"case "$1" in
-        branch) echo main ;;
-        fetch) exit 0 ;;
-        rev-parse) if [ "$2" = HEAD ]; then echo "$LOCAL"; else echo new; fi ;;
-        rev-list) echo "${AHEAD:-0}" ;;
-        status) echo "$DIRTY" ;;
-        merge) echo "$*" >> steps ;;
-        *) exit 1 ;;
-        esac"#,
-    );
-    script(
-        home,
-        "cargo",
-        r#"echo "$*" >> steps; exit "${FAIL_BUILD:-0}""#,
-    );
-    script(home, "arch", r#"echo "$*" >> steps"#);
-    symlink(home.join("tools/arch"), home.join("target/release/arch")).unwrap();
-    let update = |local: &str| {
-        let mut cmd = command(home, &["update"]);
-        cmd.env("ARCH_REPO", home).env("LOCAL", local);
-        cmd
-    };
-    let steps = home.join("steps");
-    success(update("new").output().unwrap());
-    for key in ["DIRTY", "AHEAD"] {
-        assert!(!update("old").env(key, "1").status().unwrap().success());
-    }
-    assert!(!steps.exists());
-    assert!(
-        !update("old")
-            .env("FAIL_BUILD", "1")
-            .status()
-            .unwrap()
-            .success()
-    );
-    success(update("new").arg("--retry").output().unwrap());
-    let build = "build --release --locked --target-dir target";
+    let repo = home.join("dotfiles");
+    fs::create_dir(&repo).unwrap();
+    fs::write(repo.join("snapshot.json"), r#"{"format":0,"files":[]}"#).unwrap();
+    let pending = home.join(".local/state/arch/update-base");
+    let monitor = home.join(".config/hypr/user_configs/monitors.lua");
+    let rule = "hl.monitor({ output = 'eDP-1', scale = 1.2 })";
+    let base = "a".repeat(40);
+    fs::create_dir_all(pending.parent().unwrap()).unwrap();
+    fs::create_dir_all(monitor.parent().unwrap()).unwrap();
+    fs::write(&pending, &base).unwrap();
+    fs::write(&monitor, rule).unwrap();
+    script(home, "git", r#"echo "$*" >> "$HOME/steps""#);
+    script(home, "cargo", r#"echo build >> "$HOME/steps""#);
+    let result = command(home, &["update"])
+        .env("ARCH_REPO", repo)
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Unsupported snapshot format"));
     assert_eq!(
-        fs::read_to_string(steps).unwrap(),
-        format!("merge --ff-only --no-overwrite-ignore new\n{build}\n{build}\ninstall --apply\n")
+        fs::read_to_string(home.join("steps")).unwrap(),
+        format!("ls-tree -rz --end-of-options {base} -- .config\n")
     );
+    assert_eq!(fs::read_to_string(pending).unwrap(), base);
+    assert_eq!(fs::read_to_string(monitor).unwrap(), rule);
 }

@@ -66,7 +66,7 @@ pub fn execute(entry: &Workflow, args: &[String]) -> Result<()> {
         }
         if entry.name == "display" {
             println!(
-                "Usage: arch display {}\n\narch display\n├── --get             Show focused monitor scale\n└── --scale FACTOR    Set session scale (1.2 = 120%)",
+                "Usage: arch display {}\n\narch display\n├── --get             Show focused monitor scale\n└── --scale FACTOR    Set and save focused monitor scale (1.2 = 120%)",
                 entry.usage
             );
             return Ok(());

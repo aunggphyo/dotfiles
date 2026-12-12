@@ -28,7 +28,7 @@ arch
 ├── settings\tOpen desktop settings
 ├── display\tOpen display settings
 │   ├── --get\tShow focused monitor scale
-│   └── --scale FACTOR\tSet session scale (1.2 = 120%)
+│   └── --scale FACTOR\tSet and save focused monitor scale (1.2 = 120%)
 ├── brightness\tControl display brightness
 │   ├── --get\tShow current brightness
 │   ├── --set PERCENT\tSet brightness percentage
