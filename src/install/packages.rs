@@ -22,6 +22,7 @@ pub const OFFICIAL: &[&str] = &[
     "hyprlock",         // Lock the Hyprland session
     "gnome-keyring",    // Secret Service provider and SDDM PAM unlock module
     "libsecret",        // Secret Service client library and secret-tool
+    "libsoup3",         // Native HTTPS for calendar synchronization
     "polkit",           // Authorize privileged desktop actions
     "hyprpolkitagent",  // Show Hyprland authentication prompts for privileged actions
     "polkit-kde-agent", // Fallback graphical Polkit authentication agent

@@ -649,7 +649,7 @@ mod protocol_tests {
         glib::timeout_future(Duration::from_millis(30)).await;
     }
     #[test]
-    #[ignore = "run through tests/notifications/protocol_fixture.py"]
+    #[ignore = "cargo test --test desktop notifications::protocol_fixture -- --ignored"]
     fn notification_protocol_fixture_actions_dnd_and_history() {
         assert_eq!(
             std::env::var("ARCH_NOTIFICATION_FIXTURE").as_deref(),

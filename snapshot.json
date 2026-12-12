@@ -630,7 +630,7 @@
     },
     {
       "path": ".config/mpv/readme.md",
-      "sha256": "8db66a575f8c8903c66e9e8d573ecd3d9f10460d437dee41d49022373a7070e9",
+      "sha256": "085505078658d1f89532bf9fcff8209b874c40b31cea8730e37947658cf6850f",
       "mode": 420
     },
     {
@@ -1251,8 +1251,22 @@
       "mode": 420
     },
     {
+      "path": ".config/waybar/calendar/ToggleSwitch.qml",
+      "link": "../../quickshell/shared/ToggleSwitch.qml"
+    },
+    {
+      "path": ".config/waybar/calendar/google.svg",
+      "sha256": "a5126dc85402220f2db80695a2f78c575659601835d9434adcaf5c0b77cd92fa",
+      "mode": 420
+    },
+    {
+      "path": ".config/waybar/calendar/Agenda.qml",
+      "sha256": "fdc9ef4827d5469a80ada497aeb3d1961b580d25683e79bb4c6b2bde27cb0fc9",
+      "mode": 420
+    },
+    {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "2acec84c7f6e674eb3d023190b9405e96ac466b6f4bc1f3c59311dc7e62a2250",
+      "sha256": "cf069dd1788165825d5b88c119d54f52b871619be80d1818c93554f8fb1651e6",
       "mode": 420
     },
     {
@@ -1371,7 +1385,7 @@
     },
     {
       "path": ".config/sddm/readme.md",
-      "sha256": "607e2fbdc7d51a8bdc99e15cb88e4fe6b82f6977a2f76358d6255ec2f6907629",
+      "sha256": "fd5ce34584e9dcc38aea5b9efc7f6263a963fee0c6456991144910fc9a0f568e",
       "mode": 420
     },
     {

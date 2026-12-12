@@ -34,5 +34,5 @@ The on-screen keyboard is a centered panel, at most 720px wide, with matching da
 Run the greeter interaction checks with Qt 6:
 
 ```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/qml
+cargo test --test desktop qml::tst_sddm -- --ignored
 ```

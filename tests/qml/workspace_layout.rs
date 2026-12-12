@@ -1,14 +1,5 @@
-#!/usr/bin/env python3
-"""Validate the real selector QML with a fake layout backend in a Wayland session."""
-import os
-from pathlib import Path
-import subprocess
-import tempfile
-
-REPO = Path(__file__).resolve().parents[2]
-SELECTOR = REPO / '.config/quickshell/workspace_layout'
-
-HARNESS = r'''
+use super::*;
+const HARNESS: &str = r###"
     property int testStep: 0
     property var testQueries: ["", "m", "DWIN", "no-such-layout", ""]
     function check(condition, message) {
@@ -27,7 +18,7 @@ HARNESS = r'''
     }
     Timer {
         id: validationTimer
-        interval: 500
+        interval: 350
         running: true
         repeat: true
         onTriggered: {
@@ -40,8 +31,9 @@ HARNESS = r'''
                 root.check(root.metrics.itemPaddingY === 5, "Spotlight vertical padding");
                 root.check(resultList.spacing === 1, "Spotlight row gap");
                 const visible = Math.max(1, count);
-                root.check(resultList.height === visible * 46 + (visible - 1), "dynamic list height");
-                root.check(panel.height === card.height + 2 * root.metrics.screenInset, "dynamic popup height");
+                if (panel.animatedPopupHeight !== Math.round(panel.naturalContentHeight) || resultList.height !== resultList.implicitHeight) return;
+                root.check(resultList.height === visible * 46 + (visible - 1), "dynamic list height " + resultList.height + " expected " + (visible * 46 + visible - 1));
+                root.check(panel.height === panel.maximumPopupHeight + 2 * root.metrics.screenInset && card.height === panel.animatedPopupHeight, "stable window and dynamic card height");
                 root.check(card.width === root.metrics.popupWidth, "Spotlight popup width");
                 root.check(card.radius === root.theme.panelRadius, "shared popup radius");
                 root.check(root.activeLayout === "master", "backend active state");
@@ -70,7 +62,7 @@ HARNESS = r'''
                     root.check(JSON.stringify(positions) === JSON.stringify([icon.x, name.x, name.width, dot.x, description.x]), "no active-state layout shift");
                     root.activeLayout = "master";
                     root.selectedIndex = i;
-                    root.check(row.selected && Qt.colorEqual(row.color, root.theme.hover), "Spotlight keyboard selection");
+                    root.check(row.selected && Qt.colorEqual(icon.color, root.theme.hoverText), "Spotlight keyboard selection");
                     root.check(root.activeLayout === "master", "selection independent of active layout");
                     root.check(row.contains(Qt.point(1, 1)) && row.contains(Qt.point(row.width - 1, 45)), "full padded mouse area");
                 }
@@ -99,45 +91,44 @@ HARNESS = r'''
             }
         }
     }
-'''
-
-with tempfile.TemporaryDirectory(prefix='workspace-selector-') as temporary:
-    folder = Path(temporary)
-    output = Path(tempfile.mkdtemp(prefix='workspace-selector-ui-'))
-    backend = folder / 'arch-fixture'
-    backend.write_text('''#!/bin/sh
+"###;
+const BACKEND: &str = r###"#!/bin/sh
 case "$*" in
-  'changelayout --current') printf 'master\\n';;
-  'hyprlayoutmodule --monocle') printf '%s\\n' "$*" > "$SELECTOR_TEST_OUTPUT/applied";;
+  'changelayout --current') printf 'master\n';;
+  'hyprlayoutmodule --monocle') printf '%s\n' "$*" > "$SELECTOR_TEST_OUTPUT/applied";;
   *) exit 9;;
 esac
-''')
-    backend.chmod(0o755)
-    for dependency in SELECTOR.iterdir():
-        if dependency.name == 'SpotlightPopup.qml':
-            popup = dependency.read_text().replace('active: popup.visible', 'active: false')
-            popup = popup.replace('visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None', 'WlrKeyboardFocus.None')
-            (folder / dependency.name).write_text(popup)
-        elif dependency.is_symlink():
-            (folder / dependency.name).symlink_to(dependency.resolve(strict=True))
-    source = (SELECTOR / 'shell.qml').read_text()
-    source = source.replace('Quickshell.env("HOME") + "/.local/bin/arch"', '"' + str(backend) + '"')
-    source = source.replace('"file://" + root.configHome + "/arch/icons/workspace-layout/"', '"file://' + str(REPO / 'assets/icons/workspace-layout') + '/"')
-    # Keep the validation surface from taking keyboard focus from the user's apps.
-    source = source.replace('if (code === 0 && status === 0) root.setOpened(false);', 'if (code === 0 && status === 0) Qt.quit();')
-    source = source.rstrip()[:-1] + HARNESS + '\n}\n'
-    (folder / 'shell.qml').write_text(source)
-    result = subprocess.run(
-        ['qs', '--no-color', '-p', str(folder)],
-        env={**os.environ, 'SELECTOR_TEST_OUTPUT': str(output)},
-        text=True, capture_output=True, timeout=15,
-    )
-    log = result.stdout + result.stderr
-    print(log)
-    assert result.returncode == 0, result.returncode
-    assert log.count('SELECTOR PASS') == 5 and 'SELECTOR FAIL' not in log, log
-    assert not any(error in log for error in ['Failed to load', 'Binding loop', 'Cannot assign', 'No such file']), log
-    assert (output / 'applied').read_text().strip() == 'hyprlayoutmodule --monocle'
-    assert all((output / name).is_file() for name in ['all.png', 'single.png'])
-    print('PASS: geometry, vectors, active state, search, keyboard navigation and apply dispatch')
-    print('UI captures:', output)
+"###;
+#[test]
+#[ignore = "Wayland and Quickshell"]
+fn workspace_layout() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path();
+    let backend = dir.join("arch-fixture");
+    script(&backend, BACKEND);
+    let source = spotlight(dir, "workspace_layout")
+        .replace(
+            r#"Quickshell.env("HOME") + "/.local/bin/arch""#,
+            &json!(backend).to_string(),
+        )
+        .replace(
+            r#""file://" + root.configHome + "/arch/icons/workspace-layout/""#,
+            &format!(r#""file://{ROOT}/assets/icons/workspace-layout/""#),
+        )
+        .replace(
+            "if (code === 0 && status === 0) root.setOpened(false);",
+            "if (code === 0 && status === 0) Qt.quit();",
+        );
+    assert!(source.contains(backend.to_str().unwrap()));
+    inject(&dir.join("shell.qml"), &source, HARNESS);
+    let log = render(qs(dir).env("SELECTOR_TEST_OUTPUT", dir), "SELECTOR PASS");
+    assert_eq!(log.matches("SELECTOR PASS").count(), 5, "{log}");
+    assert!(!log.contains("SELECTOR FAIL") && !log.contains("No such file"));
+    assert_eq!(
+        read(dir.join("applied")).trim(),
+        "hyprlayoutmodule --monocle"
+    );
+    for file in ["all.png", "single.png"] {
+        assert!(dir.join(file).is_file());
+    }
+}

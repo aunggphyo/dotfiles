@@ -1,53 +1,5 @@
-#!/usr/bin/env python3
-"""Render the real connectivity UI against a slow backend without changing radios."""
-import json
-import os
-from pathlib import Path
-import shutil
-import subprocess
-import tempfile
-
-REPO = Path(__file__).resolve().parents[2]
-FIXTURE = r'''
-import json
-import sys
-import time
-
-if sys.argv[1] != "__connectivity":
-    sys.stdin.read()
-    sys.exit()
-
-def emit(kind, data, completed=()):
-    print(json.dumps(dict(kind=kind, data=data, completed=completed)), flush=True)
-
-time.sleep(.35)
-network = dict(networking=True, wifi=True, hardware=True, connected=[], ethernet=[], vpn=[],
-               available=[dict(key=f"net-{i}", name=f"Network {i}", signal=82,
-                               secure=i % 2 == 0, profile=None) for i in range(40)])
-bluetooth = dict(adapters=[dict(key="/fixture", powered=True)],
-                 devices=[dict(key=f"device-{i}", name=f"Device {i}", paired=i < 6,
-                               connected=i < 2, battery=73 if i == 0 else None,
-                               icon="input-keyboard") for i in range(30)])
-cached_networks = network["available"]
-wifi_changes = 0
-emit("network", network)
-emit("bluetooth", bluetooth)
-for line in sys.stdin:
-    request = json.loads(line)
-    if request["action"] == "wifi":
-        time.sleep(.20)
-        wifi_changes += 1
-        error = "Fixture refused the request" if wifi_changes == 1 else None
-        if not error:
-            network["wifi"] = request["enabled"]
-            network["available"] = cached_networks if network["wifi"] else []
-        emit("network", network, [dict(id=request["id"], error=error)])
-    if request["action"] == "scan":
-        network["available"][1]["signal"] = 21
-        emit("network", network, [dict(id=request["id"])])
-'''
-
-HARNESS = r'''
+use super::*;
+const HARNESS: &str = r###"
     property int step: 0
     property int wifiHeight: 0
     property int stableWidth: 0
@@ -118,31 +70,56 @@ HARNESS = r'''
             }
         }
     }
-'''
-
-with tempfile.TemporaryDirectory(prefix="arch-connectivity-") as temp:
-    config = Path(temp)
-    shared = config / "quickshell/shared"
-    shutil.copytree(REPO / ".config/quickshell/shared", shared)
-    (config / "arch").mkdir()
-    (config / "arch/icons").symlink_to(REPO / "assets/icons", target_is_directory=True)
-    (config / "waybar").mkdir()
-    (config / "waybar/style.css").symlink_to(REPO / ".config/waybar/style.css")
-    helper = config / "fixture"
-    helper.write_text("#!/usr/bin/python3\n" + FIXTURE)
-    helper.chmod(0o755)
-    shell = shared / "Connectivity.qml"
-    source = shell.read_text().replace('Quickshell.env("HOME") + "/.local/bin/arch"', json.dumps(str(helper)))
-    source = source.replace('name: "connectivity"', 'name: "connectivityFixture"')
-    shell.write_text(source.rstrip()[:-1] + HARNESS + "\n}\n")
-    anchor = shared / "motion/AnchoredPopup.qml"
-    anchor.write_text(anchor.read_text().replace("active: panel.opened && panel.visible && panel.focusEnabled", "active: false")
-                      .replace("opened && visible && focusEnabled ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None", "WlrKeyboardFocus.None"))
-    env = {**os.environ, "XDG_CONFIG_HOME": str(config),
-           "ARCH_CONNECTIVITY_OPEN": json.dumps(["network", "", 46, 8, False])}
-    result = subprocess.run(["qs", "--no-color", "-p", str(shell)], env=env,
-                            capture_output=True, text=True, timeout=10)
-    output = result.stdout + result.stderr
-    print(output)
-    assert result.returncode == 0 and "CONNECTIVITY PASS" in output
-    assert not any(error in output for error in ("TypeError", "Binding loop", "Unable to assign"))
+"###;
+#[test]
+#[ignore = "Wayland and Quickshell"]
+fn connectivity() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path();
+    icons_at(dir);
+    let shared = dir.join("quickshell/shared");
+    fs::create_dir_all(dir.join("quickshell")).unwrap();
+    copy(".config/quickshell/shared", &shared);
+    fs::create_dir(dir.join("waybar")).unwrap();
+    symlink(
+        Path::new(ROOT).join(".config/waybar/style.css"),
+        dir.join("waybar/style.css"),
+    )
+    .unwrap();
+    let helper = dir.join("fixture");
+    // Strip libtest's progress lines from the JSON protocol.
+    script(
+        &helper,
+        &format!(
+            r#"[ "$1" = __connectivity ] || exec cat >/dev/null
+ARCH_FAKE_RADIOS=1 "{}" --ignored --exact qml::backend::backend --nocapture --quiet | sed -un '/^{{/p'"#,
+            env::current_exe().unwrap().display()
+        ),
+    );
+    let shell = shared.join("Connectivity.qml");
+    let source = read(&shell)
+        .replace(
+            r#"Quickshell.env("HOME") + "/.local/bin/arch""#,
+            &json!(helper).to_string(),
+        )
+        .replace("name: \"connectivity\"", "name: \"connectivityFixture\"");
+    assert!(source.contains(helper.to_str().unwrap()));
+    inject(&shell, &source, HARNESS);
+    let anchor = shared.join("motion/AnchoredPopup.qml");
+    let popup = read(&anchor)
+        .replace(
+            "active: panel.opened && panel.visible && panel.focusEnabled",
+            "active: false",
+        )
+        .replace(
+            "opened && visible && focusEnabled ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None",
+            "WlrKeyboardFocus.None",
+        );
+    fs::write(&anchor, popup).unwrap();
+    render(
+        qs(&shell)
+            .env("XDG_CONFIG_HOME", dir)
+            .env("ARCH_CONNECTIVITY_OPEN", r#"["network","",46,8,false]"#),
+        "CONNECTIVITY PASS",
+    );
+}

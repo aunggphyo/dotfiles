@@ -122,17 +122,17 @@ From the repository root:
 
 ```sh
 luac -p .config/mpv/scripts/arch-osc.lua
-lua tests/mpv/osc.lua
+cargo test --test desktop mpv::osc -- --ignored
 cargo fmt --check
 cargo test --locked
 arch check
 # Optional: opens a temporary player window and tests actual mpv input/rendering.
-python3 tests/mpv/live.py
+cargo test --test desktop mpv::live -- --ignored
 # Compare every SVG reference with actual libass rendering at all icon sizes.
-python3 tests/mpv/icons.py
+cargo test --test desktop mpv::icons -- --ignored
 ```
 
-The Lua harness drives the real script against an mpv API stub with a controlled
+The Rust test uses a Lua fixture to drive the real script against an mpv API stub with a controlled
 clock. It covers independent alignment, volume bounds and mute preservation,
 delayed/cancelled tooltips, continuous drag seeking and gap clicks, partial and
 complete segments, non-seekable input, settings, track menus, playlist scrolling,

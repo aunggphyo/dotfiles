@@ -666,7 +666,7 @@ mod tests {
 mod protocol_tests {
     use super::*;
     #[test]
-    #[ignore = "run through tests/notifications/protocol_fixture.py"]
+    #[ignore = "cargo test --test desktop notifications::protocol_fixture -- --ignored"]
     fn notification_protocol_fixture_activation() {
         assert_eq!(
             std::env::var("ARCH_NOTIFICATION_FIXTURE").as_deref(),

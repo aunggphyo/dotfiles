@@ -122,13 +122,15 @@ ShellRoot {
         anchorDistance: root.popupTop
         bottom: root.popupBottom
         centered: true
+        dynamicHeight: true
+        naturalContentHeight: 240 + agenda.implicitHeight
         WlrLayershell.namespace: "waybar-calendar"
         onDismissed: root.close()
 
         ClippingRectangle {
             contentInsideBorder: false
             id: card
-            width: 484; height: 280
+            width: 484; height: panel.presentationHeight
             color: (root.theme.surface ?? "transparent")
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
@@ -138,8 +140,7 @@ ShellRoot {
             y: panel.cardY
             opacity: panel.fade * (root.theme.opacity ?? 1)
             ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 12
+                x: 12; y: 12; width: parent.width - 24; height: 219
                 spacing: 8
                 RowLayout {
                     Layout.fillWidth: true
@@ -234,10 +235,7 @@ ShellRoot {
                                     Accessible.ignored: !inMonth
                                     Accessible.name: Qt.formatDate(modelData, "dddd, MMMM d, yyyy")
                                     Accessible.role: Accessible.Button
-                                    onClicked: {
-                                        root.selected = modelData;
-                                        root.requestMonth(modelData.getFullYear(), modelData.getMonth());
-                                    }
+                                    onClicked: root.selected = modelData
                                     contentItem: Label {
                                         text: dateButton.modelData.getDate()
                                         font.pixelSize: 11
@@ -255,31 +253,33 @@ ShellRoot {
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
                                             border.color: root.accent
                                         }
+                                        Row {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: parent.height / 2 + 7
+                                            spacing: 2
+                                            Repeater {
+                                                model: dateButton.inMonth ? agenda.dots(dateButton.modelData) : []
+                                                Rectangle {
+                                                    required property string modelData
+                                                    width: 3; height: 3; radius: 1.5
+                                                    color: dateButton.isSelected ? (root.theme.surface ?? "transparent") : modelData
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: -12
-                    Layout.rightMargin: -12
-                    implicitHeight: 1
-                    color: (root.theme.border ?? "transparent")
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 20
-                    spacing: 8
-                    CalendarIcon {}
-                    Label {
-                        Layout.fillWidth: true
-                        text: Qt.formatDate(root.selected, "dddd, d MMMM yyyy")
-                        color: root.secondary; font.pixelSize: 10
-                    }
-                    Label { text: "Calendar"; color: root.muted; font.pixelSize: 10 }
-                }
+            }
+            Agenda {
+                id: agenda
+                y: 239; width: parent.width; height: Math.max(0, parent.height - y)
+                theme: root.theme
+                selected: root.selected
+                today: root.today
+                opened: root.wanted
             }
         }
     }

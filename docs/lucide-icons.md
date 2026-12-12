@@ -70,15 +70,15 @@ Run checks from the repository root after changing the registry or generator:
 cargo fmt --all -- --check
 cargo test --locked
 cargo test --locked --features icon-generation icons::generate
-python3 tests/icons/validate.py
-python3 tests/icons/qml.py
-python3 tests/icons/gtk3.py
-lua tests/mpv/osc.lua
-python3 tests/mpv/icons.py
+cargo test --test desktop icons::validate -- --include-ignored
+cargo test --test desktop icons::qml_icons -- --ignored
+cargo test --test desktop icons::gtk3 -- --ignored
+cargo test --test desktop mpv::osc -- --ignored
+cargo test --test desktop mpv::icons -- --ignored
 ```
 
-The Python scripts are development validators, not runtime dependencies. Graphical
-checks need the relevant installed GTK/Qt/mpv tools and display environment.
+Cargo runs the registry check by default. The opt-in rendering checks require the
+relevant GTK, Qt, Lua, FFmpeg, and librsvg tools and a graphical session.
 Check dynamic mute and battery states, semantic colors, clipping and alignment at
 multiple display scales. Verify application-provided icons and wlogout stay
 unchanged. See the [radius system](radius_system.md) for shared corner tokens.

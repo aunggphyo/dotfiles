@@ -502,6 +502,29 @@ exit 1"#,
 }
 
 #[test]
+#[ignore = "invoked as the wallpaper picker subprocess"]
+fn wallpaper_picker_fixture() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+    let Some(socket) = std::env::var_os("ARCH_WALLPAPER_SOCKET") else {
+        return;
+    };
+    assert_eq!(
+        std::env::var("ARCH_WALLPAPER_TITLE").unwrap(),
+        "Lock screen wallpaper"
+    );
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
+    let mut connection = UnixStream::connect(socket).unwrap();
+    let mut line = String::new();
+    BufReader::new(&connection).read_line(&mut line).unwrap();
+    let model: Value = serde_json::from_str(&line).unwrap();
+    save(&home, "model.json", &model.to_string());
+    if home.join("apply").exists() {
+        writeln!(connection, "{}", json!({"index":1,"preview":false})).unwrap();
+    }
+}
+
+#[test]
 fn wallpaper_picker_keeps_the_selected_path_and_honors_cancel() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
@@ -513,24 +536,12 @@ fn wallpaper_picker_keeps_the_selected_path_and_honors_cancel() {
         "hyprctl",
         r#"printf '[{"name":"eDP-1","focused":true}]'"#,
     );
+    let picker = std::env::current_exe().unwrap();
+    std::os::unix::fs::symlink(picker, home.join("tools/picker")).unwrap();
     tool(
         home,
         "qs",
-        r#"exec /usr/bin/python3 - <<'PYTHON'
-import json, os, socket
-from pathlib import Path
-
-assert os.environ["ARCH_WALLPAPER_TITLE"] == "Lock screen wallpaper"
-with socket.socket(socket.AF_UNIX) as connection:
-    connection.connect(os.environ["ARCH_WALLPAPER_SOCKET"])
-    with connection.makefile("rb") as stream:
-        model = json.loads(stream.readline())
-    home = Path.home()
-    (home / "model.json").write_text(json.dumps(model))
-    if (home / "apply").exists():
-        connection.sendall(b'{"index":1,"preview":false}\n')
-PYTHON
-"#,
+        "exec picker --exact wallpaper_picker_fixture --ignored",
     );
     let destination = home.join("config/hypr/wallpaper_effects/.wallpaper_lock");
     success(run(home, &["hyprlockwallpaperselect"]));

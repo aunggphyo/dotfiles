@@ -91,8 +91,8 @@ Physical refresh-rate coverage was limited to 60 Hz. A temporary 2× headless ou
 - `src/workflows/spotlight.rs`
 - `src/workflows/wallpaper.rs`
 - `tests/native_desktop.rs`
-- `tests/qml/popup_session.py`
-- `tests/qml/spotlight_chrome.py`
+- `tests/qml/popup_session.rs`
+- `tests/qml/spotlight_chrome.rs`
 
 </details>
 

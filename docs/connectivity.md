@@ -33,4 +33,4 @@ The warm columns are medians. Each cold measurement starts with the Quickshell h
 - QML: `.config/quickshell/shared/Connectivity.qml`, `ToggleSwitch.qml`, `motion/AnchoredPopup.qml`, `.config/quickshell/spotlight_menus/shell.qml`, and `.config/quickshell/ssh_manager/`.
 - Desktop configuration: `.config/waybar/{modules,modulescustom,modulesgroups,popup.css,style.css}`, `.config/hypr/{configs/system_layer_rules.lua,lua/layer_rules.lua}`, `.config/arch/notifications/style.css`, and `snapshot.json`.
 - Rust: `src/connectivity.rs`, `src/main.rs`, `src/desktop/popup_theme.rs`, `src/notify/quick.rs`, and `src/workflows/{mod.rs,spotlight.rs}`.
-- Tests: `tests/qml/{connectivity,popup_session}.py`, `tests/cli.rs`, and `src/tests.rs`.
+- Tests: `tests/qml/{connectivity,popup_session}.rs`, `tests/cli.rs`, and `src/tests.rs`.

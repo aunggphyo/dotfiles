@@ -7,3 +7,7 @@ Install-Logs/
 
 # Runtime authentication state can be created by graphical validation.
 /.config/pulse/
+
+# Calendar installation data and Google desktop client downloads
+/.config/arch/calendar/
+client_secret_*.json

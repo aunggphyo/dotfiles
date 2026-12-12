@@ -66,4 +66,5 @@ installation, and supported cache locations.
 - [Lucide icons](docs/lucide-icons.md)
 - [Native lock screen](docs/lockscreen.md)
 - [Waybar tooltips](docs/waybar-tooltips.md)
+- [Google Calendar user guide, troubleshooting and setup](docs/calendar.md)
 - [License and credits](docs/license-and-credits.md)
