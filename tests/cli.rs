@@ -1513,7 +1513,7 @@ fn ssh_shortcut_and_launcher_target_the_native_manager() {
     let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
     assert!(read(".config/hypr/configs/system_keybinds.lua")
         .contains(r#"bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch ssh manager")"#));
-    let desktop = read(".local/share/applications/io.github.arch.SshManager.desktop");
+    let desktop = read("assets/desktop/io.github.arch.SshManager.desktop");
     assert!(desktop.contains(r#"Exec="@@DOTFILES_HOME@@/.local/bin/arch" ssh manager"#));
     assert!(desktop.contains("Icon=io.github.arch.SshManager"));
     assert!(!read(".config/hypr/lua/startup.lua").contains("ssh_manager"));

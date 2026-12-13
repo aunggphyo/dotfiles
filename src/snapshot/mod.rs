@@ -132,10 +132,6 @@ pub struct Selection {
     pub files: BTreeSet<PathBuf>,
     pub generated: HashMap<PathBuf, String>,
 }
-pub(crate) const SSH_DESKTOP_FILES: [&str; 2] = [
-    ".local/share/applications/io.github.arch.SshManager.desktop",
-    ".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg",
-];
 
 pub fn collect(home: &Path) -> Result<Selection> {
     let mut selected = BTreeSet::new();
@@ -217,7 +213,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             &mut selected,
         )?;
     }
-    for file in SSH_DESKTOP_FILES {
+    for (_, file) in SSH_DESKTOP_FILES {
         add(home, file, &mut selected)?;
     }
     add(home, ".zshrc", &mut selected)?;

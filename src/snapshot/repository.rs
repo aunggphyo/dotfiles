@@ -90,7 +90,7 @@ fn candidates(root: &Path) -> Result<BTreeSet<PathBuf>> {
             }
         }
     }
-    for file in super::SSH_DESKTOP_FILES {
+    for (file, _) in SSH_DESKTOP_FILES {
         if root.join(file).is_file() {
             paths.insert(PathBuf::from(file));
         }

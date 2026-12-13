@@ -2916,12 +2916,12 @@
       "mode": 420
     },
     {
-      "path": ".local/share/applications/io.github.arch.SshManager.desktop",
+      "path": "assets/desktop/io.github.arch.SshManager.desktop",
       "sha256": "f841f431afa467188a41178b4ad33f5612a659638c662e4a8b53f0111e8b40e5",
       "mode": 420
     },
     {
-      "path": ".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg",
+      "path": "assets/desktop/io.github.arch.SshManager.svg",
       "sha256": "a4452a4a4cf8d8c6a2c017dee03837bfb80e65ec00a43a430afe3caa17f2db7f",
       "mode": 420
     }

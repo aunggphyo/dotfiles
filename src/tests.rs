@@ -495,13 +495,13 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read(captured.path().join("assets/icons/lucide/volume.svg")).unwrap(),
         fs::read(repo().join("assets/icons/lucide/volume.svg")).unwrap()
     );
-    for path in snapshot::SSH_DESKTOP_FILES {
+    for (path, _) in SSH_DESKTOP_FILES {
         assert_eq!(
             fs::read(captured.path().join(path)).unwrap(),
             fs::read(repo().join(path)).unwrap()
         );
     }
-    assert!(!captured.path().join(".local/share/fonts").exists());
+    assert!(!captured.path().join(".local").exists());
     assert!(!captured.path().join(".config/arch/icons").exists());
     for path in [
         ".config/hypr/hyprlock-1080p.conf",
@@ -568,6 +568,22 @@ fn normal_installer_includes_calendar() {
         temp.path().to_str().unwrap().into(),
     ])
     .unwrap();
+    let launcher = temp
+        .path()
+        .join(".local/share/applications/io.github.arch.SshManager.desktop");
+    assert!(fs::read_to_string(launcher).unwrap().contains(&format!(
+        r#"Exec="{}/.local/bin/arch" ssh manager"#,
+        temp.path().display()
+    )));
+    assert_eq!(
+        fs::read(
+            temp.path()
+                .join(".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg")
+        )
+        .unwrap(),
+        fs::read(repo().join("assets/desktop/io.github.arch.SshManager.svg")).unwrap()
+    );
+    assert!(!temp.path().join("assets/desktop").exists());
     let chooser = ".local/lib/arch/chooser.so";
     assert_eq!(
         fs::read(temp.path().join(chooser)).unwrap(),

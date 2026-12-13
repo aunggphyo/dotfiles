@@ -180,7 +180,24 @@ pub fn notification_file(config: &Path, name: &str) -> PathBuf {
     }
 }
 
+// Only these application assets belong in a desktop snapshot. Never scan ~/.local.
+pub(crate) const SSH_DESKTOP_FILES: [(&str, &str); 2] = [
+    (
+        "assets/desktop/io.github.arch.SshManager.desktop",
+        ".local/share/applications/io.github.arch.SshManager.desktop",
+    ),
+    (
+        "assets/desktop/io.github.arch.SshManager.svg",
+        ".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg",
+    ),
+];
+
 pub fn repository_path(home_relative: &Path) -> PathBuf {
+    for (source, destination) in SSH_DESKTOP_FILES {
+        if home_relative == Path::new(destination) {
+            return PathBuf::from(source);
+        }
+    }
     let path = if home_relative == Path::new(".zshrc") {
         PathBuf::from(".config/zsh/.zshrc")
     } else if home_relative == Path::new(".local/share/fonts/ArchLucide.ttf") {
@@ -222,6 +239,11 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
 }
 
 pub fn installation_path(repo_relative: &Path) -> PathBuf {
+    for (source, destination) in SSH_DESKTOP_FILES {
+        if repo_relative == Path::new(source) {
+            return PathBuf::from(destination);
+        }
+    }
     if repo_relative == Path::new(".config/zsh/.zshrc") {
         PathBuf::from(".zshrc")
     } else if repo_relative == Path::new(".config/arch/fonts/archlucide.ttf") {
