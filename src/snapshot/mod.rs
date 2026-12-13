@@ -174,6 +174,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         ".config/nox/notifications/icons"
     };
     add(home, notification_icons, &mut selected)?;
+    add(home, ".config/arch/notifications/sounds/minimal", &mut selected)?;
     for name in ["config.json", "style.css"] {
         let path = notification_file(&home.join(".config"), name);
         if path.is_file() {

@@ -70,6 +70,7 @@ const NOTIF_XML: &str = r#"
 const CTRL_XML: &str = r#"
 <node>
   <interface name="org.arch.Notify">
+    <method name="Sound"><arg name="args" type="as" direction="in"/><arg name="status" type="s" direction="out"/></method>
     <method name="PlaySound"><arg name="kind" type="s" direction="in"/></method>
     <method name="ToggleQuickSettings">
       <arg name="monitor" type="s" direction="in"/>
@@ -216,12 +217,14 @@ impl Daemon {
             },
         );
 
+        let sounds = ui.sounds();
+        sounds.watch_power();
         let daemon = Rc::new(Self {
             conn,
             store,
             ui,
             activator: super::activation::Activator::default(),
-            sounds: Rc::new(super::sound::Sounds::default()),
+            sounds,
             pending_actions: RefCell::default(),
             revisions: RefCell::default(),
             revision: Cell::new(0),
@@ -298,6 +301,7 @@ impl Daemon {
             UiAction::Invoke { id, action } => self.invoke(id, action),
             UiAction::ToggleDnd(dnd) => {
                 self.store.borrow_mut().dnd = dnd;
+                self.sounds.dnd.set(dnd);
                 self.emit_subscribe();
             }
             UiAction::ClearAll => {
@@ -470,6 +474,11 @@ impl Daemon {
                     .sender()
                     .map(|s| s.to_string())
                     .unwrap_or_default();
+                if self.sounds.duplicate_reminder(&param) {
+                    invocation
+                        .return_value(Some(&(self.store.borrow_mut().alloc_id(),).to_variant()));
+                    return;
+                }
                 let count = self.store.borrow().count();
                 param.transient |= param.is_hardware_osd();
                 let transient = param.transient;
@@ -480,22 +489,21 @@ impl Daemon {
                     .insert(res.id, self.revision.get());
                 let mut final_param = param;
                 final_param.id = res.id;
-                if res.show_popup
-                    && !final_param.suppress_sound
-                    && (final_param.sound.is_some() || final_param.sound_file.is_some())
-                {
-                    self.sounds.play(
-                        final_param.sound.clone().unwrap_or_default(),
-                        final_param.sound_file.clone(),
-                        res.id,
-                    );
+                if self.store.borrow().inhibitors.is_empty() || final_param.bypass_dnd {
+                    self.sounds
+                        .notification(&final_param, res.replaced, self.store.borrow().dnd);
                 }
                 // D-Bus acknowledgement and sound scheduling do not wait for
                 // widget construction, image decode, or playback completion.
                 super::trace::mark("notify_reply", res.id);
                 invocation.return_value(Some(&(res.id,).to_variant()));
+                // A replacement updates history in place. Never resurrect an overflow card.
+                let show = res.show_popup
+                    && (!res.replaced
+                        || final_param.is_hardware_osd()
+                        || self.ui.visible_toast(res.id));
                 self.ui
-                    .upsert_notification(final_param, res.show_popup, res.timeout_secs);
+                    .upsert_notification(final_param, show, res.timeout_secs);
                 if transient && !res.show_popup {
                     self.revisions.borrow_mut().remove(&res.id);
                     self.emit_closed(res.id, REASON_EXPIRED);
@@ -544,11 +552,21 @@ impl Daemon {
         invocation: gio::DBusMethodInvocation,
     ) {
         match method {
+            "Sound" => {
+                let args = params.child_get::<Vec<String>>(0);
+                match self.sounds.command(&args) {
+                    Ok(status) => {
+                        self.ui.sync_sounds();
+                        invocation.return_value(Some(&(status,).to_variant()));
+                    }
+                    Err(e) => invocation.return_error(gio::DBusError::InvalidArgs, &e.to_string()),
+                }
+            }
             "PlaySound" => {
                 if let Some((kind,)) = params.get::<(String,)>()
-                    && ["screenshot", "volume", "error", "notification"].contains(&kind.as_str())
+                    && !self.store.borrow().dnd
                 {
-                    self.sounds.play(kind, None, 0);
+                    self.sounds.play(&kind);
                 }
                 invocation.return_value(None);
             }
@@ -589,6 +607,7 @@ impl Daemon {
                     s.dnd = !s.dnd;
                     s.dnd
                 };
+                self.sounds.dnd.set(dnd);
                 self.ui.set_dnd(dnd);
                 self.emit_subscribe();
                 invocation.return_value(Some(&(dnd,).to_variant()));
@@ -708,7 +727,7 @@ mod protocol_tests {
             assert_eq!(daemon.store.borrow().get(stale).unwrap().summary,"Replacement");
             assert!(!daemon.pending_actions.borrow().contains(&stale));
             // DND and suppress-sound must leave the existing audio worker idle.
-            let sound_count=|| std::fs::read(root.join("sound-played")).unwrap_or_default().len();
+            let sound_count=||daemon.sounds.requests.get();
             let count=sound_count();
             daemon.store.borrow_mut().dnd=true;
             submit(vec![],HashMap::from([("x-arch-sound","screenshot".to_variant())])).await;pause().await;
@@ -726,8 +745,7 @@ mod protocol_tests {
                 for _ in 0..50 {if daemon.store.borrow().get(id).is_none(){break;}pause().await;}
                 assert!(daemon.store.borrow().get(id).is_none(),"native screenshot {action} action completed");
             }
-            for _ in 0..20 {if sound_count()==count+3*6 {break;}pause().await;}
-            assert_eq!(sound_count(),count+3*6,"exactly one asynchronous sound per screenshot");
+            assert_eq!(sound_count(),count+3,"exactly one asynchronous sound per screenshot");
             assert!(!file.exists());
             let opened=std::fs::read_to_string(root.join("opened-uri")).unwrap();assert!(opened.contains("literal $name ; screenshot.png")||opened.contains("literal%20%24name")||opened.contains("literal%20$name"),"file URI passed as data: {opened}");
             super::super::ui::test_click_routing(&daemon.store.borrow().config().clone());

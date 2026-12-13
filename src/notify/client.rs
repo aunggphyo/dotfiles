@@ -85,7 +85,6 @@ pub fn play_sound(kind: &str) -> bool {
     let Ok(bus) = crate::bus::connect(gio::BusType::Session) else {
         return false;
     };
-    // Explicit user feedback (e.g. volume OSD) retains its existing DND bypass.
     match bus.call_sync(
         Some(super::dbus::CTRL_BUS),
         super::dbus::CTRL_PATH,

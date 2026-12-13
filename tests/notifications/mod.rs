@@ -156,10 +156,8 @@ fn register(bus: &gio::DBusConnection, state: &State, listeners: &Listeners) {
 fn fixtures(root: &Path) {
     let config = root.join("config");
     let apps = root.join("data/applications");
-    let sounds = root.join(".local/share/sounds/freedesktop/stereo");
     for dir in [
         &apps,
-        &sounds,
         &root.join("bin"),
         &root.join("run/hypr/fixture"),
     ] {
@@ -188,11 +186,6 @@ fn fixtures(root: &Path) {
         format!("[Default Applications]\n{mime}"),
     )
     .unwrap();
-    fs::write(sounds.join("screen-capture.oga"), "fixture").unwrap();
-    script(
-        &root.join("bin/paplay"),
-        r#"printf played >> "$HOME/sound-played""#,
-    );
 }
 #[test]
 #[ignore = "Wayland and private session bus"]

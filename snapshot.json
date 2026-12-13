@@ -485,7 +485,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_layer_rules.lua",
-      "sha256": "2ba391c496fee7d1ca6438ae3e5613d2a8b5adf99d0c860807639495962fcd18",
+      "sha256": "d252f7c1763aba2209cbbfb0fae3d15871433b31caa3c9fd7dde4775777c5cf7",
       "mode": 420
     },
     {
@@ -665,7 +665,7 @@
     },
     {
       "path": ".config/arch/notifications/config.json",
-      "sha256": "d25077dd78b2e544b3e9fd561e8b3a46d9d98a014d525b33618cdf98342bd33e",
+      "sha256": "c3460dca1fb1596b25878102b71f3dfed244753c56c1904b285d6b693f2e3fa6",
       "mode": 493
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "236cf350fcdd19da0d92b4a7d16827605ca6e930730f79dc04a97ce98a9cfa39",
+      "sha256": "7738a8526e9148dcd4d3cd5ec782faba298d67937ed8668446c2655cfbf3c163",
       "mode": 420
     },
     {
@@ -2911,6 +2911,11 @@
       "mode": 420
     },
     {
+      "path": ".config/arch/notifications/icons/lucide-arrow-up-right-symbolic.svg",
+      "sha256": "6a4ef51cd055aedbb81ccf1a3c0ac51d37b6f1919fc083f33f24b5e012e2d538",
+      "mode": 420
+    },
+    {
       "path": ".config/arch/notifications/icons/lucide-chevron-down-symbolic.svg",
       "sha256": "e1ea00f0e8486ef04395436cb95389c8262cea1f7e321418c74180570c378d56",
       "mode": 420
@@ -2928,6 +2933,66 @@
     {
       "path": "assets/desktop/io.github.arch.SshManager.svg",
       "sha256": "a4452a4a4cf8d8c6a2c017dee03837bfb80e65ec00a43a430afe3caa17f2db7f",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/battery-low.wav",
+      "sha256": "f7994f871582faa0689e111ff33243db846386704c00c96eabc9eb12568905f9",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/charging.wav",
+      "sha256": "094d53af9ff4d34f58668e82ac4963c858770ecabde48842ef9c44327ccc2a49",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/critical.wav",
+      "sha256": "a275ff341a7eed092c6d41e97f4b42e577433ccbcba7668cdb351777ee197bfd",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/error.wav",
+      "sha256": "ae758482aa122b427e97f6ca69f1cbba810a97c4348b477793323a16e84680a1",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/message.wav",
+      "sha256": "5143dce04b04831e02236fb19d5bee9e27a0437c76bca02657866a31234fcbb5",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/notification.wav",
+      "sha256": "6243992596e3860790a4f632847738ed5609127aa2ec6c55e400ed078d85aa8c",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/reminder.wav",
+      "sha256": "71d51ebab72f50bfa9a4d7879ce27a60af886564c1ed478d9482481492097a4f",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/screenshot.wav",
+      "sha256": "2eb4b9c6fc579d592658d46679fc3f84b66f3ec492d0a76b53284861d6414688",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/success.wav",
+      "sha256": "11994ba628286b932387adca0664baf05f16610be02e1afb0951c28ea1958dc6",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/sounds/minimal/volume.wav",
+      "sha256": "8e3df319c803f60153896be76384855e9fbfd3e38367cd03ddacad1e77d8ca69",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-settings-2-symbolic.svg",
+      "sha256": "687776e16df2137a7c606cc0f5f7cc6a531a76ae1f3d4fa7fd6a1a2f95b4d835",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-music-2-symbolic.svg",
+      "sha256": "1ad2be9dd9fc04dd1d4202e15eef2cf5663ffaad9834ec97ad2c5cd564586720",
       "mode": 420
     }
   ]

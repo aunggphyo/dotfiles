@@ -5,6 +5,7 @@ use super::model::{
 };
 use super::motion::{MotionBin, TOKENS, backdrop_input, motion_enabled};
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
+use super::toasts::ToastStack;
 use crate::{brightness, bus};
 use gio::glib::{self, ControlFlow, SourceId, VariantDict};
 use gtk4::{
@@ -94,6 +95,7 @@ struct CardHandle {
     divider: Separator,
     footer_scroll: ScrolledWindow,
     actions_box: GtkBox,
+    indicator: Cell<Option<(usize, bool)>>,
     current_param: RefCell<NotificationParam>,
 }
 
@@ -220,7 +222,9 @@ impl CardHandle {
         close_button.set_tooltip_text(Some("Dismiss"));
         close_button.update_property(&[accessible::Property::Label("Dismiss")]);
         close_button.add_css_class("close-button");
-        overlay.add_overlay(&close_button);
+        if !param.is_hardware_osd() {
+            overlay.add_overlay(&close_button);
+        }
 
         row.set_child(Some(&clamp));
 
@@ -242,6 +246,7 @@ impl CardHandle {
             divider,
             footer_scroll,
             actions_box,
+            indicator: Cell::default(),
             current_param: RefCell::new(param.clone()),
         });
 
@@ -275,10 +280,19 @@ impl CardHandle {
                 });
             }
         });
-        default_action.add_controller(click);
+        if !param.is_hardware_osd() {
+            default_action.add_controller(click);
+        }
 
         card.update(param, cfg, &on_action);
         card
+    }
+
+    // Only history cards need a ListBoxRow. Layer surfaces position the content directly.
+    fn take_surface_content(&self) -> gtk4::Widget {
+        let child = self.row.child().unwrap();
+        self.row.set_child(None::<&gtk4::Widget>);
+        child
     }
 
     fn update(
@@ -289,11 +303,10 @@ impl CardHandle {
     ) {
         *self.current_param.borrow_mut() = param.clone();
 
-        for class in ["low", "normal", "critical"] {
-            self.notification_box.remove_css_class(class);
+        if param.is_hardware_osd() {
+            self.update_osd(&param);
+            return;
         }
-        self.notification_box
-            .add_css_class(param.urgency.css_class());
 
         for class in ["success", "warning", "error"] {
             self.icon_container.remove_css_class(class);
@@ -320,37 +333,10 @@ impl CardHandle {
             self.body.set_visible(false);
         }
 
-        let osd = param.is_hardware_osd();
         self.notification_box
             .set_css_classes(&["notification", param.urgency.css_class()]);
-        if osd {
-            self.notification_box.add_css_class("hardware-osd");
-        }
-        if param.sync_tag.as_deref() != Some("volume_notif") {
-            clear_volume_style(&self.segmented.widget);
-            clear_volume_style(&self.img);
-            clear_volume_style(&self.percentage);
-        }
-        self.segmented.widget.set_visible(osd);
-        self.progress_bar.set_visible(!osd);
-        if osd {
-            self.body.set_visible(false);
-            self.segmented
-                .set_upper(if param.sync_tag.as_deref() == Some("volume_notif") {
-                    f64::from(crate::controls::OUTPUT_VOLUME_MAX)
-                } else {
-                    100.0
-                });
-            self.segmented
-                .set_value(f64::from(param.progress.unwrap_or(0)));
-            self.segmented.set_muted(param.muted);
-            if param.sync_tag.as_deref() == Some("volume_notif") {
-                let level = param.progress.unwrap_or(0).max(0) as u32;
-                style_volume(&self.segmented.widget, level, param.muted);
-                style_volume(&self.img, level, param.muted);
-                style_volume(&self.percentage, level, param.muted);
-            }
-        }
+        self.segmented.widget.set_visible(false);
+        self.progress_bar.set_visible(true);
         if let Some(pct) = param.progress {
             self.progress_bar
                 .set_fraction((f64::from(pct) / 100.0).clamp(0.0, 1.0));
@@ -362,7 +348,41 @@ impl CardHandle {
 
         self.update_icons(&param, cfg);
         self.update_inline_image(param.inline_image.as_deref(), cfg);
+        self.indicator.set(None);
         self.update_actions(&param, on_action);
+    }
+
+    fn update_osd(&self, param: &NotificationParam) {
+        self.summary.set_visible(false);
+        self.body.set_visible(false);
+        self.divider.set_visible(false);
+        self.footer_scroll.set_visible(false);
+        self.progress_bar.set_visible(false);
+        self.progress_row.set_visible(true);
+        self.img_app_icon.set_visible(false);
+        self.img
+            .set_icon_name(Some(crate::icons::symbolic(param.fallback_icon())));
+        let volume = param.sync_tag.as_deref() == Some("volume_notif");
+        let level = param.progress.unwrap_or(0).max(0) as u32;
+        self.percentage.set_text(&format!("{level}%"));
+        self.segmented.set_upper(if volume {
+            f64::from(crate::controls::OUTPUT_VOLUME_MAX)
+        } else {
+            100.
+        });
+        self.segmented.set_value(f64::from(level));
+        self.segmented.set_muted(param.muted);
+        for widget in [
+            self.segmented.widget.upcast_ref::<gtk4::Widget>(),
+            self.img.upcast_ref(),
+            self.percentage.upcast_ref(),
+        ] {
+            if volume {
+                style_volume(widget, level, param.muted);
+            } else {
+                clear_volume_style(widget);
+            }
+        }
     }
 
     fn update_icons(self: &Rc<Self>, param: &NotificationParam, cfg: &NotifyConfig) {
@@ -380,9 +400,6 @@ impl CardHandle {
         self.img.set_icon_name(Some(fallback));
         self.img.set_visible(true);
 
-        if param.is_hardware_osd() {
-            return;
-        }
         let mut has_art = false;
         if let Some(raw) = &param.image_data {
             let raw = raw.clone();
@@ -477,6 +494,74 @@ impl CardHandle {
         });
     }
 
+    fn stack_footer(&self, state: Option<(usize, bool)>, ui: &Rc<NotifyUi>, stack: &ToastStack) {
+        let old = self.indicator.replace(state);
+        if old == state {
+            return;
+        }
+        let param = self.current_param.borrow();
+        // Only the leading control belongs to the stack. Keep sender actions,
+        // their focus and their callbacks intact across layer changes.
+        if old.is_some()
+            && let Some(indicator) = self.actions_box.first_child()
+        {
+            self.actions_box.remove(&indicator);
+        }
+        let Some((count, expanded)) = state else {
+            if param.actions.is_empty() {
+                self.update_actions(&param, &ui.on_action);
+            } else if let Some(start) = self.actions_box.first_child() {
+                start.set_visible(true);
+            }
+            return;
+        };
+        self.divider.set_visible(true);
+        self.footer_scroll.set_visible(true);
+        if !param.actions.is_empty()
+            && let Some(start) = self.actions_box.first_child()
+        {
+            start.set_visible(false);
+        }
+        let button = Button::new();
+        button.add_css_class("card-action");
+        button.add_css_class("stack-indicator");
+        button.set_halign(Align::Start);
+        button.set_hexpand(true);
+        let content = GtkBox::new(Orientation::Horizontal, 4);
+        let text = if expanded {
+            "Show less"
+        } else if count == 1 {
+            "+1 notification"
+        } else {
+            "+2 notifications"
+        };
+        content.append(&Label::new(Some(text)));
+        if expanded {
+            let icon = super::quick::quick_symbol("chevron-down", 14);
+            icon.add_css_class("stack-up");
+            content.append(&icon);
+        }
+        button.set_child(Some(&content));
+        let weak = Rc::downgrade(ui);
+        let target = stack.downgrade();
+        button.connect_clicked(move |_| {
+            if let Some((ui, stack)) = weak.upgrade().zip(target.upgrade()) {
+                ui.toggle_stack(&stack);
+            }
+        });
+        self.actions_box.prepend(&button);
+        if param.actions.is_empty() && old.is_none() {
+            let open = Button::new();
+            open.add_css_class("card-action");
+            open.set_child(Some(&super::quick::quick_symbol("arrow-up-right", 16)));
+            open.set_tooltip_text(Some("Open Application"));
+            let cb = ui.on_action.clone();
+            let id = param.id;
+            open.connect_clicked(move |_| cb(UiAction::Body { id }));
+            self.actions_box.append(&open);
+        }
+    }
+
     fn update_actions(&self, param: &NotificationParam, on_action: &ActionCallback) {
         while let Some(child) = self.actions_box.first_child() {
             self.actions_box.remove(&child);
@@ -501,18 +586,26 @@ impl CardHandle {
         let theme = IconTheme::for_display(&display);
         let id = param.id;
         for action in &param.actions {
-            let icon_name = recognized_action_icon(&action.label)
-                .map(crate::icons::symbolic)
-                .or_else(|| {
-                    (param.action_icons && theme.has_icon(&action.id)).then_some(action.id.as_str())
-                });
-            let btn = match icon_name {
-                Some(icon) if theme.has_icon(icon) => Button::from_icon_name(icon),
-                _ => Button::with_label(&action.label),
+            let (btn, tooltip) = if action.opens_application() {
+                let btn = Button::new();
+                btn.set_child(Some(&super::quick::quick_symbol("arrow-up-right", 16)));
+                (btn, "Open Application")
+            } else {
+                let icon_name = recognized_action_icon(&action.label)
+                    .map(crate::icons::symbolic)
+                    .or_else(|| {
+                        (param.action_icons && theme.has_icon(&action.id))
+                            .then_some(action.id.as_str())
+                    });
+                let btn = match icon_name {
+                    Some(icon) if theme.has_icon(icon) => Button::from_icon_name(icon),
+                    _ => Button::with_label(&action.label),
+                };
+                (btn, action.label.as_str())
             };
             btn.add_css_class("card-action");
-            btn.set_tooltip_text(Some(&action.label));
-            btn.update_property(&[accessible::Property::Label(&action.label)]);
+            btn.set_tooltip_text(Some(tooltip));
+            btn.update_property(&[accessible::Property::Label(tooltip)]);
             let cb = on_action.clone();
             let action_id = action.id.clone();
             btn.connect_clicked(move |_| {
@@ -695,7 +788,12 @@ struct HardwareRow {
 }
 
 impl HardwareRow {
-    fn new(parent: &GtkBox, kind: Hardware, default_icon: &str) -> Rc<Self> {
+    fn new(
+        parent: &GtkBox,
+        kind: Hardware,
+        default_icon: &str,
+        sounds: &Rc<super::sound::Sounds>,
+    ) -> Rc<Self> {
         let name = match kind {
             Hardware::Volume => "Output",
             Hardware::Microphone => "Microphone",
@@ -748,6 +846,7 @@ impl HardwareRow {
             on_state: RefCell::default(),
         });
         let weak = Rc::downgrade(&row);
+        let sounds = sounds.clone();
         row.scale.connect_value_changed(move |scale| {
             let Some(row) = weak.upgrade() else {
                 return;
@@ -762,6 +861,7 @@ impl HardwareRow {
             if row.writing.replace(true) {
                 return;
             }
+            let sounds = sounds.clone();
             glib::spawn_future_local(async move {
                 while let Some(value) = row.pending.take() {
                     let error =
@@ -769,6 +869,13 @@ impl HardwareRow {
                             .await
                             .ok()
                             .flatten();
+                    if error.is_none() {
+                        sounds.play(match kind {
+                            Hardware::Volume => "volume",
+                            Hardware::Microphone => "microphone",
+                            Hardware::Brightness => "brightness",
+                        });
+                    }
                     row.scale.widget.set_tooltip_text(error.as_deref());
                     // Read back device rounding and failed writes from the system.
                     if let Ok(Some((level, muted))) = gio::spawn_blocking(move || kind.read()).await
@@ -1076,18 +1183,29 @@ impl ControlCenterWidgets {
         }
 
         let quick = super::quick::QuickSettings::new(app);
-        let volume = HardwareRow::new(&quick.content, Hardware::Volume, &cfg.volume_label);
+        let volume = HardwareRow::new(
+            &quick.content,
+            Hardware::Volume,
+            &cfg.volume_label,
+            &quick.sounds.engine,
+        );
         volume.root.append(&quick.output.button);
-        let mic = HardwareRow::new(&quick.content, Hardware::Microphone, &cfg.mic_label);
+        let mic = HardwareRow::new(
+            &quick.content,
+            Hardware::Microphone,
+            &cfg.mic_label,
+            &quick.sounds.engine,
+        );
         mic.root.append(&quick.input.button);
         let display_backlights = GtkBox::new(Orientation::Vertical, 0);
         let backlight = HardwareRow::new(
             &display_backlights,
             Hardware::Brightness,
             &cfg.backlight_label,
+            &quick.sounds.engine,
         );
         quick.append_keyboard_backlight(&display_backlights);
-        quick.content.append(&display_backlights);
+        quick.backlights.append(&display_backlights);
 
         // 4. Title + Clear All
         let title_box = GtkBox::new(Orientation::Horizontal, 8);
@@ -1411,6 +1529,9 @@ impl ControlCenterWidgets {
                 };
                 // Server changes include switching the default sink or source.
                 let server = line.contains(" on server ");
+                if server {
+                    cc.quick.sounds.engine.output_changed();
+                }
                 if server || line.contains(" on sink ") {
                     cc.volume.refresh_mute();
                     cc.quick.output.refresh();
@@ -1555,9 +1676,14 @@ pub struct NotifyUi {
     config: RefCell<NotifyConfig>,
     user_provider: CssProvider,
     popup_window: Window,
-    popup_motion: MotionBin,
-    popup_list: ListBox,
-    popup_cards: RefCell<HashMap<u32, Rc<CardHandle>>>,
+    stack: super::toasts::ToastStack,
+    osd_window: Window,
+    osd_motion: MotionBin,
+    osd_card: RefCell<Option<Rc<CardHandle>>>,
+    osd_id: Cell<Option<u32>>,
+    popup_cards: RefCell<HashMap<u32, (Rc<CardHandle>, ToastStack)>>,
+    other_stacks: RefCell<Vec<(Window, ToastStack)>>,
+    stack_backdrops: RefCell<Vec<Window>>,
     popup_timers: RefCell<HashMap<u32, SourceId>>,
     control_center: Rc<ControlCenterWidgets>,
     backdrops: RefCell<Vec<Window>>,
@@ -1588,14 +1714,25 @@ impl NotifyUi {
         popup_window.set_namespace(Some("nox-notification-popup"));
         popup_window.set_keyboard_mode(KeyboardMode::None);
 
-        let popup_list = ListBox::new();
-        popup_list.set_selection_mode(SelectionMode::None);
-        popup_list.add_css_class("floating-notifications");
-        let popup_motion = MotionBin::new(&popup_list);
-        popup_window.set_child(Some(&popup_motion));
-        let closing_list = popup_list.clone();
-        popup_window.connect_hide(move |_| closing_list.remove_all());
-        popup_window.set_visible(false);
+        let stack = super::toasts::ToastStack::new();
+        Self::wrap_stack(&popup_window, &stack);
+
+        let osd_window = Window::builder()
+            .application(app)
+            .decorated(false)
+            .resizable(false)
+            .focusable(false)
+            .build();
+        osd_window.add_css_class("arch-notify-surface");
+        osd_window.init_layer_shell();
+        osd_window.set_namespace(Some("arch-system-osd"));
+        osd_window.set_keyboard_mode(KeyboardMode::None);
+        osd_window.set_layer(Layer::Overlay);
+        // Ignore reserved Waybar space so the midpoint is the physical output center.
+        osd_window.set_exclusive_zone(-1);
+        let osd_content = GtkBox::new(Orientation::Vertical, 0);
+        let osd_motion = MotionBin::new(&osd_content);
+        osd_window.set_child(Some(&osd_motion));
 
         let control_center = ControlCenterWidgets::new(app, &cfg, on_action.clone());
         let tooltip_guard = Rc::new(RefCell::new(None));
@@ -1609,9 +1746,14 @@ impl NotifyUi {
             config: RefCell::new(cfg.clone()),
             user_provider,
             popup_window,
-            popup_motion,
-            popup_list,
+            stack,
+            osd_window,
+            osd_motion,
+            osd_id: Cell::default(),
+            osd_card: RefCell::default(),
             popup_cards: RefCell::new(HashMap::new()),
+            other_stacks: Default::default(),
+            stack_backdrops: Default::default(),
             popup_timers: RefCell::new(HashMap::new()),
             control_center,
             backdrops: RefCell::default(),
@@ -1640,6 +1782,17 @@ impl NotifyUi {
             })));
         ui.apply_window_geometry(&cfg);
         ui.reload_css();
+        // Warm the renderer and GTK's lazy icon index without mapping a layer.
+        // Otherwise the first hardware adjustment pays for a full theme scan.
+        let weak = Rc::downgrade(&ui);
+        glib::idle_add_local_once(move || {
+            if let Some(ui) = weak.upgrade() {
+                WidgetExt::realize(&ui.osd_window);
+                WidgetExt::realize(&ui.popup_window);
+                IconTheme::for_display(&WidgetExt::display(&ui.osd_window))
+                    .has_icon(crate::icons::symbolic("volume-x"));
+            }
+        });
         ui.setup_mpris_watchers();
         // Keep visible OSD feedback synchronized without creating notifications or
         // extending their lifetime when another application changes audio.
@@ -1650,7 +1803,9 @@ impl NotifyUi {
             let weak = Rc::downgrade(&ui);
             row.on_state.replace(Some(Rc::new(move |level, muted| {
                 if let Some(ui) = weak.upgrade() {
-                    for card in ui.popup_cards.borrow().values() {
+                    if ui.osd_id.get().is_some()
+                        && let Some(card) = ui.osd_card.borrow().as_ref()
+                    {
                         let mut param = card.current_param.borrow().clone();
                         if param.sync_tag.as_deref() == Some(tag) {
                             param.progress = Some(level as i32);
@@ -1665,21 +1820,33 @@ impl NotifyUi {
         ui
     }
 
-    fn apply_window_geometry(&self, cfg: &NotifyConfig) {
-        self.popup_window.set_layer(match cfg.layer {
+    fn wrap_stack(window: &Window, stack: &ToastStack) {
+        let scroll = ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::Never)
+            .vscrollbar_policy(gtk4::PolicyType::Automatic)
+            .propagate_natural_height(true)
+            .overlay_scrolling(true)
+            .child(stack)
+            .build();
+        window.set_child(Some(&scroll));
+    }
+    fn popup_geometry(window: &Window, cfg: &NotifyConfig) {
+        window.set_layer(match cfg.layer {
             SurfaceLayer::Overlay => Layer::Overlay,
             SurfaceLayer::Top => Layer::Top,
         });
-        self.popup_window
-            .set_anchor(Edge::Top, cfg.position_y == PositionY::Top);
-        self.popup_window
-            .set_anchor(Edge::Bottom, cfg.position_y == PositionY::Bottom);
-        self.popup_window
-            .set_anchor(Edge::Left, cfg.position_x == PositionX::Left);
-        self.popup_window
-            .set_anchor(Edge::Right, cfg.position_x == PositionX::Right);
-        self.popup_window.set_margin(Edge::Top, 4);
-
+        window.set_anchor(Edge::Top, cfg.position_y == PositionY::Top);
+        window.set_anchor(Edge::Bottom, cfg.position_y == PositionY::Bottom);
+        window.set_anchor(Edge::Left, cfg.position_x == PositionX::Left);
+        window.set_anchor(Edge::Right, cfg.position_x == PositionX::Right);
+        window.set_margin(Edge::Top, 4);
+        window.set_margin(Edge::Right, 8);
+    }
+    fn apply_window_geometry(&self, cfg: &NotifyConfig) {
+        Self::popup_geometry(&self.popup_window, cfg);
+        for (window, _) in self.other_stacks.borrow().iter() {
+            Self::popup_geometry(window, cfg);
+        }
         let cc = &self.control_center.window;
         cc.set_width_request(cfg.control_center_width);
         self.control_center
@@ -1768,6 +1935,13 @@ impl NotifyUi {
         });
     }
 
+    pub(super) fn sounds(&self) -> Rc<super::sound::Sounds> {
+        self.control_center.quick.sounds.engine.clone()
+    }
+    pub(super) fn sync_sounds(&self) {
+        self.control_center.quick.sounds.sync();
+    }
+
     pub fn reload_css(&self) {
         if let Some(path) = css_path() {
             self.user_provider.load_from_path(&path);
@@ -1805,7 +1979,14 @@ impl NotifyUi {
         self.control_center.window.set_visible(false);
     }
 
-    pub fn toggle_quick_settings(&self, monitor: &str, distance: i32, left: i32, bottom: bool) {
+    pub fn toggle_quick_settings(
+        self: &Rc<Self>,
+        monitor: &str,
+        distance: i32,
+        left: i32,
+        bottom: bool,
+    ) {
+        self.collapse_stacks();
         self.control_center
             .quick
             .toggle_at(monitor, distance, left, bottom);
@@ -1955,6 +2136,212 @@ impl NotifyUi {
         true
     }
 
+    fn stack_for_output(self: &Rc<Self>, cfg: &NotifyConfig) -> (Window, ToastStack) {
+        let monitor = self.control_center.quick.feedback_monitor();
+        // Reuse the matching output before recycling a disconnected primary.
+        if let Some(found) = self
+            .other_stacks
+            .borrow()
+            .iter()
+            .find(|(w, _)| w.monitor() == monitor)
+            .cloned()
+        {
+            return found;
+        }
+        let pair =
+            if self.popup_window.monitor().is_none() || self.popup_window.monitor() == monitor {
+                (self.popup_window.clone(), self.stack.clone())
+            } else {
+                let window = Window::builder().decorated(false).resizable(false).build();
+                window.set_application(self.popup_window.application().as_ref());
+                window.add_css_class("arch-notify-surface");
+                window.init_layer_shell();
+                window.set_namespace(Some("nox-notification-popup"));
+                window.set_keyboard_mode(KeyboardMode::None);
+                let stack = ToastStack::new();
+                Self::wrap_stack(&window, &stack);
+                Self::popup_geometry(&window, cfg);
+                (window, stack)
+            };
+        let (window, stack) = &pair;
+        if window != &self.popup_window {
+            self.other_stacks.borrow_mut().push(pair.clone());
+        }
+        if window.monitor() != monitor
+            && let Some(m) = monitor
+        {
+            window.set_monitor(Some(&m));
+            let scroll = window.child().and_downcast::<ScrolledWindow>().unwrap();
+            let fit = |m: &gdk::Monitor, s: &ScrolledWindow| {
+                s.set_max_content_height((m.geometry().height() - 80).max(1))
+            };
+            fit(&m, &scroll);
+            let weak = scroll.downgrade();
+            m.connect_geometry_notify(move |m| {
+                if let Some(s) = weak.upgrade() {
+                    fit(m, &s)
+                }
+            });
+            let weak = Rc::downgrade(self);
+            let target = stack.downgrade();
+            m.connect_invalidate(move |_| {
+                if let Some((ui, stack)) = weak.upgrade().zip(target.upgrade()) {
+                    for id in stack.ids() {
+                        ui.expire_visible(id);
+                    }
+                    ui.other_stacks.borrow_mut().retain(|(w, s)| {
+                        if s == &stack {
+                            w.close();
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                    if stack == ui.stack {
+                        ui.popup_window.set_monitor(None);
+                    }
+                }
+            });
+        }
+        pair
+    }
+    fn expire_visible(self: &Rc<Self>, id: u32) {
+        self.hide_popup(id);
+        (self.on_action)(UiAction::Close {
+            id,
+            reason: super::model::REASON_EXPIRED,
+        });
+    }
+    pub(super) fn visible_toast(&self, id: u32) -> bool {
+        self.popup_cards.borrow().contains_key(&id)
+    }
+    fn sync_stack(self: &Rc<Self>, stack: &ToastStack) {
+        let ids = stack.ids();
+        if ids.len() < 2 && stack.expanded() {
+            stack.expand(false);
+            self.hide_stack_backdrops();
+        }
+        let cards = self.popup_cards.borrow();
+        for (i, id) in ids.iter().enumerate() {
+            if let Some((card, _)) = cards.get(id) {
+                card.stack_footer(
+                    (i == 0 && ids.len() > 1).then_some((ids.len() - 1, stack.expanded())),
+                    self,
+                    stack,
+                );
+            }
+        }
+    }
+    fn hide_stack_backdrops(&self) {
+        for window in self.stack_backdrops.borrow().iter() {
+            window.set_visible(false);
+        }
+    }
+    fn collapse_stacks(self: &Rc<Self>) {
+        self.hide_stack_backdrops();
+        for stack in
+            std::iter::once(&self.stack).chain(self.other_stacks.borrow().iter().map(|(_, s)| s))
+        {
+            if stack.expanded() {
+                stack.expand(false);
+                self.sync_stack(stack);
+            }
+        }
+    }
+    fn toggle_stack(self: &Rc<Self>, stack: &ToastStack) {
+        let open = !stack.expanded();
+        self.collapse_stacks();
+        if !open || stack.ids().len() < 2 {
+            return;
+        }
+        stack.expand(true);
+        self.sync_stack(stack);
+        let owner = stack.root().and_downcast::<Window>().unwrap();
+        let mut guards = self.stack_backdrops.borrow_mut();
+        guards.retain(|w| {
+            if w.monitor().is_some_and(|m| m.is_valid()) {
+                true
+            } else {
+                w.close();
+                false
+            }
+        });
+        for monitor in WidgetExt::display(&owner)
+            .monitors()
+            .iter::<gdk::Monitor>()
+            .flatten()
+        {
+            let guard = guards
+                .iter()
+                .find(|w| w.monitor().as_ref() == Some(&monitor))
+                .cloned()
+                .unwrap_or_else(|| {
+                    let w = Window::new();
+                    w.add_css_class("arch-notify-backdrop");
+                    w.init_layer_shell();
+                    w.set_namespace(Some("nox-stack-backdrop"));
+                    w.set_monitor(Some(&monitor));
+                    w.set_layer(Layer::Top);
+                    // Submit a transparent buffer even when there is nothing to paint.
+                    // Its allocation also gives the compositor's actual usable height.
+                    let surface = gtk4::DrawingArea::new();
+                    surface.set_draw_func(|_, cr, _, _| {
+                        cr.set_operator(gtk4::cairo::Operator::Clear);
+                        let _ = cr.paint();
+                    });
+                    let weak = Rc::downgrade(self);
+                    let output = monitor.clone();
+                    surface.connect_resize(move |_, _, height| {
+                        if let Some(ui) = weak.upgrade() {
+                            for window in std::iter::once(&ui.popup_window)
+                                .chain(ui.other_stacks.borrow().iter().map(|(w, _)| w))
+                            {
+                                if window.monitor().as_ref() == Some(&output) {
+                                    let scroll =
+                                        window.child().and_downcast::<ScrolledWindow>().unwrap();
+                                    scroll.set_max_content_height((height - 8).max(1));
+                                }
+                            }
+                        }
+                    });
+                    w.set_child(Some(&surface));
+                    for e in [Edge::Top, Edge::Right, Edge::Left, Edge::Bottom] {
+                        w.set_anchor(e, true);
+                    }
+                    let click = gtk4::GestureClick::new();
+                    click.set_button(0);
+                    let weak = Rc::downgrade(self);
+                    click.connect_pressed(move |_, _, _, _| {
+                        if let Some(ui) = weak.upgrade() {
+                            ui.collapse_stacks()
+                        }
+                    });
+                    w.add_controller(click);
+                    let key = EventControllerKey::new();
+                    let weak = Rc::downgrade(self);
+                    key.connect_key_pressed(move |_, k, _, _| {
+                        if k == gdk::Key::Escape
+                            && let Some(ui) = weak.upgrade()
+                        {
+                            ui.collapse_stacks();
+                            return glib::Propagation::Stop;
+                        }
+                        glib::Propagation::Proceed
+                    });
+                    w.add_controller(key);
+                    guards.push(w.clone());
+                    w
+                });
+            guard.set_keyboard_mode(if owner.monitor().as_ref() == Some(&monitor) {
+                KeyboardMode::Exclusive
+            } else {
+                KeyboardMode::None
+            });
+            guard.present();
+            backdrop_input(&guard, true);
+        }
+    }
+
     pub fn upsert_notification(
         self: &Rc<Self>,
         param: NotificationParam,
@@ -1964,12 +2351,53 @@ impl NotifyUi {
         let id = param.id;
         let cfg = self.config.borrow();
 
+        if param.is_hardware_osd() {
+            if self.control_center.history_cards.borrow().contains_key(&id) {
+                self.remove_history_card(id);
+            }
+            if !show_popup {
+                self.hide_popup(id);
+                return;
+            }
+            self.hide_toast(id);
+            if let Some(old) = self.osd_id.replace(Some(id))
+                && old != id
+            {
+                (self.on_action)(UiAction::Close {
+                    id: old,
+                    reason: super::model::REASON_EXPIRED,
+                });
+            }
+            self.control_center.quick.place_feedback(&self.osd_window);
+            let mut slot = self.osd_card.borrow_mut();
+            if let Some(card) = slot.as_ref() {
+                card.update(param, &cfg, &self.on_action);
+            } else {
+                let card = CardHandle::new(param, &cfg, false, self.on_action.clone());
+                let content = self
+                    .osd_motion
+                    .first_child()
+                    .and_downcast::<GtkBox>()
+                    .unwrap();
+                content.append(&card.take_surface_content());
+                *slot = Some(card);
+            }
+            self.osd_motion.osd(&self.osd_window, true);
+            self.reset_popup_timer(id, timeout_secs);
+            self.trace_paint(&self.osd_window, id);
+            return;
+        }
+        if self.osd_id.get() == Some(id) {
+            self.hide_popup(id);
+        }
+
         if param.transient {
             self.remove_history_card(id);
         } else {
             self.control_center.remember_anchor();
             // Update or prepend history card
-            if let Some(card) = self.control_center.history_cards.borrow().get(&id).cloned() {
+            let existing = self.control_center.history_cards.borrow().get(&id).cloned();
+            if let Some(card) = existing {
                 card.update(param.clone(), &cfg, &self.on_action);
             } else {
                 let card = CardHandle::new(param.clone(), &cfg, true, self.on_action.clone());
@@ -1983,36 +2411,55 @@ impl NotifyUi {
         }
 
         if show_popup {
-            // A new arrival can reverse an exit before the hide signal fires.
-            if !self.popup_motion.opened() {
-                self.popup_list.remove_all();
-            }
-            if let Some(card) = self.popup_cards.borrow().get(&id).cloned() {
+            let critical = param.urgency == super::model::Urgency::Critical;
+            let existing = self.popup_cards.borrow().get(&id).cloned();
+            let (window, stack) = if let Some((card, stack)) = existing {
                 card.update(param, &cfg, &self.on_action);
+                stack.priority(id, critical);
+                (stack.root().and_downcast::<Window>().unwrap(), stack)
             } else {
-                let card = CardHandle::new(param, &cfg, false, self.on_action.clone());
-                self.popup_list.prepend(&card.row);
-                self.popup_cards.borrow_mut().insert(id, card);
-            }
-            self.popup_motion.toast(&self.popup_window, true);
-            if super::trace::enabled() {
-                super::trace::mark("notify_widgets_ready", id);
-                if let Some(clock) = self.popup_window.frame_clock() {
-                    let signal = Rc::new(RefCell::new(None));
-                    let disconnect = signal.clone();
-                    let handler = clock.connect_after_paint(move |clock| {
-                        super::trace::mark("notify_after_paint", id);
-                        if let Some(handler) = disconnect.borrow_mut().take() {
-                            clock.disconnect(handler);
-                        }
-                    });
-                    signal.replace(Some(handler));
-                    self.popup_window.queue_draw();
+                let (window, stack) = self.stack_for_output(&cfg);
+                match stack.admit(critical) {
+                    super::toasts::Admission::Available => {}
+                    super::toasts::Admission::Evict(old) => self.expire_visible(old),
+                    super::toasts::Admission::HistoryOnly => {
+                        self.expire_visible(id);
+                        return;
+                    }
                 }
+                let card = CardHandle::new(param, &cfg, false, self.on_action.clone());
+                stack.show_card(id, card.take_surface_content(), critical);
+                self.popup_cards
+                    .borrow_mut()
+                    .insert(id, (card, stack.clone()));
+                (window, stack)
+            };
+            self.sync_stack(&stack);
+            if !window.is_visible() {
+                window.present();
             }
+            self.trace_paint(&window, id);
             self.reset_popup_timer(id, timeout_secs);
         } else {
             self.hide_popup(id);
+        }
+    }
+
+    fn trace_paint(&self, window: &Window, id: u32) {
+        if super::trace::enabled() {
+            super::trace::mark("notify_widgets_ready", id);
+            if let Some(clock) = window.frame_clock() {
+                let signal = Rc::new(RefCell::new(None));
+                let disconnect = signal.clone();
+                let handler = clock.connect_after_paint(move |clock| {
+                    super::trace::mark("notify_after_paint", id);
+                    if let Some(handler) = disconnect.borrow_mut().take() {
+                        clock.disconnect(handler);
+                    }
+                });
+                signal.replace(Some(handler));
+                window.queue_draw();
+            }
         }
     }
 
@@ -2023,7 +2470,7 @@ impl NotifyUi {
         if let Some(secs) = timeout_secs {
             let weak = Rc::downgrade(self);
             let cb = self.on_action.clone();
-            let source = glib::timeout_add_seconds_local_once(secs, move || {
+            let expire = move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.popup_timers.borrow_mut().remove(&id);
                 }
@@ -2031,35 +2478,49 @@ impl NotifyUi {
                     id,
                     reason: super::model::REASON_EXPIRED,
                 });
-            });
+            };
+            let source = if self.osd_id.get() == Some(id) {
+                glib::timeout_add_local_once(Duration::from_secs(secs.into()), expire)
+            } else {
+                glib::timeout_add_seconds_local_once(secs, expire)
+            };
             self.popup_timers.borrow_mut().insert(id, source);
         }
     }
 
-    pub fn hide_popup(&self, id: u32) {
+    pub fn hide_popup(self: &Rc<Self>, id: u32) {
         if let Some(timer) = self.popup_timers.borrow_mut().remove(&id) {
             timer.remove();
         }
-        let removed = self.popup_cards.borrow_mut().remove(&id);
-        if let Some(card) = removed {
-            if self.popup_cards.borrow().is_empty() {
-                // Keep the last row allocated until the surface is transparent.
-                self.popup_motion.toast(&self.popup_window, false);
-            } else {
-                self.popup_list.remove(&card.row);
-            }
+        if self.osd_id.get() == Some(id) {
+            super::trace::mark("osd_expired", id);
+            self.osd_id.set(None);
+            self.osd_motion.osd(&self.osd_window, false);
+        }
+        self.hide_toast(id);
+    }
+
+    fn hide_toast(self: &Rc<Self>, id: u32) {
+        let old = self.popup_cards.borrow_mut().remove(&id);
+        if let Some((_, stack)) = old {
+            stack.dismiss(id);
+            self.sync_stack(&stack);
         }
     }
 
-    pub fn hide_all_popups(&self) {
+    pub fn hide_all_popups(self: &Rc<Self>) {
         for (_, timer) in self.popup_timers.borrow_mut().drain() {
             timer.remove();
         }
-        self.popup_cards.borrow_mut().clear();
-        self.popup_motion.toast(&self.popup_window, false);
+        self.osd_id.set(None);
+        self.osd_motion.osd(&self.osd_window, false);
+        self.collapse_stacks();
+        for (id, (_, stack)) in self.popup_cards.borrow_mut().drain() {
+            stack.dismiss(id);
+        }
     }
 
-    pub fn remove_notification(&self, id: u32) {
+    pub fn remove_notification(self: &Rc<Self>, id: u32) {
         self.hide_popup(id);
         self.remove_history_card(id);
     }
@@ -2073,7 +2534,7 @@ impl NotifyUi {
         }
     }
 
-    pub fn clear_all(&self) {
+    pub fn clear_all(self: &Rc<Self>) {
         self.hide_all_popups();
         for (_, card) in self.control_center.history_cards.borrow_mut().drain() {
             self.control_center.history_list.remove(&card.row);
@@ -2260,6 +2721,7 @@ mod quick_settings_tests {
             "CSS errors: {:?}",
             errors.borrow()
         );
+        crate::icons::setup(&display);
         let cc = ControlCenterWidgets::new(&app, &NotifyConfig::default(), Rc::new(|_| {}));
         let monitor = display
             .monitors()
@@ -2289,6 +2751,26 @@ mod quick_settings_tests {
         assert_eq!(quick.window.monitor().as_ref(), Some(&monitor));
         let height = quick.window.height();
         let width = quick.window.width();
+        quick
+            .sounds
+            .section
+            .last_child()
+            .unwrap()
+            .last_child()
+            .and_downcast::<Button>()
+            .unwrap()
+            .emit_clicked();
+        settle();
+        assert_eq!(
+            (quick.window.width(), quick.window.height()),
+            (width, height)
+        );
+        assert!(quick.sounds.back());
+        settle();
+        assert_eq!(
+            (quick.window.width(), quick.window.height()),
+            (width, height)
+        );
         let root = quick
             .window
             .child()
@@ -2297,6 +2779,9 @@ mod quick_settings_tests {
             .and_downcast::<gtk4::Overlay>()
             .unwrap()
             .child()
+            .and_downcast::<gtk4::Stack>()
+            .unwrap()
+            .visible_child()
             .unwrap();
         let mut child = root.first_child();
         let mut separators = 0;
@@ -2308,7 +2793,7 @@ mod quick_settings_tests {
                 separators += 1;
             }
         }
-        assert_eq!(separators, 2);
+        assert_eq!(separators, 4);
         assert_eq!(
             quick
                 .output
@@ -2438,6 +2923,97 @@ mod notification_renderer_tests {
 
     #[test]
     #[ignore = "requires GTK and a Wayland layer-shell compositor"]
+    fn toast_layers_bound_bursts_and_keep_independent_history() {
+        gtk4::init().unwrap();
+        let app = Application::builder()
+            .application_id("org.arch.StackTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let log = actions.clone();
+        let ui = NotifyUi::new(
+            &app,
+            NotifyConfig::default(),
+            Rc::new(move |a| log.borrow_mut().push(a)),
+        );
+        let settle = || {
+            glib::MainContext::default().block_on(glib::timeout_future(Duration::from_millis(550)))
+        };
+        let add = |id, critical| {
+            let mut p = notification("regular");
+            p.id = id;
+            if critical {
+                p.urgency = super::super::model::Urgency::Critical;
+            }
+            ui.upsert_notification(p, true, None);
+            assert!(ui.stack.observe_children().n_items() <= 3);
+        };
+        add(1, true);
+        add(2, false);
+        add(3, false);
+        settle();
+        let stack = &ui.stack;
+        let card = |id| ui.popup_cards.borrow()[&id].0.clone();
+        assert_eq!(stack.ids(), [3, 2, 1]);
+        assert_eq!(card(3).indicator.get(), Some((2, false)));
+        assert!(!card(2).notification_box.parent().unwrap().can_target());
+        let timer = ui.popup_timers.borrow().len();
+        add(4, false);
+        assert_eq!(stack.ids(), [4, 3, 1]);
+        let current = card(4);
+        add(4, false);
+        assert!(Rc::ptr_eq(&current, &card(4)));
+        assert_eq!(ui.control_center.history_cards.borrow().len(), 4);
+        let toggle = || {
+            let id = stack.ids()[0];
+            card(id)
+                .actions_box
+                .first_child()
+                .and_downcast::<Button>()
+                .unwrap()
+                .emit_clicked()
+        };
+        toggle();
+        add(5, false);
+        assert!(stack.expanded());
+        settle();
+        assert!(card(4).notification_box.parent().unwrap().can_target());
+        card(5)
+            .actions_box
+            .last_child()
+            .and_downcast::<Button>()
+            .unwrap()
+            .emit_clicked();
+        assert!(matches!(
+            actions.borrow().last(),
+            Some(UiAction::Body { id: 5 })
+        ));
+        assert!(stack.expanded());
+        toggle();
+        add(6, false);
+        assert!(!stack.expanded());
+        ui.hide_popup(6);
+        add(7, false);
+        for i in 8..=100 {
+            add(i, false);
+        }
+        assert_eq!(stack.ids(), [100, 99, 1]);
+        assert_eq!(ui.popup_timers.borrow().len(), timer);
+        ui.hide_popup(99);
+        assert_eq!(card(100).indicator.get(), Some((1, false)));
+        ui.hide_popup(100);
+        assert_eq!(stack.ids(), [1]);
+        assert_eq!(card(1).indicator.get(), None);
+        assert_eq!(ui.control_center.history_cards.borrow().len(), 100);
+        settle();
+        assert_eq!(stack.observe_children().n_items(), 1);
+        ui.hide_all_popups();
+        settle();
+    }
+
+    #[test]
+    #[ignore = "requires GTK and a Wayland layer-shell compositor"]
     fn toast_reversal_keeps_allocated_rows_until_hidden() {
         gtk4::init().unwrap();
         let app = Application::builder()
@@ -2446,7 +3022,7 @@ mod notification_renderer_tests {
             .build();
         app.register(gio::Cancellable::NONE).unwrap();
         let ui = NotifyUi::new(&app, NotifyConfig::default(), Rc::new(|_| {}));
-        let mut param = notification("brightness");
+        let mut param = notification("regular");
         param.transient = true;
         let settle = || {
             glib::MainContext::default().block_on(glib::timeout_future(Duration::from_millis(300)))
@@ -2457,23 +3033,41 @@ mod notification_renderer_tests {
         let before = size();
         assert!(before.0 > 0 && before.1 > 0);
         ui.hide_popup(param.id);
-        assert!(!ui.popup_motion.can_target());
-        if motion_enabled(&ui.popup_motion) {
-            assert!(ui.popup_list.first_child().is_some());
+        if motion_enabled(&ui.stack) {
+            assert!(!ui.stack.first_child().unwrap().can_target());
             assert_eq!(size(), before);
+        } else {
+            assert!(ui.stack.first_child().is_none());
+            assert!(!ui.popup_window.is_visible());
         }
         ui.upsert_notification(param.clone(), true, None);
         ui.upsert_notification(param, true, None);
         settle();
         assert!(ui.popup_window.is_visible());
         assert_eq!(ui.popup_window.keyboard_mode(), KeyboardMode::None);
-        assert_eq!(ui.popup_motion.opacity(), 1.);
+        assert_eq!(ui.stack.first_child().unwrap().opacity(), 1.);
         assert_eq!(size(), before);
-        assert!(ui.popup_list.row_at_index(1).is_none());
+        assert!(ui.stack.first_child().unwrap().next_sibling().is_none());
+        let mut next = notification("another");
+        next.id = 42;
+        next.transient = true;
+        ui.upsert_notification(next.clone(), true, None);
+        settle();
+        assert!(size().1 > before.1);
+        ui.hide_popup(next.id);
+        glib::MainContext::default().block_on(glib::timeout_future(Duration::from_millis(45)));
+        next.id = 43;
+        ui.upsert_notification(next, true, None);
+        settle();
+        assert_eq!(ui.popup_cards.borrow().len(), 2);
+        assert_eq!(ui.stack.observe_children().n_items(), 2);
+        ui.hide_popup(43);
+        settle();
+        assert_eq!(size(), before);
         ui.hide_all_popups();
         settle();
         assert!(!ui.popup_window.is_visible());
-        assert!(ui.popup_list.first_child().is_none());
+        assert!(ui.stack.first_child().is_none());
     }
 
     #[test]
@@ -2541,6 +3135,23 @@ mod notification_renderer_tests {
             assert!(card.notification_box.has_css_class("hardware-osd"));
             assert_eq!(card.segmented.value(), 55.0);
             assert_eq!(card.percentage.text(), "55%");
+            assert!(!card.footer_scroll.is_visible() && !card.divider.is_visible());
+            assert!(!card.summary.is_visible() && !card.body.is_visible());
+            if matches!(tag, "volume_notif" | "microphone_notif") {
+                let mut param = notification(tag);
+                let normal = card.img.icon_name().unwrap();
+                param.muted = true;
+                card.update(param.clone(), &config, &action);
+                let muted = if tag == "volume_notif" {
+                    "volume-x"
+                } else {
+                    "mic-off"
+                };
+                assert_eq!(card.img.icon_name().unwrap(), crate::icons::symbolic(muted));
+                param.muted = false;
+                card.update(param, &config, &action);
+                assert_eq!(card.img.icon_name().unwrap(), normal);
+            }
             assert_eq!(
                 card.segmented.upper(),
                 if tag == "volume_notif" { 150.0 } else { 100.0 }
@@ -2562,7 +3173,7 @@ pub(super) fn test_click_routing(cfg: &NotifyConfig) {
             "",
             "Title",
             "Body",
-            vec!["custom", "Action"],
+            vec!["custom", "Action", "open-app", "Open", "reply", "Reply"],
             std::collections::HashMap::<String, glib::Variant>::new(),
             -1i32,
         )
@@ -2600,10 +3211,37 @@ pub(super) fn test_click_routing(cfg: &NotifyConfig) {
         while let Some(child) = widget {
             widget = child.next_sibling();
             if let Ok(button) = child.downcast::<Button>() {
+                match button.tooltip_text().as_deref() {
+                    Some("Open Application") => {
+                        let icon = button.child().unwrap().downcast::<Image>().unwrap();
+                        assert_eq!(icon.pixel_size(), 16);
+                        let paintable = icon
+                            .paintable()
+                            .unwrap()
+                            .downcast::<gtk4::IconPaintable>()
+                            .unwrap();
+                        assert!(paintable.is_symbolic());
+                        assert!(
+                            paintable
+                                .file()
+                                .unwrap()
+                                .path()
+                                .unwrap()
+                                .ends_with("lucide-arrow-up-right-symbolic.svg")
+                        );
+                    }
+                    Some("Reply") => assert_eq!(button.label().as_deref(), Some("Reply")),
+                    Some("Action") => {}
+                    other => panic!("Unexpected action tooltip: {other:?}"),
+                }
                 button.emit_clicked();
             }
         }
-        assert_eq!(actions.borrow().len(), 2);
+        assert_eq!(actions.borrow().len(), 4);
+        assert!(
+            matches!(&actions.borrow()[2],UiAction::Invoke{id:70,action} if action=="open-app")
+        );
+        assert!(matches!(&actions.borrow()[3],UiAction::Invoke{id:70,action} if action=="reply"));
         assert!(matches!(&actions.borrow()[1],UiAction::Invoke{id:70,action} if action=="custom"));
         let mut widget = overlay.first_child();
         while let Some(child) = widget {
@@ -2612,9 +3250,9 @@ pub(super) fn test_click_routing(cfg: &NotifyConfig) {
                 button.emit_clicked();
             }
         }
-        assert_eq!(actions.borrow().len(), 3);
+        assert_eq!(actions.borrow().len(), 5);
         assert!(matches!(
-            actions.borrow()[2],
+            actions.borrow()[4],
             UiAction::Close { id: 70, .. }
         ));
     }

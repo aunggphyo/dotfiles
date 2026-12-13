@@ -35,7 +35,7 @@ fn row(icon: &str, title: &str, control: &impl IsA<gtk4::Widget>) -> gtk4::Box {
     row
 }
 
-fn switch(title: &str) -> gtk4::Switch {
+pub(super) fn switch(title: &str) -> gtk4::Switch {
     let switch = gtk4::Switch::new();
     switch.add_css_class("arch-soft-switch");
     // The soft switch CSS hides these status icons. GTK still resolves
@@ -201,6 +201,7 @@ impl Work {
 }
 
 pub(super) struct SystemControls {
+    pub(super) sounds: std::cell::OnceCell<std::rc::Weak<crate::notify::sound::Sounds>>,
     root: gtk4::Box,
     night_row: gtk4::Box,
     night_switch: gtk4::Switch,
@@ -306,6 +307,7 @@ impl SystemControls {
             scale,
             rate_row,
             rate,
+            sounds: Default::default(),
             keyboard_section,
             keyboard_button,
             keyboard_level,
@@ -672,6 +674,12 @@ impl SystemControls {
             }
             self.monitors.replace(monitors);
             self.render_displays();
+        }
+        if matches!(work, Work::Keyboard(..))
+            && update.error.is_none()
+            && let Some(s) = self.sounds.get().and_then(std::rc::Weak::upgrade)
+        {
+            s.play("keyboard-backlight");
         }
         let widget: Option<&gtk4::Widget> = match work {
             Work::Night(_) => Some(self.night_switch.upcast_ref()),

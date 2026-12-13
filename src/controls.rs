@@ -236,12 +236,6 @@ pub fn volume(args: &[String]) -> Result<()> {
             },
         );
     }
-    if !mic && !muted && level > 0 && !action.starts_with("toggle") {
-        let _ = crate::workflows::execute(
-            crate::workflows::lookup("sounds").expect("native sounds command"),
-            &["--volume".into()],
-        );
-    }
     Ok(())
 }
 

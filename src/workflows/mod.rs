@@ -7,7 +7,6 @@ pub(crate) mod displays;
 pub(crate) mod file_watch;
 mod hardware;
 pub(crate) mod night_light;
-pub(crate) use hardware::{play_sound_file, sound_path};
 mod menus;
 pub(crate) use menus::emoji_catalog;
 pub(crate) mod runtime;

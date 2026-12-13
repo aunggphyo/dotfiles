@@ -51,6 +51,7 @@ arch
 │   └── --fingers\tList finger names
 ├── calendar\tToggle the calendar
 │   └── grid YEAR ZERO_BASED_MONTH\tPrint the calendar grid for a month
+├── sound\tManage notification sounds and previews
 ├── notifyd\tRun the native Rust notification daemon
 ├── notify-client\tControl notifications and stream Waybar status
 ├── weather\tPrint cached weather as Waybar JSON
@@ -120,6 +121,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("fingerprint") => fingerprint::main(rest),
         Some("weather") if rest.is_empty() => waybar::weather::main(),
         Some("audio-visualizer") if rest.is_empty() => waybar::audio::main(),
+        Some("sound") => notify::sound::cli(rest),
         Some("notifyd") => notify::daemon(rest),
         Some("notify-client") => notify::client(rest),
         Some("__screenshot-notify") => workflows::screenshot_notification(rest),

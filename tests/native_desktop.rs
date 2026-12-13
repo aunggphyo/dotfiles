@@ -617,13 +617,13 @@ exit 0"#,
     let result = || {
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
-            if ["clipboard-started", "sound-started", "notification-ready"]
+            if ["clipboard-started", "notification-ready"]
                 .iter()
                 .all(|name| home.join(name).exists())
             {
                 assert!(capture.try_wait().unwrap().is_none());
                 fs::write(home.join("release-copy"), "").unwrap();
-                // The wl-copy owner, audio player and action listener stay alive.
+                // The wl-copy owner and action listener stay alive.
                 // They must not keep the capture command or its output pipe open.
                 while Instant::now() < deadline {
                     if let Some(status) = capture.try_wait().unwrap() {
@@ -660,7 +660,7 @@ exit 0"#,
     let _ = capture.wait();
     let deadline = Instant::now() + Duration::from_secs(5);
     let finished = || {
-        ["opened-path", "sound-finished", "clipboard-owner-finished"]
+        ["opened-path", "clipboard-owner-finished"]
             .iter()
             .all(|name| home.join(name).exists())
     };
@@ -672,6 +672,7 @@ exit 0"#,
     }
     assert!(home.join("opened-path").exists(), "Open action was lost");
     assert!(finished(), "Background test processes did not finish");
+    assert!(!home.join("sound-started").exists(), "No external player");
     if let Err(panic) = checked {
         std::panic::resume_unwind(panic);
     }

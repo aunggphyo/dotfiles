@@ -2,7 +2,7 @@
 use super::runtime::*;
 use crate::common::{Result, fail};
 use serde_json::json;
-use std::{env, fs, path::PathBuf, process::Child};
+use std::env;
 
 pub fn touchpad(args: &[String]) -> Result<()> {
     let action = action(args, "toggle", &["toggle", "on", "off", "status", "get"])?;
@@ -445,81 +445,8 @@ pub fn sound(args: &[String]) -> Result<()> {
         "volume",
         &["screenshot", "volume", "error", "notification"],
     )?;
-    if crate::notify::client::play_sound(kind) {
-        return Ok(());
+    if !crate::notify::client::play_sound(kind) {
+        return fail("Notification service is unavailable");
     }
-    start_sound(args).map(|_| ())
-}
-pub fn start_sound(args: &[String]) -> Result<Child> {
-    let kind = action(
-        args,
-        "volume",
-        &["screenshot", "volume", "error", "notification"],
-    )?;
-    play_sound_file(&sound_path(kind)?)
-}
-pub(crate) fn sound_path(kind: &str) -> Result<PathBuf> {
-    sound_player(&[format!("--{kind}")]).map(|(_, path)| path)
-}
-pub(crate) fn play_sound_file(path: &std::path::Path) -> Result<Child> {
-    for tool in ["paplay", "pw-play", "aplay"] {
-        if exists(tool) {
-            // Small explicit buffers reduce startup jitter. The original sound
-            // file (including its leading silence) is never modified.
-            let text = path.to_str().ok_or("Invalid sound path")?;
-            return if tool == "paplay" {
-                spawn(tool, &["--latency-msec=20", text])
-            } else {
-                spawn(tool, &[text])
-            };
-        }
-    }
-    fail("No sound player is installed")
-}
-
-fn sound_player(args: &[String]) -> Result<(&'static str, PathBuf)> {
-    let action = action(
-        args,
-        "volume",
-        &["screenshot", "volume", "error", "notification"],
-    )?;
-    let stem = match action {
-        "screenshot" => "screen-capture",
-        "error" => "dialog-error",
-        "notification" => "dialog-information",
-        _ => "audio-volume-change",
-    };
-    let mut paths = vec![config()?.join(format!("hypr/sounds/{action}.ogg"))];
-    for base in [
-        crate::common::home()?.join(".local/share/sounds"),
-        std::path::PathBuf::from("/usr/share/sounds"),
-        std::path::PathBuf::from("/run/current-system/sw/share/sounds"),
-    ] {
-        let theme = base.join("freedesktop");
-        let inherited = text(theme.join("index.theme"))
-            .lines()
-            .find_map(|l| l.strip_prefix("Inherits="))
-            .unwrap_or("")
-            .to_owned();
-        for dir in [theme.join("stereo"), base.join(inherited).join("stereo")] {
-            if let Ok(files) = fs::read_dir(dir) {
-                paths.extend(
-                    files
-                        .filter_map(|e| e.ok())
-                        .map(|e| e.path())
-                        .filter(|p| p.file_stem().is_some_and(|s| s == stem)),
-                );
-            }
-        }
-    }
-    let path = paths
-        .iter()
-        .find(|p| p.is_file())
-        .ok_or("No sound file found")?;
-    for tool in ["paplay", "pw-play", "aplay"] {
-        if exists(tool) {
-            return Ok((tool, path.clone()));
-        }
-    }
-    fail("No sound player is installed")
+    Ok(())
 }

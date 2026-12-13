@@ -1,4 +1,5 @@
 //! Compact Quick Settings surfaces and shared anchored device selectors.
+mod sounds;
 mod system;
 
 use super::motion::{MotionBin, TOKENS, backdrop_input};
@@ -496,6 +497,8 @@ pub(super) struct QuickSettings {
     tooltip_guard: Rc<RefCell<Option<crate::waybar::tooltips::Guard>>>,
     pub window: gtk4::Window,
     pub content: gtk4::Box,
+    pub backlights: gtk4::Box,
+    pub sounds: Rc<sounds::Controls>,
     pub output: Rc<DeviceSelector>,
     pub input: Rc<DeviceSelector>,
     system: Rc<system::SystemControls>,
@@ -508,6 +511,7 @@ pub(super) struct QuickSettings {
     open_revision: Cell<u64>,
     events: RefCell<Option<gio::SocketConnection>>,
     events_connecting: Cell<bool>,
+    focused_output: RefCell<String>,
     monitor_geometry: RefCell<Option<(gdk::Monitor, glib::SignalHandlerId)>>,
     pub on_foreign_popup: RefCell<Option<Rc<dyn Fn()>>>,
 }
@@ -616,15 +620,30 @@ impl QuickSettings {
         content.add_css_class("quick-content");
         root.append(&content);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let stack = gtk4::Stack::new();
+        stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
+        stack.set_hhomogeneous(true);
+        stack.set_vhomogeneous(true);
+        stack.add_named(&root, Some("main"));
+        let sounds = sounds::Controls::new(&stack, &window);
+        root.append(&sounds.section);
+        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let backlights = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
+        backlights.add_css_class("quick-content");
+        root.append(&backlights);
+        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
         let system = system::SystemControls::new();
         root.append(system.widget());
         let overlay = gtk4::Overlay::new();
-        overlay.set_child(Some(&root));
+        overlay.set_child(Some(&stack));
         let motion = MotionBin::new(&overlay);
         window.set_child(Some(&motion));
         let output = DeviceSelector::new(false);
         let input = DeviceSelector::new(true);
-        for selector in [&output, &input, &system.scale, &system.rate] {
+        for selector in [&output, &input, &system.scale, &system.rate]
+            .into_iter()
+            .chain(&sounds.selectors)
+        {
             overlay.add_overlay(&selector.menu);
             overlay.set_measure_overlay(&selector.menu, false);
             overlay.set_clip_overlay(&selector.menu, true);
@@ -633,6 +652,8 @@ impl QuickSettings {
             tooltip_guard,
             window,
             content,
+            backlights,
+            sounds,
             output,
             input,
             system,
@@ -645,9 +666,15 @@ impl QuickSettings {
             open_revision: Cell::new(0),
             events: RefCell::default(),
             events_connecting: Cell::new(false),
+            focused_output: RefCell::default(),
             monitor_geometry: RefCell::default(),
             on_foreign_popup: RefCell::default(),
         });
+        q.sounds.owner.set(Rc::downgrade(&q)).unwrap();
+        q.system
+            .sounds
+            .set(Rc::downgrade(&q.sounds.engine))
+            .unwrap();
         // Keep the dropdown inside the existing GTK surface. Opening it
         // needs neither a Wayland popup/grab nor a new audio query.
         for selector in q.selectors() {
@@ -721,6 +748,7 @@ impl QuickSettings {
             if key == gdk::Key::Escape {
                 if let Some(q) = weak.upgrade()
                     && !q.dismiss_device_menu()
+                    && !q.sounds.back()
                 {
                     q.close();
                 }
@@ -733,6 +761,7 @@ impl QuickSettings {
         let weak = Rc::downgrade(&q);
         q.window.connect_hide(move |_| {
             if let Some(q) = weak.upgrade() {
+                q.sounds.back();
                 for backdrop in q.backdrops.borrow().iter() {
                     backdrop.set_visible(false);
                 }
@@ -756,13 +785,15 @@ impl QuickSettings {
             .append_keyboard_backlight(brightness_group, self.content.spacing());
     }
 
-    fn selectors(&self) -> [&Rc<DeviceSelector>; 4] {
+    fn selectors(&self) -> impl Iterator<Item = &Rc<DeviceSelector>> {
         [
             &self.output,
             &self.input,
             &self.system.scale,
             &self.system.rate,
         ]
+        .into_iter()
+        .chain(&self.sounds.selectors)
     }
 
     fn dismiss_device_menu(&self) -> bool {
@@ -1021,6 +1052,32 @@ impl QuickSettings {
             self.refresh_languages();
         }
     }
+    pub(super) fn feedback_monitor(&self) -> Option<gdk::Monitor> {
+        let name = self.focused_output.borrow();
+        let monitors = WidgetExt::display(&self.window).monitors();
+        monitors
+            .iter::<gdk::Monitor>()
+            .flatten()
+            .find(|m| m.connector().as_deref() == Some(name.as_str()))
+            .or_else(|| monitors.item(0).and_downcast())
+    }
+
+    pub(super) fn place_feedback(&self, window: &gtk4::Window) {
+        let name = self.focused_output.borrow();
+        let display = gtk4::prelude::WidgetExt::display(window);
+        if display.monitors().n_items() == 1 && window.monitor().is_none() {
+            return;
+        }
+        let monitor = display
+            .monitors()
+            .iter::<gdk::Monitor>()
+            .flatten()
+            .find(|m| m.connector().as_deref() == Some(name.as_str()));
+        if window.monitor() != monitor {
+            window.set_monitor(monitor.as_ref());
+        }
+    }
+
     fn watch_languages(self: &Rc<Self>) {
         if self.events.borrow().is_some() || self.events_connecting.get() {
             return;
@@ -1045,11 +1102,26 @@ impl QuickSettings {
             q.events.replace(Some(connection.clone()));
             let stream = gio::DataInputStream::new(&connection.input_stream());
             drop(q);
+            if let Ok(Some(name)) = gio::spawn_blocking(|| {
+                let outputs = crate::workflows::runtime::request("j/monitors").ok()?;
+                let active = outputs.as_array()?.iter().find(|m| m["focused"] == true)?;
+                Some(active["name"].as_str()?.to_owned())
+            })
+            .await
+                && let Some(q) = weak.upgrade()
+            {
+                q.focused_output.replace(name);
+            }
             super::motion::refresh_preference().await;
             while let Ok(Some(line)) = stream.read_line_utf8_future(glib::Priority::DEFAULT).await {
                 let Some(q) = weak.upgrade() else {
                     return;
                 };
+                if let Some(event) = line.strip_prefix("focusedmon>>")
+                    && let Some((name, _)) = event.split_once(',')
+                {
+                    q.focused_output.replace(name.to_owned());
+                }
                 if line.starts_with("activelayout>>") || line.starts_with("configreloaded>>") {
                     q.refresh_languages();
                 }

@@ -30,6 +30,7 @@ mod imp {
     #[derive(Default)]
     pub struct MotionBin {
         pub active: Cell<bool>,
+        pub passive: Cell<bool>,
         pub revision: Cell<u64>,
         pub tick: Cell<Option<gtk4::TickCallbackId>>,
         pub offset: Cell<f32>,
@@ -144,8 +145,9 @@ impl MotionBin {
         }
     }
 
-    // Toast stacks keep their existing keyboard mode and have no travel inset.
-    pub fn toast(&self, window: &gtk4::Window, open: bool) {
+    // Unanchored, click-through feedback never acquires a keyboard grab.
+    pub fn osd(&self, window: &gtk4::Window, open: bool) {
+        self.imp().passive.set(true);
         if open != self.opened() {
             self.animate(open, false, Some(window));
         }
@@ -186,11 +188,15 @@ impl MotionBin {
         imp.bottom.set(bottom);
         let revision = self.cancel();
         let direction = if bottom { 1. } else { -1. };
-        let (duration, enter, exit) = match (window.is_some(), open) {
-            (true, true) => (TOKENS.popup_enter, TOKENS.popup_enter_offset, 0),
-            (true, false) => (TOKENS.popup_exit, 0, TOKENS.popup_exit_offset),
-            (false, true) => (TOKENS.dropdown_enter, TOKENS.dropdown_offset, 0),
-            (false, false) => (TOKENS.dropdown_exit, 0, TOKENS.dropdown_offset),
+        let (duration, enter, exit) = if imp.passive.get() {
+            (if open { 80 } else { 100 }, 0, 0)
+        } else {
+            match (window.is_some(), open) {
+                (true, true) => (TOKENS.popup_enter, TOKENS.popup_enter_offset, 0),
+                (true, false) => (TOKENS.popup_exit, 0, TOKENS.popup_exit_offset),
+                (false, true) => (TOKENS.dropdown_enter, TOKENS.dropdown_offset, 0),
+                (false, false) => (TOKENS.dropdown_exit, 0, TOKENS.dropdown_offset),
+            }
         };
         let translate = window.is_none() || imp.inset.get() > 0;
         if open && !self.is_mapped() {
@@ -201,9 +207,9 @@ impl MotionBin {
                 0.
             });
         }
-        self.set_can_target(open);
+        self.set_can_target(open && !imp.passive.get());
         if let Some(child) = self.first_child() {
-            child.set_can_target(open);
+            child.set_can_target(open && !imp.passive.get());
         }
         if let Some(window) = window {
             if open {
@@ -240,6 +246,9 @@ impl MotionBin {
             // The first frame clock update can precede GTK's initial layout.
             // Let that allocation finish at zero opacity before interpolation.
             let now = clock.frame_time();
+            if bin.imp().passive.get() {
+                trace::mark("osd_frame", 0);
+            }
             let first = start.get().unwrap_or(now);
             start.set(Some(first));
             let t =
@@ -248,7 +257,9 @@ impl MotionBin {
                 } else {
                     1.
                 };
-            let eased = if open {
+            let eased = if bin.imp().passive.get() {
+                smooth_out(t)
+            } else if open {
                 1. - (1. - t).powi(3)
             } else {
                 t.powi(3)
@@ -316,7 +327,7 @@ impl MotionBin {
             let y = base + imp.offset.get().round() as i32;
             let width = surface.width();
             let height = surface.height();
-            let region = if self.opened() {
+            let region = if self.opened() && !imp.passive.get() {
                 cairo::Region::create_rectangle(&cairo::RectangleInt::new(
                     0,
                     y,
@@ -369,4 +380,18 @@ pub(super) fn backdrop_input(window: &gtk4::Window, enabled: bool) {
         };
         surface.set_input_region(&region);
     }
+}
+
+// Transitions.dev toast / position easing, cubic-bezier(.22, 1, .36, 1).
+// Invert the monotonic x curve before evaluating the y coordinate.
+pub(super) fn smooth_out(x: f64) -> f64 {
+    if x <= 0. || x >= 1. {
+        return x.clamp(0., 1.);
+    }
+    let mut u = x;
+    for _ in 0..5 {
+        let error = ((0.58 * u - 0.24) * u + 0.66) * u - x;
+        u -= error / ((1.74 * u - 0.48) * u + 0.66);
+    }
+    1. - (1. - u).powi(3)
 }

@@ -190,9 +190,6 @@ fn lifetime_from_seconds(seconds: u64) -> Option<Duration> {
 
 fn notify_ssh(message: &str) {
     super::notify_category("SSH", message, "ssh");
-    if let Ok(mut sound) = crate::workflows::hardware::start_sound(&["notification".into()]) {
-        std::thread::spawn(move || sound.wait());
-    }
 }
 
 type Expiry = Arc<dyn Fn() + Send + Sync>;

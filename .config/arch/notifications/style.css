@@ -588,3 +588,10 @@ switch.arch-soft-switch image {
 .percentage {
   font-weight: var(--weight-control);
 }
+
+.floating-notifications .stack-indicator {
+  transition-duration: 70ms;
+}
+.floating-notifications .stack-up {
+  transform: rotate(180deg);
+}

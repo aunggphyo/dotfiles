@@ -90,7 +90,7 @@ pub struct NotifyConfig {
 impl Default for NotifyConfig {
     fn default() -> Self {
         Self {
-            position_x: PositionX::Center,
+            position_x: PositionX::Right,
             position_y: PositionY::Top,
             layer: SurfaceLayer::Overlay,
             control_center_layer: SurfaceLayer::Top,
@@ -256,6 +256,24 @@ pub struct NotificationAction {
     pub label: String,
 }
 
+impl NotificationAction {
+    pub fn opens_application(&self) -> bool {
+        // Bare "Open" can refer to a screenshot, document or URL.
+        matches!(
+            self.label.trim().to_ascii_lowercase().as_str(),
+            "open application" | "open app"
+        ) || matches!(
+            self.id.to_ascii_lowercase().as_str(),
+            "open-app"
+                | "open_app"
+                | "openapp"
+                | "open-application"
+                | "open_application"
+                | "openapplication"
+        )
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct RawImageData {
     pub width: i32,
@@ -284,6 +302,7 @@ pub struct NotificationParam {
     pub activation_token: Option<String>,
     pub screenshot_path: Option<String>,
     pub sound: Option<String>,
+    pub reminder_id: Option<String>,
     pub sound_file: Option<String>,
     pub suppress_sound: bool,
     pub sync_tag: Option<String>,
@@ -371,6 +390,7 @@ impl NotificationParam {
             screenshot_path: hint_str(&hints, "x-arch-screenshot-path")
                 .filter(|_| category == "screenshot.saved"),
             sound: hint_str(&hints, "x-arch-sound").or_else(|| hint_str(&hints, "sound-name")),
+            reminder_id: hint_str(&hints, "x-arch-reminder-id"),
             sound_file: hint_str(&hints, "sound-file"),
             suppress_sound: hint_bool(&hints, "suppress-sound"),
             sync_tag,
@@ -595,6 +615,7 @@ fn hint_image(hints: &VariantDict, key: &str) -> Option<RawImageData> {
 
 #[derive(Debug, Clone)]
 pub struct UpsertResult {
+    pub replaced: bool,
     pub id: u32,
     pub show_popup: bool,
     pub timeout_secs: Option<u32>,
@@ -633,7 +654,7 @@ impl NotificationStore {
         &self.config
     }
 
-    fn alloc_id(&mut self) -> u32 {
+    pub(super) fn alloc_id(&mut self) -> u32 {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1).max(1);
         id
@@ -655,6 +676,7 @@ impl NotificationStore {
         } else {
             self.alloc_id()
         };
+        let replaced = self.get(id).is_some();
         param.id = id;
         let inhibited = self.dnd || !self.inhibitors.is_empty();
         let show_popup = !self.panel_open && (!inhibited || param.bypass_dnd);
@@ -684,7 +706,9 @@ impl NotificationStore {
             }
         }
 
-        let timeout_secs = if param.urgency == Urgency::Critical {
+        let timeout_secs = if param.is_hardware_osd() {
+            Some(1)
+        } else if param.urgency == Urgency::Critical {
             (self.config.timeout_critical > 0).then_some(self.config.timeout_critical)
         } else if param.expire_timeout == 0 {
             None
@@ -700,6 +724,7 @@ impl NotificationStore {
         };
 
         UpsertResult {
+            replaced,
             id,
             show_popup,
             timeout_secs,
@@ -811,6 +836,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn open_application_is_distinct_from_content_and_message_actions() {
+        for (id, label, expected) in [
+            ("mail-unread-symbolic", "Open Application", true),
+            ("open_app", "Open", true),
+            ("action1", "Open", false),
+            ("folder", "Open Folder", false),
+            ("mail-mark-read", "Mark as Read", false),
+            ("reply", "Reply", false),
+            ("dismiss", "Dismiss", false),
+        ] {
+            let action = NotificationAction {
+                id: id.into(),
+                label: label.into(),
+            };
+            assert_eq!(action.opens_application(), expected, "{id}");
+        }
+    }
+
+    #[test]
     fn native_notification_config_preserves_module_settings() {
         let cfg =
             NotifyConfig::from_json(include_str!("../../.config/arch/notifications/config.json"))
@@ -841,6 +885,7 @@ mod tests {
             activation_token: None,
             screenshot_path: None,
             sound: None,
+            reminder_id: None,
             sound_file: None,
             suppress_sound: false,
             sync_tag: None,
@@ -887,6 +932,7 @@ mod tests {
             let mut item = sample("Hardware");
             item.sync_tag = Some(tag.into());
             let first = store.upsert(item.clone());
+            assert_eq!(first.timeout_secs, Some(1));
             assert!(store.find(first.id).is_none());
             assert_eq!(store.upsert(item.clone()).id, first.id);
             assert_eq!(store.count(), 0);

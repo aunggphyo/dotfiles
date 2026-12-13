@@ -6,7 +6,8 @@ pub mod model;
 mod motion;
 mod quick;
 mod segmented;
-mod sound;
+pub(crate) mod sound;
+mod toasts;
 pub(crate) mod trace;
 pub mod ui;
 

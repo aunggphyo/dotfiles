@@ -1,0 +1,8 @@
+<!-- Lucide arrow-up-right, see assets/icons/lucide/LICENSE.
+     2.25 viewBox units render as a 1.5px stroke at 16px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="2.25"
+     stroke-linecap="round" stroke-linejoin="round">
+  <path class="transparent-fill foreground-stroke" d="M7 7h10v10" />
+  <path class="transparent-fill foreground-stroke" d="M7 17 17 7" />
+</svg>

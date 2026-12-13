@@ -275,6 +275,10 @@ pub fn screenshot(args: &[String], advanced: bool) -> Result<()> {
         let mut file = tempfile::Builder::new().suffix(".png").tempfile()?;
         file.write_all(&out.stdout)?;
         timing.mark("temporary_save");
+        if !silent {
+            crate::notify::client::play_sound("screenshot");
+            timing.mark("sound_request");
+        }
         let copied = screenshot_clipboard(file.reopen()?);
         timing.mark("clipboard");
         copied?;
@@ -354,10 +358,6 @@ fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut Screensho
             }
         }
     }
-    match super::hardware::start_sound(&["--screenshot".into()]) {
-        Ok(_) => timing.mark("sound_spawn"),
-        Err(_) => timing.mark("sound_unavailable"),
-    }
     if silent {
         return;
     }
@@ -377,6 +377,8 @@ fn screenshot_feedback(path: Option<&Path>, silent: bool, timing: &mut Screensho
                 "Arch",
                 "-i",
                 crate::icons::symbolic("edit-copy-symbolic"),
+                "-h",
+                "boolean:suppress-sound:true",
                 "Screenshot",
                 "Copied to clipboard",
             ]);
