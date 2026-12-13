@@ -437,7 +437,7 @@ window.arch-notify-backdrop,
   opacity: 0.4;
 }
 .quick-settings .quick-language-row {
-  padding: 10px 12px;
+  padding: 6px 12px;
 }
 .quick-settings .quick-languages {
   padding: 2px;
@@ -445,8 +445,8 @@ window.arch-notify-backdrop,
   background: @popup_hover;
 }
 .quick-settings .quick-languages button {
-  min-width: 70px;
-  min-height: 27px;
+  min-width: 58px;
+  min-height: 24px;
   background: transparent;
   border-radius: 3px;
 }

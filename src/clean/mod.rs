@@ -7,19 +7,15 @@ mod shell;
 mod storage;
 
 use crate::common::{Result, fail, home};
-use crate::workflows::runtime::{config, env_path, lock, popup_command};
-use gio::glib::variant::ToVariant;
-use serde::{Deserialize, Serialize};
+use crate::workflows::runtime::{env_path, lock, popup_command};
 use std::{
-    env,
-    io::{self, BufRead, IsTerminal, Write},
+    io::{self, IsTerminal},
     path::PathBuf,
-    process::{Command, Stdio},
 };
 
 const HELP: &str = "Usage: arch clean [CATEGORIES] [OPTIONS]
 
-With no arguments, open Clean Manager.
+With no arguments, show this help.
 Categories: --clipboard --emoji --launcher --search --notifications
             --wallpaper --ssh --shell --cache --all
 Maintenance (explicit CLI scopes):
@@ -30,7 +26,7 @@ Maintenance (explicit CLI scopes):
   --npm-cache --pnpm-cache --yarn-cache
   --node-modules     Scan project dependency directories
   --root PATH        Replace configured project roots (repeatable)
-Manager selections:
+Additional categories:
   --bun-downloads --npm-downloads --pnpm-unused --yarn-downloads --go-modules
   --cargo-old --pacman-old --aur-cache --go-build --go-test --go-fuzz --cargo-targets
   --next-cache --turbo-cache --vite-cache --project-dependencies --thumbnails
@@ -45,11 +41,10 @@ Options:
   --include-pinned   Include pins if the backend has them (Cliphist has none)
   --help             Show this help
 
-A dry run without categories scans the entire Clean Manager. Shell cleanup only affects the selected shell's history file.
+A dry run without categories scans all desktop, cache, and project categories. Shell cleanup only affects the selected shell's history file.
 Select maintenance scopes separately from history and cache categories. --all selects desktop categories only.";
 
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 enum Category {
     Clipboard,
     Emoji,
@@ -123,136 +118,107 @@ impl Category {
         )
     }
 
-    fn details(self) -> (&'static str, &'static str, &'static str) {
+    fn details(self) -> (&'static str, &'static str) {
         match self {
             Self::Clipboard => (
                 "Clipboard history",
-                "clipboard",
                 "Pinned records in other tools and unrelated clipboard stores",
             ),
             Self::Emoji => (
                 "Emoji history",
-                "smile",
                 "Emoji artwork, Unicode data, and favorites outside usage history",
             ),
             Self::Launcher => (
                 "Application history",
-                "list-video",
                 "Desktop entries, installed apps, and pinned favorites",
             ),
             Self::Search => (
                 "Search history",
-                "search",
                 "Search providers and browser or external application history",
             ),
             Self::Notifications => (
                 "Notification history",
-                "bell",
                 "Do Not Disturb, notification settings, and transient OSDs",
             ),
             Self::Wallpaper => (
                 "Wallpaper history",
-                "image",
                 "Wallpaper files, current wallpaper, effects, and monitor settings",
             ),
             Self::Ssh => (
                 "SSH history",
-                "terminal",
                 "Saved hosts, credentials, keys, known hosts, and the encrypted vault",
             ),
             Self::Shell => (
                 "Shell history",
-                "clock",
                 "Shell startup files, aliases, plugins, and other shells' history",
             ),
             Self::Cache => (
                 "Application cache",
-                "server",
                 "Other caches, active wallpaper, icons, fonts, and application data",
             ),
             Self::BunCache => (
                 "Bun cache",
-                "box",
                 "Source files, configuration, and installed system packages",
             ),
             Self::NpmCache => (
                 "npm cache",
-                "box",
                 "Source files, configuration, and installed system packages",
             ),
             Self::PnpmCache => (
                 "pnpm unused store",
-                "box",
                 "Source files, configuration, and installed system packages",
             ),
             Self::YarnCache => (
                 "Yarn cache",
-                "box",
                 "Source files, configuration, and installed system packages",
             ),
             Self::GoModules => (
                 "Go module cache",
-                "download",
                 "Source files, configuration, and installed system packages",
             ),
             Self::CargoOld => (
                 "Cargo old versions",
-                "archive",
                 "Source files, configuration, and installed system packages",
             ),
             Self::PacmanOld => (
                 "Pacman old versions",
-                "archive",
                 "Source files, configuration, and installed system packages",
             ),
             Self::AurCache => (
                 "AUR cache",
-                "archive",
                 "Source files, configuration, and installed system packages",
             ),
             Self::GoTest => (
                 "Go test cache",
-                "flask-conical",
                 "Source files, configuration, and installed system packages",
             ),
-            Self::GoFuzz => (
-                "Go fuzz cache",
-                "zap",
-                "Fuzz inputs stored in project testdata",
-            ),
+            Self::GoFuzz => ("Go fuzz cache", "Fuzz inputs stored in project testdata"),
             Self::GoBuild => (
                 "Go build cache",
-                "hammer",
                 "Source files, configuration, and installed system packages",
             ),
             Self::CargoTargets => (
                 "Cargo target directories",
-                "hammer",
                 "Source files, configuration, and installed system packages",
             ),
             Self::NextBuild => (
                 "Next.js build cache",
-                "code",
                 "Source files, configuration, and installed system packages",
             ),
             Self::TurboBuild => (
                 "Turborepo cache",
-                "zap",
                 "Source files, configuration, and installed system packages",
             ),
             Self::ViteBuild => (
                 "Vite cache",
-                "zap",
                 "Source files, configuration, and installed system packages",
             ),
             Self::NodeModules => (
                 "node_modules",
-                "folder",
                 "Source files, configuration, and installed system packages",
             ),
             Self::Thumbnails => (
                 "Thumbnail cache",
-                "image",
                 "Source files, configuration, and installed system packages",
             ),
         }
@@ -308,8 +274,7 @@ impl Category {
     }
 }
 
-#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Default)]
 struct Options {
     categories: Vec<Category>,
     clear_clipboard: bool,
@@ -367,11 +332,10 @@ struct Stats {
     targets: Vec<TargetResult>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone)]
 struct TargetResult {
     path: PathBuf,
     status: Status,
-    bytes: Option<u64>,
     error: Option<String>,
 }
 
@@ -396,8 +360,7 @@ impl Stats {
     }
 }
 
-#[derive(Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, PartialEq, Eq)]
 enum Status {
     Ready,
     Empty,
@@ -406,11 +369,10 @@ enum Status {
     Failed,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone)]
 struct Row {
     id: Category,
     label: &'static str,
-    icon: &'static str,
     protected: &'static str,
     status: Status,
     entries: Option<usize>,
@@ -421,7 +383,6 @@ struct Row {
     targets: Vec<TargetResult>,
 }
 
-#[derive(Serialize)]
 struct Report {
     rows: Vec<Row>,
     known_bytes: u64,
@@ -454,7 +415,6 @@ fn categories(options: &Options) -> impl Iterator<Item = Category> {
 fn scan(
     options: &Options,
     cancelled: &impl Fn() -> bool,
-    mut update: impl FnMut(&Row),
 ) -> (Vec<Row>, Plans, manager::Measurements) {
     let mut rows = Vec::new();
     let mut plans = Plans::new();
@@ -492,7 +452,6 @@ fn scan(
         } else {
             run_category(id, options, false)
         };
-        update(&row);
         rows.push(row);
     }
     (rows, plans, measurements)
@@ -524,11 +483,10 @@ fn row(id: Category, status: Status, stats: Stats, mut paths: Vec<PathBuf>) -> R
     paths.extend(stats.paths);
     paths.sort();
     paths.dedup();
-    let (label, icon, protected) = id.details();
+    let (label, protected) = id.details();
     Row {
         id,
         label,
-        icon,
         protected,
         status,
         entries: stats.entries,
@@ -694,7 +652,6 @@ fn execute(
     reviewed: &Plans,
     reviewed_rows: &[Row],
     cancelled: &impl Fn() -> bool,
-    mut progress: impl FnMut(Category, &std::path::Path),
 ) -> Result<Report> {
     options.validate()?;
     if rustix::process::geteuid().is_root() {
@@ -742,7 +699,7 @@ fn execute(
                 return fail("Cleanup targets changed since review. Review the selection again.");
             }
             plan.validate_scope(&claimed)?;
-            let stats = plan.execute(id, cancelled, &mut |path| progress(id, path))?;
+            let stats = plan.execute(id, cancelled)?;
             let status = if stats.error.is_some() {
                 Status::Failed
             } else if stats.entries == Some(0) {
@@ -775,34 +732,6 @@ fn execute(
             };
             let _ = popup_command("spotlightMenus", serde_json::json!(["refresh", kind]));
         }
-    }
-    let (title, body) = if result.failed() {
-        (
-            "Cleanup finished with errors",
-            "Review Cleanup Manager or the CLI output for details.",
-        )
-    } else if result.rows.iter().any(|row| row.status == Status::Done) {
-        (
-            "Cleanup complete",
-            "Selected Clean Manager targets were processed.",
-        )
-    } else {
-        (
-            "Cleanup finished",
-            "No removable entries were found in the selected categories.",
-        )
-    };
-    if !crate::notify::client::notify(
-        title,
-        body,
-        "",
-        std::collections::HashMap::from([("transient", true.to_variant())]),
-    ) {
-        let _ = Command::new("notify-send")
-            .args(["--transient", "-a", "Arch", title, body])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
     }
     Ok(result)
 }
@@ -876,12 +805,9 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
 }
 
 pub fn main(args: &[String]) -> Result<()> {
-    if args == ["--help"] || args == ["-h"] {
+    if args.is_empty() || args == ["--help"] || args == ["-h"] {
         println!("{HELP}");
         return Ok(());
-    }
-    if args.is_empty() {
-        return open();
     }
     if args
         .iter()
@@ -894,7 +820,7 @@ pub fn main(args: &[String]) -> Result<()> {
             )
         }) {
             return fail(
-                "Select Arch checkout maintenance separately from Clean Manager categories",
+                "Select Arch checkout maintenance separately from other cleanup categories",
             );
         }
         let scopes: Vec<_> = args
@@ -922,7 +848,7 @@ pub fn main(args: &[String]) -> Result<()> {
         return crate::install::clean_user_artifacts(&scopes);
     }
     let (mut options, dry, yes) = parse(args)?;
-    let (rows, plans, measurements) = scan(&options, &|| false, |_| {});
+    let (rows, plans, measurements) = scan(&options, &|| false);
     let preview = report(rows, &measurements, false);
     print_report(&preview);
     if dry {
@@ -975,7 +901,7 @@ pub fn main(args: &[String]) -> Result<()> {
             return Ok(());
         }
     }
-    let result = execute(&options, &plans, &preview.rows, &|| false, |_, _| {})?;
+    let result = execute(&options, &plans, &preview.rows, &|| false)?;
     print_report(&result);
     if result.failed() {
         fail("Cleanup finished with category errors")
@@ -1057,185 +983,4 @@ fn print_report(report: &Report) {
         ""
     };
     println!("{description}: {} bytes{qualifier}", report.known_bytes);
-}
-
-fn open() -> Result<()> {
-    let _lock = lock("cleanup-popup")?;
-    if popup_command("cleanup", serde_json::json!([]))?.is_some() {
-        return Ok(());
-    }
-    let shell = config()?.join("quickshell/spotlight_menus/Cleanup.qml");
-    if !shell.is_file() {
-        return fail("Cleanup Manager QML is missing. Deploy the Arch configuration");
-    }
-    let status = Command::new("qs")
-        .args(["-d", "-n", "-p"])
-        .arg(shell)
-        .env("ARCH_CLEAN_EXECUTABLE", env::current_exe()?)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        fail("Quickshell could not open Cleanup Manager")
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Request {
-    action: String,
-    options: Options,
-    #[serde(default)]
-    confirmed: bool,
-    #[serde(default)]
-    request_id: u64,
-}
-
-pub fn serve() -> Result<()> {
-    use std::sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
-        mpsc,
-    };
-    let (send, requests) = mpsc::channel();
-    let cancelled = Arc::new(AtomicBool::new(false));
-    let generation = Arc::new(AtomicU64::new(0));
-    let reader_cancelled = cancelled.clone();
-    let reader_generation = generation.clone();
-    std::thread::spawn(move || {
-        for line in io::stdin()
-            .lock()
-            .lines()
-            .map_while(std::result::Result::ok)
-        {
-            let request = serde_json::from_str::<Request>(&line).map_err(|error| error.to_string());
-            if let Ok(request) = &request {
-                match request.action.as_str() {
-                    "cancel" => {
-                        reader_cancelled.store(true, Relaxed);
-                        continue;
-                    }
-                    "scan" | "preview" => reader_generation.store(request.request_id, Relaxed),
-                    "execute" => reader_cancelled.store(false, Relaxed),
-                    _ => {}
-                }
-            }
-            if send.send(request).is_err() {
-                break;
-            }
-        }
-        reader_cancelled.store(true, Relaxed);
-    });
-    let mut output = io::stdout().lock();
-    let mut emit = |message: &serde_json::Value| -> Result<()> {
-        serde_json::to_writer(&mut output, message)?;
-        writeln!(output)?;
-        output.flush()?;
-        Ok(())
-    };
-    let mut reviewed = None;
-    let mut cached_rows = Vec::new();
-    let mut cached_shell_all = None;
-    let mut cached_measurements = manager::Measurements::default();
-    for request in requests {
-        let request = match request {
-            Ok(request) => request,
-            Err(error) => {
-                emit(&serde_json::json!({"error": error}))?;
-                continue;
-            }
-        };
-        let id = request.request_id;
-        let stale = || generation.load(Relaxed) != id;
-        let response = (|| -> Result<serde_json::Value> {
-            request.options.validate()?;
-            match request.action.as_str() {
-                "scan" | "preview" => {
-                    let stream = request.action == "scan";
-                    let mut shell_all = None;
-                    let (rows, plans, measurements) = scan(&request.options, &stale, |row| {
-                        if stream && !stale() {
-                            if row.id == Category::Shell {
-                                let mut alternate = request.options.clone();
-                                alternate.shell_mode = Some(shell::Mode::All);
-                                shell_all = Some(run_category(Category::Shell, &alternate, false));
-                            }
-                            let alternate = (row.id == Category::Shell)
-                                .then_some(shell_all.as_ref())
-                                .flatten();
-                            let _ = emit(
-                                &serde_json::json!({"request_id": id, "row": row, "shell_all": alternate}),
-                            );
-                        }
-                    });
-                    if stale() {
-                        return Ok(serde_json::Value::Null);
-                    }
-                    let result = report(rows, &measurements, false);
-                    if stream {
-                        cached_rows = result.rows.clone();
-                        cached_measurements = measurements;
-                        cached_shell_all = shell_all;
-                        Ok(serde_json::to_value(result)?)
-                    } else {
-                        reviewed = result
-                            .ready()
-                            .then(|| (request.options, plans, result.rows.clone()));
-                        Ok(serde_json::to_value(result)?)
-                    }
-                }
-                "estimate" => {
-                    let mut rows: Vec<_> = cached_rows
-                        .iter()
-                        .filter(|row| request.options.categories.contains(&row.id))
-                        .cloned()
-                        .collect();
-                    if request.options.shell_mode == Some(shell::Mode::All)
-                        && let Some(row) = rows.iter_mut().find(|row| row.id == Category::Shell)
-                    {
-                        if let Some(alternate) = &cached_shell_all {
-                            *row = alternate.clone();
-                        }
-                    }
-                    let (known_bytes, unknown_bytes) = cached_measurements.estimate(&rows);
-                    Ok(serde_json::json!({"estimate": known_bytes, "unknown_bytes": unknown_bytes}))
-                }
-                "execute" => {
-                    let mut scope = request.options.clone();
-                    scope.confirm_shell = false;
-                    scope.confirm_projects = false;
-                    let Some((options, plans, rows)) = reviewed.take() else {
-                        return fail("Review cleanup before confirming");
-                    };
-                    if !request.confirmed || options != scope {
-                        return fail("Confirm the same cleanup scope shown in the preview");
-                    }
-                    let result = execute(
-                        &request.options,
-                        &plans,
-                        &rows,
-                        &|| cancelled.load(Relaxed),
-                        |category, path| {
-                            let _ = emit(
-                                &serde_json::json!({"request_id": id, "progress": {"category": category, "path": path}}),
-                            );
-                        },
-                    )?;
-                    Ok(serde_json::to_value(result)?)
-                }
-                _ => fail("Invalid cleanup request"),
-            }
-        })();
-        let mut message = match response {
-            Ok(message) if message.is_null() => continue,
-            Ok(message) => message,
-            Err(error) => serde_json::json!({"error":error.to_string()}),
-        };
-        message["request_id"] = id.into();
-        emit(&message)?;
-    }
-    Ok(())
 }

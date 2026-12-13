@@ -530,6 +530,15 @@ fn normal_installer_includes_calendar() {
     let module = temp.path().join(crate::waybar::tooltips::INSTALL_PATH);
     mkdir(module.parent().unwrap()).unwrap();
     fs::write(&module, b"previous module").unwrap();
+    let retired_paths = crate::install::RETIRED_LAUNCHERS
+        .iter()
+        .copied()
+        .chain([".config/quickshell/spotlight_menus/Cleanup.qml"]);
+    for relative in retired_paths.clone() {
+        let path = temp.path().join(relative);
+        mkdir(path.parent().unwrap()).unwrap();
+        fs::write(path, relative).unwrap();
+    }
     crate::dispatch(&[
         "--install".into(),
         "--config".into(),
@@ -569,6 +578,15 @@ fn normal_installer_includes_calendar() {
     );
     let journal: Vec<crate::install::JournalEntry> =
         read_json(&backup.join("restore.json")).unwrap();
+    for relative in retired_paths.clone() {
+        assert!(!temp.path().join(relative).exists());
+        assert_eq!(fs::read_to_string(backup.join(relative)).unwrap(), relative);
+        assert!(
+            journal
+                .iter()
+                .any(|entry| entry.path == relative && entry.existed)
+        );
+    }
     assert!(
         journal
             .iter()
@@ -607,6 +625,12 @@ fn normal_installer_includes_calendar() {
     assert!(idle.contains("lock_cmd = $HOME/.local/bin/arch __session-lock"));
     crate::install::rollback(temp.path(), &backup, &journal).unwrap();
     assert_eq!(fs::read(&module).unwrap(), b"previous module");
+    for relative in retired_paths {
+        assert_eq!(
+            fs::read_to_string(temp.path().join(relative)).unwrap(),
+            relative
+        );
+    }
 }
 
 #[test]

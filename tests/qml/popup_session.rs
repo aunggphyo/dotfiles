@@ -43,7 +43,6 @@ fn popup_session() {
         "workspaceLayout",
         "batteryMenu",
         "calendar",
-        "cleanup",
         "wallpaper",
         "connectivity",
     ] {
@@ -70,6 +69,7 @@ fn popup_session() {
             "{menu}"
         );
     }
+    assert!(!isolated.path().join("arch-popup-wayland-cleanup").exists());
     drop(process);
     let log = read(log);
     for e in [

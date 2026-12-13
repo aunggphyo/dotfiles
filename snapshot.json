@@ -143,17 +143,17 @@
     },
     {
       "path": ".config/hypr/hyprlock-1080p.conf",
-      "sha256": "d4fdcd8d1f4116fe9f1e559a25a03c0bcf62f849207829db289f522746cd024c",
+      "sha256": "1cdbf0f6924252b88284e01a5c7a5e3eb4b2a4ab7d3dc080aa8cd6f0723fc166",
       "mode": 420
     },
     {
       "path": ".config/hypr/hyprlock-2k.conf",
-      "sha256": "d4fdcd8d1f4116fe9f1e559a25a03c0bcf62f849207829db289f522746cd024c",
+      "sha256": "1cdbf0f6924252b88284e01a5c7a5e3eb4b2a4ab7d3dc080aa8cd6f0723fc166",
       "mode": 420
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "58b25a2666e3e282fa65b7839ae0b0d5053baf77bd52a9e72bd433705e3ddf36",
+      "sha256": "e0b08ace8b16ac0b5c56fbbd3a9bd54f565d0d4032ae26f6203d4f96f6feefe4",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "e75480f9bef59d7d18e778ff3bbc6aabac955dd1ed066712c575989339fc96a7",
+      "sha256": "764dceae0f6a3e8906842a26ced4317da03ed93bb43c67afeea9c2a4dff17cce",
       "mode": 420
     },
     {
@@ -1376,7 +1376,7 @@
     },
     {
       "path": ".config/sddm/theme/Main.qml",
-      "sha256": "d37cc776232ed20c2993f9dcba09e36212f9ede9b5109f22aa2c33c94e80735e",
+      "sha256": "de861c29562b3c79bd8ce095e9110f52b7bf02742e26c5421fc53136d3f2f30c",
       "mode": 420
     },
     {
@@ -2749,7 +2749,7 @@
     },
     {
       "path": ".config/quickshell/shared/motion/PopupTransition.qml",
-      "sha256": "b82248ce8c96ad2af83b01a6187cfc4e6fbabc029246de7f9ade1423636250db",
+      "sha256": "627038c54d761e7ced3be0e4fa9012f063d9937a4b4f9593f82eaeb2b8a59074",
       "mode": 420
     },
     {
@@ -2874,13 +2874,8 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/spotlight_menus/Cleanup.qml",
-      "sha256": "a10cad95189e630f3617d02926a0fb67b942f22c0b4d5f0bfc82fe91eeea1d15",
-      "mode": 420
-    },
-    {
       "path": ".config/quickshell/spotlight_menus/shell.qml",
-      "sha256": "0ebfca285ba14df7a153b500fd633a80d2dc8fe602b40d0d5ab796989dd70d0f",
+      "sha256": "66095a4154b5df0a89e4a367aa727ca84bc74386fc0e680f61992c9ca3e708b4",
       "mode": 420
     },
     {

@@ -472,17 +472,6 @@ impl QuickSettings {
         let title = gtk4::Label::new(Some("Quick Settings"));
         title.set_hexpand(true);
         title.set_xalign(0.0);
-        let monitor = gtk4::Button::new();
-        monitor.set_child(Some(&quick_symbol("activity", 13)));
-        monitor.set_widget_name("quick-system-monitor");
-        monitor.add_css_class("quick-system-monitor");
-        monitor.set_tooltip_text(Some("System Monitor"));
-        monitor.update_property(&[gtk4::accessible::Property::Label("System Monitor")]);
-        let cleanup = gtk4::Button::with_label(crate::icons::glyph("trash"));
-        cleanup.set_widget_name("quick-cleanup-manager");
-        cleanup.add_css_class("quick-system-monitor");
-        cleanup.set_tooltip_text(Some("Cleanup Manager"));
-        cleanup.update_property(&[gtk4::accessible::Property::Label("Cleanup Manager")]);
         let update = gtk4::Button::with_label(crate::icons::glyph("download"));
         update.set_widget_name("quick-update-dotfiles");
         update.add_css_class("quick-system-monitor");
@@ -490,8 +479,6 @@ impl QuickSettings {
         update.update_property(&[gtk4::accessible::Property::Label("Update Dotfiles")]);
         header.append(&title);
         header.append(&update);
-        header.append(&cleanup);
-        header.append(&monitor);
         root.append(&header);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
         let language_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
@@ -599,53 +586,6 @@ impl QuickSettings {
                 gio::spawn_blocking(|| {
                     let _ = crate::update::launch();
                 });
-            }
-        });
-        let weak = Rc::downgrade(&q);
-        monitor.connect_clicked(move |button| {
-            let Some(q) = weak.upgrade() else { return };
-            let revision = q.open_revision.get();
-            let weak = weak.clone();
-            let button = button.clone();
-            glib::spawn_future_local(async move {
-                let result = gio::spawn_blocking(|| {
-                    let launch = || -> Result<()> {
-                        let arch = std::env::current_exe()?;
-                        crate::workflows::launch_current_terminal(&arch, &["top"])
-                    };
-                    launch().map_err(|e| e.to_string())
-                })
-                .await;
-                match result {
-                    Ok(Ok(())) => {
-                        if let Some(q) = weak.upgrade()
-                            && q.open_revision.get() == revision
-                        {
-                            q.close();
-                        }
-                    }
-                    Ok(Err(error)) => button.set_tooltip_text(Some(&error)),
-                    Err(_) => button.set_tooltip_text(Some("Could not launch System Monitor")),
-                }
-            });
-        });
-        let weak = Rc::downgrade(&q);
-        cleanup.connect_clicked(move |button| {
-            let Some(q) = weak.upgrade() else { return };
-            let start = || -> Result<()> {
-                let arch = crate::common::home()?.join(crate::desktop::INSTALL_PATH);
-                crate::workflows::runtime::spawn(
-                    arch.to_str().ok_or("Invalid Arch executable path")?,
-                    &["clean"],
-                )?;
-                Ok(())
-            };
-            match start() {
-                Ok(()) => {
-                    q.close();
-                    q.window.set_visible(false);
-                }
-                Err(error) => button.set_tooltip_text(Some(&error.to_string())),
             }
         });
         let weak = Rc::downgrade(&q);

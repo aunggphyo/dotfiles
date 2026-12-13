@@ -17,12 +17,15 @@ pub fn install_binary(args: &[String]) -> Result<()> {
     let home = home()?;
     let dest = home.join(crate::desktop::INSTALL_PATH);
     check_parents(&home, &dest)?;
-    let launcher = home.join(crate::top::launcher::PATH);
-    let cleanup = home.join(crate::top::launcher::CLEANUP_PATH);
-    for path in [&launcher, &cleanup] {
-        check_parents(&home, path)?;
-        if path.is_dir() && !is_link(path) {
+    let mut retired_launchers = Vec::new();
+    for relative in crate::install::RETIRED_LAUNCHERS {
+        let path = home.join(relative);
+        check_parents(&home, &path)?;
+        if path.is_dir() && !is_link(&path) {
             return fail("Arch launcher destination is a directory");
+        }
+        if exists(&path) {
+            retired_launchers.push(path);
         }
     }
     if dest.is_dir() && !is_link(&dest) {
@@ -38,14 +41,9 @@ pub fn install_binary(args: &[String]) -> Result<()> {
             "Would install embedded Waybar module -> {}",
             home.join(crate::waybar::tooltips::INSTALL_PATH).display()
         );
-        println!(
-            "Would install system monitor launcher -> {}",
-            launcher.display()
-        );
-        println!(
-            "Would install Cleanup Manager launcher -> {}",
-            cleanup.display()
-        );
+        for launcher in &retired_launchers {
+            println!("Would remove retired launcher -> {}", launcher.display());
+        }
         return Ok(());
     }
     let mut staged = tempfile::NamedTempFile::new_in({
@@ -53,7 +51,8 @@ pub fn install_binary(args: &[String]) -> Result<()> {
         dest.parent().unwrap()
     })?;
     copy(&env::current_exe()?, staged.path())?;
-    if exists(&dest) {
+    let previous_binary = exists(&dest);
+    if previous_binary || !retired_launchers.is_empty() {
         let backup = home.join(".local/state/arch/backups");
         check_parents(&home, &backup.join(".probe"))?;
         mkdir(&backup)?;
@@ -61,20 +60,28 @@ pub fn install_binary(args: &[String]) -> Result<()> {
             .prefix("binary-")
             .tempdir_in(backup)?
             .keep();
-        if is_link(&dest) {
-            std::os::unix::fs::symlink(fs::read_link(&dest)?, saved.join("arch"))?;
-        } else {
-            copy(&dest, &saved.join("arch"))?;
+        for path in previous_binary
+            .then_some(&dest)
+            .into_iter()
+            .chain(&retired_launchers)
+        {
+            let backup_path = saved.join(path.file_name().unwrap());
+            if is_link(path) {
+                std::os::unix::fs::symlink(fs::read_link(path)?, &backup_path)?;
+            } else {
+                copy(path, &backup_path)?;
+            }
+            println!("Previous file: {}", backup_path.display());
         }
-        println!("Previous binary: {}", saved.join("arch").display());
     }
     use std::io::Write;
     staged.flush()?;
     staged.as_file().sync_all()?;
     staged.persist(&dest)?;
     crate::waybar::tooltips::install()?;
-    crate::top::launcher::install(&home)?;
-    crate::top::launcher::install_cleanup(&home)?;
+    for launcher in retired_launchers {
+        fs::remove_file(launcher)?;
+    }
     println!("Installed {}", dest.display());
     Ok(())
 }

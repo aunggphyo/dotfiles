@@ -1,4 +1,4 @@
-//! Clean Manager plans contain only recognized, confined cleanup targets.
+//! Cleanup plans contain only recognized, confined cleanup targets.
 mod packages;
 mod projects;
 
@@ -381,7 +381,6 @@ impl Plan {
         &self,
         category: Category,
         cancelled: &impl Fn() -> bool,
-        progress: &mut impl FnMut(&Path),
     ) -> Result<Stats> {
         if cancelled() {
             return fail("Cleanup cancelled");
@@ -398,9 +397,6 @@ impl Plan {
                 return fail(self.errors.join("\n"));
             }
             let paths = self.paths();
-            for path in &paths {
-                progress(path);
-            }
             let mut stats = match native.execute(self, cancelled) {
                 Ok(stats) => stats,
                 Err(error) => {
@@ -419,7 +415,6 @@ impl Plan {
                 .map(|path| TargetResult {
                     path: path.clone(),
                     status: status.clone(),
-                    bytes: stats.bytes,
                     error: stats.error.clone(),
                 })
                 .collect();
@@ -432,7 +427,6 @@ impl Plan {
             .map(|path| TargetResult {
                 path: path.clone(),
                 status: Status::Unavailable,
-                bytes: None,
                 error: Some("Archive is not writable by the session user".into()),
             })
             .collect();
@@ -451,41 +445,37 @@ impl Plan {
                 results.push(TargetResult {
                     path,
                     status: Status::Empty,
-                    bytes: None,
                     error: Some("Cancelled".into()),
                 });
                 continue;
             }
-            progress(&path);
             let mut entry = Usage::default();
             let result = target.inspect(&mut entry, cancelled).and_then(|()| {
                 ensure_idle(&path, category)?;
                 target.remove(cancelled)
             });
-            let (status, bytes, error) = match result {
+            let (status, error) = match result {
                 Ok(true) => {
-                    let bytes = entry.total();
                     usage.merge(&entry);
                     removed += 1;
-                    (Status::Done, Some(bytes), None)
+                    (Status::Done, None)
                 }
                 Ok(false) => {
                     skipped += 1;
-                    (Status::Empty, Some(0), None)
+                    (Status::Empty, None)
                 }
                 Err(error) if error.downcast_ref::<Errno>() == Some(&Errno::NOENT) => {
                     skipped += 1;
-                    (Status::Empty, Some(0), None)
+                    (Status::Empty, None)
                 }
                 Err(error) => {
                     errors.push(format!("{}: {error}", path.display()));
-                    (Status::Failed, None, Some(error.to_string()))
+                    (Status::Failed, Some(error.to_string()))
                 }
             };
             results.push(TargetResult {
                 path,
                 status,
-                bytes,
                 error,
             });
         }

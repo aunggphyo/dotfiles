@@ -41,7 +41,7 @@ Use `./install.sh --update` from a local checkout. Running `arch update` alone a
 ## Guides
 
 - [Desktop tools](docs/desktop-tools.md)
-- [Clean Manager](docs/cleanup.md)
+- [Cleanup CLI](docs/cleanup.md)
 - [Calendar](docs/calendar.md)
 - [Lock screen](docs/lockscreen.md)
 - [Waybar tooltips](docs/waybar-tooltips.md)

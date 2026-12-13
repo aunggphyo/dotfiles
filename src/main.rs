@@ -14,7 +14,6 @@ mod snapshot;
 #[cfg(test)]
 mod tests;
 mod toolkit;
-mod top;
 mod update;
 mod waybar;
 mod workflows;
@@ -24,7 +23,6 @@ const HELP: &str = "Arch — Minimal. Native. Fast.
 Usage: arch <command> [options]
 
 arch
-├── top\tNative terminal system monitor
 ├── settings\tOpen desktop settings
 ├── display\tOpen display settings
 │   ├── --get\tShow focused monitor scale
@@ -106,7 +104,6 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("calendar" | "--calendar") => waybar::calendar::main(rest),
         Some("install-calendar" | "--install-calendar") => waybar::calendar::install(rest),
         Some("__tooltip-guard") => waybar::tooltips::helper(rest),
-        Some("__cleanup-ui") if rest.is_empty() => clean::serve(),
         Some("__emoji-catalog") if rest.is_empty() => workflows::emoji_catalog(),
         Some("__session-lock") => lockscreen::main(rest),
         Some("battery-menu") => waybar::battery::main(rest),
@@ -114,7 +111,6 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("__connectivity") if rest.is_empty() => connectivity::serve(),
         Some("desktop" | "--desktop") => desktop::main(rest),
         Some("icons") => icons::main(rest),
-        Some("top") => top::main(rest),
         Some("commands") => workflows::list(rest),
         Some("airplanemode") => controls::airplanemode(rest),
         Some("brightness") => brightness::main(rest),

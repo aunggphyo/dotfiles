@@ -18,6 +18,12 @@ use std::{
 const CHOOSER_PATH: &str = ".local/lib/arch/chooser.so";
 const CHOOSER_MODULE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/chooser.so"));
 
+pub(crate) const RETIRED_LAUNCHERS: &[&str] = &[
+    ".local/share/applications/io.github.arch.SystemMonitor.desktop",
+    ".local/share/applications/io.github.arch.CleanupManager.desktop",
+];
+const RETIRED_CLEANUP_POPUP: &str = ".config/quickshell/spotlight_menus/Cleanup.qml";
+
 const STATE_DIR: &str = ".local/state/arch";
 
 const SECRETS_PATH: &str = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
@@ -72,10 +78,10 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
         .chain([
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
-            PathBuf::from(crate::top::launcher::PATH),
-            PathBuf::from(crate::top::launcher::CLEANUP_PATH),
+            PathBuf::from(RETIRED_CLEANUP_POPUP),
             PathBuf::from(SECRETS_PATH),
         ])
+        .chain(RETIRED_LAUNCHERS.iter().map(PathBuf::from))
     {
         let dest = target.join(name);
         check_parents(target, &dest)?;
@@ -271,7 +277,7 @@ pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Resul
 }
 #[cfg(test)]
 pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Result<Option<PathBuf>> {
-    install_snapshot(repo, target, apply, portable, None, false, None)
+    install_snapshot(repo, target, apply, portable, None, None)
 }
 
 // Run inside the installation journal: old files remain recoverable even when
@@ -348,22 +354,9 @@ fn install_snapshot(
     apply: bool,
     portable: bool,
     desktop_binary: Option<&Path>,
-    clean_manager: bool,
     update: Option<&merge::Previous>,
 ) -> Result<Option<PathBuf>> {
     let mut files = preflight(repo, target)?;
-    if clean_manager {
-        files.retain(|entry| {
-            matches!(
-                entry.path.as_str(),
-                ".config/quickshell/spotlight_menus/Cleanup.qml"
-                    | ".config/quickshell/spotlight_menus/ToggleSwitch.qml"
-            )
-        });
-        if files.len() != 2 {
-            return fail("Clean Manager files are missing from the snapshot");
-        }
-    }
     // Quickshell reloads as files change. Publish the motion module and its
     // import links before updating any QML that imports them.
     files.sort_by_key(|item| {
@@ -372,8 +365,6 @@ fn install_snapshot(
             || path == Path::new(".config/quickshell/shared/popup_motion.json")
         {
             0
-        } else if path == Path::new(".config/quickshell/spotlight_menus/ToggleSwitch.qml") {
-            1
         } else if path.file_name().is_some_and(|name| name == "motion")
             && item.link.is_some()
             && (path.starts_with(".config/quickshell")
@@ -384,7 +375,7 @@ fn install_snapshot(
             2
         }
     });
-    if desktop_binary.is_some() && !clean_manager {
+    if desktop_binary.is_some() {
         for path in [crate::waybar::tooltips::INSTALL_PATH, CHOOSER_PATH] {
             let module = target.join(path);
             check_parents(target, &module)?;
@@ -394,25 +385,21 @@ fn install_snapshot(
         }
     }
     // Older snapshots already supply their own activation file.
-    let generate_secrets = !clean_manager && !files.iter().any(|item| item.path == SECRETS_PATH);
+    let generate_secrets = !files.iter().any(|item| item.path == SECRETS_PATH);
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
-        files.len()
-            + if clean_manager { 2 } else { 5 } * usize::from(desktop_binary.is_some())
-            + usize::from(generate_secrets),
+        files.len() + 3 * usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
         target.display()
     );
-    if !clean_manager {
-        println!(
-            "Monitor mode: {}",
-            if portable {
-                "automatic, preferred resolution, scale 1"
-            } else {
-                "saved per-output monitor settings"
-            }
-        );
-    }
+    println!(
+        "Monitor mode: {}",
+        if portable {
+            "automatic, preferred resolution, scale 1"
+        } else {
+            "saved per-output monitor settings"
+        }
+    );
     if files
         .iter()
         .any(|item| item.path.starts_with("assets/icons/"))
@@ -426,13 +413,9 @@ fn install_snapshot(
         println!("Fonts: .config/arch/fonts/ -> .local/share/fonts/");
     }
     if !apply {
-        if clean_manager {
-            println!("No files changed. Add --apply to install Clean Manager.");
-        } else {
-            println!(
-                "No files changed. Add --apply to install; --portable-monitor for another machine."
-            );
-        }
+        println!(
+            "No files changed. Add --apply to install; --portable-monitor for another machine."
+        );
         return Ok(None);
     }
     let backup_root = target.join(STATE_DIR).join("backups");
@@ -450,8 +433,7 @@ fn install_snapshot(
             Snapshot(&'a Entry),
             Binary(&'a Path),
             GtkModule(&'static [u8]),
-            TopLauncher,
-            CleanupLauncher,
+            RemoveRetiredFile,
             SecretsService,
         }
         let destinations = files
@@ -468,30 +450,27 @@ fn install_snapshot(
                     Source::Binary(binary),
                 )
             }))
-            .chain(desktop_binary.filter(|_| !clean_manager).map(|_| {
+            .chain(desktop_binary.map(|_| {
                 (
                     PathBuf::from(crate::waybar::tooltips::INSTALL_PATH),
                     Source::GtkModule(crate::waybar::tooltips::MODULE),
                 )
             }))
-            .chain(desktop_binary.filter(|_| !clean_manager).map(|_| {
+            .chain(desktop_binary.map(|_| {
                 (
                     PathBuf::from(CHOOSER_PATH),
                     Source::GtkModule(CHOOSER_MODULE),
                 )
             }))
-            .chain(desktop_binary.filter(|_| !clean_manager).map(|_| {
-                (
-                    PathBuf::from(crate::top::launcher::PATH),
-                    Source::TopLauncher,
-                )
-            }))
-            .chain(desktop_binary.map(|_| {
-                (
-                    PathBuf::from(crate::top::launcher::CLEANUP_PATH),
-                    Source::CleanupLauncher,
-                )
-            }))
+            .chain(
+                RETIRED_LAUNCHERS
+                    .iter()
+                    .copied()
+                    .filter(|_| desktop_binary.is_some())
+                    .chain(std::iter::once(RETIRED_CLEANUP_POPUP))
+                    .filter(|path| exists(&target.join(path)))
+                    .map(|path| (PathBuf::from(path), Source::RemoveRetiredFile)),
+            )
             .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
         for (destination_path, item) in destinations {
             let dest = target.join(&destination_path);
@@ -530,12 +509,8 @@ fn install_snapshot(
                     staged.persist(dest)?;
                     continue;
                 }
-                Source::TopLauncher => {
-                    crate::top::launcher::install(target)?;
-                    continue;
-                }
-                Source::CleanupLauncher => {
-                    crate::top::launcher::install_cleanup(target)?;
+                Source::RemoveRetiredFile => {
+                    fs::remove_file(&dest)?;
                     continue;
                 }
                 Source::GtkModule(bytes) => {
@@ -598,7 +573,7 @@ fn install_snapshot(
                     content
                 };
                 let permissions = fs::Permissions::from_mode(item.mode.unwrap());
-                if clean_manager || update.is_some() {
+                if update.is_some() {
                     // Quickshell watches this file while the session is active.
                     let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
                     staged.write_all(&content)?;
@@ -639,9 +614,7 @@ fn install_snapshot(
         }
     }
     println!("Backup: {}", backup.display());
-    if !clean_manager {
-        println!("Log out and select Hyprland to start the restored desktop.");
-    }
+    println!("Log out and select Hyprland to start the restored desktop.");
     Ok(Some(backup))
 }
 
@@ -1063,11 +1036,11 @@ fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> 
     for arg in args {
         if matches!(
             arg.as_str(),
-            "--sddm" | "--binary" | "--calendar" | "--clean-manager" | "--docker-bridge"
+            "--sddm" | "--binary" | "--calendar" | "--docker-bridge"
         ) {
             if component.replace(arg.as_str()).is_some() {
                 return fail(
-                    "Choose one install component: --sddm, --binary, --calendar, --clean-manager, or --docker-bridge",
+                    "Choose one install component: --sddm, --binary, --calendar, or --docker-bridge",
                 );
             }
         } else {
@@ -1079,29 +1052,6 @@ fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> 
         Some("--binary") => return crate::toolkit::install_binary(&options),
         Some("--calendar") => return crate::waybar::calendar::install(&options),
         Some("--docker-bridge") => return docker_bridge::main(&options),
-        Some("--clean-manager") => {
-            let apply = match options.as_slice() {
-                [] => false,
-                [flag] if flag == "--dry-run" => false,
-                [flag] if flag == "--apply" => true,
-                _ => return fail("Usage: arch install --clean-manager [--dry-run | --apply]"),
-            };
-            if rustix::process::geteuid().is_root() {
-                return fail("Install Clean Manager as the session user");
-            }
-            let target = home()?.canonicalize()?;
-            let executable = std::env::current_exe()?;
-            install_snapshot(
-                &repo(),
-                &target,
-                apply,
-                false,
-                Some(&executable),
-                true,
-                None,
-            )?;
-            return Ok(());
-        }
         _ => (),
     }
     let mut opt = parse(args)?;
@@ -1116,8 +1066,6 @@ install
 │   └── --source DIR        Use a local theme directory
 ├── --binary                Preview CLI installation to ~/.local/bin/arch
 │   └── --apply             Install the binary with backup
-├── --clean-manager         Install the Clean Manager popup, launcher, and CLI
-│   └── --apply             Apply the scoped installation with backup
 ├── --docker-bridge         Preview automatic Docker bridge management
 │   └── --apply             Install the system service with sudo
 ├── --calendar              Install calendar integration
@@ -1224,7 +1172,6 @@ Examples:
             apply,
             opt.portable,
             Some(&executable),
-            false,
             update,
         )?;
         // Apply the desktop immediately; optional integrations below may fail.

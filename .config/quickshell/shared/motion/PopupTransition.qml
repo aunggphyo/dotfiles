@@ -16,7 +16,7 @@ QtObject {
     property string kind: "spotlight"
     property int direction: -1
     readonly property var tokens: Shared.PopupMotion.tokens
-    readonly property bool spotlight: kind === "spotlight" || kind === "cleanup"
+    readonly property bool spotlight: kind === "spotlight"
     readonly property bool dropdown: kind === "dropdown"
     readonly property real enterOffset: direction * (spotlight ? 0 : dropdown
         ? (tokens.dropdownOffset ?? 0) : (tokens.popupEnterOffset ?? 0))

@@ -711,82 +711,12 @@ fn clean_manager_reports_permission_failures_and_continues_with_other_targets() 
 }
 
 #[test]
-fn clean_manager_streams_metadata_and_can_cancel_a_large_cleanup() {
-    use serde_json::{Value, json};
-    use std::io::{BufRead, BufReader, Write};
-    use std::process::Stdio;
-
+fn bare_clean_displays_help_without_starting_a_popup() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
-    let modules = home.join("Projects/large/node_modules");
-    fs::create_dir_all(&modules).unwrap();
-    fs::write(modules.parent().unwrap().join("package.json"), "{}").unwrap();
-    fs::write(
-        home.join(".zsh_history"),
-        ": 1:0;same\n: 2:0;same\n: 3:0;another\n",
-    )
-    .unwrap();
-    for number in 0..12_000 {
-        fs::write(modules.join(number.to_string()), b"cache").unwrap();
-    }
-    let mut worker = command(home, &["__cleanup-ui"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut output = BufReader::new(worker.stdout.take().unwrap()).lines();
-    let mut input = worker.stdin.take().unwrap();
-    let next = |output: &mut std::io::Lines<BufReader<std::process::ChildStdout>>| -> Value {
-        serde_json::from_str(&output.next().unwrap().unwrap()).unwrap()
-    };
-    let send = |input: &mut std::process::ChildStdin, message: Value| {
-        writeln!(input, "{message}").unwrap();
-    };
-    send(
-        &mut input,
-        json!({"action": "scan", "request_id": 1,
-        "options": {"categories": ["shell", "node-modules"], "shell_mode": "duplicates"}}),
-    );
-    let shell = next(&mut output);
-    assert_eq!(shell["row"]["entries"], 1);
-    assert_eq!(shell["shell_all"]["entries"], 3);
-    send(
-        &mut input,
-        json!({"action": "preview", "request_id": 2,
-        "options": {"categories": ["node-modules"]}}),
-    );
-    loop {
-        let message = next(&mut output);
-        if message["request_id"] == 2 {
-            assert_eq!(message["rows"][0]["status"], "ready");
-            break;
-        }
-        assert!(
-            message.get("rows").is_none(),
-            "stale scan published a final result"
-        );
-    }
-    send(
-        &mut input,
-        json!({"action": "execute", "request_id": 3, "confirmed": true,
-        "options": {"categories": ["node-modules"], "confirm_projects": true}}),
-    );
-    assert_eq!(next(&mut output)["progress"]["category"], "node-modules");
-    send(
-        &mut input,
-        json!({"action": "cancel", "request_id": 4, "options": {}}),
-    );
-    let results = next(&mut output);
-    assert_eq!(results["request_id"], 3);
-    assert!(
-        results["rows"][0]["error"]
-            .as_str()
-            .unwrap()
-            .contains("cancelled")
-    );
-    assert!(modules.exists());
-    drop(input);
-    assert!(worker.wait().unwrap().success());
+    let help = success(run(home, &["clean", "--help"]));
+    assert_eq!(success(run(home, &["clean"])), help);
+    assert!(!run(home, &["__cleanup-ui"]).status.success());
 }
 
 #[test]
@@ -841,10 +771,7 @@ fn desktop_cleanup_requires_confirmation_and_limits_selected_targets() {
     assert_eq!(fs::read(&vault).unwrap(), b"vault fixture");
     assert!(unrelated.exists() && picture.exists());
     assert!(!thumbnail.exists());
-    assert_eq!(
-        fs::read_to_string(home.join("completions")).unwrap(),
-        "done\n"
-    );
+    assert!(!home.join("completions").exists());
     assert!(success(run(home, &["clean", "--emoji", "--cache", "--yes"])).contains("empty"));
 }
 
@@ -1071,15 +998,23 @@ fn installs_atomically_and_preserves_previous_binary_and_unrelated_files() {
     let binary = home.join(".local/bin/arch");
     fs::create_dir_all(binary.parent().unwrap()).unwrap();
     fs::write(&binary, "previous").unwrap();
+    let launcher = home.join(".local/share/applications/io.github.arch.CleanupManager.desktop");
+    fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+    fs::write(&launcher, "previous launcher").unwrap();
+    assert!(success(run(home, &["install-binary"])).contains("Would remove retired launcher"));
+    assert!(launcher.is_file());
     fs::write(home.join("unrelated"), "keep").unwrap();
     success(run(home, &["install-binary", "--apply"]));
+    assert!(!launcher.exists());
     let backups: Vec<_> = fs::read_dir(home.join(".local/state/arch/backups"))
         .unwrap()
         .collect();
     assert_eq!(backups.len(), 1);
+    let backup = backups[0].as_ref().unwrap().path();
+    assert_eq!(fs::read_to_string(backup.join("arch")).unwrap(), "previous");
     assert_eq!(
-        fs::read_to_string(backups[0].as_ref().unwrap().path().join("arch")).unwrap(),
-        "previous"
+        fs::read_to_string(backup.join(launcher.file_name().unwrap())).unwrap(),
+        "previous launcher"
     );
     assert_eq!(fs::read_to_string(home.join("unrelated")).unwrap(), "keep");
     assert_ne!(
@@ -2021,100 +1956,6 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
                     == Some(r#"{"control-center-height":426}"#)
             })
     );
-}
-
-#[test]
-fn top_exits_when_the_terminal_disappears() {
-    use std::{
-        io::Read,
-        os::fd::FromRawFd,
-        time::{Duration, Instant},
-    };
-
-    let mut master_fd = -1;
-    let mut slave_fd = -1;
-    let size = libc::winsize {
-        ws_row: 24,
-        ws_col: 80,
-        ws_xpixel: 0,
-        ws_ypixel: 0,
-    };
-    // SAFETY: openpty supplies two new descriptors. The optional name and
-    // initial termios pointers are null and the window size is initialized.
-    assert_eq!(
-        unsafe {
-            libc::openpty(
-                &mut master_fd,
-                &mut slave_fd,
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                &size,
-            )
-        },
-        0
-    );
-    // SAFETY: openpty succeeded and ownership of both fds passes to File.
-    let (mut master, slave) = unsafe {
-        (
-            fs::File::from_raw_fd(master_fd),
-            fs::File::from_raw_fd(slave_fd),
-        )
-    };
-    for fd in [&master, &slave] {
-        rustix::io::fcntl_setfd(fd, rustix::io::FdFlags::CLOEXEC).unwrap();
-    }
-    let config = tempfile::tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_arch"))
-        .args(["top", "--processes"])
-        .env("TERM", "xterm-256color")
-        .env("XDG_CONFIG_HOME", config.path())
-        .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
-        .stdin(slave.try_clone().unwrap())
-        .stdout(slave.try_clone().unwrap())
-        .stderr(slave)
-        .spawn()
-        .unwrap();
-
-    let mut output = Vec::new();
-    let startup_deadline = Instant::now() + Duration::from_secs(4);
-    while Instant::now() < startup_deadline && !output.windows(12).any(|s| s == b"Applications") {
-        let readable = {
-            use rustix::event::{PollFd, PollFlags, Timespec, poll};
-            let mut fd = [PollFd::new(&master, PollFlags::IN)];
-            poll(
-                &mut fd,
-                Some(&Timespec {
-                    tv_sec: 0,
-                    tv_nsec: 100_000_000,
-                }),
-            )
-            .unwrap_or(0)
-                > 0
-        };
-        if readable {
-            let mut bytes = [0; 4096];
-            match master.read(&mut bytes) {
-                Ok(n) if n > 0 => output.extend_from_slice(&bytes[..n]),
-                _ => break,
-            }
-        }
-    }
-    drop(master);
-
-    let exit_deadline = Instant::now() + Duration::from_secs(3);
-    let status = loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            break status;
-        }
-        if Instant::now() >= exit_deadline {
-            child.kill().unwrap();
-            child.wait().unwrap();
-            panic!("monitor did not exit after terminal hangup");
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    };
-    assert!(output.windows(12).any(|s| s == b"Applications"));
-    assert!(status.success(), "monitor exited with {status}");
 }
 
 #[test]

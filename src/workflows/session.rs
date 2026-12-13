@@ -52,15 +52,6 @@ pub fn terminal(args: &[String]) -> Result<()> {
     select_and_launch(&requested, &payload, launch_terminal)
 }
 
-pub(crate) fn launch_current_terminal(executable: &Path, args: &[&str]) -> Result<()> {
-    let executable = executable.to_str().ok_or("Non-UTF8 arch executable path")?;
-    let payload: Vec<_> = std::iter::once(executable)
-        .chain(args.iter().copied())
-        .collect();
-    let requested = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into());
-    select_and_launch(&requested, &payload, launch_terminal)
-}
-
 pub(crate) fn launch_update_terminal(script: &Path) -> Result<()> {
     let requested = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into());
     let script = script.to_str().ok_or("Invalid installer path")?;
