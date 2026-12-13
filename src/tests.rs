@@ -46,7 +46,7 @@ fn install_backup_repeat_and_rollback() {
     fs::write(&service, "previous activation file").unwrap();
     fs::write(&config, "original").unwrap();
     fs::write(target.join(".config/unrelated"), "keep").unwrap();
-    let backup = install(repo.path(), &target, true, false).unwrap().unwrap();
+    let backup = install_force(repo.path(), &target).unwrap().unwrap();
     assert_eq!(
         fs::read_to_string(&config).unwrap(),
         format!("home={}\n", target.display())
@@ -240,7 +240,7 @@ fn managed_zshrc_is_backed_up_and_restored() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join(".zshrc"), "original zshrc").unwrap();
     fs::write(temp.path().join(".zshrc.local"), "local settings").unwrap();
-    let backup = install(&repo(), temp.path(), true, false).unwrap().unwrap();
+    let backup = install_force(&repo(), temp.path()).unwrap().unwrap();
     assert_eq!(
         fs::read(temp.path().join(".zshrc")).unwrap(),
         fs::read_to_string(repo().join(".config/zsh/.zshrc"))
@@ -757,7 +757,7 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
         "original settings",
     )
     .unwrap();
-    let backup = install(&output, &deployed, true, false).unwrap().unwrap();
+    let backup = install_force(&output, &deployed).unwrap().unwrap();
     assert_eq!(
         fs::read_to_string(deployed.join(".config/zed/settings.json")).unwrap(),
         "{}\n"
@@ -1193,7 +1193,7 @@ fn notification_directory_migration_waits_for_apply_and_can_be_rolled_back() {
     assert!(!old.exists());
     assert_eq!(
         fs::read_to_string(new.join("config.json")).unwrap(),
-        "new snapshot"
+        "modern config"
     );
     assert_eq!(
         fs::read_to_string(new.join("style.css")).unwrap(),
@@ -1235,4 +1235,53 @@ fn notification_config_prefers_arch_with_legacy_read_compatibility() {
     mkdir(new.parent().unwrap()).unwrap();
     fs::write(&new, "current").unwrap();
     assert_eq!(notification_file(config.path(), "config.json"), new);
+}
+
+#[test]
+fn repeat_install_merges_repository_changes_and_keeps_local_edits() {
+    let repo = fixture();
+    let home = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        assert!(
+            std::process::Command::new("git")
+                .current_dir(repo.path())
+                .args([
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.org",
+                    "-c",
+                    "commit.gpgsign=false"
+                ])
+                .args(args)
+                .status()
+                .unwrap()
+                .success()
+        );
+    };
+    git(&["init", "-q"]);
+    let path = ".config/hypr/user_configs/monitors.lua";
+    let commit = |text: &str| {
+        fs::write(repo.path().join(path), text).unwrap();
+        let manifest = repo.path().join("snapshot.json");
+        let mut files: Manifest = read_json(&manifest).unwrap();
+        files.files[0] = Entry::from_file(repo.path(), &repo.path().join(path)).unwrap();
+        write_json(&manifest, &files).unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "snapshot"]);
+    };
+    commit("a=1\nb=2\nc=3\n");
+    install(repo.path(), home.path(), true, false).unwrap();
+    let dest = home.path().join(path);
+    fs::write(&dest, "a=9\nb=2\nc=3\n").unwrap();
+    commit("a=1\nb=2\nc=4\n");
+    install(repo.path(), home.path(), false, false).unwrap();
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "a=9\nb=2\nc=3\n");
+    install(repo.path(), home.path(), true, false).unwrap();
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "a=9\nb=2\nc=4\n");
+    assert!(
+        install(repo.path(), home.path(), true, false)
+            .unwrap()
+            .is_none()
+    );
 }

@@ -2,6 +2,7 @@ use crate::common::{Result, fail};
 use serde_json::Value;
 use std::{collections::HashMap, fs, path::Path, process::Command};
 
+#[derive(Default)]
 pub(super) struct Previous(HashMap<String, String>);
 
 impl Previous {
@@ -31,22 +32,14 @@ impl Previous {
         repo: &Path,
         home: &Path,
         path: &str,
-        saved: &Path,
+        local: &[u8],
         incoming: Vec<u8>,
     ) -> Result<Vec<u8>> {
-        let Ok(new) = std::str::from_utf8(&incoming) else {
-            return Ok(incoming);
-        };
-        if new.contains('\0') {
-            return Ok(incoming);
-        }
-        let local = fs::read(saved)?;
         if local == incoming {
             return Ok(incoming);
         }
         let Some(blob) = self.0.get(path) else {
-            println!("Keeping existing local file without a common base: {path}");
-            return Ok(local);
+            return Ok(local.to_vec());
         };
         let old = Command::new("git")
             .current_dir(repo)
@@ -55,28 +48,36 @@ impl Previous {
         if !old.status.success() {
             return fail(String::from_utf8_lossy(&old.stderr));
         }
-        let base = String::from_utf8(old.stdout)?
-            .replace("@@DOTFILES_HOME@@", home.to_str().ok_or("Non-UTF8 home")?);
+        let Ok(base) = String::from_utf8(old.stdout) else {
+            return Ok(local.to_vec());
+        };
+        let base = base.replace("@@DOTFILES_HOME@@", home.to_str().ok_or("Non-UTF8 home")?);
         if base.as_bytes() == local {
             return Ok(incoming);
         }
-        if base == new {
-            return Ok(local);
+        let (Ok(new), Ok(current)) = (std::str::from_utf8(&incoming), std::str::from_utf8(local))
+        else {
+            return Ok(local.to_vec());
+        };
+        if base == new || [new, current, &base].iter().any(|s| s.contains('\0')) {
+            return Ok(local.to_vec());
         }
-        println!("Merging local edits: {path}");
         if path.ends_with(".json")
             && let (Ok(base), Ok(local), Ok(new)) = (
                 serde_json::from_str(&base),
-                serde_json::from_slice(&local),
+                serde_json::from_slice(local),
                 serde_json::from_str(new),
             )
         {
             let merged = merge_json(&base, &local, &new);
+            if merged == local {
+                return Ok(current.as_bytes().to_vec());
+            }
             let mut bytes = serde_json::to_vec_pretty(&merged)?;
             bytes.push(b'\n');
             return Ok(bytes);
         }
-        merge_text(&base, std::str::from_utf8(&local)?, new)
+        merge_text(&base, current, new)
     }
 }
 
@@ -214,7 +215,7 @@ mod tests {
         let new = "home=/new\nscale=1\n";
         fs::write(repo.join(path), new)?;
         assert_eq!(
-            previous.merge(repo, repo, path, &saved, new.into())?,
+            previous.merge(repo, repo, path, local.as_bytes(), new.into())?,
             b"home=/new\nscale=2\n"
         );
         assert_eq!(fs::read_to_string(saved)?, local);

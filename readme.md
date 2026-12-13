@@ -18,6 +18,8 @@ arch install --apply
 
 Deployment backs up your configuration, installs packages, and enables NetworkManager and Bluetooth. For configuration only, use `arch install --config --apply`.
 
+Run `arch install --config --dry-run` to list changes and retained local files. Apply skips identical files and preserves local settings. It uses the Git revision recorded in `~/.local/state/arch/install-base` to merge upstream edits, keeping local values on conflicts. Without a known base, differing settings stay local. Use `--force` to replace them with the snapshot, or `--portable-monitor` to override just the monitor configuration.
+
 Use `arch install --apply --skip-mirrors` to skip the Reflector refresh, or choose the skip option in the full installation menu. Package setup still seeds an unconfigured mirror list.
 
 Run `arch --help` to see available commands and options.

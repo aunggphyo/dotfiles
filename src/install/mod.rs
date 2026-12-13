@@ -1,3 +1,4 @@
+mod deploy;
 mod docker_bridge;
 mod merge;
 mod packages;
@@ -83,6 +84,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
             PathBuf::from(SECRETS_PATH),
+            PathBuf::from(deploy::BASE),
         ])
         .chain(
             RETIRED_LAUNCHERS
@@ -284,8 +286,13 @@ pub fn rollback(target: &Path, backup: &Path, journal: &[JournalEntry]) -> Resul
     Ok(())
 }
 #[cfg(test)]
+pub fn install_force(repo: &Path, target: &Path) -> Result<Option<PathBuf>> {
+    install_snapshot(repo, target, true, false, None, None, true)
+}
+
+#[cfg(test)]
 pub fn install(repo: &Path, target: &Path, apply: bool, portable: bool) -> Result<Option<PathBuf>> {
-    install_snapshot(repo, target, apply, portable, None, None)
+    install_snapshot(repo, target, apply, portable, None, None, false)
 }
 
 // Run inside the installation journal: old files remain recoverable even when
@@ -363,6 +370,7 @@ fn install_snapshot(
     portable: bool,
     desktop_binary: Option<&Path>,
     update: Option<&merge::Previous>,
+    force: bool,
 ) -> Result<Option<PathBuf>> {
     let mut files = preflight(repo, target)?;
     // Quickshell reloads as files change. Publish the motion module and its
@@ -393,11 +401,15 @@ fn install_snapshot(
         }
     }
     // Older snapshots already supply their own activation file.
+    let revision = deploy::revision(repo);
     let generate_secrets = !files.iter().any(|item| item.path == SECRETS_PATH);
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },
-        files.len() + 3 * usize::from(desktop_binary.is_some()) + usize::from(generate_secrets),
+        files.len()
+            + 3 * usize::from(desktop_binary.is_some())
+            + usize::from(generate_secrets)
+            + usize::from(revision.is_some()),
         target.display()
     );
     println!(
@@ -420,21 +432,21 @@ fn install_snapshot(
     {
         println!("Fonts: .config/arch/fonts/ -> .local/share/fonts/");
     }
-    if !apply {
-        println!(
-            "No files changed. Add --apply to install; --portable-monitor for another machine."
-        );
-        return Ok(None);
-    }
-    let backup_root = target.join(STATE_DIR).join("backups");
-    mkdir(&backup_root)?;
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)?
-        .as_millis();
-    let backup = tempfile::Builder::new()
-        .prefix(&format!("{stamp}-"))
-        .tempdir_in(backup_root)?
-        .keep();
+    use deploy::Change;
+
+    let previous;
+    let merge = if force {
+        None
+    } else if let Some(update) = update {
+        Some(update)
+    } else {
+        previous = deploy::previous(repo, target, revision.is_some())?;
+        Some(&previous)
+    };
+    let mut backup = None;
+    let mut skipped = 0;
+    let mut kept = 0;
+    let mut changes = 0;
     let mut journal = vec![];
     let outcome = (|| -> Result<()> {
         enum Source<'a> {
@@ -443,6 +455,7 @@ fn install_snapshot(
             GtkModule(&'static [u8]),
             RemoveRetiredFile,
             SecretsService,
+            Revision(&'a str),
         }
         // Old SSH popups linked shared Quickshell components into this directory.
         // Journal the links themselves and leave their targets and custom files alone.
@@ -499,10 +512,67 @@ fn install_snapshot(
                     .map(|path| (PathBuf::from(path), Source::RemoveRetiredFile)),
             )
             .chain(retired_links)
-            .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
+            .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)))
+            .chain(
+                revision
+                    .as_deref()
+                    .map(|id| (PathBuf::from(deploy::BASE), Source::Revision(id))),
+            );
+        let backup_dir = || -> Result<PathBuf> {
+            let root = target.join(STATE_DIR).join("backups");
+            mkdir(&root)?;
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_millis();
+            Ok(tempfile::Builder::new()
+                .prefix(&format!("{stamp}-"))
+                .tempdir_in(root)?
+                .keep())
+        };
         for (destination_path, item) in destinations {
             let dest = target.join(&destination_path);
             let existed = exists(&dest);
+            if existed && !is_link(&dest) && !dest.is_file() {
+                return fail(format!("Expected regular file: {}", dest.display()));
+            }
+            let change = match item {
+                Source::Snapshot(item) => deploy::snapshot(repo, target, item, portable, merge)?,
+                Source::Binary(binary) => Change::binary(&dest, binary)?,
+                Source::GtkModule(bytes) => Change::file(&dest, bytes, 0o644)?,
+                Source::RemoveRetiredFile => Change::Remove,
+                Source::SecretsService if existed && !force => {
+                    if !is_link(&dest) && fs::read(&dest)? == SECRETS_SERVICE.as_bytes() {
+                        Change::Same
+                    } else {
+                        Change::Keep
+                    }
+                }
+                Source::SecretsService => Change::file(&dest, SECRETS_SERVICE.as_bytes(), 0o644)?,
+                Source::Revision(id) => Change::file(&dest, id.as_bytes(), 0o600)?,
+            };
+            let action = match change {
+                Change::Same => {
+                    skipped += 1;
+                    continue;
+                }
+                Change::Keep => {
+                    kept += 1;
+                    println!("Keep local: {}", destination_path.display());
+                    continue;
+                }
+                Change::Remove => "Remove",
+                _ if !existed => "Add",
+                _ => "Update",
+            };
+            println!("{action}: {}", destination_path.display());
+            changes += 1;
+            if !apply {
+                continue;
+            }
+            if backup.is_none() {
+                backup = Some(backup_dir()?);
+            }
+            let backup = backup.as_ref().unwrap();
             if existed {
                 let saved = backup.join(&destination_path);
                 mkdir(saved.parent().unwrap())?;
@@ -520,118 +590,46 @@ fn install_snapshot(
                 existed,
             });
             mkdir(dest.parent().unwrap())?;
-            let item = match item {
-                Source::Snapshot(item) => item,
-                Source::Binary(binary) => {
-                    let staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-                    copy(binary, staged.path())?;
-                    staged.persist(dest)?;
-                    continue;
-                }
-                Source::SecretsService => {
-                    let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-                    staged.write_all(SECRETS_SERVICE.as_bytes())?;
-                    staged
-                        .as_file()
-                        .set_permissions(fs::Permissions::from_mode(0o644))?;
-                    staged.persist(dest)?;
-                    continue;
-                }
-                Source::RemoveRetiredFile => {
-                    fs::remove_file(&dest)?;
-                    continue;
-                }
-                Source::GtkModule(bytes) => {
-                    let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-                    staged.write_all(bytes)?;
-                    staged
-                        .as_file()
-                        .set_permissions(fs::Permissions::from_mode(0o644))?;
-                    staged.persist(dest)?;
-                    continue;
-                }
-            };
-            let source = repo.join(&item.path);
-            if item.link.is_some() {
-                let resolved = source.canonicalize()?;
-                let link_destination =
-                    installation_path(resolved.strip_prefix(repo.canonicalize()?)?);
-                let link = relative(destination_path.parent().unwrap(), &link_destination);
-                if fs::read_link(&dest).ok().as_deref() != Some(link.as_path()) {
-                    let staged = tempfile::tempdir_in(dest.parent().unwrap())?;
-                    let staged_link = staged.path().join("link");
-                    symlink(link, &staged_link)?;
-                    fs::rename(staged_link, &dest)?;
-                }
-            } else {
-                if is_link(&dest) {
-                    fs::remove_file(&dest)?;
-                }
-                let data = fs::read(source)?;
-                let content = if portable && item.path == ".config/hypr/user_configs/monitors.lua" {
-                    b"-- Portable monitor fallback; saved configuration remains in the repository.\nhl.monitor({ output = \"\", mode = \"preferred\", position = \"auto\", scale = \"1\" })\n".to_vec()
-                } else if Path::new(&item.path).starts_with("assets/wallpapers") {
-                    data
-                } else if let Ok(text) = std::str::from_utf8(&data) {
-                    text.replace(
-                        "@@DOTFILES_HOME@@",
-                        target.to_str().ok_or("Non-UTF8 target home")?,
-                    )
-                    .into_bytes()
-                } else {
-                    data
-                };
-                let content = if let Some(previous) = update
-                    && existed
-                    && !portable
-                    && destination_path.starts_with(".config")
-                    && !is_link(&backup.join(&destination_path))
-                {
-                    let saved = backup.join(&destination_path);
-                    let merged = previous.merge(repo, target, &item.path, &saved, content)?;
-                    if merged == fs::read(&saved)?
-                        && fs::metadata(&saved)?.permissions().mode() & 0o777 == item.mode.unwrap()
-                    {
-                        // Preserve timestamps for desktop tools watching local settings.
-                        journal.pop();
-                        continue;
-                    }
-                    merged
-                } else {
-                    content
-                };
-                let permissions = fs::Permissions::from_mode(item.mode.unwrap());
-                if update.is_some() {
-                    // Quickshell watches this file while the session is active.
-                    let mut staged = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
-                    staged.write_all(&content)?;
-                    staged.as_file().set_permissions(permissions)?;
-                    staged.persist(dest)?;
-                } else {
-                    fs::write(&dest, content)?;
-                    fs::set_permissions(dest, permissions)?;
-                }
-            }
+            change.apply(&dest)?;
+        }
+        println!("Changes: {changes}, kept local: {kept}, unchanged: {skipped}");
+        if !apply {
+            println!(
+                "No files changed. Add --apply to install; --portable-monitor for another machine."
+            );
+            return Ok(());
         }
         if files
             .iter()
             .any(|item| item.path.starts_with(".config/arch/notifications/"))
+            && exists(&target.join(".config/nox/notifications"))
         {
-            migrate_notifications(target, &backup, &mut journal)?;
+            if backup.is_none() {
+                backup = Some(backup_dir()?);
+            }
+            migrate_notifications(target, backup.as_ref().unwrap(), &mut journal)?;
         }
-        write_json(&backup.join("restore.json"), &journal)
+        if let Some(dir) = &backup {
+            write_json(&dir.join("restore.json"), &journal)?;
+        }
+        Ok(())
     })();
     if let Err(error) = outcome {
-        rollback(target, &backup, &journal)?;
+        if let Some(dir) = &backup {
+            rollback(target, dir, &journal)?;
+        }
         return Err(error);
     }
+    let Some(backup) = backup else {
+        return Ok(None);
+    };
     // The source font lives under .config; only an applied install places it in
     // the user's font directory. Do not touch font caches during previews or a
     // deployment to another home.
     if target == home()?
-        && files
+        && journal
             .iter()
-            .any(|item| item.path.starts_with(".config/arch/fonts/"))
+            .any(|item| item.path.starts_with(".local/share/fonts/"))
         && which("fc-cache")
     {
         let status = Command::new("fc-cache")
@@ -928,6 +926,7 @@ pub struct Options {
     pub packages_only: bool,
     pub config_only: bool,
     pub portable: bool,
+    pub force: bool,
     pub skip_mirrors: bool,
     pub interactive: bool,
     pub help: bool,
@@ -951,6 +950,7 @@ pub fn parse(args: &[String]) -> Result<Options> {
             }
             "--config" => opt.config_only = true,
             "--portable-monitor" => opt.portable = true,
+            "--force" => opt.force = true,
             "--skip-mirrors" => opt.skip_mirrors = true,
             "--interactive" => opt.interactive = true,
             "--help" | "-h" => opt.help = true,
@@ -970,6 +970,9 @@ pub fn parse(args: &[String]) -> Result<Options> {
     }
     if !["yay", "paru"].contains(&opt.helper.as_str()) {
         return fail("Choose yay or paru.");
+    }
+    if opt.force && opt.packages_only {
+        return fail("--force applies only to configuration");
     }
     if opt.config_only && opt.packages {
         return fail("--config cannot be combined with package installation flags");
@@ -1103,6 +1106,7 @@ install
     ├── --dry-run           Preview packages and configuration
     ├── --apply             Apply installation with backups
     ├── --config            Deploy configuration and CLI only
+    ├── --force             Replace local settings instead of preserving edits
     ├── --packages          Install packages only
     ├── --skip-mirrors      Skip the Reflector mirror refresh
     ├── --aur-helper NAME   yay or paru
@@ -1201,6 +1205,7 @@ Examples:
             opt.portable,
             Some(&executable),
             update,
+            opt.force,
         )?;
         // Apply the desktop immediately; optional integrations below may fail.
         activate_desktop(
@@ -1216,7 +1221,7 @@ Examples:
         }
         if apply && current_home {
             let thunar = ".config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml";
-            if repo.join(thunar).is_file() {
+            if repo.join(thunar).is_file() && !is_link(&target.join(thunar)) {
                 thunar::apply(&target.join(thunar), &mut RealSystem)?;
             }
         }

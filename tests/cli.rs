@@ -1929,7 +1929,28 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
     fs::write(target.join("keep-user-file"), "user content").unwrap();
     let config = target.join(".config/arch/notifications/config.json");
     fs::write(&config, r#"{"control-center-height":426}"#).unwrap();
-    success(run(home, &args));
+    use std::os::unix::fs::MetadataExt;
+    let unchanged = target.join(".config/waybar/modulesgroups");
+    let inode = fs::metadata(&unchanged).unwrap().ino();
+    let style = target.join(".config/waybar/style.css");
+    fs::remove_file(&style).unwrap();
+    std::os::unix::fs::symlink(target.join("keep-user-file"), &style).unwrap();
+    let mut preview = args;
+    preview[2] = "--dry-run";
+    assert!(
+        success(run(home, &preview)).contains("Keep local: .config/arch/notifications/config.json")
+    );
+    assert!(success(run(home, &args)).contains("Keep local: .config/waybar/style.css"));
+    assert_eq!(
+        json(".config/arch/notifications/config.json")["control-center-height"],
+        426
+    );
+    assert!(style.is_symlink());
+    assert_eq!(fs::metadata(&unchanged).unwrap().ino(), inode);
+    let mut forced = args.to_vec();
+    forced.push("--force");
+    success(run(home, &forced));
+    assert!(!style.is_symlink());
     assert_eq!(
         json(".config/arch/notifications/config.json")["control-center-height"],
         450
