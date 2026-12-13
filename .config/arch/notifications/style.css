@@ -31,9 +31,10 @@ window.arch-notify-backdrop,
   padding: 0;
 }
 .control-center {
-  background: @popup_surface;
+  background: @popup_glass;
   color: @popup_text;
   border: 1px solid @popup_border;
+  border-color: @glass_top @glass_side @glass_bottom;
 }
 .control-center > separator,
 .media-section > separator {
@@ -231,9 +232,10 @@ switch.arch-soft-switch image {
 .notification-background .notification {
   margin: 0;
   padding: 0;
-  background: @popup_surface;
+  background: @popup_glass;
   color: @popup_text;
   border: 1px solid @popup_border;
+  border-color: @glass_top @glass_side @glass_bottom;
   box-shadow: none;
 }
 .notification .notification-default-action,
@@ -402,7 +404,9 @@ switch.arch-soft-switch image {
 
 /* Quick Settings uses the shared popup palette and compact flat rows. */
 .quick-settings {
-  background: @popup_surface;
+  background: @popup_glass;
+  box-shadow: inset 0 1px @glass_top, inset 0 -1px @glass_bottom,
+              inset 1px 0 @glass_side, inset -1px 0 @glass_side;
   color: @popup_text;
   border-radius: 12px;
   padding: 0;
@@ -487,8 +491,9 @@ switch.arch-soft-switch image {
   padding: 4px;
   margin: 0;
   border: 1px solid @popup_border;
+  border-color: @glass_top @glass_side @glass_bottom;
   border-radius: 6px;
-  background: @popup_surface;
+  background: @popup_glass;
   color: @popup_text;
 }
 .quick-device-menu list {

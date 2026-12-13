@@ -283,7 +283,8 @@
   padding: 4px;
   border: 1px solid @ssh_border;
   border-radius: 7px;
-  background: @ssh_surface;
+  background: alpha(@ssh_surface, 0.95);
+  border-color: rgba(255,255,255,0.14) rgba(255,255,255,0.055) rgba(255,255,255,0.025);
   box-shadow: none;
 }
 .ssh-manager popover.ssh-actions button {

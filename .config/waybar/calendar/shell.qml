@@ -130,10 +130,11 @@ ShellRoot {
             contentInsideBorder: false
             id: card
             width: 484; height: 280
-            color: (root.theme.surface ?? "transparent")
+            readonly property color baseSurface: root.theme.surface ?? "transparent"
+            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
-            border.color: (root.theme.border ?? "transparent")
+            border.color: Qt.rgba(1, 1, 1, 0.06)
             focus: true
             Keys.onEscapePressed: root.close()
             y: panel.cardY
@@ -149,7 +150,7 @@ ShellRoot {
                     Rectangle {
                         Layout.preferredWidth: 184
                         Layout.fillHeight: true
-                        color: (root.theme.surface ?? "transparent")
+                        color: "transparent"
                         radius: (root.theme.rowRadius ?? 0)
                         border.width: 1
                         border.color: (root.theme.border ?? "transparent")

@@ -20,7 +20,8 @@ Item {
             bottom: root.bottom
             horizontalCenter: root.horizontalCenter
         }
-        color: Appearance?.colors.colTooltip ?? "#3C4043"
+        readonly property color baseSurface: Appearance?.colors.colTooltip ?? "#3C4043"
+        color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
         radius: Appearance.popup.controlRadius
         opacity: shown ? 1 : 0
         implicitWidth: root.implicitWidth

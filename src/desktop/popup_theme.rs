@@ -24,6 +24,7 @@ const HEADER_Y: u32 = 16;
 const FOOTER_Y: u32 = 12;
 const CONTENT_Y: u32 = 12;
 const OUTLINE: u32 = 1;
+const GLASS_ALPHA: f64 = 0.95;
 
 fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
     use std::{io::Write, os::unix::fs::PermissionsExt};
@@ -49,13 +50,20 @@ fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
             "@define-color popup_{key} rgba({r},{g},{b},{alpha});\n"
         ));
         let alpha = if key == "surface" {
-            alpha * opacity
+            alpha * opacity * GLASS_ALPHA
         } else {
             alpha
         };
         let alpha = (alpha * 255.).round() as u8;
         rofi.push_str(&format!("    popup-{key}: #{rgb}{alpha:02x};\n"));
     }
+    // Keep the base palette opaque for controls, text and separators.
+    gtk.push_str(&format!(
+        "@define-color popup_glass alpha(@popup_surface, {GLASS_ALPHA});\n\
+         @define-color glass_top rgba(255,255,255,0.14);\n\
+         @define-color glass_side rgba(255,255,255,0.055);\n\
+         @define-color glass_bottom rgba(255,255,255,0.025);\n"
+    ));
     gtk.push_str(&format!(
         "menu, .menu, .context-menu, window.popup decoration, .control-center, .notification-background .notification {{ border-radius: {PANEL}px; }}\n\
 tooltip {{ border-radius: {CONTROL}px; }}\n\
@@ -502,7 +510,7 @@ pub(crate) fn theme(path: &Path) -> Result<Value> {
             byte(r),
             byte(g),
             byte(b),
-            a * opacity * 100.
+            a * opacity * if name == "surface" { GLASS_ALPHA } else { 1. } * 100.
         )
     };
     // Search and shortcut hints stay regular independently of the bar.
@@ -704,6 +712,9 @@ mod tests {
         let defaults: Value = serde_json::from_str(&read(files[4])).unwrap();
         assert_eq!(defaults["compactRadius"], defaults["radiusCompact"]);
         assert_eq!(defaults["surface"], t["surface"]);
+        assert!(read(files[3]).contains("popup-surface: #1c1c1ef2"));
+        assert!(read(files[2]).contains("popup_glass alpha(@popup_surface, 0.95)"));
+        assert!(t["rofi"].as_str().unwrap().contains("95.000%"));
         let mpv: Value = serde_json::from_str(&read("mpv/script-opts/arch-theme.json")).unwrap();
         for (key, value) in defaults.as_object().unwrap() {
             assert_eq!(&mpv[key], value);

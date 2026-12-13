@@ -450,9 +450,10 @@ ShellRoot {
             y: popup.cardY
             opacity: popup.fade * (root.theme.opacity ?? 1)
             radius: root.theme.panelRadius ?? 12
-            color: root.theme.surface ?? "transparent"
+            readonly property color baseSurface: root.theme.surface ?? "transparent"
+            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
             border.width: 1
-            border.color: root.theme.border ?? "transparent"
+            border.color: Qt.rgba(1, 1, 1, 0.06)
             contentInsideBorder: false
             clip: true
             focus: true

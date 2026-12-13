@@ -80,11 +80,12 @@ menu:backdrop,
 .csd .context-menu:active,
 .csd .context-menu:focus,
 .csd .context-menu:backdrop {
-  background-color: @popup_surface;
+  background-color: @popup_glass;
   background-image: none;
-  background-clip: padding-box;
+  background-clip: border-box;
   color: @popup_text;
   border: 1px solid @popup_border;
+  border-color: @glass_top @glass_side @glass_bottom;
   margin: 0;
   padding: 0;
   opacity: 1;

@@ -162,10 +162,11 @@ ShellRoot {
             id: card
             width: 290
             implicitHeight: content.implicitHeight
-            color: (root.theme.surface ?? "transparent")
+            readonly property color baseSurface: root.theme.surface ?? "transparent"
+            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
-            border.color: (root.theme.border ?? "transparent")
+            border.color: Qt.rgba(1, 1, 1, 0.06)
             focus: true
             Keys.onEscapePressed: root.close()
             height: panel.presentationHeight
@@ -185,9 +186,9 @@ ShellRoot {
                     }
                 }
                 z: 50
-                color: (root.theme.surface ?? "transparent")
+                color: card.color
                 border.width: 1
-                border.color: (root.theme.border ?? "transparent")
+                border.color: card.border.color
                 radius: (root.theme.controlRadius ?? 0)
                 implicitWidth: tipLabel.implicitWidth + 14
                 implicitHeight: tipLabel.implicitHeight + 8

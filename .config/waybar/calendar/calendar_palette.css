@@ -13,10 +13,10 @@ window#waybar.empty {
 #custom-power,
 #custom-notifications,
 #connectivity {
-  background-color: #1c1c1e;
+  background-color: @popup_glass;
 }
 #connectivity #tray {
-  background: #1c1c1e;
+  background: transparent;
 }
 #clock {
   color: #d1d1d6;

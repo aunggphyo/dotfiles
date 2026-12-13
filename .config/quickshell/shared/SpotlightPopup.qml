@@ -111,9 +111,10 @@ PanelWindow {
             contentInsideBorder: false
             clip: true
             radius: popup.metrics.popupRadius ?? 0
-            color: popup.theme.surface ?? "transparent"
+            readonly property color baseSurface: popup.theme.surface ?? "transparent"
+            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
             border.width: popup.metrics.separatorThickness ?? 0
-            border.color: popup.theme.border ?? "transparent"
+            border.color: Qt.rgba(1, 1, 1, 0.06)
             opacity: motion.opacity * (popup.theme.opacity ?? 1)
         }
     ]

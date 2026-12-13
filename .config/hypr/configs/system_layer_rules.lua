@@ -27,7 +27,7 @@ apply_layer_rule({
     namespace = "rofi",
   },
   blur = true,
-  ignore_alpha = 0,
+  ignore_alpha = 0.1,
   animation = "fade",
 })
 
@@ -36,8 +36,7 @@ apply_layer_rule({
   match = {
     namespace = "notifications",
   },
-  blur = true,
-  ignore_alpha = 0,
+  blur = false,
   animation = "slide",
 })
 
@@ -64,7 +63,7 @@ apply_layer_rule({
     namespace = "quickshell:expose",
   },
   blur = true,
-  ignore_alpha = 0,
+  ignore_alpha = 0.1,
   xray = true,
 })
 
@@ -73,8 +72,7 @@ apply_layer_rule({
   match = {
     namespace = "wallpaper",
   },
-  blur = true,
-  ignore_alpha = 0,
+  blur = false,
 })
 
 apply_layer_rule({
@@ -83,7 +81,7 @@ apply_layer_rule({
     namespace = "nox-notification-popup",
   },
   blur = true,
-  ignore_alpha = 0,
+  ignore_alpha = 0.1,
 })
 
 apply_layer_rule({
@@ -91,8 +89,7 @@ apply_layer_rule({
   match = {
     namespace = "com.aurora.keybinds_help",
   },
-  blur = true,
-  ignore_alpha = 0,
+  blur = false,
 })
 
 apply_layer_rule({
@@ -101,8 +98,18 @@ apply_layer_rule({
     namespace = "logout_dialog",
   },
   blur = true,
-  ignore_alpha = 0,
+  ignore_alpha = 0.1,
   animation = "fade",
+})
+
+-- Exclude transparent input backdrops and the faint outer shadow.
+apply_layer_rule({
+  name = "arch-glass",
+  match = {
+    namespace = "^(waybar|spotlight|arch-spotlight-menus|wallpaper-picker|workspace-layout|web-search|waybar-battery-menu|arch-connectivity|nox-quick-settings|nox-notification-center|arch-system-osd)$",
+  },
+  blur = true,
+  ignore_alpha = 0.1,
 })
 
 -- These surfaces animate their own contents and release input before fading out.

@@ -1,6 +1,6 @@
 @import "popup-tokens.rasi"
 * {
-  background-color:           @popup-surface;
+  background-color:           transparent;
   border-color:               @popup-hover;
   text-color:                 @popup-text;
   height:                     24px;
@@ -13,6 +13,7 @@
   selected-normal-foreground: @popup-text;
 }
 #window {
+  background-color: @popup-surface;
   border: @popup-outline;
   border-radius: @popup-panel;
   anchor: north;

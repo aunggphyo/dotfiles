@@ -78,7 +78,7 @@ window#waybar.hidden {
 
 /* Tooltip styling */
 tooltip {
-  background: @waybar_surface;
+  background: @popup_glass;
   border: 2px transparent;
   border-image: none;
   padding: 5px;
@@ -109,7 +109,7 @@ window#waybar.empty {
 #custom-power,
 #custom-notifications,
 #custom-quick_settings {
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
   color: @waybar_text;
 }
 
@@ -121,7 +121,7 @@ window#waybar.empty {
 #custom-battery.charging,
 #custom-battery.plugged {
   color: #8fa88b;
-  background: @waybar_surface;
+  background: @popup_glass;
 }
 
 @keyframes battery-warning-pulse {
@@ -176,7 +176,7 @@ label:focus {
 
 /* Tray Styles */
 #tray {
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
 }
 
 #tray > .passive {
@@ -186,25 +186,25 @@ label:focus {
 #tray > .needs-attention {
   -gtk-icon-effect: highlight;
   padding: 0 5px;
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
 }
 
 /* Window surface */
 #window {
-  background: @waybar_surface;
+  background: @popup_glass;
 }
 
 /* Button margins or the tray wrapper border supply the second pixel of inset. */
 #connectivity,
 #controls,
 #status {
-  background: @waybar_surface;
+  background: @popup_glass;
   margin: 2px 1px;
   padding: 1px;
 }
 
 #connectivity #tray {
-  background: @waybar_surface;
+  background: transparent;
   margin: 0;
   padding: 0;
 }
@@ -214,8 +214,9 @@ label:focus {
 #tray > .passive,
 #tray > .active,
 #tray > .needs-attention {
-  background: @waybar_surface;
+  background: @popup_glass;
   border: 1px solid @waybar_border;
+  border-color: @glass_top @glass_side @glass_bottom;
   margin-left: 1px;
   margin-right: 1px;
   padding-left: 2px;
@@ -235,6 +236,7 @@ label:focus {
 
 tooltip {
   border: 1px solid @waybar_border;
+  border-color: @glass_top @glass_side @glass_bottom;
   box-shadow: none;
 }
 
@@ -294,10 +296,10 @@ window#waybar.empty {
 #custom-notifications,
 #custom-quick_settings,
 #connectivity {
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
 }
 #connectivity #tray {
-  background: @waybar_surface;
+  background: transparent;
 }
 #clock {
   color: @waybar_text;
@@ -312,18 +314,28 @@ window#waybar.empty {
  * Existing border widths are preserved to keep every module's dimensions.
  */
 .module:not(#custom-separator) {
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
   border: 1px solid @waybar_border;
+  border-color: @glass_top @glass_side @glass_bottom;
 }
 #connectivity,
 #controls,
 #status {
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
   border: 1px solid @waybar_border;
+  border-color: @glass_top @glass_side @glass_bottom;
 }
 #tray > * {
-  background-color: @waybar_surface;
+  background-color: @popup_glass;
   border: 1px solid @waybar_border;
+  border-color: @glass_top @glass_side @glass_bottom;
+}
+
+/* Let the group supply the fill behind idle items. */
+#controls .module:not(:hover):not(:active),
+#status .module:not(:hover):not(:active),
+#connectivity #tray > *:not(:hover):not(:active) {
+  background-color: transparent;
 }
 
 /* Waybar sets prelight on each custom module's box. Paint only its label.
@@ -489,11 +501,12 @@ menu:backdrop,
 #connectivity #tray menu:focus-within,
 #connectivity #tray menu:checked,
 #connectivity #tray menu:backdrop {
-  background: @popup_surface;
+  background: @popup_glass;
   background-image: none;
-  background-clip: padding-box;
+  background-clip: border-box;
   color: @popup_text;
   border: 1px solid @popup_border;
+  border-color: @glass_top @glass_side @glass_bottom;
   margin: 0;
   padding: 0;
   opacity: 1;

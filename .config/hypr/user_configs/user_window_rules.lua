@@ -139,3 +139,10 @@ local apply_window_rule = user_window_rules_helper.apply_window_rule
 --   float = true,
 --   center = true,
 -- })
+
+-- The compositor blur switch is shared with layers. Keep app windows unchanged.
+apply_window_rule({
+  name = "arch-layer-only-blur",
+  match = { class = ".*" },
+  no_blur = true,
+})

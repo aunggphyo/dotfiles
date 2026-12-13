@@ -1,6 +1,6 @@
 @import url("popup.css");
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
-/* Solid power menu matched to Waybar and Nox notifications. */
+/* Glass power menu matched to Waybar and Nox notifications. */
 * {
   font-family: "JetBrainsMono Nerd Font";
   font-size: 15px;
@@ -9,7 +9,7 @@
   text-shadow: none;
 }
 window {
-  background-color: @popup_surface;
+  background-color: @popup_glass;
   color: @popup_text;
 }
 button {
