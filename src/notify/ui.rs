@@ -400,68 +400,67 @@ impl CardHandle {
         self.img.set_icon_name(Some(fallback));
         self.img.set_visible(true);
 
-        let mut has_art = false;
-        if let Some(raw) = &param.image_data {
-            let raw = raw.clone();
-            let weak = Rc::downgrade(self);
-            let param = param.clone();
-            let resized = gio::spawn_blocking(move || scale_raw(&raw, 20));
-            glib::spawn_future_local(async move {
-                if let Ok(Some(raw)) = resized.await
-                    && let Some(card) = weak.upgrade()
-                    && card.icon_revision.get() == revision
-                    && let Some(texture) = texture_from_raw(&raw, 20)
-                {
-                    card.img.set_paintable(Some(&texture));
-                    let mut found = apply_named_or_file_icon(&card.img_app_icon, &param.app_icon);
-                    if !found && !param.desktop_entry.is_empty() {
-                        let id = format!(
-                            "{}.desktop",
-                            param.desktop_entry.trim_end_matches(".desktop")
-                        );
-                        if let Some(icon) = gio::DesktopAppInfo::new(&id).and_then(|app| app.icon())
-                        {
-                            card.img_app_icon.set_from_gicon(&icon);
-                            found = true;
-                        }
-                    }
-                    if !found {
-                        found = apply_named_or_file_icon(
-                            &card.img_app_icon,
-                            &param.app_name.trim().to_ascii_lowercase(),
-                        );
-                    }
-                    card.img_app_icon.set_visible(found);
+        // Resolve artwork independently of presentation. A replacement, expiry
+        // or eviction invalidates pending work without retaining the card.
+        let weak = Rc::downgrade(self);
+        let raw = param.image_data.clone();
+        let path = param.image_path.clone();
+        let app = param.app_icon.clone();
+        let desktop = param.desktop_entry.clone();
+        let name = param.app_name.trim().to_ascii_lowercase();
+        let size = 20 * self.img.scale_factor();
+        glib::MainContext::ref_thread_default().spawn_local_with_priority(
+            glib::Priority::DEFAULT_IDLE,
+            async move {
+                let current = || {
+                    weak.upgrade()
+                        .filter(|card| card.icon_revision.get() == revision)
+                };
+                if current().is_none() {
+                    return;
                 }
-            });
-        } else if let Some(path) = &param.image_path
-            && apply_named_or_file_icon(&self.img, path)
-        {
-            has_art = true;
-        }
-
-        let target = if has_art {
-            &self.img_app_icon
-        } else {
-            &self.img
-        };
-        let mut found = apply_named_or_file_icon(target, &param.app_icon);
-        if !found && !param.desktop_entry.is_empty() {
-            let id = format!(
-                "{}.desktop",
-                param.desktop_entry.trim_end_matches(".desktop")
-            );
-            if let Some(icon) = gio::DesktopAppInfo::new(&id).and_then(|app| app.icon()) {
-                target.set_from_gicon(&icon);
-                found = true;
-            } else {
-                found = apply_named_or_file_icon(target, &param.desktop_entry);
-            }
-        }
-        if !found {
-            found = apply_named_or_file_icon(target, &param.app_name.trim().to_ascii_lowercase());
-        }
-        self.img_app_icon.set_visible(has_art && found);
+                let art = if let Some(raw) = raw {
+                    gio::spawn_blocking(move || scale_raw(&raw, 20))
+                        .await
+                        .ok()
+                        .flatten()
+                        .map(Artwork::Pixels)
+                } else if let Some(path) = path {
+                    artwork(path, size).await
+                } else {
+                    None
+                };
+                let Some(card) = current() else { return };
+                let has_art = art.is_some_and(|img| img.apply(&card.img));
+                drop(card);
+                let apply = |candidate: Option<Artwork>| {
+                    let Some(card) = current() else { return true };
+                    let target = if has_art {
+                        &card.img_app_icon
+                    } else {
+                        &card.img
+                    };
+                    if candidate.is_some_and(|img| img.apply(target)) {
+                        card.img_app_icon.set_visible(has_art);
+                        return true;
+                    }
+                    false
+                };
+                if apply(artwork(app, size).await) {
+                    return;
+                }
+                if !desktop.is_empty() {
+                    let icon = gio::spawn_blocking(move || desktop_artwork(desktop, size))
+                        .await
+                        .ok()
+                        .flatten();
+                    if apply(icon) {
+                        return;
+                    }
+                }
+                apply(artwork(name, size).await);
+            },
+        );
     }
 
     fn update_inline_image(self: &Rc<Self>, src: Option<&str>, cfg: &NotifyConfig) {
@@ -627,14 +626,13 @@ fn load_scaled_raw(path: &Path, max_w: i32, max_h: i32) -> Option<RawImageData> 
         rowstride: pb.rowstride(),
         has_alpha: pb.has_alpha(),
         bits_per_sample: pb.bits_per_sample(),
-        data: pb.read_pixel_bytes().to_vec().into(),
+        data: pb.read_pixel_bytes(),
     })
 }
 
 fn scale_raw(raw: &RawImageData, size: i32) -> Option<RawImageData> {
-    let bytes = glib::Bytes::from_owned(raw.data.clone());
     let pb = gdk_pixbuf::Pixbuf::from_bytes(
-        &bytes,
+        &raw.data,
         gdk_pixbuf::Colorspace::Rgb,
         raw.has_alpha,
         raw.bits_per_sample,
@@ -653,14 +651,13 @@ fn scale_raw(raw: &RawImageData, size: i32) -> Option<RawImageData> {
         rowstride: pb.rowstride(),
         has_alpha: pb.has_alpha(),
         bits_per_sample: pb.bits_per_sample(),
-        data: pb.read_pixel_bytes().to_vec().into(),
+        data: pb.read_pixel_bytes(),
     })
 }
 
 fn texture_from_raw(raw: &RawImageData, size: i32) -> Option<gdk::Texture> {
-    let bytes = glib::Bytes::from_owned(raw.data.clone());
     let pb = gdk_pixbuf::Pixbuf::from_bytes(
-        &bytes,
+        &raw.data,
         gdk_pixbuf::Colorspace::Rgb,
         raw.has_alpha,
         raw.bits_per_sample,
@@ -676,25 +673,68 @@ fn texture_from_raw(raw: &RawImageData, size: i32) -> Option<gdk::Texture> {
     Some(gdk::Texture::for_pixbuf(&scaled))
 }
 
-fn apply_named_or_file_icon(target: &Image, name: &str) -> bool {
-    if name.is_empty() {
-        return false;
-    }
-    if Path::new(name).is_absolute() || name.starts_with("file://") {
-        let file = gio::File::for_commandline_arg(name);
-        if file.path().is_some_and(|path| path.is_file()) {
-            target.set_from_gicon(&gio::FileIcon::new(&file));
-            return true;
+enum Artwork {
+    Names(Vec<String>),
+    Pixels(RawImageData),
+}
+
+impl Artwork {
+    fn apply(self, target: &Image) -> bool {
+        match self {
+            Self::Names(names) => {
+                let theme = IconTheme::for_display(&target.display());
+                let Some(name) = names.iter().find(|n| theme.has_icon(n)) else {
+                    return false;
+                };
+                target.set_icon_name(Some(name));
+            }
+            Self::Pixels(raw) => {
+                let Some(texture) = texture_from_raw(&raw, raw.width.max(raw.height)) else {
+                    return false;
+                };
+                target.set_paintable(Some(&texture));
+            }
         }
-        return false;
+        true
     }
-    let theme = IconTheme::for_display(&target.display());
-    if theme.has_icon(name) {
-        target.set_icon_name(Some(name));
-        target.set_visible(true);
-        return true;
+}
+
+fn file_artwork(path: &Path, size: i32) -> Option<Artwork> {
+    if !path.is_file() {
+        return None;
     }
-    false
+    load_scaled_raw(path, size, size).map(Artwork::Pixels)
+}
+
+async fn artwork(name: String, size: i32) -> Option<Artwork> {
+    if name.is_empty() {
+        return None;
+    }
+    if Path::new(&name).is_absolute() || name.starts_with("file://") {
+        gio::spawn_blocking(move || {
+            file_artwork(&gio::File::for_commandline_arg(name).path()?, size)
+        })
+        .await
+        .ok()
+        .flatten()
+    } else {
+        Some(Artwork::Names(vec![name]))
+    }
+}
+
+fn desktop_artwork(desktop: String, size: i32) -> Option<Artwork> {
+    let id = format!("{}.desktop", desktop.trim_end_matches(".desktop"));
+    if let Some(icon) = gio::DesktopAppInfo::new(&id).and_then(|app| app.icon()) {
+        if let Some(file) = icon.downcast_ref::<gio::FileIcon>() {
+            return file_artwork(&file.file().path()?, size);
+        }
+        if let Some(theme) = icon.downcast_ref::<gio::ThemedIcon>() {
+            return Some(Artwork::Names(
+                theme.names().iter().map(ToString::to_string).collect(),
+            ));
+        }
+    }
+    Some(Artwork::Names(vec![desktop]))
 }
 
 mod mpris;
@@ -1789,8 +1829,12 @@ impl NotifyUi {
             if let Some(ui) = weak.upgrade() {
                 WidgetExt::realize(&ui.osd_window);
                 WidgetExt::realize(&ui.popup_window);
-                IconTheme::for_display(&WidgetExt::display(&ui.osd_window))
-                    .has_icon(crate::icons::symbolic("volume-x"));
+                // Yield to any Notify calls that arrived during renderer setup.
+                // GTK can take a full frame or more to index large icon themes.
+                let display = WidgetExt::display(&ui.osd_window);
+                glib::idle_add_local_once(move || {
+                    IconTheme::for_display(&display).has_icon(crate::icons::symbolic("volume-x"));
+                });
             }
         });
         ui.setup_mpris_watchers();

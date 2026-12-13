@@ -281,7 +281,7 @@ pub struct RawImageData {
     pub rowstride: i32,
     pub has_alpha: bool,
     pub bits_per_sample: i32,
-    pub data: std::sync::Arc<[u8]>,
+    pub data: glib::Bytes,
 }
 
 #[derive(Debug, Clone)]
@@ -582,7 +582,7 @@ fn hint_int(hints: &VariantDict, key: &str) -> Option<i32> {
 
 fn hint_image(hints: &VariantDict, key: &str) -> Option<RawImageData> {
     let val = hints.lookup_value(key, None)?;
-    if val.n_children() < 7 {
+    if val.type_().as_str() != "(iiibiiay)" {
         return None;
     }
     let width: i32 = val.child_value(0).get()?;
@@ -590,8 +590,10 @@ fn hint_image(hints: &VariantDict, key: &str) -> Option<RawImageData> {
     let rowstride: i32 = val.child_value(2).get()?;
     let has_alpha: bool = val.child_value(3).get()?;
     let bits_per_sample: i32 = val.child_value(4).get()?;
-    let _channels: i32 = val.child_value(5).get()?;
-    let data: Vec<u8> = val.child_value(6).get()?;
+    // Vec<u8>::from_variant constructs one GVariant per byte on the main
+    // thread. Keep the immutable ay buffer alive through async scaling instead.
+    let pixels = val.child_value(6);
+    let data = pixels.data_as_bytes();
     let channels = if has_alpha { 4 } else { 3 };
     let required = width.checked_mul(channels).and_then(|row| {
         if width <= 0 || height <= 0 || rowstride < row || bits_per_sample != 8 {
@@ -609,7 +611,7 @@ fn hint_image(hints: &VariantDict, key: &str) -> Option<RawImageData> {
         rowstride,
         has_alpha,
         bits_per_sample,
-        data: data.into(),
+        data,
     })
 }
 
@@ -834,6 +836,34 @@ pub fn css_path() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn image_hints_share_the_serialized_byte_array_and_reject_short_rows() {
+        use gio::glib::variant::ToVariant;
+        let hints = VariantDict::new(None);
+        let pixels = glib::Variant::array_from_fixed_array(&[10u8, 20, 30, 40, 50, 60, 70, 80]);
+        let image = |stride: i32| {
+            glib::Variant::tuple_from_iter([
+                1i32.to_variant(),
+                2i32.to_variant(),
+                stride.to_variant(),
+                true.to_variant(),
+                8i32.to_variant(),
+                4i32.to_variant(),
+                pixels.clone(),
+            ])
+        };
+        hints.insert_value("image-data", &image(4));
+        let raw = hint_image(&hints, "image-data").unwrap();
+        assert_eq!(raw.data.as_ref().as_ptr(), pixels.data().as_ptr());
+        assert_eq!(raw.data.len(), 8);
+        hints.insert_value("image-data", &image(5));
+        assert!(hint_image(&hints, "image-data").is_none());
+        hints.insert_value("image-data", &image(3));
+        assert!(hint_image(&hints, "image-data").is_none());
+        hints.insert_value("image-data", &"invalid".to_variant());
+        assert!(hint_image(&hints, "image-data").is_none());
+    }
 
     #[test]
     fn open_application_is_distinct_from_content_and_message_actions() {
