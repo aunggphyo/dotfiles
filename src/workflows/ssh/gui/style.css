@@ -120,15 +120,15 @@
 .ssh-manager .ssh-host-list { padding: 13px 10px 8px; }
 .ssh-manager .ssh-page-title {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: @ssh_hoverText;
 }
 .ssh-manager .ssh-section-title {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: @ssh_hoverText;
 }
-.ssh-manager .ssh-item-title { font-weight: 600; }
+.ssh-manager .ssh-item-title { font-weight: 500; }
 .ssh-manager .ssh-key-row { min-height: 52px; padding: 2px 3px; }
 .ssh-manager .ssh-editor-fields { padding: 13px 18px; }
 .ssh-manager .ssh-editor-footer { padding: 10px 12px; }
@@ -177,7 +177,7 @@
 .ssh-manager .ssh-unlock-icon { color: @ssh_hoverText; }
 .ssh-manager .ssh-unlock-title {
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   color: @ssh_hoverText;
 }
 .ssh-manager .ssh-unlock-error {
@@ -199,7 +199,7 @@
   background: @ssh_hoverText;
   color: @ssh_surface;
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 500;
   min-width: 13px;
   min-height: 13px;
   border-radius: 5px;
@@ -385,12 +385,12 @@
   color: @ssh_text;
   box-shadow: none;
   font-size: 11px;
-  font-weight: normal;
+  font-weight: 400;
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 .ssh-manager menubutton.ssh-select > button label {
   font-size: 11px;
-  font-weight: normal;
+  font-weight: 500;
   color: inherit;
 }
 .ssh-manager .ssh-identity-select {
@@ -434,7 +434,7 @@
   box-shadow: none;
   outline: none;
   font-size: 13px;
-  font-weight: normal;
+  font-weight: 500;
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 .ssh-manager popover.ssh-options button label,
@@ -462,4 +462,16 @@
 .ssh-manager popover.ssh-options.keyboard button:focus {
   outline: 1px solid alpha(@ssh_muted, 0.65);
   outline-offset: -1px;
+}
+
+.ssh-manager button label,
+.ssh-manager .ssh-settings-row > label,
+.ssh-manager .ssh-editor-fields > box > label:first-child,
+.ssh-manager .ssh-book tab:checked label {
+  font-weight: 500;
+}
+.ssh-manager .ssh-muted,
+.ssh-manager entry text,
+.ssh-manager passwordentry text {
+  font-weight: 400;
 }

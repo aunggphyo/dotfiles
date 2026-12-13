@@ -6,11 +6,14 @@
 
 /*****-- Fonts Size and Font Size -----*****/
 configuration {
-font: "JetBrainsMono Nerd Font SemiBold 13";
+font: "JetBrainsMono Nerd Font 13";
 }
 
 
 /*****-- Elements Font Size -----*****/
 element-text {
-font: "JetBrainsMono Nerd Font SemiBold 11";
+font: "JetBrainsMono Nerd Font 11";
+}
+element-text selected, element-text normal.active, element-text alternate.active {
+    font: "JetBrainsMono Nerd Font Medium 11";
 }

@@ -83,7 +83,7 @@ impl View {
         avatar.set_hexpand(true);
         avatar.set_vexpand(true);
         let username = gtk4::Label::new(Some(user));
-        font(&username, 18., pango::Weight::Normal);
+        font(&username, 18., pango::Weight::Medium);
         let input = gtk4::Overlay::new();
         input.add_css_class("lock-input");
         let glass = Glass::new(&overlay, &wallpaper);
@@ -238,7 +238,7 @@ impl View {
             let field_width = (420. * scale.max(0.8)).round().min(w - 36.);
             let field_height = (48. * scale.max(0.9)).round();
             clock.set_size_request(width, (140. * scale).round() as i32);
-            font(&clock, 115. * scale, pango::Weight::Thin);
+            font(&clock, 115. * scale, pango::Weight::Medium);
             canvas.move_(&clock, 0., h / 2. - 345. * scale);
             date.set_size_request(width, (20. * scale).round() as i32);
             font(&date, 15. * scale, pango::Weight::Semibold);
@@ -292,7 +292,7 @@ impl View {
 pub(super) fn style(display: &gdk::Display) {
     crate::icons::setup(display);
     let provider = gtk4::CssProvider::new();
-    provider.load_from_string(".arch-lock { background: #080d13; color: #d7dce5; font-family: 'JetBrainsMono Nerd Font'; } .arch-lock entry { background: transparent; color: #d7dce5; font-size: 15px; border: none; box-shadow: none; outline: none; padding: 0; min-width: 0; min-height: 0; } .arch-lock entry placeholder { color: #8493a7; } .arch-lock entry selection { background: #aeb7c4; color: #101b28; } .arch-lock .lock-muted { color: #8493a7; } .arch-lock .lock-icon-button { background: transparent; color: #d7dce5; border: none; box-shadow: none; padding: 0; min-width: 0; min-height: 0; border-radius: 6px; } .arch-lock .lock-icon-button:hover, .arch-lock .lock-icon-button:focus-visible { background: rgba(146,154,166,0.078); } .arch-lock .lock-icon-button:active { background: rgba(146,154,166,0.14); } .arch-lock .lock-icon-button:disabled { opacity: 0.38; } .arch-lock .lock-avatar { border-radius: 9999px; }");
+    provider.load_from_string(".arch-lock { background: #080d13; color: #d7dce5; font-family: 'JetBrainsMono Nerd Font'; } .arch-lock entry { background: transparent; color: #d7dce5; font-size: 15px; border: none; box-shadow: none; outline: none; padding: 0; min-width: 0; min-height: 0; } .arch-lock entry text { caret-color: transparent; -gtk-secondary-caret-color: transparent; } .arch-lock entry placeholder { color: #8493a7; } .arch-lock entry selection { background: #aeb7c4; color: #101b28; } .arch-lock .lock-muted { color: #8493a7; } .arch-lock .lock-icon-button { background: transparent; color: #d7dce5; border: none; box-shadow: none; padding: 0; min-width: 0; min-height: 0; border-radius: 6px; } .arch-lock .lock-icon-button:hover, .arch-lock .lock-icon-button:focus-visible { background: rgba(146,154,166,0.078); } .arch-lock .lock-icon-button:active { background: rgba(146,154,166,0.14); } .arch-lock .lock-icon-button:disabled { opacity: 0.38; } .arch-lock .lock-avatar { border-radius: 9999px; }");
     gtk4::style_context_add_provider_for_display(
         display,
         &provider,

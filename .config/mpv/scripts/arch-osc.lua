@@ -73,9 +73,10 @@ end
 local function escape(s)
     return tostring(s):gsub('\\','\\e'):gsub('{','\\{'):gsub('}','\\}'):gsub('[\r\n]',' ')
 end
-local function text(x,y,label,size,key,align,clip)
+local weight = {content=400, control=500, heading=600}
+local function text(x,y,label,size,key,align,clip,face_weight)
     local tags=string.format('\\pos(%.3f,%.3f)\\an%d\\fn%s\\fs%.3f',x,y,align or 5,
-        escape(theme.fontFamily),size)
+        escape(theme.fontFamily),size)..'\\b'..(face_weight or weight.content)
     if clip then tags=tags..string.format('\\clip(%d,%d,%d,%d)',math.floor(clip[1]),
         math.floor(clip[2]),math.ceil(clip[3]),math.ceil(clip[4])) end
     emit(tags..color(key or 'text'),escape(label))
@@ -305,7 +306,7 @@ local function popup()
     state.scroll=clamp(state.scroll,0,math.max(0,#rows-count))
     rect(x,y,width,height,theme.panelRadius,'border')
     rect(x+1,y+1,width-2,height-2,theme.panelRadius-1,'surface',o.panel_opacity)
-    text(x+14,y+21,title,12,'text',4)
+    text(x+14,y+21,title,12,'text',4,nil,weight.heading)
     for n=1,count do
         local index=n+state.scroll
         local row=rows[index]
@@ -318,7 +319,7 @@ local function popup()
             local label=row.label
             local chars={}; for c in label:gmatch('[%z\1-\127\194-\244][\128-\191]*') do chars[#chars+1]=c end
             if #chars>max then label=table.concat(chars,'',1,max-1)..'…' end
-            text(x+14,ry+13,label,12,row.selected and 'text' or 'muted',4)
+            text(x+14,ry+13,label,12,row.selected and 'text' or 'muted',4,nil,row.selected and weight.control or weight.content)
             if row.selected then icon('check',x+width-19,ry+13,12,'volume_green') end
             target(id,x+6,ry,width-12,28,nil,function()
                 if row.action then row.action() end
@@ -366,7 +367,7 @@ render=function()
         target('volume',vr.x,vr.y,vr.w,vr.h,muted and 'Unmute' or 'Mute',function() controller_toggle('mute') end)
         if state.hover=='volume' then rect(vr.x,vr.y,vr.w,vr.h,theme.controlRadius,'hover') end
         icon(volume_icon(vol,muted),vr.x+ui.volume_hit/2,layout.cy,20,semantic)
-        text(vr.x+ui.volume_hit+ui.volume_gap+ui.percentage_width/2,layout.cy,string.format('%d%%',math.floor(vol+0.5)),12,semantic)
+        text(vr.x+ui.volume_hit+ui.volume_gap+ui.percentage_width/2,layout.cy,string.format('%d%%',math.floor(vol+0.5)),12,semantic,nil,nil,weight.control)
         local cx,cy=layout.cx,layout.cy
         button('rewind',cx-ui.primary_offset,18,'rewind',string.format('Rewind %gs',o.seek_step),function() seek_to(prop('time-pos',0)-o.seek_step) end)
         target('play',cx-ui.play_hit/2,cy-ui.play_hit/2,ui.play_hit,ui.play_hit,prop('pause',false) and 'Play' or 'Pause',function() controller_toggle('pause') end)
@@ -388,8 +389,8 @@ render=function()
         local duration=prop('duration',0) or 0
         local position=prop('time-pos',0) or 0
         local hours=duration>=3600
-        text(layout.time_left,layout.time_y,timestamp(position,hours),11.5,'text')
-        text(layout.time_right,layout.time_y,timestamp(duration>0 and duration or nil,hours),11.5,'muted')
+        text(layout.time_left,layout.time_y,timestamp(position,hours),11.5,'text',nil,nil,weight.control)
+        text(layout.time_right,layout.time_y,timestamp(duration>0 and duration or nil,hours),11.5,'muted',nil,nil,weight.control)
         local t=layout.timeline
         local gap,sw=layout.segment_gap,layout.segment_width
         local progress=duration>0 and clamp(position/duration,0,1) or 0
@@ -591,18 +592,18 @@ render_feedback=function()
         local start=left
         local label_width=item.title and 56 or 38
         if item.title then
-            text(left,cy,item.title,12,'text',4)
+            text(left,cy,item.title,12,'text',4,nil,weight.control)
             start=left+#item.title*7.25+10
         end
         segments(start,cy-2.5,right-label_width-start,item.bar,item.low,item.high,
             item.title and 8 or 10,item.low<0,item.fill or item.color or 'volume_blue',item.warning)
-        text(right,cy,item.value,12,item.color,6)
+        text(right,cy,item.value,12,item.color,6,nil,weight.control)
     elseif item.value then
         local n=math.max(4,math.floor((right-left-8)/7.25)-#item.value)
-        text(left,cy,truncate(item.title,n),12,'text',4,{left,y,right-#item.value*7.25-8,y+40})
-        text(right,cy,item.value,12,item.color,6)
+        text(left,cy,truncate(item.title,n),12,'text',4,{left,y,right-#item.value*7.25-8,y+40},weight.control)
+        text(right,cy,item.value,12,item.color,6,nil,weight.control)
     else
-        text(left,cy,truncate(item.title,27),12,'text',4,{left,y,right,y+40})
+        text(left,cy,truncate(item.title,27),12,'text',4,{left,y,right,y+40},weight.control)
     end
     feedback_overlay.res_x=layout.w; feedback_overlay.res_y=layout.h
     feedback_overlay.data=table.concat(parts)

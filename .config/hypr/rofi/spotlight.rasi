@@ -8,7 +8,12 @@ entry {
 element-text { font: @spotlight-noto-primary-font; }
 textbox-application-type { font: @spotlight-noto-secondary-font; }
 textbox-up, textbox-down, textbox-navigation, textbox-divider, textbox-close,
-textbox-escape, textbox-enter, textbox-open { font: @spotlight-noto-footer-font; }
+textbox-escape, textbox-enter { font: @spotlight-noto-footer-font; }
+textbox-open { font: @spotlight-noto-action-font; }
+element-text selected.normal, element-text selected.active, element-text selected.urgent,
+element-text normal.active, element-text alternate.active {
+    font: @spotlight-noto-selected-font;
+}
 
 @media (max-width: 600px) {
     window { width: 94%; }

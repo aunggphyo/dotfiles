@@ -1,6 +1,9 @@
 //! Waybar-only GTK 3 module. GTK acknowledges popup leases after cancelling tips.
 //! All GTK pointers and callbacks stay on GTK's main thread. Rust owns the state.
+#[path = "../../font_weight.rs"]
+mod font_weight;
 mod gtk3;
+mod tray;
 use gtk3::*;
 use std::{
     cell::{Cell, RefCell},
@@ -232,10 +235,14 @@ unsafe extern "C" fn sync_visibility(_: Ptr, _: Ptr, content: Ptr) {
         }
         let visible = if g_type_check_instance_is_a(content, gtk_label_get_type()) != 0 {
             wrapper = gtk_widget_get_parent(wrapper);
-            !CStr::from_ptr(gtk_label_get_text(content))
-                .to_string_lossy()
-                .trim()
-                .is_empty()
+            let title = CStr::from_ptr(gtk_label_get_text(content)).to_string_lossy();
+            let style = gtk_widget_get_style_context(content);
+            if font_weight::needs_medium(&title) {
+                gtk_style_context_add_class(style, c"medium-fallback".as_ptr());
+            } else {
+                gtk_style_context_remove_class(style, c"medium-fallback".as_ptr());
+            }
+            !title.trim().is_empty()
         } else {
             // Waybar already hides the tray event box for filtered/passive
             // items. Respect that decision even when its icons still exist.
@@ -531,6 +538,9 @@ pub unsafe extern "C" fn gtk_module_init(_: Ptr, _: Ptr) {
         let bus = g_bus_get_sync(2, null_mut(), null_mut()); // G_BUS_TYPE_SESSION
         if bus.is_null() {
             return;
+        }
+        if waybar {
+            tray::install(bus);
         }
         let info = g_dbus_node_info_new_for_xml(XML.as_ptr(), null_mut());
         if info.is_null() {

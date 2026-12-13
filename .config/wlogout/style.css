@@ -4,7 +4,7 @@
 * {
   font-family: "JetBrainsMono Nerd Font";
   font-size: 15px;
-  font-weight: bold;
+  font-weight: 400;
   box-shadow: none;
   text-shadow: none;
 }
@@ -66,3 +66,5 @@ button:active {
 #hibernate {
   background-image: url("icons/solid-hibernate.png");
 }
+
+button label { font-weight: 500; }

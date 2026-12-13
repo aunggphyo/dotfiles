@@ -126,13 +126,20 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
         for (role, key) in [
             ("search", "searchFontSize"),
             ("primary", "primaryFontSize"),
+            ("selected", "primaryFontSize"),
+            ("action", "footerFontSize"),
+            ("wallpaper-selected", "wallpaperFontSize"),
             ("secondary", "secondaryFontSize"),
             ("footer", "footerFontSize"),
             ("wallpaper", "wallpaperFontSize"),
         ] {
+            let weight = match role {
+                "selected" | "action" | "wallpaper-selected" => " Medium",
+                _ => "",
+            };
             rofi.push_str(&format!(
                 "    spotlight-{prefix}{role}-font: {};\n",
-                serde_json::to_string(&format!("{family} {}px", value(key)))?
+                serde_json::to_string(&format!("{family}{weight} {}px", value(key)))?
             ));
         }
     }
@@ -498,7 +505,7 @@ pub(crate) fn theme(path: &Path) -> Result<Value> {
             a * opacity * 100.
         )
     };
-    // Search text stays regular even when the bar modules use bold labels.
+    // Search and shortcut hints stay regular independently of the bar.
     let font = |size| serde_json::to_string(&format!("{family} {size}")).unwrap();
     let text = color("text");
     let border = color("border");
@@ -516,7 +523,7 @@ pub(crate) fn theme(path: &Path) -> Result<Value> {
         format!("textbox-search {{ font: {}; text-color: {muted}; }}",font(16)),
         format!("element selected.normal, element selected.active, element selected.urgent, element-text selected.normal, element-text selected.active, element-text selected.urgent {{ text-color: var(selected-entry-text, {accent}); }}"),
         format!("footer {{ border-color: {border}; }}"),
-        format!("textbox-up, textbox-down, textbox-navigation, textbox-divider, textbox-close, textbox-escape, textbox-enter, textbox-open {{ font: {}; }}",serde_json::to_string(&format!("{family} {}px", result["spotlight"]["footerFontSize"])).unwrap()),
+        format!("textbox-up, textbox-down, textbox-navigation, textbox-divider, textbox-close, textbox-escape, textbox-enter {{ font: {}; }}",serde_json::to_string(&format!("{family} {}px", result["spotlight"]["footerFontSize"])).unwrap()),
         format!("textbox-navigation {{ text-color: {muted}; }}"),
         format!("textbox-open {{ text-color: {text}; background-color: transparent; border-color: {border}; }}"),
     ].join("\n"));

@@ -34,6 +34,17 @@ pub enum UiAction {
 
 type ActionCallback = Rc<dyn Fn(UiAction)>;
 
+#[path = "../font_weight.rs"]
+mod font_weight;
+
+fn heading_weight(label: &Label) {
+    if font_weight::needs_medium(&label.text()) {
+        label.add_css_class("medium-fallback");
+    } else {
+        label.remove_css_class("medium-fallback");
+    }
+}
+
 fn notification_label(class: &str) -> Label {
     let label = Label::new(None);
     label.add_css_class(class);
@@ -158,6 +169,7 @@ impl CardHandle {
         top_row.append(&text_box);
 
         let summary = notification_label("summary");
+        summary.connect_label_notify(heading_weight);
         let body = notification_label("body");
         text_box.append(&summary);
         text_box.append(&body);
@@ -983,6 +995,7 @@ impl ControlCenterWidgets {
         mpris_title.set_max_width_chars(1);
         mpris_title.set_ellipsize(pango::EllipsizeMode::End);
         mpris_title.add_css_class("widget-mpris-title");
+        mpris_title.connect_label_notify(heading_weight);
         mpris_info.append(&mpris_title);
 
         let mpris_subtitle = Label::new(None);

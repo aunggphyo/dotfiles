@@ -40,6 +40,7 @@ FocusScope {
 
     TextField {
         id: input
+        cursorDelegate: Item { width: 1; opacity: 0 }
         anchors.left: parent.left
         anchors.leftMargin: 44
         anchors.right: reveal.left
@@ -61,6 +62,7 @@ FocusScope {
         selectedTextColor: "#101b28"
         font.family: field.fontFamily
         font.pixelSize: 15
+        font.weight: Font.Normal
         padding: 0
         background: null
         onAccepted: field.submitted()

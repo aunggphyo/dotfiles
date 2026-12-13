@@ -85,6 +85,7 @@ Rectangle {
         text: qsTr("On-screen keyboard")
         font.family: panel.fontFamily
         font.pixelSize: 12
+        font.weight: Font.DemiBold
         color: EclipseColors.accent
     }
 
@@ -140,6 +141,7 @@ Rectangle {
                             color: EclipseColors.text
                             font.family: panel.fontFamily
                             font.pixelSize: Math.round(Math.min(16, panel.keyHeight * 0.4))
+                            font.weight: Font.Medium
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                         }

@@ -228,8 +228,8 @@ ShellRoot {
         contentItem: RowLayout {
             spacing: 7
             Icon { text: action.iconName; visible: text !== ""; Layout.preferredWidth: 20 }
-            Label { text: action.text; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-            Label { text: action.status; visible: text !== ""; color: action.statusColor; font.pixelSize: 11 }
+            Label { text: action.text; font.weight: Font.Medium; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+            Label { text: action.status; font.weight: Font.Medium; visible: text !== ""; color: action.statusColor; font.pixelSize: 11 }
         }
         leftPadding: 8
         rightPadding: 8
@@ -253,7 +253,7 @@ ShellRoot {
         x: 12
         width: parent.width - 24
         height: 27
-        Label { text: parent.text; Layout.fillWidth: true; color: root.theme.muted ?? "transparent"; font.pixelSize: 11 }
+        Label { text: parent.text; font.weight: Font.DemiBold; Layout.fillWidth: true; color: root.theme.muted ?? "transparent"; font.pixelSize: 11 }
         Action {
             text: ""
             iconName: parent.toolIcon
@@ -414,12 +414,13 @@ ShellRoot {
                         asynchronous: true
                     }
                 }
-                Label { text: row.text; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                Label { text: row.text; font.weight: Font.Medium; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                 Icon { visible: row.entry?.secure ?? false; text: "lock"; font.pixelSize: 12; Layout.preferredWidth: 13 }
-                Label { text: row.status; visible: text !== ""; color: row.statusColor; font.pixelSize: 11 }
+                Label { text: row.status; font.weight: Font.Medium; visible: text !== ""; color: row.statusColor; font.pixelSize: 11 }
                 Label {
                     visible: row.entry?.battery != null
                     text: visible ? row.entry.battery + "%" : ""
+                    font.weight: Font.Medium
                     color: root.theme.muted ?? "transparent"
                     font.pixelSize: 11
                 }
@@ -475,6 +476,7 @@ ShellRoot {
                         x: 37
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.network ? "Network" : "Bluetooth"
+                        font.weight: Font.DemiBold
                     }
                     Action {
                         anchors.right: parent.right
@@ -620,6 +622,7 @@ ShellRoot {
                                 Label {
                                     x: 12; width: parent.width - 24; height: 24
                                     text: parent.device?.name ?? ""
+                                    font.weight: /[\u1000-\u109f\ua9e0-\ua9ff\uaa60-\uaa7f]/.test(text) ? Font.Medium : Font.DemiBold
                                     color: root.theme.muted ?? "transparent"
                                 }
                                 Action {

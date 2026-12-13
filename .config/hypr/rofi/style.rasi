@@ -48,7 +48,7 @@ entry {
 prompt {
     expand: false;
     padding: 2px 12px 3px 48px;
-    font: "JetBrainsMono Nerd Font 9";
+    font: "JetBrainsMono Nerd Font Medium 9";
     text-color: @popup-muted;
 }
 listview {
@@ -90,6 +90,11 @@ element-text {
     text-color: inherit;
     vertical-align: 0.5;
     highlight: none;
+}
+
+element-text selected.normal, element-text selected.active, element-text selected.urgent,
+element-text normal.active, element-text alternate.active {
+    font: @spotlight-selected-font;
 }
 
 message { padding: 0 20px; }

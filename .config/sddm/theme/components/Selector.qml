@@ -16,6 +16,7 @@ ComboBox {
     activeFocusOnTab: true
     implicitHeight: 48
     font.pixelSize: 14
+    font.weight: Font.Medium
     leftPadding: glyph ? 36 : 14
     rightPadding: count > 1 ? 30 : 14
 

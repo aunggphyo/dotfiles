@@ -13,7 +13,7 @@
   "radiusXl": 16,
   "outline": 1,
   "fontFamily": "JetBrainsMono Nerd Font",
-  "fontBold": true,
+  "fontBold": false,
   "radius": 12,
   "opacity": 1.0,
   "borderWidth": 1.0,

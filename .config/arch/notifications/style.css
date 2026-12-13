@@ -3,6 +3,9 @@
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark palette matched to Waybar and Spotlight. */
 :root {
+  --weight-content: 400;
+  --weight-control: 500;
+  --weight-heading: 600;
   --notification-icon-size: 20px;
   --notification-app-icon-size: calc(var(--notification-icon-size) / 3);
 }
@@ -13,7 +16,7 @@
 * {
   font-family: "JetBrainsMono Nerd Font";
   font-size: 13px;
-  font-weight: normal;
+  font-weight: var(--weight-content);
 }
 
 window.arch-notify-surface,
@@ -212,7 +215,7 @@ switch.arch-soft-switch image {
 }
 .control-center-list-placeholder .empty-primary {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-control);
 }
 .control-center-list-placeholder image,
 .control-center-list-placeholder label:last-child {
@@ -272,13 +275,13 @@ switch.arch-soft-switch image {
 }
 .notification .text-box .summary {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: var(--weight-heading);
   color: @popup_text;
 }
 .notification .text-box .body,
 .notification .card-percent {
   font-size: 12px;
-  font-weight: normal;
+  font-weight: var(--weight-content);
   color: @popup_muted;
 }
 .notification .card-percent {
@@ -320,7 +323,7 @@ switch.arch-soft-switch image {
   background: transparent;
   color: @popup_text;
   font-size: 12px;
-  font-weight: normal;
+  font-weight: var(--weight-content);
 }
 .notification .card-action {
   -gtk-icon-size: 16px;
@@ -563,4 +566,25 @@ switch.arch-soft-switch image {
 }
 .quick-settings .quick-appearance button.active {
   background: @popup_hoverBorder;
+}
+
+.quick-header > label,
+.widget-title > label:nth-child(2),
+.widget-mpris-title {
+  font-weight: var(--weight-heading);
+}
+.notification .text-box .summary.medium-fallback,
+.widget-mpris-title.medium-fallback,
+.widget-dnd > label:nth-child(2),
+.widget-title > .secondary,
+.widget-mpris-timeline label,
+.control-center button label,
+.notification .card-action label,
+.notification .card-percent,
+.quick-language-row > label,
+.quick-content label,
+.quick-device-menu row.active label,
+.quick-device-menu row:selected label,
+.percentage {
+  font-weight: var(--weight-control);
 }

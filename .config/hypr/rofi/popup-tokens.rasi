@@ -39,11 +39,17 @@
     spotlight-keycap-padding: 0px 4px;
     spotlight-search-font: "JetBrainsMono Nerd Font 15px";
     spotlight-primary-font: "JetBrainsMono Nerd Font 13px";
+    spotlight-selected-font: "JetBrainsMono Nerd Font Medium 13px";
+    spotlight-action-font: "JetBrainsMono Nerd Font Medium 11px";
+    spotlight-wallpaper-selected-font: "JetBrainsMono Nerd Font Medium 12px";
     spotlight-secondary-font: "JetBrainsMono Nerd Font 11px";
     spotlight-footer-font: "JetBrainsMono Nerd Font 11px";
     spotlight-wallpaper-font: "JetBrainsMono Nerd Font 12px";
     spotlight-noto-search-font: "Noto Sans 15px";
     spotlight-noto-primary-font: "Noto Sans 13px";
+    spotlight-noto-selected-font: "Noto Sans Medium 13px";
+    spotlight-noto-action-font: "Noto Sans Medium 11px";
+    spotlight-noto-wallpaper-selected-font: "Noto Sans Medium 12px";
     spotlight-noto-secondary-font: "Noto Sans 11px";
     spotlight-noto-footer-font: "Noto Sans 11px";
     spotlight-noto-wallpaper-font: "Noto Sans 12px";

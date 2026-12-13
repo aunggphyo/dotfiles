@@ -93,7 +93,7 @@ menu:backdrop,
   transition: none;
   font-family: "JetBrainsMono Nerd Font";
   font-size: 14px;
-  font-weight: bold;
+  font-weight: 400;
   font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 }
 
@@ -415,7 +415,7 @@ filechooser placessidebar.sidebar row.sidebar-row .sidebar-icon:dir(rtl) {
 filechooser placessidebar .chooser-heading {
   min-height: 29px;
   padding: 0 8px;
-  font-weight: bold;
+  font-weight: 600;
 }
 
 filechooser placessidebar.sidebar row.sidebar-row button.sidebar-button {
@@ -455,3 +455,7 @@ filechooser placessidebar.sidebar row.sidebar-row button.sidebar-button {
 .arch-chooser-dialog treeview.chooser-files {
   -gtk-icon-style: regular;
 }
+
+.arch-chooser-dialog .chooser-header label { font-weight: 600; }
+.arch-chooser-dialog .chooser-actions button label,
+.arch-chooser-dialog .chooser-files:selected { font-weight: 500; }

@@ -16,7 +16,7 @@
 
 * {
   font-family: "JetBrainsMono Nerd Font";
-  font-weight: bold;
+  font-weight: 400;
   min-height: 0;
   /* set font-size to 100% if font scaling is set to 1.00 using nwg-look */
   /* NOTE: Waybar v14+ ignores % font-size values */
@@ -33,6 +33,7 @@
 
 /* Module Styles */
 .module {
+  font-weight: 500;
   padding: 2px 4px;
   margin: 1px 1px;
   /* Waybar scaling: adjust font-size to scale the bar */
@@ -239,6 +240,7 @@ tooltip {
 
 /* Give fallback glyphs the full height inside the title border. */
 #window {
+  font-weight: 600;
   color: @waybar_text;
   min-height: 0;
   padding-top: 0;
@@ -500,7 +502,7 @@ menu:backdrop,
   transition: none;
   font-family: "JetBrainsMono Nerd Font";
   font-size: 14px;
-  font-weight: bold;
+  font-weight: 400;
   font-feature-settings: '"zero", "ss01", "ss02", "ss03", "ss04", "ss05", "cv31"';
 }
 
@@ -886,3 +888,8 @@ menu menuitem:active,
 #custom-bluetooth_popup.blueman-tray { background-image: -gtk-icontheme("blueman-tray"); }
 #custom-bluetooth_popup.blueman-disabled { background-image: -gtk-icontheme("blueman-disabled"); }
 #custom-bluetooth_popup.blueman-active { background-image: -gtk-icontheme("blueman-active"); }
+
+#window label { font-weight: 600; }
+#window label.medium-fallback { font-weight: 500; }
+menu menuitem label { font-weight: 500; }
+menu menuitem accelerator, tooltip label { font-weight: 400; }

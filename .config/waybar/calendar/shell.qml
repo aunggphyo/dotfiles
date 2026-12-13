@@ -82,6 +82,7 @@ ShellRoot {
     component Label: Text {
         color: root.primary
         font.family: root.fontFamily
+        font.weight: Font.Normal
         font.pixelSize: 12
         renderType: Text.QtRendering
     }
@@ -94,7 +95,7 @@ ShellRoot {
         hoverEnabled: true
         Accessible.name: description
         contentItem: Item {
-            Label { anchors.centerIn: parent; visible: !control.text.startsWith("chevron-"); text: control.text }
+            Label { anchors.centerIn: parent; visible: !control.text.startsWith("chevron-"); text: control.text; font.weight: Font.Medium }
             Icons.LucideIcon { anchors.centerIn: parent; visible: control.text.startsWith("chevron-"); text: visible ? control.text : ""; color: root.primary; font.pixelSize: 14 }
         }
         background: Rectangle {
@@ -164,7 +165,7 @@ ShellRoot {
                             Label {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: root.selected.getDate()
-                                font.pixelSize: 48; font.bold: true
+                                font.pixelSize: 48; font.weight: Font.Medium
                             }
                             Label {
                                 Layout.alignment: Qt.AlignHCenter
@@ -215,7 +216,7 @@ ShellRoot {
                                     required property int index
                                     Layout.fillWidth: true; Layout.preferredWidth: 40; Layout.preferredHeight: 18
                                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                    text: modelData; color: index >= 5 ? (root.theme.error ?? root.muted) : root.secondary; font.pixelSize: 10
+                                    text: modelData; font.weight: Font.Medium; color: index >= 5 ? (root.theme.error ?? root.muted) : root.secondary; font.pixelSize: 10
                                 }
                             }
                             Repeater {
@@ -241,6 +242,7 @@ ShellRoot {
                                     }
                                     contentItem: Label {
                                         text: dateButton.modelData.getDate()
+                                        font.weight: dateButton.isSelected || dateButton.isToday ? Font.Medium : Font.Normal
                                         font.pixelSize: 11
                                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                         color: dateButton.isSelected ? (root.theme.surface ?? "transparent")

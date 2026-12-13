@@ -4,7 +4,7 @@
   border-color:               @popup-hover;
   text-color:                 @popup-text;
   font:                       "JetBrainsMono Nerd Font 10";
-  prompt-font:                "JetBrainsMono Nerd Font 10";
+  prompt-font:                "JetBrainsMono Nerd Font Medium 10";
   prompt-background:          @popup-hover;
   prompt-foreground:          @popup-text;
   prompt-padding:             2px 6px;
@@ -54,4 +54,8 @@
 element-text {
   background-color: inherit;
   text-color:       inherit;
+}
+element-text selected.normal, element-text selected.active, element-text selected.urgent,
+element-text normal.active, element-text alternate.active {
+    font: "JetBrainsMono Nerd Font Medium 10";
 }

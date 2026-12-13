@@ -24,7 +24,7 @@ Item {
         text: Qt.formatTime(clock.now, "hh:mm:ss AP")
         color: EclipseColors.text
         font.family: clock.fontFamily
-        font.weight: Font.Thin
+        font.weight: Font.Medium
         font.pixelSize: Math.round(115 * clock.scaleFactor)
     }
 

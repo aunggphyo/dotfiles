@@ -45,6 +45,7 @@ AbstractButton {
             color: control.theme.text ?? "transparent"
             font.family: control.theme.fontFamily ?? Qt.application.font.family
             font.pixelSize: 13
+            font.weight: Font.Medium
         }
 
         Rectangle {

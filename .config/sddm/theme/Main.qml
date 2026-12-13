@@ -129,7 +129,7 @@ Item {
             currentIndex: count ? Math.max(0, Math.min(root.users.lastIndex, count - 1)) : -1
             font.family: root.fontFamily
             font.pixelSize: Math.round(18 * Math.max(0.85, root.uiScale))
-            font.weight: Font.Light
+            font.weight: Font.Medium
             Accessible.name: qsTr("User account")
             onActivated: {
                 password.reset();
@@ -141,6 +141,7 @@ Item {
 
         TextField {
             id: manualUser
+            cursorDelegate: Item { width: 1; opacity: 0 }
             objectName: "usernameField"
             width: parent.width
             height: root.inputHeight
@@ -154,6 +155,7 @@ Item {
             placeholderTextColor: EclipseColors.muted
             font.family: root.fontFamily
             font.pixelSize: 15
+            font.weight: Font.Normal
             padding: 0
             leftPadding: 14
             rightPadding: 14
@@ -203,6 +205,7 @@ Item {
             color: root.loginFailed ? EclipseColors.danger : EclipseColors.muted
             font.family: root.fontFamily
             font.pixelSize: 12
+            font.weight: Font.Normal
         }
     }
 

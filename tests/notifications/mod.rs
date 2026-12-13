@@ -1,3 +1,4 @@
+mod tray;
 use super::*;
 use std::sync::{Arc, Mutex};
 const XML: &str = r#"<node><interface name="org.arch.NotificationTest">
@@ -28,6 +29,7 @@ fn open_window(state: &State, listeners: &Listeners, launch: bool) {
         },
         0
     )]);
+    data["clients"][0]["pid"] = json!(std::process::id());
     if launch {
         data["launches"] = json!(data["launches"].as_u64().unwrap() + 1);
     }
@@ -56,6 +58,8 @@ fn hyprland(dir: &Path, state: State, listeners: Listeners) {
         let reply = match cmd.as_str() {
             "j/clients" => data["clients"].to_string(),
             "j/monitors" => json!([{
+                "focused":false, "scale":1.0, "activeWorkspace":{"id":1}
+            }, {
                 "focused":true, "scale":1.5, "width":1200.0, "height":1920.0,
                 "transform":1, "x":-1280.0, "y":100.0, "reserved":[10.0,40.0,20.0,5.0],
                 "activeWorkspace":{"id":7}

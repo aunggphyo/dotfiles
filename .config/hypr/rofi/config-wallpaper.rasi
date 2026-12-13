@@ -73,6 +73,11 @@ element-text {
     ellipsize: true;
 }
 
+element-text selected.normal, element-text selected.active, element-text selected.urgent,
+element-text normal.active, element-text alternate.active {
+    font: @spotlight-wallpaper-selected-font;
+}
+
 element selected.normal,
 element selected.active,
 element selected.urgent {

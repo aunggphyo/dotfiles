@@ -279,6 +279,7 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width - 16
                 text: hWin.title
+                font.weight: /[\u1000-\u109f\ua9e0-\ua9ff\uaa60-\uaa7f]/.test(text) ? Font.Medium : Font.DemiBold
                 color: m3.popup.text
                 font.pixelSize: thumbContainer.hovered ? 13 : 12
                 elide: Text.ElideRight

@@ -454,6 +454,7 @@ ShellRoot {
     }
 
     component Heading: Spotlight.SpotlightLabel {
+        font.weight: Font.DemiBold
         theme: root.theme
         secondary: true
         leftPadding: root.metrics.itemPaddingX ?? 0

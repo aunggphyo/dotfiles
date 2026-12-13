@@ -136,6 +136,7 @@ ShellRoot {
     component Label: Text {
         color: root.primary
         font.family: root.fontFamily
+        font.weight: Font.Medium
         font.pixelSize: 12
         renderType: Text.QtRendering
     }
@@ -192,7 +193,7 @@ ShellRoot {
                 implicitHeight: tipLabel.implicitHeight + 8
                 width: implicitWidth
                 height: implicitHeight
-                Label { id: tipLabel; anchors.centerIn: parent; font.pixelSize: 11; color: root.primary }
+                Label { id: tipLabel; font.weight: Font.Normal; anchors.centerIn: parent; font.pixelSize: 11; color: root.primary }
             }
             ColumnLayout {
                 id: content
@@ -210,7 +211,7 @@ ShellRoot {
                         spacing: 10
                         Layout.alignment: Qt.AlignVCenter
                         Icons.LucideIcon { Layout.alignment: Qt.AlignVCenter; text: root.iconFor(); font.pixelSize: 18; color: root.primary }
-                        Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: root.statusReady ? Number(root.info.percentage || 0) + "%" : "—"; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: root.statusReady ? Number(root.info.percentage || 0) + "%" : "—"; font.pixelSize: 16; font.weight: Font.Medium }
                         Label {
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                             text: root.batteryTimeLabel()
@@ -264,7 +265,7 @@ ShellRoot {
                     Layout.leftMargin: 14; Layout.rightMargin: 14
                     Layout.topMargin: 10; Layout.bottomMargin: 10
                     spacing: 8
-                    Label { Layout.fillWidth: true; text: "Power Mode"; font.pixelSize: 12 }
+                    Label { Layout.fillWidth: true; text: "Power Mode"; font.weight: Font.DemiBold; font.pixelSize: 12 }
                     Rectangle {
                         color: "transparent"
                         border.width: 1

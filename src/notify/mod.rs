@@ -164,6 +164,8 @@ Control the native notification daemon or stream Waybar status.
         println!("{count}");
     }
     if subscribe_waybar {
+        // Share the existing Waybar main loop, including across bar reloads.
+        let _tray = activation::tray_host::register(&conn);
         let print_current = |conn: &gio::DBusConnection| {
             if let Ok(res) = bus::call(
                 conn,

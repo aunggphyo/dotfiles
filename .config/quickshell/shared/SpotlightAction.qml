@@ -20,7 +20,7 @@ Button {
         Text {
             text: action.text
             font.family: action.theme.fontFamily ?? Qt.application.font.family
-            font.weight: Font.Normal
+            font.weight: Font.Medium
             renderType: Text.NativeRendering
             font.pixelSize: action.metrics.footerFontSize ?? 1
             color: !action.enabled ? (action.theme.muted ?? "transparent")

@@ -1,5 +1,6 @@
 //! Notification activation uses verified desktop entries, exact window identity,
 //! and application-supported tray/D-Bus activation. No display-name guessing.
+pub(super) mod tray_host;
 use super::model::NotificationParam;
 use crate::{
     common::{Result, fail},
@@ -111,35 +112,38 @@ fn matches(client: &Value, identity: &Identity) -> bool {
             if pid == source.pid {
                 same_process(source, pid)
             } else if same_process(source, pid) {
-                let mut child = source.pid;
-                for _ in 0..8 {
-                    let Ok(stat) = fs::read_to_string(format!("/proc/{child}/stat")) else {
-                        break;
-                    };
-                    let Some((_, tail)) = stat.rsplit_once(')') else {
-                        break;
-                    };
-                    let Some(parent) = tail
-                        .split_whitespace()
-                        .nth(1)
-                        .and_then(|s| s.parse::<u32>().ok())
-                    else {
-                        break;
-                    };
-                    if parent == pid {
-                        return true;
-                    }
-                    if parent <= 1 || !same_process(source, parent) {
-                        break;
-                    }
-                    child = parent;
-                }
-                false
+                descends(source, source.pid, pid)
             } else {
                 false
             }
         })
 }
+fn descends(source: &Process, mut child: u32, ancestor: u32) -> bool {
+    for _ in 0..8 {
+        let Some(parent) = fs::read_to_string(format!("/proc/{child}/stat"))
+            .ok()
+            .and_then(|s| {
+                s.rsplit_once(')')?
+                    .1
+                    .split_whitespace()
+                    .nth(1)?
+                    .parse::<u32>()
+                    .ok()
+            })
+        else {
+            break;
+        };
+        if parent == ancestor {
+            return true;
+        }
+        if parent <= 1 || !same_process(source, parent) {
+            break;
+        }
+        child = parent;
+    }
+    false
+}
+
 fn visible(client: &Value) -> bool {
     client["mapped"].as_bool().unwrap_or(true) && !client["hidden"].as_bool().unwrap_or(false)
 }
@@ -218,11 +222,15 @@ fn restore(client: &Value, identity: &Identity, target: &Placement) -> Result<bo
     else {
         return Ok(false);
     };
-    let w = current["size"][0]
+    runtime::eval(&restore_command(&addr, &current["size"], target))?;
+    Ok(true)
+}
+fn restore_command(addr: &str, size: &Value, target: &Placement) -> String {
+    let w = size[0]
         .as_f64()
         .unwrap_or(target.width)
         .clamp(1., target.width);
-    let h = current["size"][1]
+    let h = size[1]
         .as_f64()
         .unwrap_or(target.height)
         .clamp(1., target.height);
@@ -231,13 +239,12 @@ fn restore(client: &Value, identity: &Identity, target: &Placement) -> Result<bo
     let window = runtime::lua(&format!("address:{addr}"));
     // One compositor request, with the exact address on every operation. No
     // global rules and no focus-dependent "active window" geometry commands.
-    runtime::eval(&format!(
+    format!(
         "hl.dispatch(hl.dsp.window.float({{window={window},action='on'}})); hl.dispatch(hl.dsp.window.move({{window={window},workspace={},follow=false}})); hl.dispatch(hl.dsp.window.resize({{window={window},x={},y={},exact=true}})); hl.dispatch(hl.dsp.window.move({{window={window},x={x},y={y},exact=true}})); hl.dispatch(hl.dsp.focus({{window={window}}}))",
         target.workspace,
         w.round() as i64,
         h.round() as i64
-    ))?;
-    Ok(true)
+    )
 }
 async fn request(
     bus: &gio::DBusConnection,
@@ -581,44 +588,8 @@ impl Activator {
                 if found {
                     return Ok::<_, Box<dyn std::error::Error>>(true);
                 }
-                let Some(line) = events
-                    .read_line_utf8_future(glib::Priority::DEFAULT)
-                    .await?
-                else {
+                if !window_changed(&events).await? {
                     return Ok(false);
-                };
-                // Snapshot only on relevant compositor changes, not timers/polling.
-                if ![
-                    "openwindow>>",
-                    "activewindowv2>>",
-                    "movewindowv2>>",
-                    "changefloatingmode>>",
-                    "windowtitlev2>>",
-                ]
-                .iter()
-                .any(|event| line.starts_with(event))
-                {
-                    // Consume unrelated events without rebuilding the client model.
-                    loop {
-                        let Some(line) = events
-                            .read_line_utf8_future(glib::Priority::DEFAULT)
-                            .await?
-                        else {
-                            return Ok(false);
-                        };
-                        if [
-                            "openwindow>>",
-                            "activewindowv2>>",
-                            "movewindowv2>>",
-                            "changefloatingmode>>",
-                            "windowtitlev2>>",
-                        ]
-                        .iter()
-                        .any(|event| line.starts_with(event))
-                        {
-                            break;
-                        }
-                    }
                 }
             }
         })
@@ -630,6 +601,27 @@ impl Activator {
         }
         Ok(success)
     }
+}
+
+async fn window_changed(events: &gio::DataInputStream) -> Result<bool> {
+    while let Some(line) = events
+        .read_line_utf8_future(glib::Priority::DEFAULT)
+        .await?
+    {
+        if [
+            "openwindow>>",
+            "activewindowv2>>",
+            "movewindowv2>>",
+            "changefloatingmode>>",
+            "windowtitlev2>>",
+        ]
+        .iter()
+        .any(|event| line.starts_with(event))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 #[cfg(test)]
