@@ -338,6 +338,13 @@ window#waybar.empty {
   background-color: transparent;
 }
 
+/* A single module shares its group's glass. Keep the border allocation
+ * so the label and its hover target stay in place. */
+#controls > widget:only-child .module,
+#status > widget:only-child .module {
+  border-color: transparent;
+}
+
 /* Waybar sets prelight on each custom module's box. Paint only its label.
  * The tray is also a module, but its children are the individual targets. */
 #controls > widget > box:not(#window):hover > label,
