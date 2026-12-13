@@ -1,6 +1,6 @@
 use super::*;
 const HARNESS: &str = r###"
-    FontInfo { id: resolvedFont; font: SEARCH.font }
+    FontInfo { id: resolvedFont; font: search.font }
 
     function check(ok, message) { if (!ok) throw new Error(message); }
     function geometry(item) {
@@ -18,7 +18,7 @@ const HARNESS: &str = r###"
     Timer {
         interval: 350
         running: true
-        onTriggered: { PREPARE; capture.start(); }
+        onTriggered: capture.start()
     }
     Timer {
         id: capture
@@ -27,7 +27,7 @@ const HARNESS: &str = r###"
             try {
                 const header = geometry(headerRow);
                 const footer = geometry(footerRow);
-                const field = geometry(SEARCH);
+                const field = geometry(search);
                 const m = root.theme.spotlight;
                 check(panel.visible, "popup visible");
                 check(card.radius === m.popupRadius, "popup radius");
@@ -40,7 +40,7 @@ const HARNESS: &str = r###"
                 for (const line of separators) {
                     check(line.x === 0 && line.width === card.width && line.height === m.separatorThickness, "edge-to-edge separator");
                 }
-                if (CHECK_SEARCH) {
+                {
                     const icon = geometry(findChild(headerRow, item => item.objectName === "spotlight-search-icon"));
                     check(icon.x === m.headerInset && icon.width === m.searchIconSize && icon.height === m.searchIconSize, "search icon geometry");
                     check(icon.y + icon.height / 2 === header.height / 2, "search icon centered");
@@ -134,10 +134,6 @@ fn spotlight_chrome() {
         ("web_search", ""),
         ("wallpaper_picker", "few"),
         ("wallpaper_picker", "many"),
-        ("ssh_manager", "list"),
-        ("ssh_manager", "locked"),
-        ("ssh_manager", "form"),
-        ("ssh_manager", "settings"),
     ] {
         let tag = if state.is_empty() {
             name.to_owned()
@@ -163,35 +159,9 @@ fn spotlight_chrome() {
             )
             .unwrap();
         }
-        let mut source = spotlight(dir, name);
-        let mut prepare = String::new();
-        let ssh = name == "ssh_manager";
+        let source = spotlight(dir, name);
         let wall = name == "wallpaper_picker";
         let few = state == "few";
-        if ssh {
-            source = source.replace(
-                "if (themeReady && opened && !activeBackend) spawnBackend()",
-                "",
-            );
-            prepare.push_str("root.backendReady = true; root.vaultExists = true; ");
-            if state != "locked" {
-                let hosts = [
-                    ("Build server", "deploy", "build", 22),
-                    ("Staging", "alex", "staging", 2222),
-                    ("Home lab", "admin", "lab", 22),
-                ]
-                .map(|(name, user, alias, port)| {
-                    json!({
-                        "name":name, "displayUser":user, "hostname":format!("{alias}.example.test"),
-                        "alias":alias, "port":port
-                    })
-                });
-                prepare += &format!(
-                    "root.unlocked = true; root.view = {state:?}; root.hosts = {}",
-                    json!(hosts)
-                );
-            }
-        }
         let check = match name {
             "app_launcher" => {
                 r#"check(resultList.itemAtIndex(0).children[0].children[0].width === m.applicationIconSize, "app icon size");"#
@@ -199,17 +169,10 @@ fn spotlight_chrome() {
             "workspace_layout" => {
                 r#"check(resultList.itemAtIndex(0).children[0].children[0].width === m.layoutIconSize, "layout icon size");"#
             }
-            "ssh_manager" if state == "list" => {
-                r#"check(hostList.itemAtIndex(0).children[0].children[0].width === m.hostIconSize, "SSH icon size");"#
-            }
             "wallpaper_picker" => WALL,
             _ => "",
         };
-        let search = !ssh || state == "list";
         let harness = HARNESS
-            .replace("CHECK_SEARCH", &search.to_string())
-            .replace("PREPARE", &prepare)
-            .replace("SEARCH", if ssh { "searchInput" } else { "search" })
             .replace(
                 "OUTPUT",
                 &json!(output.join(format!("{tag}.png"))).to_string(),
@@ -235,8 +198,7 @@ fn spotlight_chrome() {
         inject(&dir.join("shell.qml"), &source, &harness);
         let mut cmd = qs(dir);
         cmd.env("XDG_CONFIG_HOME", config)
-            .env("ARCH_LAUNCHER_PRELOAD", "0")
-            .env("ARCH_SSH_PRELOAD", "0");
+            .env("ARCH_LAUNCHER_PRELOAD", "0");
         let backend = wall.then(|| {
             let socket = dir.join("wallpaper");
             cmd.env("ARCH_WALLPAPER_TITLE", "Wallpaper")
@@ -257,7 +219,7 @@ fn spotlight_chrome() {
                 .next()
                 .unwrap(),
         );
-        if search && name != "app_launcher" {
+        if name != "app_launcher" {
             for key in ["x", "y", "height", "baseline"] {
                 assert!(
                     (data["field"][key].as_f64().unwrap()

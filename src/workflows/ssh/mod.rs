@@ -1,12 +1,14 @@
 //! The SSH manager, combining `~/.ssh/config` discovery with an encrypted local overlay.
 pub(crate) mod connection;
+mod gui;
+mod identities;
 pub(crate) mod ui;
 mod vault;
 use super::runtime::*;
 use crate::common::{Result, fail, home};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::{self, BufRead, IsTerminal, Read, Write},
     path::{Path, PathBuf},
@@ -31,6 +33,8 @@ pub(super) struct Host {
     port: Option<u16>,
     auth: Auth,
     credential: Option<Sealed>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    identity_file: String,
 }
 impl Host {
     fn aad(&self) -> Result<Vec<u8>> {
@@ -45,13 +49,21 @@ impl Host {
     }
 }
 
+#[derive(Default)]
+struct ConfigWatch {
+    files: BTreeSet<PathBuf>,
+    directories: BTreeSet<PathBuf>,
+}
+
 fn configured(
     path: &Path,
     home: &Path,
     hosts: &mut BTreeMap<String, Host>,
     current: &mut Vec<String>,
     stack: &mut Vec<PathBuf>,
+    watch: &mut ConfigWatch,
 ) {
+    watch.files.insert(path.to_owned());
     let Ok(real) = path.canonicalize() else {
         return;
     };
@@ -64,9 +76,17 @@ fn configured(
         let Some((k, rest)) = line.split_once(|c: char| c == '=' || c.is_whitespace()) else {
             continue;
         };
-        if !["host", "match", "include", "hostname", "user", "port"]
-            .iter()
-            .any(|word| k.eq_ignore_ascii_case(word))
+        if ![
+            "host",
+            "match",
+            "include",
+            "hostname",
+            "user",
+            "port",
+            "identityfile",
+        ]
+        .iter()
+        .any(|word| k.eq_ignore_ascii_case(word))
         {
             continue;
         }
@@ -82,11 +102,25 @@ fn configured(
                 } else {
                     home.join(".ssh").join(pattern)
                 };
+                let mut directory = PathBuf::new();
+                for component in pattern.parent().into_iter().flat_map(Path::components) {
+                    if component
+                        .as_os_str()
+                        .to_string_lossy()
+                        .contains(['*', '?', '['])
+                    {
+                        break;
+                    }
+                    directory.push(component);
+                }
+                if let Some(existing) = directory.ancestors().find(|path| path.is_dir()) {
+                    watch.directories.insert(existing.to_owned());
+                }
                 if let Some(pattern) = pattern.to_str()
                     && let Ok(paths) = glob::glob(pattern)
                 {
                     for child in paths.flatten() {
-                        configured(&child, home, hosts, &mut current.clone(), stack);
+                        configured(&child, home, hosts, &mut current.clone(), stack, watch);
                     }
                 }
             }
@@ -114,6 +148,9 @@ fn configured(
                 if k.eq_ignore_ascii_case("User") && host.user.is_empty() {
                     host.user = v.into()
                 }
+                if k.eq_ignore_ascii_case("IdentityFile") && host.identity_file.is_empty() {
+                    host.identity_file = v.into();
+                }
                 if k.eq_ignore_ascii_case("Port") && host.port.is_none() {
                     host.port = v.parse().ok()
                 }
@@ -124,18 +161,25 @@ fn configured(
 }
 
 fn visible(index: &Index) -> Result<BTreeMap<String, Host>> {
+    visible_with_watch(index).map(|(hosts, _)| hosts)
+}
+
+fn visible_with_watch(index: &Index) -> Result<(BTreeMap<String, Host>, ConfigWatch)> {
     let home = home()?;
     let mut hosts = BTreeMap::new();
+    let mut watch = ConfigWatch::default();
     configured(
         &home.join(".ssh/config"),
         &home,
         &mut hosts,
         &mut vec![],
         &mut vec![],
+        &mut watch,
     );
     hosts.retain(|name, _| !index.hidden.contains(name));
     hosts.extend(index.hosts.clone());
-    Ok(hosts)
+    watch.directories.insert(home.join(".ssh"));
+    Ok((hosts, watch))
 }
 fn valid_destination(value: &str) -> bool {
     !value.is_empty()
@@ -144,6 +188,34 @@ fn valid_destination(value: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".:_-%".contains(&b))
 }
+fn valid_hostname(value: &str) -> bool {
+    if value.contains(':') {
+        let (address, scope) = value.split_once('%').unwrap_or((value, ""));
+        return address.parse::<std::net::Ipv6Addr>().is_ok()
+            && (!value.contains('%') || valid_username(scope));
+    }
+    let name = value.strip_suffix('.').unwrap_or(value);
+    !name.is_empty()
+        && name.len() <= 253
+        && name.split('.').all(|part| {
+            !part.is_empty()
+                && part.len() <= 63
+                && !part.starts_with('-')
+                && !part.ends_with('-')
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+        })
+}
+
+fn valid_username(value: &str) -> bool {
+    !value.is_empty()
+        && !value.starts_with('-')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
 fn discover_key_files() -> Result<Vec<String>> {
     let ssh = home()?.join(".ssh");
     let mut files = fs::read_dir(&ssh)
@@ -167,7 +239,11 @@ fn read_private_key(path: &str, pass: Secret) -> Result<Secret> {
     if path.is_empty() {
         return fail("Select or enter a private key path");
     }
-    let file = fs::File::open(crate::common::absolute(path)?)?;
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = fs::File::options()
+        .read(true)
+        .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
+        .open(crate::common::absolute(path)?)?;
     let meta = file.metadata()?;
     let len = meta.len();
     if !meta.is_file() || len > 1024 * 1024 {
@@ -199,27 +275,29 @@ pub(crate) fn harden() -> Result<()> {
     Ok(())
 }
 
-const KEYHINTS_TREE: &str = "rofi-ssh-menu
+const KEYHINTS_TREE: &str = "ssh
 ├── --keys\tShow SSH manager keyboard shortcuts
 └── shortcuts
-    ├── Enter\tConnect to host or unlock vault
+    ├── Enter\tActivate focused action or unlock vault
     ├── Up / Down\tNavigate host list
     ├── Shift+F10 / Menu\tOpen host actions (or right-click)
     ├── F3 / Ctrl+N\tAdd host
     ├── F2\tEdit selected host
     ├── F5 / Ctrl+D\tDuplicate selected host
     ├── F8 / Ctrl+Delete\tDelete selected host
-    ├── F4 / Ctrl+L\tLock or unlock vault
+    ├── F4 / Ctrl+L\tOpen vault settings
     ├── F9 / Ctrl+,\tOpen SSH settings
     ├── Ctrl+Enter\tSave host form
-    └── Esc\tGo back or close";
+    ├── Ctrl+Shift+T\tNew session
+    ├── Ctrl+Shift+W\tClose session tab
+    └── Esc\tDismiss menu or terminal search";
 
 pub fn command(args: &[String]) -> Result<()> {
     match args {
-        [] => manager(),
+        [] => gui::run(gui::Route::Hosts),
         [flag] if matches!(flag.as_str(), "--help" | "-h") => {
             println!(
-                "Usage: arch rofi-ssh-menu [--keys]\nOpen the SSH session menu (Super+C).\n\n{}",
+                "Usage: arch rofi-ssh-menu [--keys]\nOpen SSH Manager (Super+C).\n\n{}",
                 crate::common::align_help(KEYHINTS_TREE)
             );
             Ok(())
@@ -232,22 +310,25 @@ pub fn command(args: &[String]) -> Result<()> {
     }
 }
 
-pub fn manager() -> Result<()> {
-    let _guard = lock("popup-ssh-manager")?;
-    if popup_command("ssh", serde_json::json!([]))?.is_some() {
+pub(super) fn ssh_command(args: &[String]) -> Result<()> {
+    if args.is_empty() {
+        return gui::run(gui::Route::Hosts);
+    }
+    if matches!(args, [flag] if matches!(flag.as_str(), "--keys" | "--keyhints")) {
+        return command(args);
+    }
+    if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
+        println!("Usage: arch ssh [manager [--add | --edit <host> | --sessions | --keys | --settings]]");
         return Ok(());
     }
-    let path = config()?.join("quickshell/ssh_manager/shell.qml");
-    let path = path.to_string_lossy();
-    if status("qs", &["ipc", "-p", &path, "call", "ssh", "toggle"]) {
-        return Ok(());
-    }
-    if status("qs", &["kill", "-p", &path]) {
-        return Ok(());
-    }
-    // An exclusive Rofi keyboard grab would prevent the popup from taking focus.
-    let _ = status("pkill", &["-x", "rofi"]);
-    launch("qs", &["-d", "-n", "-p", &path])
+    let Some(("manager", flags)) = args
+        .split_first()
+        .map(|(name, flags)| (name.as_str(), flags))
+    else {
+        return fail("Usage: arch ssh [manager [--add | --edit <host> | --sessions | --keys | --settings]]");
+    };
+    let route = gui::Route::parse(flags)?;
+    gui::run(route)
 }
 
 struct EchoGuard<'a> {
@@ -352,7 +433,14 @@ mod tests {
         )
         .unwrap();
         let mut hosts = BTreeMap::new();
-        configured(&config, home.path(), &mut hosts, &mut vec![], &mut vec![]);
+        configured(
+            &config,
+            home.path(),
+            &mut hosts,
+            &mut vec![],
+            &mut vec![],
+            &mut ConfigWatch::default(),
+        );
         assert_eq!(
             hosts.keys().map(String::as_str).collect::<Vec<_>>(),
             ["alias", "main", "staging"]

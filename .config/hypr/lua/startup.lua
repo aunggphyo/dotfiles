@@ -41,8 +41,6 @@ local startup_commands = {
   -- Keep the launcher ready so its first keypress avoids starting Qt and loading icons.
   { "env", "ARCH_LAUNCHER_PRELOAD=1", "qs", "-d", "-n", "-p", "$HOME/.config/quickshell/app_launcher/shell.qml" },
   { "env", "ARCH_MENUS_PRELOAD=1", "qs", "-d", "-n", "-p", "$HOME/.config/quickshell/spotlight_menus/shell.qml" },
-  -- Keep the SSH manager ready so its first keypress opens without startup lag.
-  { "env", "ARCH_SSH_PRELOAD=1", "qs", "-d", "-n", "-p", "$HOME/.config/quickshell/ssh_manager/shell.qml" },
   -- Starts hypridle once (preferring the systemd user unit) and removes any
   -- stray duplicate daemons - each of which holds its own logind sleep delay
   -- inhibitor and would otherwise add to the suspend path.

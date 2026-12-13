@@ -74,7 +74,7 @@ fn spotlight(dir: &Path, name: &str) -> String {
         }
     }
     let mut source = read(src.join("shell.qml"));
-    for id in ["launcher", "workspaceLayout", "search", "wallpaper", "ssh"] {
+    for id in ["launcher", "workspaceLayout", "search", "wallpaper"] {
         source = source.replace(&format!("name: \"{id}\""), &format!("name: \"qa-{id}\""));
     }
     source

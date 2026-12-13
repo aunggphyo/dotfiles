@@ -1,0 +1,472 @@
+//! One VTE-owned PTY and OpenSSH child per pane. GTK objects stay on the main context.
+use super::{
+    window::{Manager, Problem},
+    *,
+};
+use crate::workflows::{
+    runtime,
+    ssh::{
+        connection::Embedded,
+        ui::SecretText,
+        vault::{TerminalCursor, TerminalSettings},
+    },
+};
+use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+use std::{
+    cell::{Cell, RefCell},
+    os::fd::OwnedFd,
+    rc::Weak,
+};
+use vte4::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Connecting,
+    Connected,
+    Disconnected,
+    Failed,
+}
+impl State {
+    pub fn live(self) -> bool {
+        matches!(self, Self::Connecting | Self::Connected)
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Connecting => "Connecting",
+            Self::Connected => "Connected",
+            Self::Disconnected => "Disconnected",
+            Self::Failed => "Failed",
+        }
+    }
+}
+
+#[derive(Default)]
+struct Theme {
+    family: String,
+    size: Option<u16>,
+    colors: std::collections::BTreeMap<String, String>,
+}
+impl Theme {
+    fn load() -> Self {
+        let mut theme = Self::default();
+        if let Ok(config) = runtime::config() {
+            let dir = config.join("ghostty");
+            let mut files = std::collections::VecDeque::from(["config"]);
+            let mut visited = std::collections::BTreeSet::new();
+            while let Some(file) = files.pop_front() {
+                if !visited.insert(file) {
+                    continue;
+                }
+                if let Ok(data) = std::fs::read_to_string(dir.join(file)) {
+                    for line in data.lines() {
+                        let Some((key, value)) = line.split_once('=') else {
+                            continue;
+                        };
+                        let value = value.trim().trim_matches('"');
+                        match key.trim() {
+                            "config-file" => match value.trim_start_matches('?') {
+                                "appearance.conf" => files.push_back("appearance.conf"),
+                                "wallust.conf" => files.push_back("wallust.conf"),
+                                _ => {}
+                            },
+                            "font-family" if !value.is_empty() => theme.family = value.to_owned(),
+                            "font-size" => theme.size = value.parse().ok(),
+                            "palette" => {
+                                if let Some((index, c)) = value.split_once('=') {
+                                    theme.colors.insert(index.trim().into(), c.trim().into());
+                                }
+                            }
+                            key if value.starts_with('#') => {
+                                theme.colors.insert(key.into(), value.into());
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        theme
+    }
+    fn apply(&self, t: &vte4::Terminal, prefs: &TerminalSettings) {
+        let color = |name: &str| {
+            self.colors
+                .get(name)
+                .and_then(|s| gtk::gdk::RGBA::parse(s).ok())
+        };
+        let palette = (0..16)
+            .map(|i| color(&i.to_string()))
+            .collect::<Option<Vec<_>>>()
+            .unwrap_or_default();
+        let fg = color("foreground").or_else(|| gtk::gdk::RGBA::parse("#d4d4d4").ok());
+        let bg = color("background").or_else(|| gtk::gdk::RGBA::parse("#1e1e1e").ok());
+        t.set_colors(
+            fg.as_ref(),
+            bg.as_ref(),
+            &palette.iter().collect::<Vec<_>>(),
+        );
+        t.set_color_cursor(color("cursor-color").as_ref());
+        t.set_color_highlight(color("selection-background").as_ref());
+        t.set_color_highlight_foreground(color("selection-foreground").as_ref());
+        let mut font = gtk::pango::FontDescription::new();
+        font.set_family(if self.family.is_empty() {
+            "monospace"
+        } else {
+            &self.family
+        });
+        font.set_size(
+            i32::from(prefs.font_size.or(self.size).unwrap_or(12).clamp(6, 36)) * gtk::pango::SCALE,
+        );
+        t.set_font(Some(&font));
+        t.set_cursor_shape(match prefs.cursor {
+            TerminalCursor::Block => vte4::CursorShape::Block,
+            TerminalCursor::Ibeam => vte4::CursorShape::Ibeam,
+            TerminalCursor::Underline => vte4::CursorShape::Underline,
+        });
+        t.set_scrollback_lines(prefs.scrollback.clamp(100, 100000).into());
+    }
+}
+
+pub struct Pane {
+    pub id: u64,
+    pub tab: u64,
+    pub name: String,
+    pub terminal: vte4::Terminal,
+    pub frame: gtk::Box,
+    pub state: Cell<State>,
+    pub port: Cell<Option<u16>>,
+    owner: Weak<Manager>,
+    theme: RefCell<Theme>,
+    generation: Cell<u64>,
+    child: RefCell<Option<OwnedFd>>,
+    exit: Cell<Option<i32>>,
+    stopping: Cell<bool>,
+    launch: RefCell<Option<gio::Cancellable>>,
+    plan: RefCell<Option<Embedded>>,
+    monitor: RefCell<Option<gio::FileMonitor>>,
+    askpass: RefCell<Option<glib::SourceId>>,
+}
+impl Pane {
+    pub fn new(m: &Rc<Manager>, id: u64, tab: u64, name: String) -> Rc<Self> {
+        let terminal = vte4::Terminal::new();
+        terminal.set_hexpand(true);
+        terminal.set_vexpand(true);
+        terminal.set_allow_hyperlink(false);
+        terminal.set_scroll_on_keystroke(true);
+        terminal.search_set_wrap_around(true);
+        let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        frame.add_css_class("ssh-pane");
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vscrollbar_policy(gtk::PolicyType::Automatic)
+            .hexpand(true)
+            .vexpand(true)
+            .child(&terminal)
+            .build();
+        let overlay = gtk::Overlay::new();
+        overlay.set_child(Some(&scroll));
+        let size = gtk::DrawingArea::builder().can_target(false).build();
+        overlay.add_overlay(&size);
+        frame.append(&overlay);
+        let p = Rc::new(Self {
+            id,
+            tab,
+            name,
+            terminal,
+            frame,
+            owner: Rc::downgrade(m),
+            state: Cell::new(State::Disconnected),
+            port: Default::default(),
+            theme: Default::default(),
+            generation: Default::default(),
+            child: Default::default(),
+            exit: Default::default(),
+            stopping: Default::default(),
+            launch: Default::default(),
+            plan: Default::default(),
+            monitor: Default::default(),
+            askpass: Default::default(),
+        });
+        let weak = Rc::downgrade(&p);
+        p.terminal.connect_child_exited(move |_, status| {
+            if let Some(p) = weak.upgrade() {
+                p.finish(Some(status));
+            }
+        });
+        let weak = Rc::downgrade(m);
+        size.connect_resize(move |_, _, _| {
+            if let Some(m) = weak.upgrade() {
+                m.sessions.dimensions();
+            }
+        });
+        let weak = Rc::downgrade(&p);
+        let focus = gtk::EventControllerFocus::new();
+        focus.connect_enter(move |_| {
+            if let Some(p) = weak.upgrade()
+                && let Some(m) = p.owner.upgrade()
+            {
+                m.sessions.activate(p.tab, p.id);
+            }
+        });
+        p.terminal.add_controller(focus);
+        let weak = Rc::downgrade(m);
+        p.terminal.connect_copy_clipboard(move |t| {
+            t.stop_signal_emission_by_name("copy-clipboard");
+            if let Some(m) = weak.upgrade()
+                && m.unlocked.get()
+            {
+                m.sessions.copy(t);
+            }
+        });
+        let weak = Rc::downgrade(m);
+        p.terminal.connect_paste_clipboard(move |t| {
+            t.stop_signal_emission_by_name("paste-clipboard");
+            if let Some(m) = weak.upgrade()
+                && m.unlocked.get()
+            {
+                m.sessions.paste(&m);
+            }
+        });
+        let weak = Rc::downgrade(m);
+        p.terminal.connect_selection_changed(move |t| {
+            if let Some(m) = weak.upgrade()
+                && m.unlocked.get()
+                && t.has_focus()
+                && m.sessions.prefs.borrow().copy_selection
+            {
+                m.sessions.copy(t);
+            }
+        });
+        p
+    }
+
+    pub fn configure(&self, prefs: &TerminalSettings) {
+        self.theme.borrow().apply(&self.terminal, prefs);
+        self.terminal.set_enable_a11y(true);
+        self.terminal
+            .set_input_enabled(self.state.get().live() && !self.stopping.get());
+        self.terminal.set_audible_bell(true);
+    }
+
+    pub fn lock(&self) {
+        self.terminal.set_input_enabled(false);
+        self.terminal.set_enable_a11y(false);
+        self.terminal.set_audible_bell(false);
+        self.terminal.unselect_all();
+        self.terminal.search_set_regex(None, 0);
+        if self.state.get() == State::Connecting {
+            self.stop();
+        }
+    }
+
+    pub fn start(self: &Rc<Self>, m: &Rc<Manager>, pass: Option<SecretText>) {
+        if !m.unlocked.get() || self.state.get().live() || self.stopping.get() {
+            return;
+        }
+        self.state.set(State::Connecting);
+        self.exit.set(None);
+        self.port.set(None);
+        self.terminal.reset(true, true);
+        self.terminal.set_input_enabled(true);
+        m.sessions.update();
+        let worker = m.worker.clone();
+        let host = self.name.clone();
+        let weak = Rc::downgrade(self);
+        let generation = self.generation.get();
+        let view = m.view_generation.get();
+        glib::spawn_future_local(async move {
+            let result = gio::spawn_blocking(move || {
+                let connection = worker
+                    .lock()
+                    .expect("SSH worker")
+                    .as_mut()
+                    .ok_or(Problem::Locked)?
+                    .prepare_connect(&host, None, pass)?;
+                Ok::<_, Problem>((connection.prepare_embedded()?, Theme::load()))
+            })
+            .await;
+            let Some(p) = weak.upgrade() else { return };
+            let Some(m) = p.owner.upgrade() else { return };
+            if generation != p.generation.get()
+                || view != m.view_generation.get()
+                || !m.unlocked.get()
+                || m.closed.get()
+            {
+                return;
+            }
+            match result {
+                Ok(Ok((plan, theme))) => {
+                    p.theme.replace(theme);
+                    p.configure(&m.sessions.prefs.borrow());
+                    p.spawn(plan);
+                }
+                other => {
+                    p.finish(None);
+                    match other {
+                        Ok(Err(Problem::Locked)) => m.lock(),
+                        Ok(Err(Problem::Passphrase)) => m.secrets(
+                            "Unlock SSH key",
+                            &["Key passphrase"],
+                            "Connect",
+                            move |m, mut values| {
+                                if let Some(p) = weak.upgrade() {
+                                    p.start(m, values.pop());
+                                }
+                            },
+                        ),
+                        Ok(Err(Problem::Error(e))) => m.message(&e),
+                        _ => m.message("Could not prepare the SSH session"),
+                    }
+                }
+            }
+        });
+    }
+
+    fn spawn(self: &Rc<Self>, plan: Embedded) {
+        let Ok(monitor) = gio::File::for_path(plan.directory())
+            .monitor_directory(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
+        else {
+            self.finish(None);
+            return;
+        };
+        let weak = Rc::downgrade(self);
+        monitor.connect_changed(move |_, _, _, _| {
+            if let Some(p) = weak.upgrade() {
+                p.authenticated();
+            }
+        });
+        self.monitor.replace(Some(monitor));
+        self.port.set(plan.port);
+        let cancel = gio::Cancellable::new();
+        self.launch.replace(Some(cancel.clone()));
+        let p = self.clone();
+        self.terminal.spawn_async(
+            vte4::PtyFlags::DEFAULT,
+            None,
+            &plan.argv.iter().map(String::as_str).collect::<Vec<_>>(),
+            &plan
+                .environment
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            glib::SpawnFlags::empty(),
+            || {},
+            -1,
+            Some(&cancel),
+            move |result| {
+                p.launch.take();
+                let Ok(pid) = result else {
+                    p.finish(None);
+                    return;
+                };
+                let Some(pid) = Pid::from_raw(pid.0) else {
+                    p.finish(None);
+                    return;
+                };
+                let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) else {
+                    let _ = rustix::process::kill_process(pid, Signal::TERM);
+                    return;
+                };
+                p.child.replace(Some(fd));
+                if p.stopping.get() {
+                    p.signal();
+                    return;
+                }
+                let ask_fd = p.plan.borrow().as_ref().and_then(Embedded::password_fd);
+                if let Some(fd) = ask_fd {
+                    let weak = Rc::downgrade(&p);
+                    let source =
+                        glib::source::unix_fd_add_local(fd, glib::IOCondition::IN, move |_, _| {
+                            if let Some(p) = weak.upgrade() {
+                                let sent = p.plan.borrow_mut().as_mut().map(|plan| {
+                                    plan.offer_password(pid.as_raw_nonzero().get() as u32)
+                                });
+                                if matches!(sent, Some(Ok(false))) {
+                                    return glib::ControlFlow::Continue;
+                                }
+                                p.askpass.take();
+                            }
+                            glib::ControlFlow::Break
+                        });
+                    p.askpass.replace(Some(source));
+                }
+                p.authenticated();
+            },
+        );
+        self.plan.replace(Some(plan));
+    }
+    fn authenticated(&self) {
+        if self.stopping.get()
+            || self.state.get() != State::Connecting
+            || !self
+                .plan
+                .borrow()
+                .as_ref()
+                .is_some_and(Embedded::is_authenticated)
+        {
+            return;
+        }
+        self.state.set(State::Connected);
+        self.clear_sources();
+        let lock = self
+            .plan
+            .borrow_mut()
+            .as_mut()
+            .is_some_and(Embedded::authenticated);
+        if let Some(m) = self.owner.upgrade() {
+            if lock {
+                m.lock();
+            }
+            m.sessions.update();
+        }
+    }
+    fn clear_sources(&self) {
+        if let Some(s) = self.askpass.take() {
+            s.remove();
+        }
+        if let Some(m) = self.monitor.take() {
+            m.cancel();
+        }
+    }
+    fn finish(&self, exit: Option<i32>) {
+        self.clear_sources();
+        self.plan.take();
+        self.child.take();
+        self.exit.set(exit);
+        self.state
+            .set(if self.stopping.replace(false) || exit == Some(0) {
+                State::Disconnected
+            } else {
+                State::Failed
+            });
+        self.terminal.set_input_enabled(false);
+        if let Some(m) = self.owner.upgrade() {
+            m.sessions.exited(self.id);
+        }
+    }
+    fn signal(&self) {
+        if let Some(fd) = self.child.borrow().as_ref() {
+            let _ = pidfd_send_signal(fd, Signal::TERM);
+            if let Ok(fd) = fd.try_clone() {
+                glib::timeout_add_seconds_local_once(2, move || {
+                    let _ = pidfd_send_signal(fd, Signal::KILL);
+                });
+            }
+        }
+    }
+    pub fn stop(&self) {
+        if !self.state.get().live() || self.stopping.replace(true) {
+            return;
+        }
+        self.generation.set(self.generation.get().wrapping_add(1));
+        self.terminal.set_input_enabled(false);
+        self.clear_sources();
+        self.plan.take();
+        if let Some(cancel) = self.launch.borrow().as_ref() {
+            cancel.cancel();
+        } else if self.child.borrow().is_some() {
+            self.signal();
+        } else {
+            self.finish(None);
+        }
+    }
+}

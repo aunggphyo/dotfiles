@@ -4,7 +4,7 @@ Waybar's network and Bluetooth click targets open the same resident [Connectivit
 
 The [Rust worker](../src/connectivity.rs) subscribes to D-Bus updates, builds snapshots off the QML thread, and sends action completion together with refreshed state. Bluetooth discovery starts on request and releases its BlueZ session on close. Wi-Fi rows retain their order while hovered. The models preserve stable delegate identities across metadata changes. The [shared anchored popup](../.config/quickshell/shared/motion/AnchoredPopup.qml) provides opening, closing, geometry, and focus behavior. Tooltip suppression uses the existing Waybar lease.
 
-[ToggleSwitch.qml](../.config/quickshell/shared/ToggleSwitch.qml) supplies the 32×16 soft rectangle switch for networking, Wi-Fi, Bluetooth and SSH auto-lock on connect. The [Notification Center stylesheet](../.config/arch/notifications/style.css) applies the same geometry and colors to the native GTK Do Not Disturb switch, which retains the toolkit's thumb animation and accessibility behavior. Credential replacement retains its checkbox. Power, language, audio and brightness controls retain their existing selection and slider behavior. The Airplane Mode keybinding controls Wi-Fi rfkill and has a separate state model from NetworkManager's Wi-Fi preference. It remains available as a command and keybinding. Wallpaper Effects remains a single-choice control.
+[ToggleSwitch.qml](../.config/quickshell/shared/ToggleSwitch.qml) supplies the 32×16 soft rectangle switch for networking, Wi-Fi and Bluetooth. The [Notification Center stylesheet](../.config/arch/notifications/style.css) applies the same geometry and colors to the native GTK Do Not Disturb switch, which retains the toolkit's thumb animation and accessibility behavior. Credential replacement retains its checkbox. Power, language, audio and brightness controls retain their existing selection and slider behavior. The Airplane Mode keybinding controls Wi-Fi rfkill and has a separate state model from NetworkManager's Wi-Fi preference. It remains available as a command and keybinding. Wallpaper Effects remains a single-choice control.
 
 ## Docker bridges
 
@@ -26,7 +26,7 @@ The service replaces the earlier POS-only rule if it still contains the installe
 - Read the actual active Wi-Fi, saved settings, Ethernet and BlueZ device data. Verified live Bluetooth power off and on, and verified that closing the discovery session stopped the scan. Exercised a missing-device failure.
 - Opened and dismissed the existing NetworkManager information, hidden-network and create-network dialogs without submitting changes. Verified that the popup gave focus to the hidden-network dialog.
 - Used delayed fixtures for 40 Wi-Fi networks and 30 Bluetooth devices, including a Wi-Fi failure and successful off and on responses. Checked geometry across signal and theme updates and optional Bluetooth battery values.
-- Verified that the Notification Center switch changed Do Not Disturb in the live backend. Spotlight chrome tests passed at both scales, including the SSH settings page. The Rust suite passed 154 tests.
+- Verified that the Notification Center switch changed Do Not Disturb in the live backend. Spotlight chrome tests passed at both scales. The Rust suite passed 154 tests.
 
 Tests did not disconnect the live Wi-Fi session, submit credentials, pair a new physical device, exercise a configured VPN, or suspend the workstation. Applet-based Wi-Fi dialogs currently use English DBusMenu labels. Other locales and authentication flows remain unverified.
 
@@ -43,7 +43,7 @@ The warm columns are medians. Each cold measurement starts with the Quickshell h
 
 ## Modified files
 
-- QML: `.config/quickshell/shared/Connectivity.qml`, `ToggleSwitch.qml`, `motion/AnchoredPopup.qml`, `.config/quickshell/spotlight_menus/shell.qml`, and `.config/quickshell/ssh_manager/`.
+- QML: `.config/quickshell/shared/Connectivity.qml`, `ToggleSwitch.qml`, `motion/AnchoredPopup.qml` and `.config/quickshell/spotlight_menus/shell.qml`.
 - Desktop configuration: `.config/waybar/{modules,modulescustom,modulesgroups,popup.css,style.css}`, `.config/hypr/{configs/system_layer_rules.lua,lua/layer_rules.lua}`, `.config/arch/notifications/style.css`, and `snapshot.json`.
 - Rust: `src/connectivity.rs`, `src/main.rs`, `src/desktop/popup_theme.rs`, `src/notify/quick.rs`, and `src/workflows/{mod.rs,spotlight.rs}`.
 - Tests: `tests/qml/{connectivity,popup_session}.rs`, `tests/cli.rs`, and `src/tests.rs`.

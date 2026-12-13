@@ -41,21 +41,11 @@ const HARNESS: &str = r###"
 #[test]
 #[ignore = "Wayland and Quickshell"]
 fn spotlight_lifecycle() {
-    for name in [
-        "app_launcher",
-        "ssh_manager",
-        "workspace_layout",
-        "web_search",
-    ] {
+    for name in ["app_launcher", "workspace_layout", "web_search"] {
         let tmp = tempdir().unwrap();
         let dir = tmp.path();
         inject(&dir.join("shell.qml"), &spotlight(dir, name), HARNESS);
-        let log = render(
-            qs(dir)
-                .env("ARCH_SSH_PRELOAD", "0")
-                .env("ARCH_LAUNCHER_PRELOAD", "0"),
-            "SPOTLIGHT PASS",
-        );
+        let log = render(qs(dir).env("ARCH_LAUNCHER_PRELOAD", "0"), "SPOTLIGHT PASS");
         assert_eq!(log.matches("SPOTLIGHT_CAPTURE").count(), 5, "{log}");
     }
 }

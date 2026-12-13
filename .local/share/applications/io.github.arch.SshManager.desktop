@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SSH Manager
+Comment=Manage SSH hosts, keys and terminal sessions
+Exec="@@DOTFILES_HOME@@/.local/bin/arch" ssh manager
+Icon=io.github.arch.SshManager
+StartupWMClass=io.github.arch.SshManager
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=SSH;OpenSSH;Terminal;Remote;Servers;

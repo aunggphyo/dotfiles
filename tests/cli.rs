@@ -1114,7 +1114,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 86);
+    assert_eq!(entries.len(), 87);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -1508,35 +1508,16 @@ fn ssh_manager_cli_keyhints_and_help_do_not_launch_ui() {
 }
 
 #[test]
-fn ssh_manager_reuses_preloaded_quickshell_instance() {
-    let temp = tempfile::tempdir().unwrap();
-    let home = temp.path();
-    script(
-        home,
-        "qs",
-        r#"printf '%s\n' "$*" >> "$HOME/ssh-calls"
-case "$1" in
-    ipc) [ -f "$HOME/ssh-ready" ];;
-    kill) exit 1;;
-    -d) : > "$HOME/ssh-ready";;
-    *) exit 2;;
-esac"#,
-    );
-    script(home, "pkill", "exit 1");
-    success(run(home, &["rofi-ssh-menu"]));
-    success(run(home, &["rofi-ssh-menu"]));
-    let calls = fs::read_to_string(home.join("ssh-calls")).unwrap();
-    let path = home.join(".config/quickshell/ssh_manager/shell.qml");
-    let path = path.display();
-    assert_eq!(
-        calls.lines().collect::<Vec<_>>(),
-        [
-            format!("ipc -p {path} call ssh toggle"),
-            format!("kill -p {path}"),
-            format!("-d -n -p {path}"),
-            format!("ipc -p {path} call ssh toggle"),
-        ]
-    );
+fn ssh_shortcut_and_launcher_target_the_native_manager() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+    assert!(read(".config/hypr/configs/system_keybinds.lua")
+        .contains(r#"bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch ssh manager")"#));
+    let desktop = read(".local/share/applications/io.github.arch.SshManager.desktop");
+    assert!(desktop.contains(r#"Exec="@@DOTFILES_HOME@@/.local/bin/arch" ssh manager"#));
+    assert!(desktop.contains("Icon=io.github.arch.SshManager"));
+    assert!(!read(".config/hypr/lua/startup.lua").contains("ssh_manager"));
+    assert!(!root.join(".config/quickshell/ssh_manager/shell.qml").exists());
 }
 
 #[test]
@@ -1588,7 +1569,7 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     let init = read_event();
     assert_eq!(init["event"], "state");
     assert_eq!(init["unlocked"], false);
-    assert_eq!(init["settings"]["defaultPort"], 22);
+    assert!(init.get("settings").is_none());
     assert!(init["hosts"].as_array().unwrap().is_empty());
 
     writeln!(
@@ -1608,9 +1589,20 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
         })
     )
     .unwrap();
-    let need_master = read_event();
-    assert_eq!(need_master["event"], "need_master");
-    assert_eq!(need_master["creating"], true);
+    let locked = read_event();
+    assert_eq!(locked["event"], "error");
+    assert_eq!(locked["message"], "Unlock the vault first");
+
+    writeln!(
+        stdin,
+        "{}",
+        serde_json::json!({
+            "op": "unlock", "master": "master-one", "confirm": "master-one"
+        })
+    )
+    .unwrap();
+    let initialized = read_event();
+    assert_eq!(initialized["settings"]["defaultPort"], 22);
 
     writeln!(
         stdin,
@@ -1625,9 +1617,7 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
             "user": "deploy",
             "auth": "password",
             "password": "ssh-password-fixture",
-            "replaceCredential": true,
-            "master": "master-one",
-            "confirm": "master-one"
+            "replaceCredential": true
         })
     )
     .unwrap();
@@ -1881,7 +1871,8 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         ".config/waybar/modulesgroups",
         ".config/waybar/calendar/shell.qml",
         ".config/quickshell/app_launcher/shell.qml",
-        ".config/quickshell/ssh_manager/shell.qml",
+        ".local/share/applications/io.github.arch.SshManager.desktop",
+        ".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg",
         ".config/fcitx5/config",
         ".config/fcitx5/profile",
         ".zshrc",
@@ -2049,4 +2040,90 @@ exit 1"#,
             installer.display()
         )
     );
+}
+
+#[test]
+fn ssh_management_protocol_never_starts_the_terminal() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    script(
+        home,
+        "alacritty",
+        r#"printf launched >> "$HOME/terminal-args""#,
+    );
+    let mut child = Command::new(env!("CARGO_BIN_EXE_arch"))
+        .arg("__ssh-ui")
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
+        .env("XDG_RUNTIME_DIR", home)
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            format!("unix:path={}/no-test-bus", home.display()),
+        )
+        .env("PATH", home.join("tools"))
+        .env_remove("ARCH_REPO")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut events = BufReader::new(child.stdout.take().unwrap()).lines();
+    use serde_json::json;
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&events.next().unwrap().unwrap()).unwrap()["event"],
+        "state"
+    );
+    let mut request = |value: serde_json::Value, expected: &str| {
+        writeln!(stdin, "{value}").unwrap();
+        let event: serde_json::Value =
+            serde_json::from_str(&events.next().unwrap().unwrap()).unwrap();
+        assert_eq!(event["event"], expected, "{event}");
+        assert!(!home.join("terminal-args").exists());
+    };
+    request(json!({"op":"terminal_options"}), "error");
+    request(
+        json!({"op":"unlock","master":"fixture","confirm":"fixture"}),
+        "state",
+    );
+    request(
+        json!({"op":"save_host","name":"test","hostname":"example.test","user":"deploy","auth":"password","password":"fixture-ssh-password"}),
+        "state",
+    );
+    request(
+        json!({"op":"save_host","source":"test","name":"test","hostname":"edited.example.test","user":"deploy","auth":"password"}),
+        "state",
+    );
+    request(
+        json!({"op":"save_host","source":"test","duplicate":true,"name":"copy","hostname":"edited.example.test","user":"deploy","auth":"password"}),
+        "state",
+    );
+    request(
+        json!({"op":"save_settings","defaultPort":"22","autoLockSeconds":0,"terminal":"alacritty","lockOnConnect":true}),
+        "state",
+    );
+    request(json!({"op":"delete_host","name":"copy"}), "state");
+    request(json!({"op":"lock"}), "state");
+    let path = home.join(".local/share/arch-ssh/hosts-v1.json");
+    let before = fs::read(&path).unwrap();
+    for locked in [
+        json!({"op":"terminal_options"}),
+        json!({"op":"save_host","name":"test","hostname":"new.example.test","auth":"key"}),
+        json!({"op":"delete_host","name":"test"}),
+        json!({"op":"save_settings","defaultPort":"23","autoLockSeconds":0,"terminal":"auto","lockOnConnect":false}),
+        json!({"op":"change_master","current":"fixture","next":"new-fixture","confirm":"new-fixture"}),
+    ] {
+        request(locked, "error");
+    }
+    request(json!({"op":"connect","name":"test"}), "need_master");
+    assert_eq!(fs::read(path).unwrap(), before);
+
+    request(json!({"op":"unlock","master":"fixture"}), "state");
+    request(json!({"op":"refresh"}), "state");
+    writeln!(stdin, "{}", json!({"op":"quit"})).unwrap();
+    assert!(child.wait().unwrap().success());
+    assert!(!home.join("terminal-args").exists());
 }

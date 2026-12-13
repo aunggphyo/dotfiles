@@ -23,6 +23,54 @@ pub type Secret = Zeroizing<Vec<u8>>;
 type Key = Zeroizing<[u8; 32]>;
 const CHECK: &[u8] = b"arch ssh vault v1";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum ConnectionMode {
+    #[default]
+    Embedded,
+    External,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum TerminalCursor {
+    #[default]
+    Block,
+    Ibeam,
+    Underline,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct TerminalSettings {
+    pub mode: ConnectionMode,
+    pub font_size: Option<u16>,
+    pub scrollback: u32,
+    pub cursor: TerminalCursor,
+    pub confirm_close: bool,
+    pub copy_selection: bool,
+}
+
+impl Default for TerminalSettings {
+    fn default() -> Self {
+        Self {
+            mode: ConnectionMode::Embedded,
+            font_size: None,
+            scrollback: 10_000,
+            cursor: TerminalCursor::Block,
+            confirm_close: true,
+            copy_selection: false,
+        }
+    }
+}
+
+impl TerminalSettings {
+    pub fn valid(&self) -> bool {
+        self.font_size.is_none_or(|size| (6..=36).contains(&size))
+            && (100..=100_000).contains(&self.scrollback)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -31,6 +79,7 @@ pub struct Settings {
     pub auto_lock_seconds: u64,
     pub terminal: String,
     pub lock_on_connect: bool,
+    pub embedded: TerminalSettings,
 }
 
 impl Default for Settings {
@@ -41,16 +90,17 @@ impl Default for Settings {
             auto_lock_seconds: 300,
             terminal: "auto".into(),
             lock_on_connect: true,
+            embedded: TerminalSettings::default(),
         }
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sealed {
     nonce: [u8; 24],
     bytes: Vec<u8>,
 }
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Header {
     salt: [u8; 16],
     check: Sealed,
@@ -62,8 +112,13 @@ pub struct Index {
     pub settings: Settings,
     pub hosts: BTreeMap<String, Host>,
     pub hidden: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub identities: BTreeSet<String>,
 }
 impl Index {
+    pub fn same_vault(&self, other: &Self) -> bool {
+        self.header == other.header
+    }
     pub fn has_vault(&self) -> bool {
         self.header.is_some()
     }
@@ -127,6 +182,16 @@ impl Session {
         self.timer.take();
         self.key = Arc::default();
     }
+    // An SSH launch may outlive this caller or a subsequent unlock. Drop only
+    // the key from the session that authorized the connection.
+    pub fn lock_on_launch(&self) -> impl FnOnce() -> bool + Send + 'static {
+        let slot = Arc::downgrade(&self.key);
+        move || {
+            slot.upgrade()
+                .is_some_and(|slot| slot.lock().unwrap().take().is_some())
+        }
+    }
+
     pub fn unlock_with_password(
         &mut self,
         index: &mut Index,
@@ -243,12 +308,12 @@ impl Session {
             if matches!(
                 timer.recv_timeout(lifetime),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            ) && let Some(slot) = slot.upgrade()
+            ) && slot
+                .upgrade()
+                .is_some_and(|slot| slot.lock().unwrap().take().is_some())
+                && let Some(cb) = on_expire
             {
-                slot.lock().unwrap().take();
-                if let Some(cb) = on_expire {
-                    cb();
-                }
+                cb();
             }
         });
     }
@@ -302,7 +367,9 @@ impl Store {
         if !meta.is_dir() || meta.uid() != rustix::process::getuid().as_raw() {
             return fail("Unsafe SSH vault directory");
         }
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
+        if meta.mode() & 0o7777 != 0o700 {
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
+        }
         let previous = Self::read(&dir)?;
         let index = previous
             .as_deref()
@@ -325,7 +392,9 @@ impl Store {
         {
             return fail("Unsafe SSH vault file");
         }
-        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+        if meta.mode() & 0o7777 != 0o600 {
+            file.set_permissions(fs::Permissions::from_mode(0o600))?;
+        }
         let mut bytes = vec![];
         std::io::Read::read_to_end(&mut file, &mut bytes)?;
         Ok(Some(bytes))
@@ -334,7 +403,7 @@ impl Store {
         let guard = File::open(&self.dir)?;
         guard.lock()?;
         if self.previous != Self::read(&self.dir)? {
-            return fail("Another launcher changed the vault. Reopen the SSH menu.");
+            return fail("SSH storage changed in another window. Refresh and retry.");
         }
         let data = serde_json::to_vec(index)?;
         let mut file = tempfile::NamedTempFile::new_in(&self.dir)?;
@@ -408,6 +477,7 @@ mod tests {
             port: Some(22),
             auth: super::super::Auth::Password,
             credential: None,
+            identity_file: String::new(),
         };
         host.credential = Some(session.encrypt(&host, b"s3cr3t").unwrap());
         index.hosts.insert("prod".into(), host);
@@ -456,6 +526,29 @@ mod tests {
         assert_eq!(legacy.settings.default_port, 22);
         assert_eq!(legacy.settings.auto_lock_seconds, 300);
         assert!(legacy.settings.lock_on_connect);
+    }
+
+    #[test]
+    fn terminal_preferences_are_backward_compatible_and_bounded() {
+        let old: Settings = serde_json::from_str(r#"{"terminal":"ghostty"}"#).unwrap();
+        assert_eq!(old.embedded, TerminalSettings::default());
+        assert!(!old.embedded.copy_selection);
+        assert!(old.embedded.confirm_close);
+        let mut prefs = old.embedded;
+        prefs.mode = ConnectionMode::External;
+        prefs.cursor = TerminalCursor::Underline;
+        prefs.font_size = Some(14);
+        assert_eq!(
+            serde_json::from_slice::<TerminalSettings>(&serde_json::to_vec(&prefs).unwrap())
+                .unwrap(),
+            prefs
+        );
+        assert!(prefs.valid());
+        prefs.scrollback = 100_001;
+        assert!(!prefs.valid());
+        prefs.scrollback = 100;
+        prefs.font_size = Some(5);
+        assert!(!prefs.valid());
     }
 
     #[test]

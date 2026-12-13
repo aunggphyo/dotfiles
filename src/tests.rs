@@ -412,7 +412,22 @@ fn capture_preserves_repository_snapshot_after_install() {
 fn current_snapshot_deploys_to_temporary_home() {
     let temp = tempfile::tempdir().unwrap();
     let target = temp.path().join("home");
+    let popup = target.join(".config/quickshell/ssh_manager");
+    fs::create_dir_all(&popup).unwrap();
+    fs::write(popup.join("shell.qml"), "legacy").unwrap();
+    symlink(
+        "../shared/SpotlightPopup.qml",
+        popup.join("SpotlightPopup.qml"),
+    )
+    .unwrap();
     install(&repo(), &target, true, true).unwrap();
+    assert!(!popup.join("shell.qml").exists());
+    assert!(fs::symlink_metadata(popup.join("SpotlightPopup.qml")).is_err());
+    assert!(
+        target
+            .join(".config/quickshell/shared/SpotlightPopup.qml")
+            .is_file()
+    );
     assert_eq!(
         fs::read(target.join(".config/zed/settings.json")).unwrap(),
         fs::read(repo().join(".config/zed/settings.json")).unwrap()
@@ -480,7 +495,13 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read(captured.path().join("assets/icons/lucide/volume.svg")).unwrap(),
         fs::read(repo().join("assets/icons/lucide/volume.svg")).unwrap()
     );
-    assert!(!captured.path().join(".local").exists());
+    for path in snapshot::SSH_DESKTOP_FILES {
+        assert_eq!(
+            fs::read(captured.path().join(path)).unwrap(),
+            fs::read(repo().join(path)).unwrap()
+        );
+    }
+    assert!(!captured.path().join(".local/share/fonts").exists());
     assert!(!captured.path().join(".config/arch/icons").exists());
     for path in [
         ".config/hypr/hyprlock-1080p.conf",
@@ -594,12 +615,8 @@ fn normal_installer_includes_calendar() {
     );
     let installed_at = |path| journal.iter().position(|entry| entry.path == path).unwrap();
     let motion = installed_at(".config/quickshell/shared/motion/PopupTransition.qml");
-    let ssh_import = installed_at(".config/quickshell/ssh_manager/motion");
     let calendar_import = installed_at(".config/waybar/calendar/motion");
-    assert!(
-        motion < ssh_import
-            && ssh_import < installed_at(".config/quickshell/shared/SpotlightPopup.qml")
-    );
+    assert!(motion < installed_at(".config/quickshell/shared/SpotlightPopup.qml"));
     assert!(motion < calendar_import && calendar_import < installed_at(popup));
     let modules: serde_json::Value =
         read_json(&temp.path().join(".config/waybar/modules")).unwrap();

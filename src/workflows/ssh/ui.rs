@@ -1,7 +1,8 @@
-//! Stdin/stdout JSON-line backend for the QuickShell SSH Manager popup.
+//! Shared SSH operations and the CLI JSON-line transport.
+use super::vault::TerminalSettings;
 use super::{
-    Auth, Index, Result, Secret, Session, Store, connection, discover_key_files, harden,
-    read_private_key, valid_destination, visible,
+    Auth, ConfigWatch, Index, Result, Secret, Session, Store, connection, discover_key_files,
+    harden, read_private_key, valid_hostname, valid_username, visible, visible_with_watch,
 };
 use crate::common::fail;
 use serde::{Deserialize, Serialize};
@@ -14,7 +15,7 @@ use std::{
 use zeroize::{Zeroize, Zeroizing};
 
 #[derive(Default)]
-struct SecretText(Zeroizing<String>);
+pub(super) struct SecretText(Zeroizing<String>);
 
 impl<'de> Deserialize<'de> for SecretText {
     fn deserialize<D: serde::Deserializer<'de>>(
@@ -25,7 +26,11 @@ impl<'de> Deserialize<'de> for SecretText {
 }
 
 impl SecretText {
-    fn into_secret(self) -> Secret {
+    pub(super) fn new(value: &str) -> Self {
+        Self(Zeroizing::new(value.to_owned()))
+    }
+
+    pub(super) fn into_secret(self) -> Secret {
         Zeroizing::new(self.0.as_bytes().to_vec())
     }
     fn is_empty(&self) -> bool {
@@ -35,7 +40,7 @@ impl SecretText {
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
-enum Request {
+pub(super) enum Request {
     Refresh,
     TerminalOptions,
     Unlock {
@@ -66,10 +71,6 @@ enum Request {
         password: SecretText,
         #[serde(default, rename = "replaceCredential")]
         replace_credential: bool,
-        #[serde(default)]
-        master: Option<SecretText>,
-        #[serde(default)]
-        confirm: Option<SecretText>,
     },
     DeleteHost {
         name: String,
@@ -84,6 +85,8 @@ enum Request {
         terminal: String,
         #[serde(rename = "lockOnConnect")]
         lock_on_connect: bool,
+        #[serde(default)]
+        embedded: Option<TerminalSettings>,
     },
     ChangeMaster {
         #[serde(default)]
@@ -105,42 +108,49 @@ fn default_key_mode() -> String {
     "config".to_owned()
 }
 
-#[derive(Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostItem {
-    name: String,
-    alias: String,
-    hostname: String,
-    user: String,
-    display_user: String,
-    port: Option<u16>,
-    auth: Auth,
-    has_credential: bool,
-    managed: bool,
+pub(super) struct HostItem {
+    pub(super) name: String,
+    pub(super) alias: String,
+    pub(super) hostname: String,
+    pub(super) user: String,
+    pub(super) display_user: String,
+    pub(super) port: Option<u16>,
+    pub(super) auth: Auth,
+    pub(super) has_credential: bool,
+    pub(super) identity_file: String,
+    pub(super) managed: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SettingsPayload {
-    default_port: u16,
-    default_username: String,
-    auto_lock_seconds: u64,
-    terminal: String,
-    lock_on_connect: bool,
+pub(super) struct SettingsPayload {
+    pub(super) default_port: u16,
+    pub(super) default_username: String,
+    pub(super) auto_lock_seconds: u64,
+    pub(super) terminal: String,
+    pub(super) lock_on_connect: bool,
+    pub(super) embedded: TerminalSettings,
 }
 
 #[derive(Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
-enum Event {
+pub(super) enum Event {
     State {
         #[serde(rename = "vaultExists")]
         vault_exists: bool,
         unlocked: bool,
         #[serde(rename = "vaultPath")]
         vault_path: String,
+        #[serde(rename = "configFiles")]
+        config_files: Vec<std::path::PathBuf>,
+        #[serde(skip)]
+        config_dirs: Vec<std::path::PathBuf>,
         #[serde(rename = "keyFiles")]
         key_files: Vec<String>,
-        settings: SettingsPayload,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        settings: Option<SettingsPayload>,
         hosts: Vec<HostItem>,
         #[serde(skip_serializing_if = "std::ops::Not::not")]
         rekeyed: bool,
@@ -185,9 +195,16 @@ fn notify_ssh(message: &str) {
     }
 }
 
-fn make_expire_callback(out: &Arc<Mutex<BufWriter<Stdout>>>) -> Box<dyn FnOnce() + Send> {
+type Expiry = Arc<dyn Fn() + Send + Sync>;
+
+fn expire_callback(expiry: &Expiry) -> Option<Box<dyn FnOnce() + Send>> {
+    let expiry = expiry.clone();
+    Some(Box::new(move || expiry()))
+}
+
+fn popup_expiry(out: &Arc<Mutex<BufWriter<Stdout>>>) -> Expiry {
     let out = Arc::clone(out);
-    Box::new(move || {
+    Arc::new(move || {
         notify_ssh("Vault locked automatically");
         emit(&out, &Event::Locked);
     })
@@ -201,8 +218,8 @@ fn build_state(
     rekeyed: bool,
 ) -> Result<Event> {
     let unlocked = session.unlocked();
-    let (hosts, key_files) = if unlocked {
-        let all = visible(index)?;
+    let (hosts, key_files, watched) = if unlocked {
+        let (all, watched) = visible_with_watch(index)?;
         let hosts = all
             .into_iter()
             .map(|(name, host)| {
@@ -221,31 +238,39 @@ fn build_state(
                     port: host.port,
                     auth: host.auth,
                     has_credential: host.credential.is_some(),
+                    identity_file: host.identity_file,
                 }
             })
             .collect();
-        (hosts, discover_key_files()?)
+        let mut files = discover_key_files()?;
+        files.extend(index.identities.iter().cloned());
+        files.sort();
+        files.dedup();
+        (hosts, files, watched)
     } else {
-        (Vec::new(), Vec::new())
+        (Vec::new(), Vec::new(), ConfigWatch::default())
     };
     Ok(Event::State {
         vault_exists: index.has_vault(),
         unlocked,
         vault_path: store.file_path().display().to_string(),
         key_files,
-        settings: SettingsPayload {
+        config_files: watched.files.into_iter().collect(),
+        config_dirs: watched.directories.into_iter().collect(),
+        settings: unlocked.then(|| SettingsPayload {
             default_port: index.settings.default_port,
             default_username: index.settings.default_username.clone(),
             auto_lock_seconds: index.settings.auto_lock_seconds,
             terminal: index.settings.terminal.clone(),
             lock_on_connect: index.settings.lock_on_connect,
-        },
+            embedded: index.settings.embedded.clone(),
+        }),
         hosts,
         rekeyed,
     })
 }
 
-fn parse_port(raw: &str, required: bool) -> Result<Option<u16>> {
+pub(super) fn parse_port(raw: &str, required: bool) -> Result<Option<u16>> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return if required {
@@ -262,9 +287,20 @@ fn parse_port(raw: &str, required: bool) -> Result<Option<u16>> {
     Ok(Some(port))
 }
 
-struct NeedMaster {
-    creating: bool,
-    message: &'static str,
+#[derive(Debug)]
+pub(super) struct VaultLocked;
+
+impl std::fmt::Display for VaultLocked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Unlock the vault first")
+    }
+}
+
+impl std::error::Error for VaultLocked {}
+
+pub(super) struct NeedMaster {
+    pub(super) creating: bool,
+    pub(super) message: &'static str,
 }
 impl std::fmt::Display for NeedMaster {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -282,8 +318,7 @@ impl std::error::Error for NeedMaster {}
 fn apply_save_host(
     store: &mut Store,
     index: &mut Index,
-    session: &mut Session,
-    out: &Arc<Mutex<BufWriter<Stdout>>>,
+    session: &Session,
     source: Option<String>,
     duplicate: bool,
     name: String,
@@ -296,8 +331,6 @@ fn apply_save_host(
     passphrase: SecretText,
     password: SecretText,
     replace_credential: bool,
-    master: Option<SecretText>,
-    confirm: Option<SecretText>,
 ) -> Result<()> {
     let all = visible(index)?;
     let name = name.trim().to_owned();
@@ -308,12 +341,12 @@ fn apply_save_host(
         return fail("Choose a unique host name");
     }
     let hostname = hostname.trim().to_owned();
-    if !valid_destination(&hostname) {
+    if !valid_hostname(&hostname) {
         return fail("Invalid hostname or IP address");
     }
     let port = parse_port(&port_raw, false)?;
     let user = user.trim().to_owned();
-    if !user.is_empty() && !valid_destination(&user) {
+    if !user.is_empty() && !valid_username(&user) {
         return fail("Invalid SSH username");
     }
     if auth == Auth::Password && user.is_empty() {
@@ -331,59 +364,40 @@ fn apply_save_host(
     host.auth = auth;
 
     let mut next = index.clone();
+    if source.is_some() && old.is_none() {
+        return fail("The original host was removed");
+    }
+    if host.auth == Auth::Password || key_mode == "import" {
+        host.identity_file.clear();
+    } else if key_mode == "file" {
+        let path = crate::common::absolute(key_path.trim())?;
+        if !path.is_file() {
+            return fail("Select an existing SSH identity file");
+        }
+        host.identity_file = path.to_str().ok_or("Invalid SSH identity path")?.into();
+    } else {
+        host.identity_file.clear();
+    }
     let keep = old.is_some_and(|o| o.auth == host.auth && o.credential.is_some());
     let replace = !keep || replace_credential;
-    let lifetime = lifetime_from_seconds(next.settings.auto_lock_seconds);
-
-    let ensure_unlocked = |session: &mut Session,
-                           next: &mut Index,
-                           master: Option<SecretText>,
-                           confirm: Option<SecretText>|
-     -> Result<()> {
-        if session.unlocked() {
-            return Ok(());
-        }
-        let Some(master) = master.filter(|m| !m.is_empty()) else {
-            return Err(NeedMaster {
-                creating: !next.has_vault(),
-                message: if next.has_vault() {
-                    "Enter master password to encrypt credential"
-                } else {
-                    "Create a master password to encrypt credential"
-                },
-            }
-            .into());
-        };
-        session.unlock_with_password(
-            next,
-            master.into_secret(),
-            confirm.map(SecretText::into_secret),
-            lifetime,
-            Some(make_expire_callback(out)),
-        )
-    };
-
     if replace {
         host.credential = None;
         match host.auth {
-            Auth::Key if key_mode == "config" => {}
+            Auth::Key if matches!(key_mode.as_str(), "config" | "file") => {}
             Auth::Password => {
                 if password.is_empty() {
                     return fail("Enter an SSH password");
                 }
-                ensure_unlocked(session, &mut next, master, confirm)?;
                 host.credential = Some(session.encrypt(&host, &password.into_secret())?);
             }
             Auth::Key => {
                 let raw_key = read_private_key(key_path.trim(), passphrase.into_secret())?;
-                ensure_unlocked(session, &mut next, master, confirm)?;
                 host.credential = Some(session.encrypt(&host, &raw_key)?);
             }
         }
     } else if let Some(old) = old
         && old.aad()? != host.aad()?
     {
-        ensure_unlocked(session, &mut next, master, confirm)?;
         host.credential = Some(session.encrypt(&host, &session.decrypt(old)?)?);
     }
 
@@ -396,22 +410,456 @@ fn apply_save_host(
     }
     next.hidden.remove(&name);
     next.hosts.insert(name, host);
+    if !session.unlocked() {
+        return Err(VaultLocked.into());
+    }
     store.save(&next)?;
     *index = next;
     Ok(())
 }
 
+pub(super) struct Backend {
+    store: Store,
+    index: Index,
+    session: Session,
+    local_user: String,
+    expiry: Expiry,
+}
+
+pub(super) struct Connection {
+    host: super::Host,
+    managed: bool,
+    lock_on_launch: Option<Box<dyn FnOnce() -> bool + Send>>,
+    secret: Option<Secret>,
+    terminal: String,
+    passphrase: Option<Secret>,
+}
+
+impl Connection {
+    pub(super) fn prepare_embedded(self) -> Result<connection::Embedded> {
+        connection::Embedded::new(
+            &self.host,
+            self.managed,
+            self.secret,
+            self.passphrase,
+            self.lock_on_launch,
+        )
+    }
+
+    fn launch(self, on_launched: Box<dyn FnOnce(bool) + Send>) -> Result<()> {
+        let lock = self.lock_on_launch;
+        connection::connect(
+            &self.host,
+            self.managed,
+            self.secret,
+            &self.terminal,
+            self.passphrase,
+            Some(Box::new(move || {
+                on_launched(lock.is_some_and(|lock| lock()))
+            })),
+        )
+    }
+}
+
+// Keep encrypted connection handshakes alive if the GTK window closes.
+#[derive(Serialize, Deserialize)]
+struct ConnectionHeader {
+    host: super::Host,
+    managed: bool,
+    terminal: String,
+    secret_len: usize,
+    passphrase_len: usize,
+}
+
+#[derive(Serialize, Deserialize)]
+enum LaunchStatus {
+    Ready,
+    Passphrase,
+    Failed(String),
+}
+
+const MAX_WIRE_SECRET: usize = 2 * 1024 * 1024;
+
+impl Connection {
+    pub(super) fn launch_independent(
+        self,
+        on_launched: Box<dyn FnOnce(bool) + Send>,
+    ) -> Result<()> {
+        let Some(secret) = self.secret.as_ref() else {
+            return self.launch(on_launched);
+        };
+        let mut guard = super::ChildGuard(Some(
+            std::process::Command::new(env::current_exe()?)
+                .arg("__ssh-connect")
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()?,
+        ));
+        let child = guard.0.as_mut().expect("SSH connection helper");
+        let mut input = child.stdin.take().expect("SSH connection pipe");
+        let header = ConnectionHeader {
+            host: self.host,
+            managed: self.managed,
+            terminal: self.terminal,
+            secret_len: secret.len(),
+            passphrase_len: self.passphrase.as_ref().map_or(0, |pass| pass.len()),
+        };
+        if header.secret_len > MAX_WIRE_SECRET || header.passphrase_len > MAX_WIRE_SECRET {
+            return fail("SSH credential exceeds the size limit");
+        }
+        serde_json::to_writer(&mut input, &header)?;
+        input.write_all(b"\n")?;
+        input.write_all(secret)?;
+        if let Some(passphrase) = &self.passphrase {
+            input.write_all(passphrase)?;
+        }
+        drop(input);
+        drop(self.secret);
+        drop(self.passphrase);
+        let mut line = String::new();
+        io::BufReader::new(child.stdout.take().expect("SSH status pipe")).read_line(&mut line)?;
+        let status = serde_json::from_str(&line).map_err(|_| "SSH connection helper stopped")?;
+        if matches!(status, LaunchStatus::Ready) {
+            on_launched(self.lock_on_launch.is_some_and(|lock| lock()));
+        }
+        child.wait()?;
+        match status {
+            LaunchStatus::Ready => Ok(()),
+            LaunchStatus::Passphrase => Err(connection::NeedPassphrase.into()),
+            LaunchStatus::Failed(message) => fail(message),
+        }
+    }
+}
+
+fn write_launch_status(status: LaunchStatus) {
+    let mut output = io::stdout().lock();
+    if serde_json::to_writer(&mut output, &status).is_ok() {
+        let _ = output.write_all(b"\n");
+        let _ = output.flush();
+    }
+}
+
+pub(crate) fn serve_connection() -> Result<()> {
+    use std::io::Read;
+    harden()?;
+    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
+    let mut reader = io::stdin().lock();
+    let mut line = String::new();
+    (&mut reader)
+        .take(MAX_WIRE_SECRET as u64)
+        .read_line(&mut line)?;
+    let header: ConnectionHeader = serde_json::from_str(&line)?;
+    if header.secret_len == 0
+        || header.secret_len > MAX_WIRE_SECRET
+        || header.passphrase_len > MAX_WIRE_SECRET
+    {
+        return fail("Invalid SSH connection request");
+    }
+    let mut secret = Secret::new(vec![0; header.secret_len]);
+    let mut passphrase = Secret::new(vec![0; header.passphrase_len]);
+    reader.read_exact(&mut secret)?;
+    reader.read_exact(&mut passphrase)?;
+    drop(reader);
+    let job = Connection {
+        host: header.host,
+        managed: header.managed,
+        lock_on_launch: None,
+        terminal: header.terminal,
+        secret: Some(secret),
+        passphrase: (!passphrase.is_empty()).then_some(passphrase),
+    };
+    if let Err(error) = job.launch(Box::new(|_| write_launch_status(LaunchStatus::Ready))) {
+        write_launch_status(if error.is::<connection::NeedPassphrase>() {
+            LaunchStatus::Passphrase
+        } else {
+            LaunchStatus::Failed(error.to_string())
+        });
+    }
+    Ok(())
+}
+
+impl Backend {
+    pub(super) fn new(expiry: Expiry) -> Result<Self> {
+        let (store, index) = Store::load()?;
+        Ok(Self {
+            store,
+            index,
+            session: Session::default(),
+            local_user: env::var("USER").unwrap_or_default(),
+            expiry,
+        })
+    }
+
+    pub(super) fn state(&self, rekeyed: bool) -> Result<Event> {
+        build_state(
+            &self.store,
+            &self.index,
+            &self.session,
+            &self.local_user,
+            rekeyed,
+        )
+    }
+
+    pub(super) fn refresh(&mut self) -> Result<()> {
+        let (store, index) = Store::load()?;
+        if !self.index.same_vault(&index) {
+            self.session.lock();
+        }
+        self.store = store;
+        self.index = index;
+        Ok(())
+    }
+
+    pub(super) fn require_unlocked(&self) -> Result<()> {
+        if self.session.unlocked() {
+            Ok(())
+        } else {
+            Err(VaultLocked.into())
+        }
+    }
+
+    pub(super) fn index(&self) -> Result<&Index> {
+        self.require_unlocked()?;
+        Ok(&self.index)
+    }
+
+    pub(super) fn commit(&mut self, next: Index) -> Result<()> {
+        self.require_unlocked()?;
+        self.store.save(&next)?;
+        self.index = next;
+        Ok(())
+    }
+
+    pub(super) fn restore_backup(
+        &mut self,
+        path: &std::path::Path,
+        password: SecretText,
+    ) -> Result<Event> {
+        use std::io::Read;
+        use std::os::unix::fs::OpenOptionsExt;
+        self.require_unlocked()?;
+        let file = std::fs::File::options()
+            .read(true)
+            .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
+            .open(path)?;
+        const LIMIT: u64 = 16 * 1024 * 1024;
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.len() > LIMIT {
+            return fail("Choose an SSH backup under 16 MiB");
+        }
+        let mut data = Vec::new();
+        file.take(LIMIT + 1).read_to_end(&mut data)?;
+        if data.len() as u64 > LIMIT {
+            return fail("Choose an SSH backup under 16 MiB");
+        }
+        let mut next: Index = serde_json::from_slice(&data)?;
+        if next.has_vault() {
+            let mut check = Session::default();
+            check.unlock_with_password(&mut next, password.into_secret(), None, None, None)?;
+            for host in next.hosts.values().filter(|host| host.credential.is_some()) {
+                drop(check.decrypt(host)?);
+            }
+        } else if next.hosts.values().any(|host| host.credential.is_some()) {
+            return fail("This backup has encrypted credentials without a vault");
+        }
+        self.commit(next)?;
+        self.session.lock();
+        self.state(false)
+    }
+
+    pub(super) fn prepare_connect(
+        &mut self,
+        name: &str,
+        master: Option<SecretText>,
+        passphrase: Option<SecretText>,
+    ) -> Result<Connection> {
+        self.refresh()?;
+        if !self.session.unlocked() {
+            if !self.index.has_vault() {
+                return Err(VaultLocked.into());
+            }
+            let Some(master) = master.filter(|value| !value.is_empty()) else {
+                return Err(NeedMaster {
+                    creating: false,
+                    message: "Unlock vault to connect",
+                }
+                .into());
+            };
+            self.unlock(master, None)?;
+        }
+        let mut all = visible(self.index()?)?;
+        let host = all.remove(name).ok_or("SSH host not found")?;
+        let secret = host
+            .credential
+            .as_ref()
+            .map(|_| self.session.decrypt(&host))
+            .transpose()?;
+        Ok(Connection {
+            host,
+            managed: self.index.hosts.contains_key(name),
+            lock_on_launch: self
+                .index
+                .settings
+                .lock_on_connect
+                .then(|| Box::new(self.session.lock_on_launch()) as _),
+            secret,
+            terminal: self.index.settings.terminal.clone(),
+            passphrase: passphrase.map(SecretText::into_secret),
+        })
+    }
+
+    fn unlock(&mut self, master: SecretText, confirm: Option<SecretText>) -> Result<()> {
+        self.refresh()?;
+        let mut next = self.index.clone();
+        let lifetime = lifetime_from_seconds(next.settings.auto_lock_seconds);
+        self.session.unlock_with_password(
+            &mut next,
+            master.into_secret(),
+            confirm.map(SecretText::into_secret),
+            lifetime,
+            expire_callback(&self.expiry),
+        )?;
+        if !self.index.has_vault() {
+            if let Err(error) = self.commit(next) {
+                self.session.lock();
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn manage(&mut self, req: Request) -> Result<Event> {
+        if !matches!(
+            req,
+            Request::Refresh | Request::Unlock { .. } | Request::Lock
+        ) {
+            self.refresh()?;
+            self.require_unlocked()?;
+        }
+        match req {
+            Request::Refresh => self.refresh()?,
+            Request::TerminalOptions => {
+                let options = connection::available_terminals();
+                let terminal =
+                    connection::preferred_terminal(&self.index.settings.terminal, &options)
+                        .unwrap_or("auto");
+                return Ok(Event::TerminalOptions { options, terminal });
+            }
+            Request::Unlock { master, confirm } => self.unlock(master, confirm)?,
+            Request::Lock => self.session.lock(),
+            Request::SaveHost {
+                source,
+                duplicate,
+                name,
+                hostname,
+                port,
+                user,
+                auth,
+                key_mode,
+                key_path,
+                passphrase,
+                password,
+                replace_credential,
+            } => {
+                apply_save_host(
+                    &mut self.store,
+                    &mut self.index,
+                    &self.session,
+                    source,
+                    duplicate,
+                    name,
+                    hostname,
+                    port,
+                    user,
+                    auth,
+                    key_mode,
+                    key_path,
+                    passphrase,
+                    password,
+                    replace_credential,
+                )?;
+            }
+            Request::DeleteHost { name } => {
+                let mut next = self.index.clone();
+                next.hosts.remove(&name);
+                next.hidden.insert(name);
+                self.commit(next)?;
+            }
+            Request::SaveSettings {
+                default_port,
+                default_username,
+                auto_lock_seconds,
+                terminal,
+                lock_on_connect,
+                embedded,
+            } => {
+                let port = parse_port(&default_port, true)?.unwrap_or(22);
+                let user = default_username.trim().to_owned();
+                if !user.is_empty() && !valid_username(&user) {
+                    return fail("Invalid default username");
+                }
+                if auto_lock_seconds > 86_400 {
+                    return fail("Invalid auto-lock timeout");
+                }
+                let mut next = self.index.clone();
+                next.settings.default_port = port;
+                next.settings.default_username = user;
+                next.settings.auto_lock_seconds = auto_lock_seconds;
+                next.settings.terminal =
+                    connection::preferred_terminal(&terminal, &connection::available_terminals())
+                        .unwrap_or("auto")
+                        .into();
+                next.settings.lock_on_connect = lock_on_connect;
+                if let Some(embedded) = embedded {
+                    if !embedded.valid() {
+                        return fail("Invalid embedded terminal settings");
+                    }
+                    next.settings.embedded = embedded;
+                }
+                self.commit(next)?;
+                self.session.refresh_timer(
+                    lifetime_from_seconds(self.index.settings.auto_lock_seconds),
+                    expire_callback(&self.expiry),
+                );
+                notify_ssh("Settings saved");
+            }
+            Request::ChangeMaster {
+                current,
+                next,
+                confirm,
+            } => {
+                let mut next_index = self.index.clone();
+                let lifetime = lifetime_from_seconds(next_index.settings.auto_lock_seconds);
+                self.session.rekey(
+                    &mut next_index,
+                    current.into_secret(),
+                    next.into_secret(),
+                    confirm.into_secret(),
+                    lifetime,
+                    expire_callback(&self.expiry),
+                )?;
+                if let Err(error) = self.commit(next_index) {
+                    self.session.lock();
+                    return Err(error);
+                }
+                notify_ssh("Master password updated");
+                return self.state(true);
+            }
+            Request::Connect { .. } | Request::Quit => {
+                return fail("Expected a management request");
+            }
+        }
+        self.state(false)
+    }
+}
+
 pub(crate) fn serve() -> Result<()> {
     harden()?;
     rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
-    let (mut store, mut index) = Store::load()?;
-    let mut session = Session::default();
-    let local_user = env::var("USER").unwrap_or_default();
     let out = Arc::new(Mutex::new(BufWriter::new(io::stdout())));
-    emit(
-        &out,
-        &build_state(&store, &index, &session, &local_user, false)?,
-    );
+    let mut backend = Backend::new(popup_expiry(&out))?;
+    emit(&out, &backend.state(false)?);
 
     let stdin = io::stdin();
     let mut reader = stdin.lock();
@@ -439,317 +887,49 @@ pub(crate) fn serve() -> Result<()> {
         };
         line.zeroize();
 
-        match req {
-            Request::TerminalOptions => {
-                let options = connection::available_terminals();
-                let terminal = connection::preferred_terminal(&index.settings.terminal, &options)
-                    .unwrap_or("auto");
-                emit(&out, &Event::TerminalOptions { options, terminal });
-            }
-            Request::Refresh => match Store::load() {
-                Ok((fresh_store, fresh_index)) => {
-                    store = fresh_store;
-                    index = fresh_index;
-                    match build_state(&store, &index, &session, &local_user, false) {
-                        Ok(state) => emit(&out, &state),
-                        Err(e) => emit(
-                            &out,
-                            &Event::Error {
-                                message: e.to_string(),
-                            },
-                        ),
-                    }
-                }
-                Err(e) => emit(
-                    &out,
-                    &Event::Error {
-                        message: e.to_string(),
-                    },
-                ),
-            },
-            Request::Unlock { master, confirm } => {
-                let mut next = index.clone();
-                let lifetime = lifetime_from_seconds(next.settings.auto_lock_seconds);
-                let had_vault = next.has_vault();
-                let res = session
-                    .unlock_with_password(
-                        &mut next,
-                        master.into_secret(),
-                        confirm.map(SecretText::into_secret),
-                        lifetime,
-                        Some(make_expire_callback(&out)),
-                    )
-                    .and_then(|()| {
-                        if !had_vault {
-                            store.save(&next)?;
-                            index = next;
-                        }
-                        build_state(&store, &index, &session, &local_user, false)
-                    });
-                match res {
-                    Ok(state) => emit(&out, &state),
-                    Err(e) => emit(
-                        &out,
-                        &Event::Error {
-                            message: e.to_string(),
-                        },
-                    ),
-                }
-            }
-            Request::Lock => {
-                session.lock();
-                match build_state(&store, &index, &session, &local_user, false) {
-                    Ok(state) => emit(&out, &state),
-                    Err(e) => emit(
-                        &out,
-                        &Event::Error {
-                            message: e.to_string(),
-                        },
-                    ),
-                }
-            }
-            Request::SaveHost {
-                source,
-                duplicate,
-                name,
-                hostname,
-                port,
-                user,
-                auth,
-                key_mode,
-                key_path,
-                passphrase,
-                password,
-                replace_credential,
-                master,
-                confirm,
-            } => {
-                let was_unlocked = session.unlocked();
-                let res = apply_save_host(
-                    &mut store,
-                    &mut index,
-                    &mut session,
-                    &out,
-                    source,
-                    duplicate,
-                    name,
-                    hostname,
-                    port,
-                    user,
-                    auth,
-                    key_mode,
-                    key_path,
-                    passphrase,
-                    password,
-                    replace_credential,
-                    master,
-                    confirm,
-                );
-                match res {
-                    Ok(()) => match build_state(&store, &index, &session, &local_user, false) {
-                        Ok(state) => emit(&out, &state),
-                        Err(e) => emit(
-                            &out,
-                            &Event::Error {
-                                message: e.to_string(),
-                            },
-                        ),
-                    },
-                    Err(e) => {
-                        if !was_unlocked && !session.unlocked() {
-                            session.lock();
-                        }
-                        if let Some(need) = e.downcast_ref::<NeedMaster>() {
-                            emit(
-                                &out,
-                                &Event::NeedMaster {
-                                    action: "save_host".to_owned(),
-                                    name: None,
-                                    creating: need.creating,
-                                    message: need.message.to_owned(),
-                                },
-                            );
-                        } else {
-                            emit(
-                                &out,
-                                &Event::Error {
-                                    message: e.to_string(),
-                                },
-                            );
-                        }
-                    }
-                }
-            }
-            Request::DeleteHost { name } => {
-                let mut next = index.clone();
-                next.hosts.remove(&name);
-                next.hidden.insert(name);
-                let res = store.save(&next).and_then(|()| {
-                    index = next;
-                    build_state(&store, &index, &session, &local_user, false)
-                });
-                match res {
-                    Ok(state) => emit(&out, &state),
-                    Err(e) => emit(
-                        &out,
-                        &Event::Error {
-                            message: e.to_string(),
-                        },
-                    ),
-                }
-            }
-            Request::SaveSettings {
-                default_port,
-                default_username,
-                auto_lock_seconds,
-                terminal,
-                lock_on_connect,
-            } => {
-                let res = (|| -> Result<Event> {
-                    let port = parse_port(&default_port, true)?.unwrap_or(22);
-                    let user = default_username.trim().to_owned();
-                    if !user.is_empty() && !valid_destination(&user) {
-                        return fail("Invalid default username");
-                    }
-                    if auto_lock_seconds > 86_400 {
-                        return fail("Invalid auto-lock timeout");
-                    }
-                    let mut next = index.clone();
-                    next.settings.default_port = port;
-                    next.settings.default_username = user;
-                    next.settings.auto_lock_seconds = auto_lock_seconds;
-                    next.settings.terminal = connection::preferred_terminal(
-                        &terminal,
-                        &connection::available_terminals(),
-                    )
-                    .unwrap_or("auto")
-                    .into();
-                    next.settings.lock_on_connect = lock_on_connect;
-                    store.save(&next)?;
-                    index = next;
-                    session.refresh_timer(
-                        lifetime_from_seconds(index.settings.auto_lock_seconds),
-                        Some(make_expire_callback(&out)),
-                    );
-                    notify_ssh("Settings saved");
-                    build_state(&store, &index, &session, &local_user, false)
-                })();
-                match res {
-                    Ok(state) => emit(&out, &state),
-                    Err(e) => emit(
-                        &out,
-                        &Event::Error {
-                            message: e.to_string(),
-                        },
-                    ),
-                }
-            }
-            Request::ChangeMaster {
-                current,
-                next,
-                confirm,
-            } => {
-                let mut next_index = index.clone();
-                let lifetime = lifetime_from_seconds(next_index.settings.auto_lock_seconds);
-                let res = session
-                    .rekey(
-                        &mut next_index,
-                        current.into_secret(),
-                        next.into_secret(),
-                        confirm.into_secret(),
-                        lifetime,
-                        Some(make_expire_callback(&out)),
-                    )
-                    .and_then(|()| {
-                        store.save(&next_index)?;
-                        index = next_index;
-                        notify_ssh("Master password updated");
-                        build_state(&store, &index, &session, &local_user, true)
-                    });
-                match res {
-                    Ok(state) => emit(&out, &state),
-                    Err(e) => emit(
-                        &out,
-                        &Event::Error {
-                            message: e.to_string(),
-                        },
-                    ),
-                }
-            }
+        let (result, action, name) = match req {
+            Request::Quit => break,
             Request::Connect {
                 name,
                 master,
                 passphrase,
             } => {
-                let res = (|| -> Result<()> {
-                    let all = visible(&index)?;
-                    let host = all.get(&name).ok_or("SSH host not found")?;
-                    let secret = if host.credential.is_some() {
-                        if !session.unlocked() {
-                            let Some(master) = master.filter(|m| !m.is_empty()) else {
-                                return Err(NeedMaster {
-                                    creating: false,
-                                    message: "Unlock vault to connect",
-                                }
-                                .into());
-                            };
-                            let mut scratch = index.clone();
-                            let lifetime = lifetime_from_seconds(index.settings.auto_lock_seconds);
-                            session.unlock_with_password(
-                                &mut scratch,
-                                master.into_secret(),
-                                None,
-                                lifetime,
-                                Some(make_expire_callback(&out)),
-                            )?;
-                        }
-                        Some(session.decrypt(host)?)
-                    } else {
-                        None
-                    };
-                    if index.settings.lock_on_connect {
-                        session.lock();
-                    }
-                    let out_launched = Arc::clone(&out);
-                    connection::connect(
-                        host,
-                        index.hosts.contains_key(&name),
-                        secret,
-                        &index.settings.terminal,
-                        passphrase.map(SecretText::into_secret),
-                        Some(Box::new(move || emit(&out_launched, &Event::Connected))),
-                    )
-                })();
-                match res {
+                let child_out = out.clone();
+                let result =
+                    backend
+                        .prepare_connect(&name, master, passphrase)
+                        .and_then(|connection| {
+                            connection.launch(Box::new(move |_| {
+                                emit(&child_out, &Event::Connected);
+                            }))
+                        });
+                match result {
                     Ok(()) => break,
                     Err(e) if e.is::<connection::NeedPassphrase>() => {
                         emit(&out, &Event::NeedPassphrase { name });
+                        continue;
                     }
-                    Err(e) => {
-                        if let Some(need) = e.downcast_ref::<NeedMaster>() {
-                            emit(
-                                &out,
-                                &Event::NeedMaster {
-                                    action: "connect".to_owned(),
-                                    name: Some(name),
-                                    creating: need.creating,
-                                    message: need.message.to_owned(),
-                                },
-                            );
-                        } else {
-                            emit(
-                                &out,
-                                &Event::Error {
-                                    message: e.to_string(),
-                                },
-                            );
-                        }
-                    }
+                    Err(e) => (Err(e), "connect", Some(name)),
                 }
             }
-            Request::Quit => break,
-        }
+            req => (backend.manage(req), "save_host", None),
+        };
+        let event = match result {
+            Ok(event) => event,
+            Err(e) => match e.downcast_ref::<NeedMaster>() {
+                Some(need) => Event::NeedMaster {
+                    action: action.into(),
+                    name,
+                    creating: need.creating,
+                    message: need.message.into(),
+                },
+                None => Event::Error {
+                    message: e.to_string(),
+                },
+            },
+        };
+        emit(&out, &event);
     }
-    session.lock();
+    backend.session.lock();
     Ok(())
 }

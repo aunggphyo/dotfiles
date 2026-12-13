@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "46378b3f5c019e78654066a19c9a1d3dc09978100c8cb62d5b207589431c56c1",
+      "sha256": "39af0665d2f1a0bfadfb2c3a4bcc94bd58832249c0e301ebf78a619324fe4dc9",
       "mode": 420
     },
     {
@@ -113,7 +113,7 @@
     },
     {
       "path": ".config/hypr/configs/system_layer_rules.lua",
-      "sha256": "0ace43f30798b67de6e6c6af908cb23a83b79604149e425c51a331cd2ee639a1",
+      "sha256": "ded8fc2393c058547bc9375c45a7bcf83ca41e98eb93a3d791f4d5481474fbdf",
       "mode": 420
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "path": ".config/hypr/lua/layer_rules.lua",
-      "sha256": "c2433f6f5a3d173c77d59cea8069d3223bca05ed82fbbd292bfb6e1ba15fbe64",
+      "sha256": "200d01587d9bac46c654809acdd5b59d3c42e57d2d4bd518c1220b4cf59a09c6",
       "mode": 420
     },
     {
@@ -193,7 +193,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "8dedd8da60eb5ace47a0722deeb225ab0f8998557d2d1c14ce35fbea624c7217",
+      "sha256": "1f9489d6af445cdbc898f9360155afb25895f79f695956afc385169458ff448f",
       "mode": 420
     },
     {
@@ -243,7 +243,7 @@
     },
     {
       "path": ".config/hypr/lua/window_rules.lua",
-      "sha256": "c7fd0b9d3aac6a4fb1a218b80245243d3ac4991b66d18786cfe552138fd765c7",
+      "sha256": "81fc5435864bd2def881c47c3406d3034a3f79b5566a884f10833493efbe07b3",
       "mode": 420
     },
     {
@@ -346,11 +346,6 @@
     {
       "path": ".config/hypr/rofi/config-rofi-theme.rasi",
       "sha256": "cb0f47fcb4de9095e50bfacf2e0afaa2b6d9ea21fdc8466f1336ef6ad5b7c30c",
-      "mode": 420
-    },
-    {
-      "path": ".config/hypr/rofi/config-ssh.rasi",
-      "sha256": "8f2b8a52818bda37553a67a3c88fe045103b8ef59af9fc0ef8ee16faabb63df6",
       "mode": 420
     },
     {
@@ -1167,71 +1162,6 @@
       "path": ".config/quickshell/shared/popup_defaults.json",
       "sha256": "ac622b0603dc38c5b7896c5de527695451ad0de44dae5ffb61ba71b9863bc8fb",
       "mode": 420
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/lucide.js",
-      "link": "../shared/lucide.js"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/LucideIcon.qml",
-      "link": "../shared/LucideIcon.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/PopupTheme.qml",
-      "link": "../shared/PopupTheme.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightAction.qml",
-      "link": "../shared/SpotlightAction.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightFooter.qml",
-      "link": "../shared/SpotlightFooter.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightHeader.qml",
-      "link": "../shared/SpotlightHeader.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightSearchField.qml",
-      "link": "../shared/SpotlightSearchField.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/shell.qml",
-      "sha256": "8982ebe186b69a9096a917779fcb3d5674b1ca76b3ebf99b00ad27c4f8d5f2ec",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightIcon.qml",
-      "link": "../shared/SpotlightIcon.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightKeycap.qml",
-      "link": "../shared/SpotlightKeycap.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightLabel.qml",
-      "link": "../shared/SpotlightLabel.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightList.qml",
-      "link": "../shared/SpotlightList.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightListItem.qml",
-      "link": "../shared/SpotlightListItem.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightPopup.qml",
-      "link": "../shared/SpotlightPopup.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/SpotlightSeparator.qml",
-      "link": "../shared/SpotlightSeparator.qml"
-    },
-    {
-      "path": ".config/quickshell/ssh_manager/motion",
-      "link": "../shared/motion"
     },
     {
       "path": ".config/waybar/calendar/lucide.js",
@@ -2911,10 +2841,6 @@
       "link": "../shared/ToggleSwitch.qml"
     },
     {
-      "path": ".config/quickshell/ssh_manager/ToggleSwitch.qml",
-      "link": "../shared/ToggleSwitch.qml"
-    },
-    {
       "path": ".config/arch/notifications/icons/lucide-activity-symbolic.svg",
       "sha256": "68c3ba4cd45e920f2209ca1742068634aa4475dd8e61df8a04a211f207b33a96",
       "mode": 420
@@ -2982,6 +2908,21 @@
     {
       "path": ".config/arch/notifications/icons/lucide-chevron-down-symbolic.svg",
       "sha256": "e1ea00f0e8486ef04395436cb95389c8262cea1f7e321418c74180570c378d56",
+      "mode": 420
+    },
+    {
+      "path": "assets/icons/hicolor/scalable/actions/arch-lucide-key-round-symbolic.svg",
+      "sha256": "fb106fbca2adebcaf8c14bc1578b903025b098e36cff2ab623dbb6c8729788f7",
+      "mode": 420
+    },
+    {
+      "path": ".local/share/applications/io.github.arch.SshManager.desktop",
+      "sha256": "f841f431afa467188a41178b4ad33f5612a659638c662e4a8b53f0111e8b40e5",
+      "mode": 420
+    },
+    {
+      "path": ".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg",
+      "sha256": "a4452a4a4cf8d8c6a2c017dee03837bfb80e65ec00a43a430afe3caa17f2db7f",
       "mode": 420
     }
   ]

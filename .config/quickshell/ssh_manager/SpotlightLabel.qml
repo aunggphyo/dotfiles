@@ -1,1 +1,0 @@
-../shared/SpotlightLabel.qml

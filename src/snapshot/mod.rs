@@ -99,7 +99,8 @@ fn active_text(p: &Path) -> String {
 }
 fn excluded(p: &Path) -> bool {
     // Upstream extras unused by the bundled Quickshell configurations.
-    if p.ends_with("quickshell/overview/assets/image.png")
+    if p.ends_with("hypr/rofi/config-ssh.rasi")
+        || p.ends_with("quickshell/overview/assets/image.png")
         || p.ends_with("quickshell/qs_hyprview/qs-hyprview-template.qml")
     {
         return true;
@@ -131,6 +132,11 @@ pub struct Selection {
     pub files: BTreeSet<PathBuf>,
     pub generated: HashMap<PathBuf, String>,
 }
+pub(crate) const SSH_DESKTOP_FILES: [&str; 2] = [
+    ".local/share/applications/io.github.arch.SshManager.desktop",
+    ".local/share/icons/hicolor/scalable/apps/io.github.arch.SshManager.svg",
+];
+
 pub fn collect(home: &Path) -> Result<Selection> {
     let mut selected = BTreeSet::new();
     let mut generated = HashMap::new();
@@ -160,7 +166,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     if let Ok(files) = fs::read_dir(home.join(".config/hypr/rofi")) {
         for file in files {
             let path = file?.path();
-            if path.extension().is_some_and(|s| s == "rasi") {
+            if path.extension().is_some_and(|s| s == "rasi") && !excluded(&path) {
                 selected.insert(path);
             }
         }
@@ -211,6 +217,9 @@ pub fn collect(home: &Path) -> Result<Selection> {
             &mut selected,
         )?;
     }
+    for file in SSH_DESKTOP_FILES {
+        add(home, file, &mut selected)?;
+    }
     add(home, ".zshrc", &mut selected)?;
     add(home, ".config/hypr/lock-assets", &mut selected)?;
     add(home, ".config/arch/lockscreen", &mut selected)?;
@@ -221,7 +230,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/battery_menu",
         "quickshell/app_launcher",
         "quickshell/workspace_layout",
-        "quickshell/ssh_manager",
         "quickshell/web_search",
         "quickshell/wallpaper_picker",
         "quickshell/spotlight_menus",

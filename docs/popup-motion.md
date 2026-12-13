@@ -1,6 +1,6 @@
 # Arch popup motion
 
-The session starts a resident Quickshell instance for Spotlight, Search, Workspace Layout, Battery, Calendar, and Wallpaper Picker. It loads the hidden views asynchronously and shares their theme. Application Launcher and SSH keep their existing separate resident instances. The Rust launcher uses GIO application-change events to refresh its model. SSH preserves its vault lifecycle. Wallpaper keeps the latest manifest per picker and output in memory, validates selections against each new scan, and sends previews for instantiated video tiles independently. The QML client ignores messages from a closed backend connection.
+The session starts a resident Quickshell instance for Spotlight, Search, Workspace Layout, Battery, Calendar, and Wallpaper Picker. It loads the hidden views asynchronously and shares their theme. Application Launcher runs in a separate resident instance. The Rust launcher uses GIO application-change events to refresh its model. SSH Manager opens on demand as a native GTK4 window. Wallpaper keeps the latest manifest per picker and output in memory, validates selections against each new scan, and sends previews for instantiated video tiles independently. The QML client ignores messages from a closed backend connection.
 
 [PopupHeight.qml](../.config/quickshell/shared/motion/PopupHeight.qml) tracks the measured, target, presentation, and last valid heights. It commits geometry before mapping, applies data arriving before the first rendered frame directly, and retargets later changes from the current height over 140 ms with OutCubic easing. [SpotlightPopup.qml](../.config/quickshell/shared/SpotlightPopup.qml) and [AnchoredPopup.qml](../.config/quickshell/shared/motion/AnchoredPopup.qml) retain a steady Wayland backing surface and update the visible card and input region together. The visible frame opens with valid geometry. Opening and closing fades are 110 ms and 80 ms. Anchored popups use a four-pixel translation and release their input regions when closing. The GTK audio selectors resize inside the existing anchored panel. The notification center keeps its work-area geometry and reveals the media section within it.
 
@@ -14,7 +14,6 @@ First invocation of each live smoke-test series on the physical 1920×1200 outpu
 | --- | ---: | ---: | ---: |
 | Application Launcher | 46.3 | 50.4 | 44.2 |
 | Workspace Layout | 213.9 | 66.8 | 37.0 |
-| SSH Manager | 50.4 | 80.0 | 51.2 |
 | Google Search | 246.1 | 51.2 | 36.1 |
 | Emoji Picker | 248.8 | 60.5 | 65.9 |
 | Clipboard History | 40.0 | 50.8 | 74.9 |
@@ -32,7 +31,7 @@ The layer measurements include command startup and scheduling. An isolated first
 
 | Surface | Exercised |
 | --- | --- |
-| Launcher, Workspace Layout, Search, SSH | Open, filter, navigate, dismiss, and inspect chrome at DPR 1.0 and 1.2. SSH used fixtures for locked, list, form, and settings pages. A separate GIO fixture verified app additions and removals. |
+| Launcher, Workspace Layout, Search | Open, filter, navigate, dismiss, and inspect chrome at DPR 1.0 and 1.2. A separate GIO fixture verified app additions and removals. |
 | Emoji, Clipboard, Effects, Shortcuts, Monitor Layout | Live open, filtering, rapid handoff, and dismissal. Delayed emoji and clipboard fixtures exercised large models, empty states, and filesystem invalidation. Cleanup mutations used isolated Rust fixtures. |
 | Wallpaper Picker and Cleanup Manager | Inspected compositor captures. Tested three- and 30-tile wallpaper views, scrolling, selection via IPC, repeated reopen, and short CPU and disk load. Cleanup opened with retained category metadata. Under a short concurrent CPU and disk load, Wallpaper mapped in 37–79 ms, Emoji in 80–86 ms, Battery in 43–46 ms, and Quick Settings in 39–43 ms. |
 | Battery and Calendar | Live open, warm reopen, Escape, and GTK-to-QML handoffs at 1.0× and 1.2×. A delayed battery health update grew from 111 to 152 logical px over eight observed frames with fixed top and bottom anchors. |
@@ -52,7 +51,6 @@ Physical refresh-rate coverage was limited to 60 Hz. A temporary 2× headless ou
 - `.config/hypr/configs/system_keybinds.lua`
 - `.config/hypr/lua/startup.lua`
 - `.config/hypr/rofi/config-layout.rasi`
-- `.config/hypr/rofi/config-ssh.rasi`
 - `.config/hypr/rofi/style.rasi`
 - `.config/quickshell/app_launcher/shell.qml`
 - `.config/quickshell/battery_menu/shell.qml`

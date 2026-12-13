@@ -1,0 +1,465 @@
+.ssh-manager,
+.ssh-manager popover.ssh-picker,
+.ssh-manager popover.ssh-options,
+.ssh-manager popover.ssh-actions {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+}
+.ssh-manager {
+  color: @ssh_text;
+  background: @ssh_surface;
+}
+.ssh-manager headerbar,
+.ssh-manager menubar,
+.ssh-manager popover > contents {
+  background: @ssh_surface;
+  color: @ssh_text;
+  box-shadow: none;
+}
+.ssh-manager headerbar { border-bottom: 1px solid @ssh_border; }
+.ssh-manager .ssh-pad { padding: 12px; }
+.ssh-manager .ssh-muted { color: @ssh_muted; font-size: 11px; }
+.ssh-manager .ssh-error { color: @ssh_error; padding: 6px 12px; }
+.ssh-manager list { background: @ssh_surface; color: @ssh_text; }
+.ssh-manager .ssh-host { min-height: 42px; border-radius: 6px; padding: 0 5px; }
+.ssh-manager .ssh-host:hover {
+  background: @ssh_hover;
+}
+.ssh-manager .ssh-host:selected {
+  color: @ssh_hoverText;
+  background: mix(@ssh_hover, @ssh_border, 0.55);
+}
+.ssh-manager button, .ssh-manager menubutton > button {
+  color: @ssh_text;
+  min-height: 26px;
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: @ssh_hover;
+  border: 1px solid @ssh_border;
+  box-shadow: none;
+  text-shadow: none;
+  transition: background-color 120ms ease-out;
+}
+.ssh-manager button.flat, .ssh-manager menubutton.flat > button {
+  background: transparent;
+  border-color: transparent;
+}
+.ssh-manager button:hover, .ssh-manager menubutton > button:hover {
+  background: @ssh_border;
+  color: @ssh_hoverText;
+}
+.ssh-manager button.ssh-labeled-action,
+.ssh-manager menubutton.ssh-empty-session > button {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.ssh-manager .ssh-action-caption,
+.ssh-manager .ssh-action-caption > label,
+.ssh-manager .ssh-action-caption > drawingarea {
+  color: inherit;
+}
+.ssh-manager button.suggested-action {
+  background: @ssh_hoverText;
+  color: @ssh_surface;
+}
+.ssh-manager button.destructive-action,
+.ssh-manager button.ssh-icon-button.destructive-action:hover { color: @ssh_error; }
+.ssh-manager button:disabled { opacity: 0.46; }
+.ssh-manager entry {
+  min-height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 6px;
+  color: @ssh_text;
+  background: @ssh_hover;
+  border: 1px solid @ssh_border;
+  box-shadow: none;
+}
+.ssh-manager entry:focus-within, .ssh-manager button:focus-visible {
+  outline-color: @ssh_muted;
+}
+
+.ssh-manager .ssh-sidebar {
+  background: mix(@ssh_surface, @ssh_hover, 0.28);
+  border-right: 1px solid alpha(@ssh_text, 0.12);
+  padding: 7px 6px 8px;
+}
+.ssh-manager button.ssh-nav,
+.ssh-manager button.ssh-lock-button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: @ssh_muted;
+}
+.ssh-manager button.ssh-nav:hover,
+.ssh-manager button.ssh-lock-button:hover,
+.ssh-manager button.ssh-icon-button:hover,
+.ssh-manager menubutton.ssh-icon-button > button:hover {
+  background: @ssh_hover;
+  color: @ssh_hoverText;
+}
+.ssh-manager button.ssh-nav:checked {
+  background: mix(@ssh_hover, @ssh_border, 0.62);
+  color: @ssh_hoverText;
+}
+.ssh-manager button.ssh-nav:focus-visible,
+.ssh-manager button.ssh-lock-button:focus-visible,
+.ssh-manager button.ssh-icon-button:focus-visible {
+  outline: 1px solid @ssh_muted;
+  outline-offset: -2px;
+}
+.ssh-manager button.ssh-icon-button,
+.ssh-manager menubutton.ssh-icon-button > button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.ssh-manager .ssh-host-list { padding: 13px 10px 8px; }
+.ssh-manager .ssh-page-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: @ssh_hoverText;
+}
+.ssh-manager .ssh-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: @ssh_hoverText;
+}
+.ssh-manager .ssh-item-title { font-weight: 600; }
+.ssh-manager .ssh-key-row { min-height: 52px; padding: 2px 3px; }
+.ssh-manager .ssh-editor-fields { padding: 13px 18px; }
+.ssh-manager .ssh-editor-footer { padding: 10px 12px; }
+.ssh-manager .ssh-settings-row {
+  min-height: 31px;
+}
+.ssh-manager separator {
+  background: alpha(@ssh_text, 0.12);
+  min-height: 1px;
+}
+.ssh-manager paned > separator {
+  min-width: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-image: none;
+  background-color: alpha(@ssh_text, 0.12);
+  box-shadow: none;
+}
+.ssh-manager switch {
+  min-width: 40px;
+  min-height: 22px;
+  background: @ssh_surface;
+  color: transparent;
+  border: 1px solid @ssh_border;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.ssh-manager switch:checked {
+  background: mix(@ssh_hover, @ssh_text, 0.28);
+  border-color: mix(@ssh_border, @ssh_text, 0.22);
+  color: transparent;
+}
+.ssh-manager switch slider {
+  min-width: 16px;
+  min-height: 16px;
+  margin: 2px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: @ssh_muted;
+}
+.ssh-manager switch:checked slider { background: @ssh_hoverText; }
+.ssh-manager .ssh-unlock { padding: 12px; }
+.ssh-manager .ssh-unlock-icon { color: @ssh_hoverText; }
+.ssh-manager .ssh-unlock-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: @ssh_hoverText;
+}
+.ssh-manager .ssh-unlock-error {
+  min-height: 15px;
+  color: @ssh_error;
+  font-size: 11px;
+}
+.ssh-manager passwordentry {
+  min-height: 30px;
+  color: @ssh_text;
+  background: @ssh_hover;
+  border: 1px solid @ssh_border;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.ssh-manager passwordentry:focus-within { outline-color: @ssh_muted; }
+
+.ssh-manager .ssh-count {
+  background: @ssh_hoverText;
+  color: @ssh_surface;
+  font-size: 9px;
+  font-weight: 700;
+  min-width: 13px;
+  min-height: 13px;
+  border-radius: 5px;
+  margin: 0 -5px -5px 0;
+}
+.ssh-manager .ssh-book, .ssh-manager .ssh-book > header {
+  background: @ssh_surface;
+  border: none;
+  box-shadow: none;
+}
+.ssh-manager .ssh-book > header {
+  border-bottom: 1px solid alpha(@ssh_text, 0.12);
+  padding: 3px 5px;
+}
+.ssh-manager .ssh-book tab {
+  background: transparent;
+  color: @ssh_muted;
+  min-height: 28px;
+  border: none;
+  box-shadow: none;
+  margin: 0 2px;
+  padding: 0 5px 0 8px;
+  border-radius: 5px;
+}
+.ssh-manager .ssh-book tab:hover { background: @ssh_hover; }
+.ssh-manager .ssh-book tab:checked, .ssh-manager .ssh-find button:checked {
+  background: mix(@ssh_hover, @ssh_border, 0.6);
+  color: @ssh_hoverText;
+}
+.ssh-manager .ssh-book tab button.ssh-close-tab {
+  min-height: 18px;
+  min-width: 18px;
+  padding: 0;
+  opacity: 0;
+}
+.ssh-manager .ssh-book tab:hover button.ssh-close-tab,
+.ssh-manager .ssh-book tab:checked button.ssh-close-tab,
+.ssh-manager .ssh-book tab button.ssh-close-tab:focus-visible { opacity: 1; }
+.ssh-manager .ssh-split .ssh-pane { border: 1px solid alpha(@ssh_text, 0.08); }
+.ssh-manager .ssh-split .ssh-pane:focus-within { border-color: alpha(@ssh_muted, 0.6); }
+.ssh-manager .ssh-split > separator {
+  min-height: 1px; min-width: 1px; background: @ssh_border; box-shadow: none;
+}
+.ssh-manager vte-terminal { padding: 7px; }
+.ssh-manager .ssh-dot { font-size: 10px; color: @ssh_muted; }
+.ssh-manager .ssh-dot.connected { color: #7db892; }
+.ssh-manager .ssh-dot.connecting { color: #cfac74; }
+.ssh-manager .ssh-dot.failed { color: @ssh_error; }
+.ssh-manager .ssh-session-status {
+  color: @ssh_muted; font-size: 11px;
+  border-top: 1px solid alpha(@ssh_text, 0.12);
+  padding: 1px 8px;
+}
+.ssh-manager .ssh-session-status button { min-height: 21px; }
+.ssh-manager .ssh-find {
+  background: @ssh_surface; padding: 5px;
+  border: 1px solid @ssh_border; border-radius: 6px;
+}
+.ssh-manager spinbutton {
+  color: @ssh_text; background: @ssh_hover; border: 1px solid @ssh_border; border-radius: 6px;
+}
+.ssh-manager .ssh-pane scrolledwindow,
+.ssh-manager .ssh-pane vte-terminal { border: none; outline: none; box-shadow: none; }
+
+.ssh-manager menubutton.ssh-action-trigger > button:checked {
+  background: alpha(@ssh_text, 0.12);
+  color: @ssh_hoverText;
+}
+.ssh-manager popover.ssh-picker,
+.ssh-manager popover.ssh-options,
+.ssh-manager popover.ssh-actions {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ssh-manager popover.ssh-picker > contents,
+.ssh-manager popover.ssh-options > contents,
+.ssh-manager popover.ssh-actions > contents {
+  min-width: 208px;
+  padding: 4px;
+  border: 1px solid @ssh_border;
+  border-radius: 7px;
+  background: @ssh_surface;
+  box-shadow: none;
+}
+.ssh-manager popover.ssh-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  background: transparent;
+  color: @ssh_text;
+  box-shadow: none;
+  transition: background-color 60ms ease-out;
+}
+.ssh-manager popover.ssh-actions:not(.keyboard) button:hover,
+.ssh-manager popover.ssh-actions.keyboard button:focus,
+.ssh-manager popover.ssh-actions button:focus-visible {
+  background-color: alpha(@ssh_text, 0.09);
+}
+.ssh-manager popover.ssh-actions button.destructive-action {
+  color: @ssh_error;
+}
+.ssh-manager popover.ssh-actions button.destructive-action:hover:focus,
+.ssh-manager popover.ssh-actions.keyboard button.destructive-action:focus,
+.ssh-manager popover.ssh-actions button.destructive-action:focus-visible {
+  background-color: alpha(@ssh_error, 0.10);
+}
+.ssh-manager popover.ssh-actions separator {
+  background: alpha(@ssh_text, 0.12);
+  min-height: 1px;
+  margin: 3px 6px;
+}
+
+.ssh-manager popover.ssh-picker listview {
+  background: transparent;
+  color: @ssh_text;
+  padding: 0;
+  outline: none;
+}
+.ssh-manager popover.ssh-picker row {
+  background: transparent;
+  color: @ssh_text;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 4px;
+  transition: background-color 60ms ease-out;
+}
+.ssh-manager popover.ssh-picker row:selected,
+.ssh-manager popover.ssh-picker row:hover {
+  background-color: alpha(@ssh_text, 0.09);
+  color: @ssh_hoverText;
+}
+.ssh-manager popover.ssh-picker row:focus-visible {
+  outline: 1px solid alpha(@ssh_muted, 0.65);
+  outline-offset: -1px;
+}
+.ssh-manager popover.ssh-picker > contents {
+  min-width: 318px;
+  padding: 0;
+  border-radius: 8px;
+}
+.ssh-manager .ssh-picker-header { padding: 7px 10px; color: @ssh_muted; }
+.ssh-manager .ssh-picker-header:focus-within { color: @ssh_hoverText; }
+.ssh-manager .ssh-picker-header entry {
+  padding: 0;
+  min-height: 28px;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+.ssh-manager .ssh-picker-header:focus-within + separator {
+  background: alpha(@ssh_muted, 0.65);
+}
+.ssh-manager popover.ssh-picker separator { padding: 0; margin: 0; }
+.ssh-manager popover.ssh-picker listview { padding: 5px; }
+.ssh-manager popover.ssh-picker row { min-height: 44px; border-radius: 5px; }
+.ssh-manager .ssh-picker-footer {
+  padding: 0 10px;
+  min-height: 28px;
+  color: @ssh_muted;
+  font-size: 11px;
+}
+
+/* Output / Microphone device selectors in arch/notifications/style.css.
+   The SSH palette uses the same Waybar popup roles. */
+.ssh-manager menubutton.ssh-select > button,
+.ssh-manager menubutton.ssh-select > button:hover,
+.ssh-manager entry.ssh-identity-entry {
+  min-height: 16px;
+  min-width: 0;
+  padding: 5px 8px;
+  margin: 0;
+  border: none;
+  border-radius: 5px;
+  background: @ssh_hover;
+  color: @ssh_text;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: normal;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.ssh-manager menubutton.ssh-select > button label {
+  font-size: 11px;
+  font-weight: normal;
+  color: inherit;
+}
+.ssh-manager .ssh-identity-select {
+  margin: 2px 0;
+  border-radius: 5px;
+  background: @ssh_hover;
+  transition: background-color 120ms ease-out;
+}
+/* Keep the existing 30px file chooser centered across the 26px field. */
+.ssh-manager .ssh-identity-select > button.ssh-icon-button { margin: -2px 0; }
+.ssh-manager .ssh-identity-select > entry.ssh-identity-entry,
+.ssh-manager .ssh-identity-select > menubutton.ssh-select > button {
+  background: transparent;
+}
+.ssh-manager .ssh-identity-select.open,
+.ssh-manager menubutton.ssh-select > button:checked {
+  background: @ssh_hoverBorder;
+}
+.ssh-manager popover.ssh-options > contents {
+  min-width: 0;
+  border-radius: 6px;
+}
+.ssh-manager popover.ssh-options scrolledwindow,
+.ssh-manager popover.ssh-options viewport,
+.ssh-manager popover.ssh-options .view {
+  background: transparent;
+  color: @ssh_text;
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+}
+.ssh-manager popover.ssh-options button {
+  background: transparent;
+  color: @ssh_text;
+  min-height: 16px;
+  padding: 6px 8px;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  outline: none;
+  font-size: 13px;
+  font-weight: normal;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.ssh-manager popover.ssh-options button label,
+.ssh-manager popover.ssh-options button drawingarea {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  background: transparent;
+}
+.ssh-manager popover.ssh-options button.committed {
+  color: @ssh_accent;
+  transition-duration: 100ms;
+}
+.ssh-manager popover.ssh-options:not(.keyboard):not(.pointing) button.committed,
+.ssh-manager popover.ssh-options.pointing:not(.keyboard) button:hover,
+.ssh-manager popover.ssh-options.keyboard button:focus {
+  background-color: @ssh_hover;
+}
+.ssh-manager menubutton.ssh-select > button:active,
+.ssh-manager popover.ssh-options button:active {
+  transition-duration: 0ms;
+}
+.ssh-manager menubutton.ssh-select > button:focus-visible,
+.ssh-manager .ssh-identity-select:focus-within,
+.ssh-manager popover.ssh-options.keyboard button:focus {
+  outline: 1px solid alpha(@ssh_muted, 0.65);
+  outline-offset: -1px;
+}

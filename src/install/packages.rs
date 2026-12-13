@@ -30,7 +30,7 @@ pub const OFFICIAL: &[&str] = &[
     /*** Launchers, menus, and panels ***/
     "waybar",            // Status bar for Hyprland workspaces and tray controls
     "quickshell",        // QML shell for Spotlight, search, desktop overview, and calendar
-    "rofi",              // Quick Settings, clipboard history, SSH menus, and window switching
+    "rofi",              // Quick Settings, clipboard history, and window switching
     "nwg-dock-hyprland", // arch dock: optional desktop dock
     "yad",               // GTK dialogs and forms for desktop scripts
     "libnewt",           // NetworkManager nmtui and UWSM's session selection menu
@@ -51,6 +51,7 @@ pub const OFFICIAL: &[&str] = &[
     "glib2-devel",      // GLib development headers for Rust bindings
     "gtk4",             // Native Rust notification daemon UI
     "gtk4-layer-shell", // Wayland overlay surface, no reserved screen space
+    "vte4",             // Native GTK4 SSH terminal
 
     /*** Desktop integration and libraries ***/
     "webkit2gtk-4.1",     // Embedded web rendering for GTK desktop apps
@@ -124,7 +125,7 @@ pub const OFFICIAL: &[&str] = &[
     "network-manager-applet", // Select and manage networks from the tray
     "iproute2",               // Inspect interfaces, addresses, and routes with ip
     "ufw",                    // Manage host firewall rules
-    "openssh",                // arch rofi-ssh-menu: SSH sessions
+    "openssh",                // SSH Manager and command-line SSH sessions
     "curl",                   // Fetch HTTP data and installer downloads
     "wget",                   // Download files from script URLs
 

@@ -78,7 +78,6 @@ Backups of the previous active files, binary and installed greeter components ar
 - `.config/quickshell/overview/modules/overview/OverviewWindow.qml`
 - `.config/quickshell/qs_hyprview/modules/SearchBox.qml`
 - `.config/quickshell/shared/popup_defaults.json`
-- `.config/quickshell/ssh_manager/shell.qml`
 - `.config/waybar/calendar/shell.qml`
 - `.config/quickshell/web_search/shell.qml`
 - `.config/sddm/theme/components/CompactKeyboard.qml`

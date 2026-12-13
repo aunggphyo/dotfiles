@@ -369,10 +369,17 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |_args| session::refresh(false),
     },
     Workflow {
+        name: "ssh",
+        former_path: "",
+        usage: "[manager [--add | --edit <host> | --sessions | --keys | --settings]]",
+        summary: "Open or focus the native SSH Manager (Super+C)",
+        handler: super::ssh::ssh_command,
+    },
+    Workflow {
         name: "rofi-ssh-menu",
         former_path: "hypr/scripts/rofi-ssh-menu.sh",
         usage: "[--keys]",
-        summary: "Open the SSH session menu",
+        summary: "Open SSH Manager (compatibility alias)",
         handler: |args| super::ssh::command(args),
     },
     Workflow {

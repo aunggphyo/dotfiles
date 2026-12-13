@@ -6,9 +6,9 @@ use rustix::net::sockopt::socket_peercred;
 use std::{
     env, fmt, fs,
     io::{Read, Write},
-    os::fd::AsFd,
+    os::fd::{AsFd, AsRawFd, RawFd},
     os::unix::{
-        fs::{MetadataExt, PermissionsExt, symlink},
+        fs::{FileTypeExt, MetadataExt, PermissionsExt, symlink},
         net::{UnixListener, UnixStream},
         process::CommandExt,
     },
@@ -101,6 +101,13 @@ fn args(host: &Host, managed: bool) -> Result<Vec<String>> {
             }
             .into(),
         );
+    }
+    if managed
+        && host.auth == Auth::Key
+        && host.credential.is_none()
+        && !host.identity_file.is_empty()
+    {
+        args.extend(["-i".into(), host.identity_file.clone()]);
     }
     if host.credential.is_some() {
         args.extend(
@@ -243,14 +250,34 @@ fn key_connection(
     channel: &Channel,
     on_launched: Option<Box<dyn FnOnce() + Send>>,
 ) -> Result<()> {
+    let (agent, mut guard) = prepare_key(channel, secret, passphrase, false)?;
+    args.insert(0, format!("-oIdentityAgent={}", agent.display()));
+    launch_ssh(terminal, &args)?;
+    if let Some(cb) = on_launched {
+        cb();
+    }
+    guard.0.as_mut().expect("SSH agent lease").wait()?;
+    Ok(())
+}
+
+fn prepare_key(
+    channel: &Channel,
+    secret: Secret,
+    passphrase: Option<Secret>,
+    owned: bool,
+) -> Result<(PathBuf, ChildGuard)> {
     let agent = channel.dir.path().join("agent");
     // Command mode ties the private agent to a bounded lifetime, including
     // when the launcher or terminal is terminated during authentication.
+    let mut command = Command::new("ssh-agent");
+    command.arg("-a").arg(&agent);
+    if owned {
+        command.args(["-D", "-t", "120"]);
+    } else {
+        command.args(["-t", "120", "sleep", "125"]);
+    }
     let mut guard = ChildGuard(Some(
-        Command::new("ssh-agent")
-            .arg("-a")
-            .arg(&agent)
-            .args(["-t", "120", "sleep", "125"])
+        command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -280,13 +307,114 @@ fn key_connection(
     load_identity(add, effective_pass, &data[1..])?;
     drop(secret);
     drop(passphrase);
-    args.insert(0, format!("-oIdentityAgent={}", agent.display()));
-    launch_ssh(terminal, &args)?;
-    if let Some(cb) = on_launched {
-        cb();
+    Ok((agent, guard))
+}
+
+// The embedded front end owns the OpenSSH child and PTY. A private control
+// socket is published by OpenSSH after authentication. It also avoids attaching
+// a new pane to an unrelated multiplexing session from the user's config.
+pub(super) struct Embedded {
+    pub argv: Vec<String>,
+    pub environment: Vec<String>,
+    pub port: Option<u16>,
+    channel: Channel,
+    password: Option<Secret>,
+    agent: Option<ChildGuard>,
+    on_authenticated: Option<Box<dyn FnOnce() -> bool + Send>>,
+}
+
+impl Embedded {
+    pub(super) fn new(
+        host: &Host,
+        managed: bool,
+        secret: Option<Secret>,
+        passphrase: Option<Secret>,
+        on_authenticated: Option<Box<dyn FnOnce() -> bool + Send>>,
+    ) -> Result<Self> {
+        let mut args = args(host, managed)?;
+        let channel = Channel::new()?;
+        let control = channel.dir.path().join("control");
+        let control = control
+            .to_str()
+            .ok_or("Invalid SSH runtime path")?
+            .replace('%', "%%");
+        let mut argv = vec![
+            "/usr/bin/ssh".into(),
+            "-tt".into(),
+            "-oControlMaster=yes".into(),
+            "-oControlPersist=no".into(),
+            format!("-oControlPath={control}"),
+        ];
+        args.retain(|arg| arg != "-oControlPath=none");
+        let mut environment = vec![format!("TERM={SSH_TERM}"), "COLORTERM=truecolor".into()];
+        let mut password = None;
+        let mut agent = None;
+        match (host.auth, secret) {
+            (Auth::Key, Some(key)) => {
+                let (path, lease) = prepare_key(&channel, key, passphrase, true)?;
+                argv.push(format!("-oIdentityAgent={}", path.display()));
+                agent = Some(lease);
+            }
+            (Auth::Password, Some(secret)) => {
+                let helper = channel.dir.path().join("arch-ssh-askpass");
+                symlink(env::current_exe()?, &helper)?;
+                environment.extend([
+                    format!("SSH_ASKPASS={}", helper.display()),
+                    "SSH_ASKPASS_REQUIRE=force".into(),
+                    "LC_ALL=C".into(),
+                ]);
+                if secret.len() > 8192 {
+                    return fail("SSH credential exceeds the askpass limit");
+                }
+                password = Some(secret);
+            }
+            (_, None) => {}
+        }
+        if password.is_none() {
+            environment.push("SSH_ASKPASS_REQUIRE=never".into());
+        }
+        argv.extend(args);
+        Ok(Self {
+            argv,
+            environment,
+            port: host.port,
+            channel,
+            password,
+            agent,
+            on_authenticated,
+        })
     }
-    lease.wait()?;
-    Ok(())
+
+    pub fn directory(&self) -> &Path {
+        self.channel.dir.path()
+    }
+
+    pub fn is_authenticated(&self) -> bool {
+        fs::symlink_metadata(self.directory().join("control"))
+            .is_ok_and(|info| info.file_type().is_socket())
+    }
+
+    pub fn password_fd(&self) -> Option<RawFd> {
+        self.password
+            .as_ref()
+            .map(|_| self.channel.listener.as_raw_fd())
+    }
+
+    pub fn offer_password(&mut self, pid: u32) -> Result<bool> {
+        if let Some(mut stream) = self.channel.accept(Some(pid))? {
+            if let Some(password) = self.password.take() {
+                stream.write_all(&password)?;
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    pub fn authenticated(&mut self) -> bool {
+        self.password.take();
+        self.agent.take();
+        self.on_authenticated.take().is_some_and(|lock| lock())
+    }
 }
 
 // The askpass executable is a symlink to this binary inside a private
@@ -384,6 +512,53 @@ mod tests {
     use super::*;
 
     #[test]
+    fn embedded_uses_isolated_control_sockets_and_never_exports_credentials() {
+        let host = Host {
+            alias: "fixture".into(),
+            hostname: "127.0.0.1".into(),
+            user: "test".into(),
+            port: Some(2222),
+            auth: Auth::Password,
+            ..Default::default()
+        };
+        let plan = || {
+            Embedded::new(
+                &host,
+                true,
+                Some(Secret::new(b"fixture-secret".to_vec())),
+                None,
+                None,
+            )
+            .unwrap()
+        };
+        let first = plan();
+        let second = plan();
+        assert_ne!(first.directory(), second.directory());
+        assert!(!first.is_authenticated());
+        assert!(first.password_fd().is_some());
+        assert!(
+            first
+                .argv
+                .iter()
+                .any(|a| a == "-oStrictHostKeyChecking=yes")
+        );
+        assert!(first.environment.iter().any(|a| a == "TERM=xterm-256color"));
+        assert!(
+            first
+                .argv
+                .iter()
+                .chain(&first.environment)
+                .all(|a| !a.contains("fixture-secret"))
+        );
+        let _listener = UnixListener::bind(first.directory().join("control")).unwrap();
+        assert!(first.is_authenticated());
+        assert!(!second.is_authenticated());
+        let path = first.directory().to_owned();
+        drop(first);
+        assert!(!path.exists());
+    }
+
+    #[test]
     fn ssh_args_enforce_strict_host_key_checking_and_managed_fields() {
         let host = Host {
             alias: "prod".into(),
@@ -392,6 +567,7 @@ mod tests {
             port: Some(2222),
             auth: Auth::Password,
             credential: None,
+            identity_file: String::new(),
         };
         let unmanaged = args(&host, false).unwrap();
         assert_eq!(unmanaged, ["-oStrictHostKeyChecking=yes", "--", "prod"]);

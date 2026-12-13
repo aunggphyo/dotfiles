@@ -464,6 +464,16 @@ apply_window_rule({
 })
 
 apply_window_rule({
+  name = "float-center-arch-ssh-manager",
+  match = {
+    class = [[^io\.github\.arch\.SshManager$]],
+    title = "^SSH Manager$",
+  },
+  float = true,
+  center = true,
+})
+
+apply_window_rule({
   name = "float-zoom-onedriver",
   match = {
     class = "([Zz]oom|onedriver|onedriver-launcher)",

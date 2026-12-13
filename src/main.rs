@@ -54,6 +54,8 @@ arch
 ├── notifyd\tRun the native Rust notification daemon
 ├── notify-client\tControl notifications and stream Waybar status
 ├── weather\tPrint cached weather as Waybar JSON
+├── ssh\tOpen or focus SSH Manager (Super+C)
+│   └── manager [--add | --edit HOST | --sessions | --keys | --settings]\tOpen a manager view
 ├── desktop\tApp discovery, themes and workspace helpers
 {desktop_tree}
 ├── commands\tList registered workflows
@@ -125,6 +127,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("__ssh-session") => workflows::ssh::connection::session(rest),
         Some("__ssh-init") if rest.is_empty() => workflows::ssh::init_vault(),
         Some("__ssh-ui") if rest.is_empty() => workflows::ssh::ui::serve(),
+        Some("__ssh-connect") if rest.is_empty() => workflows::ssh::ui::serve_connection(),
         Some("__session-start") => workflows::startup::start(rest),
         Some("doctor") if rest.is_empty() => toolkit::doctor(),
         Some("run") => toolkit::workflow(rest),

@@ -1071,7 +1071,6 @@ impl QuickSettings {
                             | "arch-spotlight-menus"
                             | "workspace-layout"
                             | "web-search"
-                            | "ssh-manager"
                             | "wallpaper-picker"
                     )
                 ) {

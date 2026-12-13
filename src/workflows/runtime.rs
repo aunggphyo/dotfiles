@@ -397,7 +397,7 @@ pub fn events(mut event: impl FnMut(&str) -> Result<()>) -> Result<()> {
 }
 pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> {
     let theme_path = config()?.join("hypr/rofi").join(theme);
-    let toggle = matches!(theme, "config-wallpaper.rasi" | "config-ssh.rasi");
+    let toggle = theme == "config-wallpaper.rasi";
     // Hold only the check/spawn interval: the next keypress must be able to
     // close the running menu rather than waiting for its selection to finish.
     let startup_lock = if toggle {
@@ -425,18 +425,10 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
     if theme_path.is_file() {
         command.arg("-config").arg(theme_path);
     }
-    if matches!(theme, "config-wallpaper.rasi" | "config-ssh.rasi") {
+    if toggle {
         command.arg("-theme-str").arg(crate::desktop::rofi_theme(
             &config()?.join("waybar/style.css"),
         )?);
-    }
-    let empty_ssh = theme == "config-ssh.rasi" && rows.is_empty();
-    if theme == "config-ssh.rasi" {
-        command.arg("-markup-rows");
-        if empty_ssh {
-            command.args(["-mesg", "No named SSH hosts in ~/.ssh/config", "-theme-str",
-                "mainbox { children: [ inputbar, message, footer ]; } message { padding: 16px 20px; } textbox-open { action: \"\"; }"]);
-        }
     }
     let mut child = command
         .stdin(Stdio::piped())
@@ -444,13 +436,7 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
         .spawn()?;
     drop(startup_lock);
     let mut input = child.stdin.take().ok_or("No Rofi stdin")?;
-    // With -no-custom Rofi exits on empty stdin. Keep the empty state open
-    // using a non-selectable entry behind the message-only layout.
-    let row_data = if empty_ssh {
-        "empty\0nonselectable\x1ftrue\n".to_owned()
-    } else {
-        rows.join("\n") + "\n"
-    };
+    let row_data = rows.join("\n") + "\n";
     let writer = std::thread::spawn(move || input.write_all(row_data.as_bytes()));
     let out = child.wait_with_output()?;
     let written = writer.join().map_err(|_| "Menu input writer failed")?;
@@ -462,9 +448,6 @@ pub fn menu(title: &str, rows: &[String], theme: &str) -> Result<Option<usize>> 
     }
     if !out.status.success() {
         return fail(format!("Rofi failed: {}", out.status));
-    }
-    if empty_ssh {
-        return Ok(None);
     }
     let index = String::from_utf8(out.stdout)?.trim().parse::<usize>()?;
     if index >= rows.len() {

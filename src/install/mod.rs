@@ -22,7 +22,11 @@ pub(crate) const RETIRED_LAUNCHERS: &[&str] = &[
     ".local/share/applications/io.github.arch.SystemMonitor.desktop",
     ".local/share/applications/io.github.arch.CleanupManager.desktop",
 ];
-const RETIRED_CLEANUP_POPUP: &str = ".config/quickshell/spotlight_menus/Cleanup.qml";
+const RETIRED_POPUPS: &[&str] = &[
+    ".config/quickshell/spotlight_menus/Cleanup.qml",
+    ".config/quickshell/ssh_manager/shell.qml",
+    ".config/hypr/rofi/config-ssh.rasi",
+];
 
 const STATE_DIR: &str = ".local/state/arch";
 
@@ -78,10 +82,14 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
         .chain([
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
-            PathBuf::from(RETIRED_CLEANUP_POPUP),
             PathBuf::from(SECRETS_PATH),
         ])
-        .chain(RETIRED_LAUNCHERS.iter().map(PathBuf::from))
+        .chain(
+            RETIRED_LAUNCHERS
+                .iter()
+                .chain(RETIRED_POPUPS)
+                .map(PathBuf::from),
+        )
     {
         let dest = target.join(name);
         check_parents(target, &dest)?;
@@ -436,6 +444,24 @@ fn install_snapshot(
             RemoveRetiredFile,
             SecretsService,
         }
+        // Old SSH popups linked shared Quickshell components into this directory.
+        // Journal the links themselves and leave their targets and custom files alone.
+        let popup = Path::new(".config/quickshell/ssh_manager");
+        let mut retired_links = Vec::new();
+        if target.join(popup).is_dir() {
+            check_parents(target, &target.join(popup).join("shell.qml"))?;
+            for entry in fs::read_dir(target.join(popup))? {
+                let entry = entry?;
+                let path = popup.join(entry.file_name());
+                if entry.file_type()?.is_symlink()
+                    && fs::read_link(entry.path())?
+                        == Path::new("../shared").join(entry.file_name())
+                    && !files.iter().any(|item| Path::new(&item.path) == path)
+                {
+                    retired_links.push((path, Source::RemoveRetiredFile));
+                }
+            }
+        }
         let destinations = files
             .iter()
             .map(|item| {
@@ -467,10 +493,12 @@ fn install_snapshot(
                     .iter()
                     .copied()
                     .filter(|_| desktop_binary.is_some())
-                    .chain(std::iter::once(RETIRED_CLEANUP_POPUP))
+                    .chain(RETIRED_POPUPS.iter().copied())
+                    .filter(|path| !files.iter().any(|entry| entry.path == *path))
                     .filter(|path| exists(&target.join(path)))
                     .map(|path| (PathBuf::from(path), Source::RemoveRetiredFile)),
             )
+            .chain(retired_links)
             .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)));
         for (destination_path, item) in destinations {
             let dest = target.join(&destination_path);

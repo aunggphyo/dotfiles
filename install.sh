@@ -53,12 +53,14 @@ install_packages() {
     command -v pacman >/dev/null 2>&1 || return 0
 
     local packages=() package
-    for package in base-devel glib2-devel gtk3 gtk4 gtk4-layer-shell; do
+    for package in base-devel glib2-devel gtk3 gtk4 gtk4-layer-shell vte4; do
         if ! pacman -Qq "$package" >/dev/null 2>&1; then
             packages+=("$package")
         elif [[ "$package" == gtk4 ]] && pkg-config --exists gtk4 2>/dev/null &&
             ! pkg-config --exists 'gtk4 >= 4.12'; then
             packages+=(gtk4)
+        elif [[ "$package" == vte4 ]] && ! pkg-config --exists 'vte-2.91-gtk4 >= 0.78'; then
+            packages+=(vte4)
         fi
     done
     if [[ -z "$repo_dir" ]] && ! command -v git >/dev/null 2>&1; then
@@ -234,8 +236,8 @@ main() {
     fi
     require_command cc 'Install base-devel.'
     require_command pkg-config 'Install base-devel.'
-    if ! pkg-config --exists gio-2.0 gtk+-3.0 'gtk4 >= 4.12' 'gtk4-layer-shell-0 >= 1'; then
-        printf 'Missing build libraries. Install glib2-devel, gtk3, gtk4 (4.12 or newer), and gtk4-layer-shell.\n' >&2
+    if ! pkg-config --exists gio-2.0 gtk+-3.0 'gtk4 >= 4.12' 'gtk4-layer-shell-0 >= 1' 'vte-2.91-gtk4 >= 0.78'; then
+        printf 'Missing build libraries. Install glib2-devel, gtk3, gtk4 (4.12 or newer), gtk4-layer-shell, and vte4 (0.78 or newer).\n' >&2
         exit 1
     fi
     if "$install_sddm"; then

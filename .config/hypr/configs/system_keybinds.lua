@@ -473,7 +473,7 @@ bind(
   exec_cmd("$HOME/.local/bin/arch launchfilemanager '$files' '$term'"),
   { description = "file manager" }
 )
-bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch rofi-ssh-menu"), { description = "SSH session manager" })
+bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch ssh manager"), { description = "SSH session manager" })
 bind("SUPER", "H", exec_cmd("$HOME/.local/bin/arch keyhints"), { description = "help / cheat sheet" })
 bind("SUPER ALT", "R", exec_cmd("$HOME/.local/bin/arch refresh"), { description = "refresh waybar and menus" })
 bind("SUPER ALT", "E", exec_cmd("$HOME/.local/bin/arch rofiemoji"), { description = "emoji menu" })

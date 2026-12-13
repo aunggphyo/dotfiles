@@ -66,7 +66,6 @@ fn load_components() {
     }
     for component in [
         "quickshell/app_launcher",
-        "quickshell/ssh_manager",
         "quickshell/battery_menu",
         "waybar/calendar",
     ] {
@@ -82,7 +81,6 @@ fn load_components() {
             ])
             .env("QT_QPA_PLATFORM", "wayland")
             .env("XDG_CONFIG_HOME", config)
-            .env("ARCH_SSH_PRELOAD", "1")
             .env("ARCH_LAUNCHER_PRELOAD", "1")
             .env(
                 "PULSE_COOKIE",
