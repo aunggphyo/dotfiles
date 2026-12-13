@@ -640,7 +640,7 @@
     },
     {
       "path": ".config/mpv/mpv.conf",
-      "sha256": "59bb7b1e569c9da979d9eb58e31ff0add786d85dc8b6dd986254dbb541d83284",
+      "sha256": "50978a5ed3dc6966b6fe26fbffec1d48a608b5a7690d8d07f83f0a610a6539f3",
       "mode": 420
     },
     {
@@ -656,6 +656,11 @@
     {
       "path": ".config/mpv/scripts/arch-osc.lua",
       "sha256": "c8156bafbb045022d846d1679e26f45e5793de716cf4a92f92f5fed3d36f248f",
+      "mode": 420
+    },
+    {
+      "path": ".config/mpv/scripts/arch-resume.lua",
+      "sha256": "333a66ba1f92d2df7b0ff24830a105f7102ed4c29f64781cd2cc8486b121452a",
       "mode": 420
     },
     {
