@@ -1,6 +1,6 @@
 mod apps;
 mod popup_theme;
-pub(crate) use popup_theme::rofi_theme;
+pub(crate) use popup_theme::{rofi_theme, sync_appearance};
 mod workspace;
 
 use crate::common::{Result, fail};

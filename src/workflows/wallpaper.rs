@@ -769,7 +769,15 @@ pub fn colors(path: Option<&Path>) -> Result<()> {
         .unwrap_or(crate::common::home()?.join(".local/state"))
         .join("hypr/global_theme");
     let theme = text(theme_path);
-    if theme.trim().is_empty() {
+    if let Some(palette) = super::appearance::palette() {
+        args.extend([
+            "run".into(),
+            "-s".into(),
+            "--palette".into(),
+            palette.into(),
+            owned.to_string_lossy().into(),
+        ]);
+    } else if theme.trim().is_empty() {
         args.extend(["run".into(), "-s".into(), owned.to_string_lossy().into()])
     } else {
         args.extend(["theme".into(), "--".into(), theme.trim().into()])

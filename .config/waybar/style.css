@@ -12,6 +12,7 @@
 @define-color waybar_hover_border #38383A;
 @define-color waybar_active_border #48484A;
 @define-color waybar_muted #98989D;
+@import url("appearance.css");
 
 * {
   font-family: "JetBrainsMono Nerd Font";

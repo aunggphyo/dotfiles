@@ -684,9 +684,6 @@ struct HardwareRow {
 
 impl HardwareRow {
     fn new(parent: &GtkBox, kind: Hardware, default_icon: &str) -> Rc<Self> {
-        let section = GtkBox::new(Orientation::Vertical, 6);
-        let root = GtkBox::new(Orientation::Horizontal, 6);
-        root.add_css_class("quick-control-row");
         let name = match kind {
             Hardware::Volume => "Output",
             Hardware::Microphone => "Microphone",
@@ -695,8 +692,8 @@ impl HardwareRow {
         let icon = Label::new(Some(default_icon));
         icon.add_css_class("hardware-icon");
         icon.set_width_request(20);
-        if matches!(kind, Hardware::Brightness) {
-            root.append(&icon);
+        let control = if matches!(kind, Hardware::Brightness) {
+            icon.clone().upcast::<gtk4::Widget>()
         } else {
             let btn = Button::new();
             btn.set_child(Some(&icon));
@@ -712,30 +709,15 @@ impl HardwareRow {
                     let _ = cmd.arg("-t").status();
                 });
             });
-            root.append(&btn);
-        }
+            btn.upcast()
+        };
         let min = if matches!(kind, Hardware::Brightness) {
             5.0
         } else {
             0.0
         };
         let scale = SegmentedControl::new(true, min, f64::from(kind.maximum()));
-        scale
-            .widget
-            .update_property(&[accessible::Property::Label(name)]);
-        let percent = Label::new(None);
-        percent.add_css_class("percentage");
-        percent.set_width_request(36);
-        percent.set_xalign(1.0);
-        let heading = GtkBox::new(Orientation::Horizontal, 6);
-        let label = Label::new(Some(name));
-        label.set_xalign(0.0);
-        label.set_hexpand(true);
-        heading.append(&label);
-        heading.append(&percent);
-        section.append(&heading);
-        root.append(&scale.widget);
-        section.append(&root);
+        let (section, percent) = super::quick::hardware_section(name, &control, &scale);
         parent.append(&section);
         let row = Rc::new(Self {
             kind,
@@ -1085,8 +1067,14 @@ impl ControlCenterWidgets {
         volume.root.append(&quick.output.button);
         let mic = HardwareRow::new(&quick.content, Hardware::Microphone, &cfg.mic_label);
         mic.root.append(&quick.input.button);
-        let backlight =
-            HardwareRow::new(&quick.content, Hardware::Brightness, &cfg.backlight_label);
+        let display_backlights = GtkBox::new(Orientation::Vertical, 0);
+        let backlight = HardwareRow::new(
+            &display_backlights,
+            Hardware::Brightness,
+            &cfg.backlight_label,
+        );
+        quick.append_keyboard_backlight(&display_backlights);
+        quick.content.append(&display_backlights);
 
         // 4. Title + Clear All
         let title_box = GtkBox::new(Orientation::Horizontal, 8);

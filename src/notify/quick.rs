@@ -1,4 +1,6 @@
 //! Compact Quick Settings surfaces and shared anchored device selectors.
+mod system;
+
 use super::motion::{MotionBin, TOKENS, backdrop_input};
 use crate::common::{Result, fail};
 use gtk4::{gdk, gio, glib, prelude::*};
@@ -68,6 +70,8 @@ fn devices(value: &Value, input: bool) -> Vec<Device> {
         .collect()
 }
 
+type ChoiceCallback = Rc<dyn Fn(String)>;
+
 pub(super) struct DeviceSelector {
     pub button: gtk4::ToggleButton,
     pub menu: MotionBin,
@@ -82,31 +86,41 @@ pub(super) struct DeviceSelector {
     selecting: Cell<bool>,
     pending_selection: RefCell<Option<String>>,
     revision: Cell<u64>,
+    choose: RefCell<Option<ChoiceCallback>>,
     state: RefCell<Option<(String, Vec<Device>)>>,
 }
 impl DeviceSelector {
     fn new(input: bool) -> Rc<Self> {
+        let (title, icon) = if input {
+            ("Microphone device", "mic")
+        } else {
+            ("Output device", "speaker")
+        };
+        Self::build(input, title, Some(crate::icons::glyph(icon)))
+    }
+
+    pub fn compact(title: &str) -> Rc<Self> {
+        Self::build(false, title, None)
+    }
+
+    fn build(input: bool, title: &str, symbol: Option<&str>) -> Rc<Self> {
         let button = gtk4::ToggleButton::new();
         button.add_css_class("device-selector");
-        button.update_property(&[gtk4::accessible::Property::Label(if input {
-            "Microphone device"
-        } else {
-            "Output device"
-        })]);
+        button.update_property(&[gtk4::accessible::Property::Label(title)]);
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-        let icon = gtk4::Label::new(Some(if input {
-            crate::icons::glyph("mic")
-        } else {
-            crate::icons::glyph("speaker")
-        }));
+        let icon = gtk4::Label::new(symbol);
         let label = gtk4::Label::new(Some("Unavailable"));
         label.set_hexpand(true);
         label.set_max_width_chars(1);
         label.set_xalign(0.0);
         label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        row.append(&icon);
+        if symbol.is_some() {
+            row.append(&icon);
+        } else {
+            label.set_max_width_chars(-1);
+        }
         row.append(&label);
-        row.append(&gtk4::Label::new(Some(crate::icons::glyph("chevron-down"))));
+        row.append(&quick_symbol("chevron-down", 11));
         button.set_child(Some(&row));
         let menu = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         menu.add_css_class("quick-device-menu");
@@ -125,7 +139,7 @@ impl DeviceSelector {
         menu.set_halign(gtk4::Align::Start);
         menu.set_valign(gtk4::Align::Start);
         menu.set_visible(false);
-        Rc::new(Self {
+        let selector = Rc::new(Self {
             button,
             menu,
             list,
@@ -139,9 +153,75 @@ impl DeviceSelector {
             selecting: Cell::new(false),
             pending_selection: RefCell::default(),
             revision: Cell::new(0),
+            choose: RefCell::default(),
             state: RefCell::default(),
-        })
+        });
+        let weak = Rc::downgrade(&selector);
+        selector.list.connect_row_activated(move |_, row| {
+            let Some(s) = weak.upgrade() else { return };
+            let choose = s.choose.borrow().clone();
+            if let Some(choose) = choose {
+                if let Some(label) = row.child().and_downcast::<gtk4::Label>() {
+                    choose(label.text().into());
+                }
+            } else {
+                let name = s
+                    .rows
+                    .borrow()
+                    .iter()
+                    .find(|(_, widget, _)| widget == row)
+                    .map(|(name, _, _)| name.clone());
+                if let Some(name) = name {
+                    s.close();
+                    s.select(name);
+                }
+            }
+        });
+        selector
     }
+
+    pub fn show_choice(&self, value: &str) {
+        self.label.set_text(value);
+        self.list.unselect_all();
+        let mut row = self.list.first_child().and_downcast::<gtk4::ListBoxRow>();
+        while let Some(item) = row {
+            let active = item
+                .child()
+                .and_downcast::<gtk4::Label>()
+                .is_some_and(|label| label.text() == value);
+            if active {
+                item.add_css_class("active");
+                self.list.select_row(Some(&item));
+            } else {
+                item.remove_css_class("active");
+            }
+            row = item.next_sibling().and_downcast::<gtk4::ListBoxRow>();
+        }
+    }
+
+    pub fn set_choices(&self, choices: &[String], on_select: impl Fn(String) + 'static) {
+        let old: Vec<_> = (0..)
+            .map_while(|index| self.list.row_at_index(index))
+            .filter_map(|row| row.child().and_downcast::<gtk4::Label>())
+            .map(|label| label.text().to_string())
+            .collect();
+        if old == choices {
+            return;
+        }
+        self.close();
+        while let Some(row) = self.list.first_child() {
+            self.list.remove(&row);
+        }
+        self.choose.replace(Some(Rc::new(on_select)));
+        for choice in choices {
+            let row = gtk4::ListBoxRow::new();
+            let label = gtk4::Label::new(Some(choice));
+            label.set_xalign(0.0);
+            row.set_child(Some(&label));
+            self.list.append(&row);
+        }
+    }
+
     fn place_menu(&self, panel: &gtk4::Overlay, keep_side: bool) -> bool {
         let Some(anchor) = self.button.compute_bounds(panel) else {
             return false;
@@ -161,7 +241,20 @@ impl DeviceSelector {
         let open_below = if keep_side {
             !self.open_above.get()
         } else {
-            below >= padding + height || below >= above
+            let near_bottom = self
+                .button
+                .root()
+                .and_downcast::<gtk4::Window>()
+                .is_some_and(|window| {
+                    window.is_anchor(Edge::Bottom)
+                        || window.monitor().is_some_and(|monitor| {
+                            let bottom = window.margin(Edge::Top)
+                                + window.height()
+                                + TOKENS.popup_enter_offset;
+                            monitor.geometry().height() - bottom <= padding
+                        })
+                });
+            !(near_bottom && above >= padding + 20) && (below >= padding + height || below >= above)
         };
         let space = if open_below { below } else { above };
         if width <= padding || space <= padding {
@@ -317,15 +410,6 @@ impl DeviceSelector {
                                 if selected == device.name {
                                     s.list.select_row(Some(&row));
                                 }
-                                let weak = Rc::downgrade(&s);
-                                let device = device.clone();
-                                row.connect_activate(move |_| {
-                                    let Some(s) = weak.upgrade() else {
-                                        return;
-                                    };
-                                    s.close();
-                                    s.select(device.name.clone());
-                                });
                             }
                         }
                         for (name, row, check) in s.rows.borrow().iter() {
@@ -414,6 +498,7 @@ pub(super) struct QuickSettings {
     pub content: gtk4::Box,
     pub output: Rc<DeviceSelector>,
     pub input: Rc<DeviceSelector>,
+    system: Rc<system::SystemControls>,
     languages: gtk4::Box,
     language_busy: Cell<bool>,
     language_revision: Cell<u64>,
@@ -423,24 +508,56 @@ pub(super) struct QuickSettings {
     open_revision: Cell<u64>,
     events: RefCell<Option<gio::SocketConnection>>,
     events_connecting: Cell<bool>,
+    monitor_geometry: RefCell<Option<(gdk::Monitor, glib::SignalHandlerId)>>,
     pub on_foreign_popup: RefCell<Option<Rc<dyn Fn()>>>,
 }
-fn quick_symbol(name: &str, size: i32) -> gtk4::Image {
+pub(super) fn quick_symbol(name: &str, size: i32) -> gtk4::Image {
     let image = gtk4::Image::new();
     image.set_pixel_size(size);
     image.set_valign(gtk4::Align::Center);
     if let Some(css) = super::model::css_path() {
-        let path = css
-            .with_file_name("icons")
-            .join(format!("lucide-{name}-symbolic.svg"));
-        let file = gio::File::for_path(path);
-        image.set_paintable(Some(&gtk4::IconPaintable::for_file(
-            &file,
-            size,
-            image.scale_factor(),
-        )));
+        let file = gio::File::for_path(
+            css.with_file_name("icons")
+                .join(format!("lucide-{name}-symbolic.svg")),
+        );
+        // Load this exact SVG so GTK cannot substitute a themed system icon.
+        let load = move |image: &gtk4::Image| {
+            let paintable = gtk4::IconPaintable::for_file(&file, size, image.scale_factor());
+            image.set_paintable(Some(&paintable));
+        };
+        load(&image);
+        image.connect_scale_factor_notify(load);
     }
     image
+}
+
+pub(super) fn hardware_section(
+    name: &str,
+    icon: &impl IsA<gtk4::Widget>,
+    scale: &super::segmented::SegmentedControl,
+) -> (gtk4::Box, gtk4::Label) {
+    let section = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
+    let heading = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+    let label = gtk4::Label::new(Some(name));
+    label.set_xalign(0.0);
+    label.set_hexpand(true);
+    heading.append(&label);
+    let percent = gtk4::Label::new(None);
+    percent.add_css_class("percentage");
+    percent.set_width_request(36);
+    percent.set_xalign(1.0);
+    heading.append(&percent);
+    section.append(&heading);
+
+    let controls = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
+    controls.add_css_class("quick-control-row");
+    controls.append(icon);
+    scale
+        .widget
+        .update_property(&[gtk4::accessible::Property::Label(name)]);
+    controls.append(&scale.widget);
+    section.append(&controls);
+    (section, percent)
 }
 
 impl QuickSettings {
@@ -480,7 +597,6 @@ impl QuickSettings {
         header.append(&title);
         header.append(&update);
         root.append(&header);
-        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
         let language_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
         language_row.add_css_class("quick-language-row");
         language_row.append(&quick_symbol("languages", 18));
@@ -499,13 +615,16 @@ impl QuickSettings {
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
         content.add_css_class("quick-content");
         root.append(&content);
+        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let system = system::SystemControls::new();
+        root.append(system.widget());
         let overlay = gtk4::Overlay::new();
         overlay.set_child(Some(&root));
         let motion = MotionBin::new(&overlay);
         window.set_child(Some(&motion));
         let output = DeviceSelector::new(false);
         let input = DeviceSelector::new(true);
-        for selector in [&output, &input] {
+        for selector in [&output, &input, &system.scale, &system.rate] {
             overlay.add_overlay(&selector.menu);
             overlay.set_measure_overlay(&selector.menu, false);
             overlay.set_clip_overlay(&selector.menu, true);
@@ -516,6 +635,7 @@ impl QuickSettings {
             content,
             output,
             input,
+            system,
             languages,
             language_busy: Cell::new(false),
             language_revision: Cell::new(0),
@@ -525,21 +645,26 @@ impl QuickSettings {
             open_revision: Cell::new(0),
             events: RefCell::default(),
             events_connecting: Cell::new(false),
+            monitor_geometry: RefCell::default(),
             on_foreign_popup: RefCell::default(),
         });
         // Keep the dropdown inside the existing GTK surface. Opening it
         // needs neither a Wayland popup/grab nor a new audio query.
-        for (selector, other) in [(&q.output, &q.input), (&q.input, &q.output)] {
+        for selector in q.selectors() {
             let weak = Rc::downgrade(selector);
-            let other = Rc::downgrade(other);
+            let settings = Rc::downgrade(&q);
             selector.button.connect_toggled(move |button| {
-                let Some(s) = weak.upgrade() else { return };
+                let Some((s, q)) = weak.upgrade().zip(settings.upgrade()) else {
+                    return;
+                };
                 if !button.is_active() {
                     s.menu.dropdown(false, s.open_above.get());
                     return;
                 }
-                if let Some(other) = other.upgrade() {
-                    other.close();
+                for other in q.selectors() {
+                    if !Rc::ptr_eq(other, &s) {
+                        other.close();
+                    }
                 }
                 if let Some(panel) = s.menu.parent().and_downcast::<gtk4::Overlay>()
                     && s.place_menu(&panel, false)
@@ -563,7 +688,7 @@ impl QuickSettings {
                 return;
             };
             let point = gtk4::graphene::Point::new(x as f32, y as f32);
-            for s in [&q.output, &q.input] {
+            for s in q.selectors() {
                 if s.menu.opened()
                     && !s
                         .menu
@@ -614,12 +739,34 @@ impl QuickSettings {
             }
         });
         q.watch_languages();
+        let weak = Rc::downgrade(&q);
+        WidgetExt::display(&q.window)
+            .monitors()
+            .connect_items_changed(move |_, _, _, _| {
+                if let Some(q) = weak.upgrade() {
+                    q.system.refresh_displays(true);
+                }
+            });
         q.output.refresh();
         q.input.refresh();
         q
     }
+    pub fn append_keyboard_backlight(&self, brightness_group: &gtk4::Box) {
+        self.system
+            .append_keyboard_backlight(brightness_group, self.content.spacing());
+    }
+
+    fn selectors(&self) -> [&Rc<DeviceSelector>; 4] {
+        [
+            &self.output,
+            &self.input,
+            &self.system.scale,
+            &self.system.rate,
+        ]
+    }
+
     fn dismiss_device_menu(&self) -> bool {
-        for selector in [&self.output, &self.input] {
+        for selector in self.selectors() {
             if selector.menu.opened() {
                 selector.close();
                 selector.button.grab_focus();
@@ -635,8 +782,9 @@ impl QuickSettings {
     pub fn close(&self) {
         self.open_revision
             .set(self.open_revision.get().wrapping_add(1));
-        self.output.close();
-        self.input.close();
+        for selector in self.selectors() {
+            selector.close();
+        }
         self.tooltip_guard.borrow_mut().take();
         self.motion
             .popup(&self.window, false, self.window.is_anchor(Edge::Bottom));
@@ -670,6 +818,7 @@ impl QuickSettings {
         let revision = self.open_revision.get().wrapping_add(1);
         self.open_revision.set(revision);
         let monitor = monitor.clone();
+        self.system.select_monitor(name);
         self.present(&monitor, monitors, distance, left, bottom);
         let q = self.clone();
         glib::spawn_future_local(async move {
@@ -692,6 +841,22 @@ impl QuickSettings {
         bottom: bool,
     ) {
         self.window.set_monitor(Some(monitor));
+        // GDK and layer-shell use logical coordinates at every compositor scale.
+        // Clamp the original anchor again if the output's logical width changes.
+        let previous = self.monitor_geometry.borrow_mut().take();
+        if let Some((monitor, signal)) = previous {
+            monitor.disconnect(signal);
+        }
+        let weak = Rc::downgrade(self);
+        let signal = monitor.connect_geometry_notify(move |monitor| {
+            if let Some(q) = weak.upgrade() {
+                let left = left.min((monitor.geometry().width() - 350 - 8).max(0));
+                q.window.set_margin(Edge::Left, left);
+                q.system.refresh_displays(false);
+            }
+        });
+        self.monitor_geometry
+            .replace(Some((monitor.clone(), signal)));
         self.window.set_anchor(Edge::Top, !bottom);
         self.window.set_anchor(Edge::Bottom, bottom);
         self.window.set_margin(
@@ -889,6 +1054,7 @@ impl QuickSettings {
                     q.refresh_languages();
                 }
                 if line.starts_with("configreloaded>>") {
+                    q.system.refresh_displays(true);
                     super::motion::refresh_preference().await;
                 }
                 if line.starts_with("monitorremoved>>") {
@@ -1042,6 +1208,9 @@ fn switch_language(code: &str, fcitx: bool) -> Result<()> {
 
 impl Drop for QuickSettings {
     fn drop(&mut self) {
+        if let Some((monitor, signal)) = self.monitor_geometry.get_mut().take() {
+            monitor.disconnect(signal);
+        }
         for backdrop in self.backdrops.get_mut().drain(..) {
             backdrop.close();
         }

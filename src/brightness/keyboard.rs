@@ -40,16 +40,79 @@ fn select(root: &Path, requested: Option<&str>) -> Result<PathBuf> {
     selected.ok_or_else(|| "No keyboard backlight device found in /sys/class/leds; the kernel driver must expose a kbd_backlight LED device".into())
 }
 
+const ROOT: &str = "/sys/class/leds";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Keyboard {
+    pub path: PathBuf,
+    pub current: u32,
+    pub max: u32,
+}
+
+impl Keyboard {
+    pub fn discover() -> Result<Self> {
+        let requested = env::var("KBD_BACKLIGHT_DEVICE").ok();
+        let path = select(Path::new(ROOT), requested.as_deref())?;
+        let keyboard = Self::read(path)?;
+        // A read-only LED needs a session authorized to use logind's LED API.
+        if rustix::fs::access(
+            keyboard.path.join("brightness"),
+            rustix::fs::Access::WRITE_OK,
+        )
+        .is_err()
+        {
+            let bus = crate::bus::connect(gio::BusType::System)?;
+            let session = crate::bus::properties(
+                &bus,
+                "org.freedesktop.login1",
+                "/org/freedesktop/login1/session/auto",
+                "org.freedesktop.login1.Session",
+            )?;
+            if session.lookup::<bool>("Active").ok().flatten() != Some(true) {
+                return fail("No active session for keyboard brightness control");
+            }
+        }
+        Ok(keyboard)
+    }
+
+    pub fn read(path: PathBuf) -> Result<Self> {
+        let current = read_value(&path.join("brightness"))?;
+        let max = read_value(&path.join("max_brightness"))?;
+        if max == 0 || current > max {
+            return fail(format!(
+                "Invalid keyboard backlight levels in {}",
+                path.display()
+            ));
+        }
+        Ok(Self { path, current, max })
+    }
+
+    pub fn percent(&self, level: u32) -> u32 {
+        percentage(level, self.max)
+    }
+
+    pub fn set(&self, raw: u32) -> Result<Self> {
+        if raw > self.max {
+            return fail("Keyboard brightness is out of range");
+        }
+        write(&self.path, raw)?;
+        Self::read(self.path.clone())
+    }
+}
+
+fn write(path: &Path, raw: u32) -> Result<()> {
+    match write_value(&path.join("brightness"), raw) {
+        Err(error) if path.parent() == Some(Path::new(ROOT)) => {
+            super::set_via_logind(path, "leds", raw)
+                .map_err(|err| format!("{error}. logind: {err}").into())
+        }
+        result => result,
+    }
+}
+
 fn execute(root: &Path, requested: Option<&str>, action: &str) -> Result<u32> {
     let path = select(root, requested)?;
-    let current = read_value(&path.join("brightness"))?;
-    let max = read_value(&path.join("max_brightness"))?;
-    if max == 0 || current > max {
-        return fail(format!(
-            "Invalid keyboard backlight levels in {}",
-            path.display()
-        ));
-    }
+    let Keyboard { path, current, max } = Keyboard::read(path)?;
     if action == "get" {
         return Ok(percentage(current, max));
     }
@@ -66,7 +129,7 @@ fn execute(root: &Path, requested: Option<&str>, action: &str) -> Result<u32> {
         }
         _ => return fail("Invalid keyboard backlight action"),
     };
-    write_value(&path.join("brightness"), next)?;
+    write(&path, next)?;
     Ok(percentage(next, max))
 }
 
@@ -76,7 +139,7 @@ pub fn control(action: &str) -> Result<()> {
         Err(env::VarError::NotPresent) => None,
         Err(error) => return Err(error.into()),
     };
-    let value = execute(Path::new("/sys/class/leds"), requested.as_deref(), action)?;
+    let value = execute(Path::new(ROOT), requested.as_deref(), action)?;
     if action == "get" {
         println!("{value}%");
     } else {

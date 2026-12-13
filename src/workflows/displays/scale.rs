@@ -2,7 +2,10 @@
 use super::{Result, fail, lua, monitor_lua_path};
 use std::{fs, io::ErrorKind, path::PathBuf};
 
-pub(super) fn prepare(port: &str, scale: f64) -> Result<Option<(PathBuf, String)>> {
+pub(super) fn prepare(
+    port: &str,
+    change: super::MonitorChange,
+) -> Result<Option<(PathBuf, String)>> {
     if port.is_empty() {
         return fail("Focused monitor did not report an output name");
     }
@@ -26,11 +29,17 @@ pub(super) fn prepare(port: &str, scale: f64) -> Result<Option<(PathBuf, String)
         Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.into()),
     };
-    let updated = edit(&original, port, scale)?;
+    let updated = edit_rule(&original, port, change)?;
     Ok((updated != original).then_some((path, updated)))
 }
 
+#[cfg(test)]
 fn edit(source: &str, port: &str, scale: f64) -> Result<String> {
+    edit_rule(source, port, super::MonitorChange::Scale(scale))
+}
+
+fn edit_rule(source: &str, port: &str, change: super::MonitorChange) -> Result<String> {
+    let (key, replacement) = change.field();
     // Keep byte offsets so comments, quotes, indentation and line endings survive.
     let lexer = regex_lite::Regex::new(
         r#"(?s)--\[=*\[|--[^\n]*|\[=*\[|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[a-zA-Z_][a-zA-Z_0-9]*|[0-9]+(?:\.[0-9]+)?|\S"#,
@@ -98,24 +107,25 @@ fn edit(source: &str, port: &str, scale: f64) -> Result<String> {
         {
             continue;
         }
-        if let Some(value) = field("scale") {
+        if let Some(value) = field(key) {
             if value.len() != 3 {
-                return fail("Cannot overwrite a computed monitor scale");
+                return fail(format!("Cannot overwrite a computed monitor {key}"));
             }
             let literal = value[2];
             let quoted = literal.as_str().starts_with(['"', '\'']);
-            if (quoted && literal.as_str().len() < 2)
-                || (!quoted && literal.as_str().parse::<f64>().is_err())
-            {
-                return fail("Cannot overwrite a computed monitor scale");
+            if matches!(change, super::MonitorChange::Scale(_)) {
+                if !quoted && literal.as_str().parse::<f64>().is_err() {
+                    return fail("Cannot overwrite a computed monitor scale");
+                }
+                let pad = usize::from(quoted);
+                result.replace_range(literal.start() + pad..literal.end() - pad, &replacement);
+            } else if quoted {
+                result.replace_range(literal.range(), &replacement);
+            } else {
+                return fail("Cannot overwrite a computed monitor mode");
             }
-            let pad = usize::from(quoted);
-            result.replace_range(
-                literal.start() + pad..literal.end() - pad,
-                &scale.to_string(),
-            );
         } else {
-            result.insert_str(start, &format!(" scale = {scale},"));
+            result.insert_str(start, &format!(" {key} = {replacement},"));
         }
         return Ok(result);
     }
@@ -123,7 +133,7 @@ fn edit(source: &str, port: &str, scale: f64) -> Result<String> {
         result.push('\n');
     }
     result.push_str(&format!(
-        "hl.monitor({{ output = {}, scale = {scale} }})\n",
+        "hl.monitor({{ output = {}, {key} = {replacement} }})\n",
         lua(port)
     ));
     Ok(result)

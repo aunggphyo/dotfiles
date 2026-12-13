@@ -200,6 +200,35 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
     Ok(())
 }
 
+/// Reuse the same palette inputs, generated CSS, Rasi and QML fallbacks as
+/// popup-theme --sync. The overrides file also updates the running QML loaders.
+pub(crate) fn sync_appearance(config: &Path, light: bool) -> Result<()> {
+    let waybar = config.join("waybar");
+    let overrides = waybar.join("appearance.css");
+    let mut css = include_str!("../../.config/waybar/appearance.css").to_owned();
+    if light {
+        css.push_str(concat!(
+            "@define-color waybar_surface #f3f3f5;\n",
+            "@define-color waybar_text #303036;\n",
+            "@define-color waybar_border #dadade;\n",
+            "@define-color waybar_hover #e9e9ed;\n",
+            "@define-color waybar_hover_text #242429;\n",
+            "@define-color waybar_hover_border #d4d4da;\n",
+            "@define-color waybar_active_border #bcbcc4;\n",
+            "@define-color waybar_muted #61616d;\n",
+        ));
+    }
+    let old = fs::read_to_string(&overrides).unwrap_or_default();
+    if old != css {
+        crate::common::write_atomic(&overrides, css.as_bytes())?;
+    }
+    let result = theme(&waybar.join("style.css")).and_then(|tokens| sync_styles(config, &tokens));
+    if result.is_err() && old != css {
+        let _ = crate::common::write_atomic(&overrides, old.as_bytes());
+    }
+    result
+}
+
 type Colors = HashMap<String, String>;
 
 fn expand(path: &Path) -> Result<PathBuf> {
@@ -562,6 +591,7 @@ mod tests {
             fs::read_to_string(crate::common::repo().join(".config/waybar/style.css")).unwrap();
         fs::write(dir.path().join("popup.css"), "").unwrap();
         fs::write(dir.path().join("radius.css"), "").unwrap();
+        fs::write(dir.path().join("appearance.css"), "").unwrap();
         fs::write(&palette,css.clone()+"\n.module:not(#custom-separator) { border: 2px solid @waybar_border; border-radius: 9px; opacity: 0.85; font-family: 'Noto Sans'; font-weight: normal; }\n.module:hover {border-radius: 99px;}").unwrap();
         fs::write(&style, "@import url(\"palette.css\");").unwrap();
         std::os::unix::fs::symlink(&style, &link).unwrap();
@@ -612,6 +642,7 @@ mod tests {
         .unwrap();
         fs::write(waybar.join("popup.css"), "").unwrap();
         fs::write(waybar.join("radius.css"), "").unwrap();
+        fs::write(waybar.join("appearance.css"), "").unwrap();
         fs::write(
             notifications.join("style.css"),
             include_str!("../../.config/arch/notifications/style.css")

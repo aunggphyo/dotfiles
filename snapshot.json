@@ -68,7 +68,7 @@
     },
     {
       "path": ".config/ghostty/config",
-      "sha256": "0309f4a1852bdf72421dd76d940b39f48abb5c7866c4109a1b33707db1e5ae6b",
+      "sha256": "17fcc5398889452570f2d39d77c01abd818b3d0b911a4b3a7f59e87bfa40f7ca",
       "mode": 420
     },
     {
@@ -610,7 +610,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "401ee189d5a4968393f49fb755712613bba2bc380d49be476d1b98f341a662b3",
+      "sha256": "b8029fadbfec062a1f73d37c54aaf55d7053964a600aa7b7ee413e1b0c92d2b9",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "764dceae0f6a3e8906842a26ced4317da03ed93bb43c67afeea9c2a4dff17cce",
+      "sha256": "48c0257a7c38a384ce7ca7fb5ae7355122f4d563ae125b11bdbbbf32b3f64b2f",
       "mode": 420
     },
     {
@@ -2927,6 +2927,61 @@
     {
       "path": ".config/systemd/user/xdg-desktop-portal-gtk.service.d/chooser.conf",
       "sha256": "4fab3eb4c35cabeb55a141f5fdd621528062ac5464e3f5d50c28a47e17ef6b49",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-coffee-symbolic.svg",
+      "sha256": "95d2cdcc7a474a87674a93f96e8293a717f8bc46c828504bba9703f271e426cf",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-keyboard-symbolic.svg",
+      "sha256": "2406b0b56eff33a1e5853c8655c401dd17cb11bf47e31757888dfd037027c8a7",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-monitor-symbolic.svg",
+      "sha256": "63f6aca9ca464c3461554bef600e633943345aa5186bdf6fea0637ed9466af18",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-moon-star-symbolic.svg",
+      "sha256": "5da81dd7f1906ae3c217d2c3080b390b9b94080a08ff2cda241ec092bf7f6089",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-moon-symbolic.svg",
+      "sha256": "f48f3a5d0127e10c6ef281fc201bb157092356f3c96f3589134d68429af4456f",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-palette-symbolic.svg",
+      "sha256": "66f2607934467ae1552e9cc1a6e5e9e2fff07c4b0d557d6ed09f0b07af8da549",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-scaling-symbolic.svg",
+      "sha256": "cb6f403461a5de8b9658f26fb83b133e3964f31d2fb9a87d50a6ae6a3e08c5b2",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-sun-symbolic.svg",
+      "sha256": "cf0148fa708d10b001a52eaf0141562c13866d92421611f7b90981d67aa15c30",
+      "mode": 420
+    },
+    {
+      "path": ".config/waybar/appearance.css",
+      "sha256": "bcab3edee75dcccfdafd2510a113fc798f50b94549d96c8c2359bcca72b22912",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-thermometer-symbolic.svg",
+      "sha256": "96846cef3f48e557b19a4dca91e7b1339d090610b87052d6836b8c93cb12cf27",
+      "mode": 420
+    },
+    {
+      "path": ".config/arch/notifications/icons/lucide-chevron-down-symbolic.svg",
+      "sha256": "e1ea00f0e8486ef04395436cb95389c8262cea1f7e321418c74180570c378d56",
       "mode": 420
     }
   ]

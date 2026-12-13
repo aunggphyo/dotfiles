@@ -53,13 +53,28 @@ impl std::ops::Deref for SegmentedControl {
 
 impl SegmentedControl {
     pub fn new(interactive: bool, minimum: f64, maximum: f64) -> Self {
+        Self::with_step(interactive, minimum, maximum, None)
+    }
+
+    pub fn stepped(minimum: f64, maximum: f64, step: f64) -> Self {
+        Self::with_step(true, minimum, maximum, Some(step))
+    }
+
+    fn with_step(interactive: bool, minimum: f64, maximum: f64, step: Option<f64>) -> Self {
         let widget = gtk4::DrawingArea::new();
         widget.set_hexpand(true);
         widget.set_valign(gtk4::Align::Center);
         widget.set_content_width(77);
         widget.set_content_height(if interactive { 28 } else { 8 });
         widget.add_css_class("segmented-control");
-        let adjustment = gtk4::Adjustment::new(minimum, minimum, maximum, 5.0, 5.0, 0.0);
+        let adjustment = gtk4::Adjustment::new(
+            minimum,
+            minimum,
+            maximum,
+            step.unwrap_or(5.0),
+            step.unwrap_or(5.0),
+            0.0,
+        );
         let muted = Rc::new(Cell::new(false));
         let state = adjustment.clone();
         let mute = muted.clone();
@@ -103,7 +118,12 @@ impl SegmentedControl {
                 let fraction = if mute.get() {
                     0.0
                 } else {
-                    let filled = state.value() / state.upper() * f64::from(SEGMENTS);
+                    let fraction = if step.is_some() {
+                        (state.value() - state.lower()) / (state.upper() - state.lower())
+                    } else {
+                        state.value() / state.upper()
+                    };
+                    let filled = fraction * f64::from(SEGMENTS);
                     if interactive {
                         f64::from(u8::from(f64::from(index) < filled.round()))
                     } else {
@@ -152,38 +172,31 @@ impl SegmentedControl {
                 start.set(x);
                 if let Some(w) = weak.upgrade() {
                     w.grab_focus();
-                    a.set_value(f64::from(snap(
-                        x / f64::from(w.width().max(1)) * maximum,
-                        maximum,
-                    )));
+                    drag_value(&a, x / f64::from(w.width().max(1)), step.is_some());
                 }
             });
             let a = adjustment.clone();
             let weak = widget.downgrade();
             drag.connect_drag_update(move |_, dx, _| {
                 if let Some(w) = weak.upgrade() {
-                    a.set_value(f64::from(snap(
-                        (origin.get() + dx) / f64::from(w.width().max(1)) * maximum,
-                        maximum,
-                    )));
+                    drag_value(
+                        &a,
+                        (origin.get() + dx) / f64::from(w.width().max(1)),
+                        step.is_some(),
+                    );
                 }
             });
             widget.add_controller(drag);
             let keys = gtk4::EventControllerKey::new();
             let a = adjustment.clone();
             keys.connect_key_pressed(move |_, key, _, _| {
-                let value =
-                    match key {
-                        gdk::Key::Left | gdk::Key::Down => f64::from(
-                            crate::controls::stepped_level(a.value() as u32, false, maximum as u32),
-                        ),
-                        gdk::Key::Right | gdk::Key::Up => f64::from(
-                            crate::controls::stepped_level(a.value() as u32, true, maximum as u32),
-                        ),
-                        gdk::Key::Home => minimum,
-                        gdk::Key::End => maximum,
-                        _ => return glib::Propagation::Proceed,
-                    };
+                let value = match key {
+                    gdk::Key::Left | gdk::Key::Down => arrow_value(&a, false, step.is_some()),
+                    gdk::Key::Right | gdk::Key::Up => arrow_value(&a, true, step.is_some()),
+                    gdk::Key::Home => a.lower(),
+                    gdk::Key::End => a.upper(),
+                    _ => return glib::Propagation::Proceed,
+                };
                 a.set_value(value);
                 glib::Propagation::Stop
             });
@@ -195,11 +208,7 @@ impl SegmentedControl {
             let a = adjustment.clone();
             scroll.connect_scroll(move |_, _, dy| {
                 if dy != 0.0 {
-                    a.set_value(f64::from(crate::controls::stepped_level(
-                        a.value() as u32,
-                        dy < 0.0,
-                        maximum as u32,
-                    )));
+                    a.set_value(arrow_value(&a, dy < 0.0, step.is_some()));
                 }
                 glib::Propagation::Stop
             });
@@ -215,6 +224,29 @@ impl SegmentedControl {
     pub fn set_muted(&self, muted: bool) {
         self.muted.set(muted);
         self.widget.queue_draw();
+    }
+}
+
+fn drag_value(a: &gtk4::Adjustment, fraction: f64, custom: bool) {
+    let value = if custom {
+        let range = a.upper() - a.lower();
+        let step = a.step_increment();
+        a.lower() + (fraction.clamp(0.0, 1.0) * range / step).round() * step
+    } else {
+        f64::from(snap(fraction * a.upper(), a.upper()))
+    };
+    a.set_value(value);
+}
+
+fn arrow_value(a: &gtk4::Adjustment, increase: bool, custom: bool) -> f64 {
+    if custom {
+        a.value() + a.step_increment() * if increase { 1.0 } else { -1.0 }
+    } else {
+        f64::from(crate::controls::stepped_level(
+            a.value() as u32,
+            increase,
+            a.upper() as u32,
+        ))
     }
 }
 

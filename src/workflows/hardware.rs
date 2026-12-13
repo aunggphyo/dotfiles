@@ -323,46 +323,7 @@ pub fn battery(args: &[String]) -> Result<()> {
 }
 
 pub fn nightlight(args: &[String]) -> Result<()> {
-    let action = action(args, "toggle", &["on", "off", "toggle", "status", "init"])?;
-    let path = cache()?.join(".hyprsunset_state");
-    let saved = text(&path).trim() == "on";
-    let running = status("pgrep", &["-x", "hyprsunset"]);
-    if action == "status" {
-        let on = saved && running;
-        println!(
-            "{}",
-            json!({"text":if on{crate::icons::glyph("sunset")}else{crate::icons::glyph("sun")},"class":if on{"on"}else{"off"},"tooltip":if on{"Night light on"}else{"Night light off"}})
-        );
-        return Ok(());
-    }
-    let on = match action {
-        "on" => true,
-        "off" => false,
-        "init" => saved,
-        _ => !(saved || running),
-    };
-    if on {
-        let temp = env::var("HYPRSUNSET_TEMP").unwrap_or_else(|_| "4500".into());
-        let kelvin: u32 = temp.parse()?;
-        if !(1000..=20000).contains(&kelvin) {
-            return fail("Invalid color temperature");
-        }
-        if !(running && status("hyprctl", &["hyprsunset", "temperature", &temp])) {
-            let _ = run("pkill", &["-x", "hyprsunset"]);
-            launch("hyprsunset", &["-t", &temp])?;
-        }
-    } else {
-        if running {
-            let _ = run("hyprctl", &["hyprsunset", "identity"]);
-            run("pkill", &["-x", "hyprsunset"])?;
-        }
-    }
-    save(path, if on { "on\n" } else { "off\n" })?;
-    let _ = run("pkill", &["-RTMIN+9", "waybar"]);
-    if action != "init" {
-        notify("Night light", if on { "Enabled" } else { "Disabled" })
-    }
-    Ok(())
+    super::night_light::cli(args)
 }
 
 pub fn blur(args: &[String]) -> Result<()> {

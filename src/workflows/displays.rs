@@ -982,50 +982,170 @@ pub fn display(args: &[String]) -> Result<()> {
         }
         _ => return fail("Usage: arch display [--get | --scale FACTOR]"),
     };
-    let live = monitors()?;
-    let focused = live
-        .iter()
-        .find(|m| m["focused"] == true && m["disabled"] != true)
-        .ok_or("No focused active monitor")?;
-    let port = strv(focused, "name");
-    let current = focused["scale"]
-        .as_f64()
-        .ok_or("Monitor did not report its scale")?;
-    let Some(scale) = requested else {
+    if let Some(scale) = requested {
+        let port = update_monitor(None, MonitorChange::Scale(scale))?;
+        println!("{port}: {scale}×");
+    } else {
+        let monitor = active_monitor(None)?;
+        let port = strv(&monitor, "name");
+        let current = monitor["scale"]
+            .as_f64()
+            .ok_or("Monitor did not report its scale")?;
         println!("{port}: {current}×");
-        return Ok(());
-    };
-    let edit = scale::prepare(port, scale)?;
-    if scale != current {
-        apply_scale(port, scale)?;
     }
-    if let Some((path, contents)) = edit {
-        save(&path, contents)
-            .map_err(|e| format!("Scale applied but could not save {}: {e}", path.display()))?;
-    }
-    println!("{port}: {scale}×");
     Ok(())
 }
 
-fn apply_scale(port: &str, scale: f64) -> Result<()> {
-    eval(&format!(
-        "hl.monitor({{ output = {}, scale = {scale} }})",
-        lua(port)
-    ))?;
-    for _ in 0..10 {
-        if monitors()?.iter().any(|m| {
-            strv(m, "name") == port
-                && m["scale"]
-                    .as_f64()
-                    .is_some_and(|actual| (actual - scale).abs() < 0.0001)
-        }) {
-            return Ok(());
+#[derive(Clone, Copy)]
+pub(crate) enum MonitorChange<'a> {
+    Scale(f64),
+    Mode(&'a str),
+}
+
+impl MonitorChange<'_> {
+    fn field(self) -> (&'static str, String) {
+        match self {
+            Self::Scale(scale) => ("scale", scale.to_string()),
+            Self::Mode(mode) => ("mode", lua(mode)),
         }
-        sleep(100);
     }
-    fail(format!(
-        "Hyprland did not apply the requested scale on {port}"
-    ))
+
+    fn apply(self, port: &str) -> Result<()> {
+        let (key, value) = self.field();
+        eval(&format!(
+            "hl.monitor({{ output = {}, {key} = {value} }})",
+            lua(port)
+        ))
+    }
+}
+
+pub(crate) fn valid_scale(monitor: &Value, scale: f64) -> bool {
+    scale.is_finite()
+        && scale > 0.0
+        && ["width", "height"].iter().all(|key| {
+            monitor[*key].as_u64().is_some_and(|pixels| {
+                let logical = pixels as f64 / scale;
+                logical.round() >= 1.0 && (logical - logical.round()).abs() < 0.001
+            })
+        })
+}
+
+pub(crate) fn refresh_modes(monitor: &Value) -> Vec<&str> {
+    let size = format!("{}x{}@", monitor["width"], monitor["height"]);
+    array(&monitor["availableModes"])
+        .iter()
+        .filter_map(Value::as_str)
+        .filter_map(|mode| mode.strip_suffix("Hz"))
+        .filter(|mode| {
+            mode.strip_prefix(&size)
+                .is_some_and(|hz| hz.parse::<f64>().is_ok_and(|hz| hz.is_finite() && hz > 0.0))
+        })
+        .collect()
+}
+
+fn active_monitor(port: Option<&str>) -> Result<Value> {
+    monitors()?
+        .into_iter()
+        .find(|monitor| {
+            monitor["disabled"] != true
+                && port.map_or_else(
+                    || monitor["focused"] == true,
+                    |name| strv(monitor, "name") == name,
+                )
+        })
+        .ok_or_else(|| match port {
+            Some(port) => format!("Monitor {port} is disconnected").into(),
+            None => "No focused active monitor".into(),
+        })
+}
+
+pub(crate) fn set_monitor(port: &str, change: MonitorChange<'_>) -> Result<()> {
+    update_monitor(Some(port), change).map(drop)
+}
+
+fn update_monitor(port: Option<&str>, change: MonitorChange<'_>) -> Result<String> {
+    let _lock = lock("display-rule")?;
+    let before = active_monitor(port)?;
+    let port = strv(&before, "name");
+    let read = || active_monitor(Some(port));
+    let scale = before["scale"].as_f64().ok_or("Missing monitor scale")?;
+    let refresh = before["refreshRate"]
+        .as_f64()
+        .ok_or("Missing refresh rate")?;
+    let mode = format!("{}x{}@{refresh:.3}", before["width"], before["height"]);
+    let (rollback, expected_scale, expected_refresh) = match change {
+        MonitorChange::Scale(next) => {
+            if (next - scale).abs() > 0.0001 && !valid_scale(&before, next) {
+                return fail(
+                    "This scale does not divide the monitor resolution into whole logical pixels",
+                );
+            }
+            (MonitorChange::Scale(scale), next, refresh)
+        }
+        MonitorChange::Mode(next) => {
+            if !refresh_modes(&before).contains(&next) {
+                return fail("This refresh rate is unavailable at the current resolution");
+            }
+            let (_, hz) = next.split_once('@').ok_or("Invalid monitor mode")?;
+            (MonitorChange::Mode(&mode), scale, hz.parse()?)
+        }
+    };
+    let edit = scale::prepare(port, change)?;
+    let verify = |monitor: &Value, scale: f64, refresh: f64| {
+        ["width", "height", "x", "y", "transform"]
+            .iter()
+            .all(|key| before[*key] == monitor[*key])
+            && monitor["scale"]
+                .as_f64()
+                .is_some_and(|value| (value - scale).abs() < 0.0001)
+            && monitor["refreshRate"]
+                .as_f64()
+                .is_some_and(|value| (value - refresh).abs() < 0.015)
+    };
+    // Lua monitor rules take effect on a subsequent compositor frame. Hyprland
+    // emits no socket event for scale-only updates, so verify this transaction
+    // at the output's frame interval with the CLI's existing one-second bound.
+    let interval = Duration::from_secs_f64(1.0 / refresh.clamp(1.0, 1000.0));
+    let wait_for = |scale: f64, refresh: f64| -> Result<bool> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(1);
+        loop {
+            if verify(&read()?, scale, refresh) {
+                return Ok(true);
+            }
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() {
+                return Ok(false);
+            }
+            std::thread::sleep(interval.min(remaining));
+        }
+    };
+    let changed = !verify(&before, expected_scale, expected_refresh);
+    if changed {
+        change.apply(port)?;
+    }
+    let confirm_and_save = || -> Result<()> {
+        if changed && !wait_for(expected_scale, expected_refresh)? {
+            return fail(format!(
+                "Hyprland did not apply the requested setting on {port}"
+            ));
+        }
+        if let Some((path, contents)) = edit {
+            save(&path, contents)?;
+        }
+        Ok(())
+    };
+    if let Err(error) = confirm_and_save() {
+        if changed && !read().is_ok_and(|live| verify(&live, scale, refresh)) {
+            let restored = rollback.apply(port).and_then(|()| wait_for(scale, refresh));
+            if !matches!(restored, Ok(true)) {
+                return fail(format!(
+                    "{error}. Could not restore the previous display settings"
+                ));
+            }
+        }
+        return Err(error);
+    }
+    Ok(port.to_owned())
 }
 
 pub fn arrange() -> Result<()> {
@@ -1362,6 +1482,23 @@ mod tests {
             extra: BTreeMap::new(),
         }
     }
+    #[test]
+    fn quick_display_choices_preserve_resolution() {
+        let monitor = json!({
+            "width": 1920, "height": 1200,
+            "availableModes": ["1920x1200@60.00Hz", "1920x1200@75.00Hz",
+                "1920x1080@120.00Hz", "1920x1200@invalidHz"]
+        });
+        assert!(valid_scale(&monitor, 1.25));
+        assert!(!valid_scale(&monitor, 1.75));
+        assert!(!valid_scale(&monitor, f64::INFINITY));
+        assert_eq!(
+            refresh_modes(&monitor),
+            ["1920x1200@60.00", "1920x1200@75.00"]
+        );
+        assert!(refresh_modes(&Value::Null).is_empty());
+    }
+
     #[test]
     fn rejects_blank_screen_and_bad_geometry() {
         let mut l = layout();

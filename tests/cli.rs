@@ -1437,7 +1437,7 @@ case "$1" in
     -j)
         scale=1
         if [ -f "$HOME/applied" ]; then scale=1.2; fi
-        printf '[{"name":"DP-1","scale":1},{"name":"eDP-1","focused":true,"scale":%s}]' "$scale"
+        printf '[{"name":"DP-1","scale":1},{"name":"eDP-1","focused":true,"scale":%s,"width":1920,"height":1200,"x":0,"y":0,"transform":0,"refreshRate":60}]' "$scale"
         ;;
     eval)
         [ "$2" = 'hl.monitor({ output = "eDP-1", scale = 1.2 })' ] || exit 1
@@ -1464,6 +1464,8 @@ esac"#,
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), rule.replace("1.2", "1"));
     success(run(home, &["display", "--scale", "1.2"]));
+    assert_eq!(fs::read_to_string(&path).unwrap(), rule);
+    assert!(!run(home, &["display", "--scale", "1.25"]).status.success());
     assert_eq!(fs::read_to_string(&path).unwrap(), rule);
     let linked = home.join("linked.lua");
     symlink(&path, &linked).unwrap();

@@ -148,6 +148,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     add(home, calendar, &mut selected)?;
     for name in [
         "popup.css",
+        "appearance.css",
         "radius.css",
         "icons",
         "wallust/colors-waybar.css",

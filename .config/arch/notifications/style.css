@@ -1,4 +1,5 @@
 @import url("../../waybar/popup.css");
+@define-color popup_switch_active #8e9bae;
 /* ----------- 💫 https://github.com/LinuxBeginnings 💫 -------- */
 /* Graphite Dark palette matched to Waybar and Spotlight. */
 :root {
@@ -60,7 +61,8 @@ window.arch-notify-backdrop,
 .control-center button:hover {
   background: @popup_hover;
 }
-.widget-dnd switch {
+.widget-dnd switch,
+switch.arch-soft-switch {
   min-width: 28px;
   min-height: 12px;
   padding: 2px;
@@ -71,21 +73,26 @@ window.arch-notify-backdrop,
   color: transparent;
   transition: background-color 100ms ease-out;
 }
-.widget-dnd switch:hover:not(:checked) {
+.widget-dnd switch:hover:not(:checked),
+switch.arch-soft-switch:hover:not(:checked) {
   background: @popup_hoverBorder;
   transition-duration: 120ms;
 }
-.widget-dnd switch:checked {
-  background: #8e9bae;
+.widget-dnd switch:checked,
+switch.arch-soft-switch:checked {
+  background: @popup_switch_active;
 }
-.widget-dnd switch:disabled {
+.widget-dnd switch:disabled,
+switch.arch-soft-switch:disabled {
   opacity: 0.4;
 }
-.widget-dnd switch:focus-visible {
+.widget-dnd switch:focus-visible,
+switch.arch-soft-switch:focus-visible {
   outline: 1px solid @popup_accent;
   outline-offset: 1px;
 }
-.widget-dnd switch slider {
+.widget-dnd switch slider,
+switch.arch-soft-switch slider {
   min-width: 12px;
   min-height: 12px;
   margin: 0;
@@ -94,10 +101,12 @@ window.arch-notify-backdrop,
   background: @popup_muted;
   box-shadow: none;
 }
-.widget-dnd switch:checked slider {
+.widget-dnd switch:checked slider,
+switch.arch-soft-switch:checked slider {
   background: @popup_hoverText;
 }
-.widget-dnd switch image {
+.widget-dnd switch image,
+switch.arch-soft-switch image {
   -gtk-icon-size: 1px;
   opacity: 0;
 }
@@ -521,4 +530,37 @@ window.arch-notify-backdrop,
 .quick-settings .quick-languages button:active {
   transition: background-color 100ms cubic-bezier(0.333333, 1, 0.666667, 1),
               color 100ms cubic-bezier(0.333333, 1, 0.666667, 1);
+}
+
+
+.quick-settings .quick-system-row {
+  padding: 6px 12px;
+}
+.quick-settings .quick-system-slider {
+  padding: 0 12px 4px;
+}
+.quick-settings .quick-system-row .device-selector {
+  min-width: 64px;
+}
+.quick-settings .quick-appearance {
+  padding: 2px;
+  border-radius: 5px;
+  background: @popup_hover;
+}
+.quick-settings .quick-appearance button {
+  min-width: 32px;
+  min-height: 24px;
+  border-radius: 3px;
+  transition: color 100ms ease-out, background-color 100ms ease-out;
+}
+.quick-settings .quick-appearance button:hover {
+  background: transparent;
+  color: @popup_hoverText;
+}
+.quick-settings .quick-appearance button:active,
+.quick-settings .quick-appearance button.active {
+  color: @popup_accent;
+}
+.quick-settings .quick-appearance button.active {
+  background: @popup_hoverBorder;
 }

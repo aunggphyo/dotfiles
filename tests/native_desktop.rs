@@ -456,6 +456,11 @@ fn wallpaper_menu_uses_current_shared_waybar_theme_without_changing_wallpaper() 
     );
     save(
         home,
+        "config/waybar/appearance.css",
+        include_str!("../.config/waybar/appearance.css"),
+    );
+    save(
+        home,
         "Pictures/wallpapers/sample.png",
         "unused by the cancelled menu",
     );
@@ -828,7 +833,7 @@ fn scale_uses_selected_command_socket_and_propagates_compositor_rejections() {
         for (expected, reply) in [
             (
                 "j/monitors all",
-                r#"[{"focused":true,"name":"panel","scale":1}]"#,
+                r#"[{"focused":true,"name":"panel","scale":1,"width":1920,"height":1200,"x":0,"y":0,"transform":0,"refreshRate":60}]"#,
             ),
             (
                 "/eval hl.monitor({ output = \"panel\", scale = 1.2 })",
