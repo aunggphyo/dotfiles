@@ -60,13 +60,12 @@ impl Manager {
                 }
             }
         });
-        self.keys_page
-            .append(&toolbar("SSH Keys", &[&import, &generate]));
-
+        let header = padded();
+        header.append(&toolbar("SSH Keys", &[&import, &generate]));
         if keys.is_empty() {
-            self.keys_page
-                .append(&muted("No SSH identity files found."));
+            header.append(&muted("No SSH identity files found."));
         }
+        self.keys_page.append(&header);
         for key in keys {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             row.add_css_class("ssh-key-row");
@@ -144,9 +143,11 @@ impl Manager {
                 });
                 row.append(&remove);
             }
-            self.keys_page
-                .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-            self.keys_page.append(&row);
+            let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            content.add_css_class("ssh-key-content");
+            content.append(&row);
+            self.keys_page.append(&section_separator());
+            self.keys_page.append(&content);
         }
     }
 

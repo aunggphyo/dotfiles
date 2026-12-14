@@ -341,6 +341,12 @@ fn padded() -> gtk::Box {
     panel
 }
 
+fn section_separator() -> gtk::Separator {
+    let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+    separator.add_css_class("ssh-section-separator");
+    separator
+}
+
 fn scrolled(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
     gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)

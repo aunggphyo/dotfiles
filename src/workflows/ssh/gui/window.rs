@@ -142,9 +142,9 @@ impl Manager {
         let hosts = hosts::Hosts::new();
         stack.add_named(&hosts.root, Some("hosts"));
         stack.add_named(&sessions.root, Some("sessions"));
-        let settings_page = padded();
+        let settings_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         stack.add_named(&scrolled(&settings_page), Some("settings"));
-        let keys_page = padded();
+        let keys_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         stack.add_named(&scrolled(&keys_page), Some("keys"));
 
         let sidebar_icon = |name| {

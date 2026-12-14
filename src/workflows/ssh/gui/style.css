@@ -141,6 +141,13 @@
   background: alpha(@ssh_text, 0.12);
   min-height: 1px;
 }
+.ssh-manager separator.ssh-section-separator {
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.ssh-manager .ssh-key-content { padding: 9px 12px; }
 .ssh-manager paned > separator {
   min-width: 1px;
   min-height: 0;

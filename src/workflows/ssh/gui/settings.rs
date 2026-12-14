@@ -6,10 +6,12 @@ use crate::workflows::ssh::{
 };
 use std::io::Write;
 
-fn section(title: &str) -> gtk::Label {
+fn section(title: &str) -> gtk::Box {
+    let content = padded();
     let heading = label(title);
     heading.add_css_class("ssh-section-title");
-    heading
+    content.append(&heading);
+    content
 }
 
 fn row(title: &str, control: &impl IsA<gtk::Widget>) -> gtk::Box {
@@ -44,8 +46,9 @@ impl Manager {
         let save = button("Save settings");
         save.add_css_class("suggested-action");
         save.set_sensitive(false);
-        self.settings_page.append(&toolbar("Settings", &[&save]));
-        self.settings_page.append(&section("Connection Defaults"));
+        let defaults = section("Connection Defaults");
+        defaults.prepend(&toolbar("Settings", &[&save]));
+        self.settings_page.append(&defaults);
 
         let user = gtk::Entry::builder()
             .text(&prefs.default_username)
@@ -59,17 +62,16 @@ impl Manager {
             .build();
         control_width(&user);
         control_width(&port);
-        self.settings_page.append(&row("Default username", &user));
-        self.settings_page.append(&row("Default port", &port));
+        defaults.append(&row("Default username", &user));
+        defaults.append(&row("Default port", &port));
 
-        self.settings_page
-            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        self.settings_page.append(&section("Terminal"));
+        self.settings_page.append(&section_separator());
+        let terminal_section = section("Terminal");
+        self.settings_page.append(&terminal_section);
         let (mode_button, mode) = select::plain(&["In-app", "External"]);
         mode.set_selected(u32::from(prefs.embedded.mode == ConnectionMode::External));
         control_width(&mode_button);
-        self.settings_page
-            .append(&row("Default connection mode", &mode_button));
+        terminal_section.append(&row("Default connection mode", &mode_button));
         let (terminal_button, terminal) = select::plain(
             &std::iter::once("Automatic")
                 .chain(installed.iter().map(|(_, label)| *label))
@@ -82,11 +84,9 @@ impl Manager {
                 .map_or(0, |index| index as u32 + 1),
         );
         control_width(&terminal_button);
-        self.settings_page
-            .append(&row("External terminal", &terminal_button));
+        terminal_section.append(&row("External terminal", &terminal_button));
         if installed.is_empty() {
-            self.settings_page
-                .append(&muted("No supported terminal emulator found."));
+            terminal_section.append(&muted("No supported terminal emulator found."));
         }
 
         let (font_button, font) = select::plain(
@@ -122,13 +122,11 @@ impl Manager {
         control_width(&font_button);
         control_width(&scroll);
         control_width(&cursor_button);
-        self.settings_page.append(&row("Font size", &font_button));
-        self.settings_page.append(&row("Scrollback lines", &scroll));
-        self.settings_page
-            .append(&row("Cursor style", &cursor_button));
-        self.settings_page
-            .append(&row("Confirm before closing active sessions", &confirm));
-        self.settings_page.append(&row("Copy on selection", &copy));
+        terminal_section.append(&row("Font size", &font_button));
+        terminal_section.append(&row("Scrollback lines", &scroll));
+        terminal_section.append(&row("Cursor style", &cursor_button));
+        terminal_section.append(&row("Confirm before closing active sessions", &confirm));
+        terminal_section.append(&row("Copy on selection", &copy));
         let embedded = {
             let mode = mode.downgrade();
             let font = font.downgrade();
@@ -158,9 +156,9 @@ impl Manager {
                 })
             }
         };
-        self.settings_page
-            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        self.settings_page.append(&section("Credential Vault"));
+        self.settings_page.append(&section_separator());
+        let vault = section("Credential Vault");
+        self.settings_page.append(&vault);
         let mut timeouts = vec![
             ("1 minute".into(), 60),
             ("5 minutes".into(), 300),
@@ -189,15 +187,13 @@ impl Manager {
                 .unwrap_or(0) as u32,
         );
         control_width(&timeout_button);
-        self.settings_page
-            .append(&row("Auto-lock", &timeout_button));
+        vault.append(&row("Auto-lock", &timeout_button));
 
         let lock_on_connect = gtk::Switch::builder()
             .active(prefs.lock_on_connect)
             .valign(gtk::Align::Center)
             .build();
-        self.settings_page
-            .append(&row("Lock after connecting", &lock_on_connect));
+        vault.append(&row("Lock after connecting", &lock_on_connect));
 
         let rekey = button("Change password");
         control_width(&rekey);
@@ -229,8 +225,8 @@ impl Manager {
             }
         });
         let master = row("Master password", &rekey);
-        master.set_widget_name("ssh-vault-controls");
-        self.settings_page.append(&master);
+        vault.set_widget_name("ssh-vault-controls");
+        vault.append(&master);
 
         let initial_terminal = terminal.selected();
         let changed = {
@@ -327,9 +323,9 @@ impl Manager {
                 }
             }
         });
-        self.settings_page
-            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        self.settings_page.append(&section("Import and Export"));
+        self.settings_page.append(&section_separator());
+        let transfer = section("Import and Export");
+        self.settings_page.append(&transfer);
         let import = button("Import config");
         control_width(&import);
         import.connect_clicked({
@@ -340,8 +336,7 @@ impl Manager {
                 }
             }
         });
-        self.settings_page
-            .append(&row("OpenSSH configuration", &import));
+        transfer.append(&row("OpenSSH configuration", &import));
         let export = button("Export backup");
         control_width(&export);
         export.connect_clicked({
@@ -376,7 +371,7 @@ impl Manager {
                 }
             }
         });
-        self.settings_page.append(&row("Encrypted backup", &export));
+        transfer.append(&row("Encrypted backup", &export));
         let restore = button("Restore backup");
         control_width(&restore);
         restore.connect_clicked({
@@ -396,14 +391,14 @@ impl Manager {
                 });
             }
         });
-        self.settings_page.append(&row("Saved backup", &restore));
+        transfer.append(&row("Saved backup", &restore));
     }
 
     pub fn focus_vault(&self) {
         let mut next = self.settings_page.first_child();
         while let Some(child) = next {
             if child.widget_name() == "ssh-vault-controls" {
-                if let Some(button) = child.last_child() {
+                if let Some(button) = child.last_child().and_then(|row| row.last_child()) {
                     button.grab_focus();
                 }
                 break;
