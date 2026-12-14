@@ -51,6 +51,7 @@ impl Host {
 
 #[derive(Default)]
 struct ConfigWatch {
+    import_invalid: Option<usize>,
     files: BTreeSet<PathBuf>,
     directories: BTreeSet<PathBuf>,
 }
@@ -71,7 +72,19 @@ fn configured(
         return;
     }
     stack.push(real);
-    for line in text(path).lines() {
+    configured_text(&text(path), home, hosts, current, stack, watch);
+    stack.pop();
+}
+
+fn configured_text(
+    contents: &str,
+    home: &Path,
+    hosts: &mut BTreeMap<String, Host>,
+    current: &mut Vec<String>,
+    stack: &mut Vec<PathBuf>,
+    watch: &mut ConfigWatch,
+) {
+    for line in contents.lines() {
         let line = line.trim();
         let Some((k, rest)) = line.split_once(|c: char| c == '=' || c.is_whitespace()) else {
             continue;
@@ -94,6 +107,17 @@ fn configured(
         else {
             continue;
         };
+        if watch.import_invalid.is_some()
+            && words.len() != 1
+            && ["hostname", "port", "user", "identityfile"]
+                .iter()
+                .any(|v| k.eq_ignore_ascii_case(v))
+        {
+            for name in current.iter() {
+                hosts.get_mut(name).unwrap().port = Some(0);
+            }
+            continue;
+        }
         let mut values = words.iter().filter_map(|v| v.to_str());
         if k.eq_ignore_ascii_case("Include") {
             for pattern in values {
@@ -128,7 +152,13 @@ fn configured(
         }
         if k.eq_ignore_ascii_case("Host") {
             *current = values
-                .filter(|s| !s.contains(['*', '?', '!']))
+                .filter(|s| {
+                    let literal = !s.contains(['*', '?', '!']);
+                    if !literal && let Some(n) = watch.import_invalid.as_mut() {
+                        *n += 1;
+                    }
+                    literal
+                })
                 .map(str::to_owned)
                 .collect();
             for alias in current.iter() {
@@ -152,12 +182,11 @@ fn configured(
                     host.identity_file = v.into();
                 }
                 if k.eq_ignore_ascii_case("Port") && host.port.is_none() {
-                    host.port = v.parse().ok()
+                    host.port = v.parse().ok().or(watch.import_invalid.map(|_| 0))
                 }
             }
         }
     }
-    stack.pop();
 }
 
 fn visible(index: &Index) -> Result<BTreeMap<String, Host>> {
@@ -318,14 +347,18 @@ pub(super) fn ssh_command(args: &[String]) -> Result<()> {
         return command(args);
     }
     if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
-        println!("Usage: arch ssh [manager [--add | --edit <host> | --sessions | --keys | --settings]]");
+        println!(
+            "Usage: arch ssh [manager [--add | --edit <host> | --sessions | --keys | --settings]]"
+        );
         return Ok(());
     }
     let Some(("manager", flags)) = args
         .split_first()
         .map(|(name, flags)| (name.as_str(), flags))
     else {
-        return fail("Usage: arch ssh [manager [--add | --edit <host> | --sessions | --keys | --settings]]");
+        return fail(
+            "Usage: arch ssh [manager [--add | --edit <host> | --sessions | --keys | --settings]]",
+        );
     };
     let route = gui::Route::parse(flags)?;
     gui::run(route)

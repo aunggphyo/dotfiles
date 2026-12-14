@@ -11,6 +11,7 @@ use gio::{
     glib::{self, variant::ToVariant},
     prelude::*,
 };
+use gtk4::gdk::prelude::DisplayExt;
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
@@ -127,6 +128,7 @@ pub struct Daemon {
     store: RefCell<NotificationStore>,
     ui: Rc<NotifyUi>,
     activator: super::activation::Activator,
+    activation: RefCell<Option<(u32, glib::JoinHandle<()>)>>,
     sounds: Rc<super::sound::Sounds>,
     pending_actions: RefCell<HashSet<u32>>,
     revisions: RefCell<HashMap<u32, u64>>,
@@ -137,6 +139,15 @@ pub struct Daemon {
     _ctrl_reg: gio::RegistrationId,
     _notif_owner: OwnerId,
     _ctrl_owner: OwnerId,
+}
+
+// Ask GDK for the compositor's token while handling the input event.
+fn activation_token() -> Option<String> {
+    gtk4::gdk::Display::default()?
+        .app_launch_context()
+        .startup_notify_id(None::<&gio::AppInfo>, &[])
+        .filter(|t| !t.is_empty())
+        .map(Into::into)
 }
 
 impl Daemon {
@@ -226,6 +237,7 @@ impl Daemon {
             store,
             ui,
             activator: super::activation::Activator::default(),
+            activation: RefCell::default(),
             sounds,
             pending_actions: RefCell::default(),
             revisions: RefCell::default(),
@@ -251,14 +263,14 @@ impl Daemon {
         );
     }
 
-    fn emit_action(&self, id: u32, action: &str) {
-        let _ = self.conn.emit_signal(
+    fn emit_action(&self, id: u32, action: &str) -> Result<(), glib::Error> {
+        self.conn.emit_signal(
             None,
             NOTIF_PATH,
             NOTIF_IFACE,
             "ActionInvoked",
             Some(&(id, action).to_variant()),
-        );
+        )
     }
 
     fn emit_subscribe(&self) {
@@ -284,6 +296,7 @@ impl Daemon {
                         self.emit_subscribe();
                     }
                 } else if self.store.borrow_mut().close(id) {
+                    self.cancel_for(id);
                     self.revisions.borrow_mut().remove(&id);
                     self.ui.remove_notification(id);
                     self.emit_closed(id, reason);
@@ -298,7 +311,11 @@ impl Daemon {
                 if param.has_default_action {
                     self.invoke(id, "default".into());
                 } else if !param.is_hardware_osd() && param.category != "screenshot.saved" {
-                    self.activate(param);
+                    if let Some(open) = param.actions.iter().find(|a| a.opens_application()) {
+                        self.invoke(id, open.id.clone());
+                    } else {
+                        self.activate(param, false);
+                    }
                 }
             }
             UiAction::Invoke { id, action } => self.invoke(id, action),
@@ -308,6 +325,7 @@ impl Daemon {
                 self.emit_subscribe();
             }
             UiAction::ClearAll => {
+                self.cancel_activation();
                 let ids = self.store.borrow_mut().close_all();
                 let hide_panel = self.store.borrow().config().hide_on_clear;
                 self.revisions.borrow_mut().clear();
@@ -328,6 +346,16 @@ impl Daemon {
 
     fn finish_action(&self, id: u32) {
         let hide = self.store.borrow().config().hide_on_action;
+        if hide
+            && self
+                .store
+                .borrow()
+                .get(id)
+                .is_some_and(|p| p.resident && !p.transient)
+        {
+            self.ui.hide_popup(id);
+            return;
+        }
         let removed = hide && self.store.borrow_mut().close(id);
         if removed {
             self.revisions.borrow_mut().remove(&id);
@@ -362,6 +390,7 @@ impl Daemon {
         }
         if let Some(path) = param
             .screenshot_path
+            .clone()
             .filter(|_| ["folder", "action1", "action2"].contains(&action.as_str()))
         {
             if !self.pending_actions.borrow_mut().insert(id) {
@@ -409,7 +438,16 @@ impl Daemon {
             });
             return;
         }
-        if let Some(token) = param.activation_token {
+        let opens = action == "default"
+            || param
+                .actions
+                .iter()
+                .any(|a| a.id == action && a.opens_application());
+        let mut param = param;
+        if param.activation_token.is_none() {
+            param.activation_token = activation_token();
+        }
+        if let Some(token) = &param.activation_token {
             let _ = self.conn.emit_signal(
                 None,
                 NOTIF_PATH,
@@ -418,30 +456,71 @@ impl Daemon {
                 Some(&(id, token).to_variant()),
             );
         }
-        self.emit_action(id, &action);
-        self.finish_action(id);
-    }
-    fn activate(self: &Rc<Self>, param: NotificationParam) {
-        if !self.pending_actions.borrow_mut().insert(param.id) {
+        if let Err(err) = self.emit_action(id, &action) {
+            eprintln!("arch: notification action: {err}");
             return;
         }
+        super::trace::mark("notification_action_dispatched", id);
+        self.finish_action(id);
+        if opens {
+            // Release the panel's keyboard grab before the application maps.
+            self.set_panel_open(false);
+            self.activate(param, true);
+        }
+    }
+    fn cancel_for(&self, id: u32) {
+        if self
+            .activation
+            .borrow()
+            .as_ref()
+            .is_some_and(|(current, _)| *current == id)
+        {
+            self.cancel_activation();
+        }
+    }
+    fn cancel_activation(&self) {
+        if let Some((id, task)) = self.activation.borrow_mut().take() {
+            task.abort();
+            self.pending_actions.borrow_mut().remove(&id);
+        }
+    }
+    fn activate(self: &Rc<Self>, mut param: NotificationParam, native: bool) {
+        let id = param.id;
+        if self.pending_actions.borrow().contains(&id) {
+            return;
+        }
+        self.cancel_activation();
+        self.pending_actions.borrow_mut().insert(id);
+        if !native && param.activation_token.is_none() {
+            param.activation_token = activation_token();
+        }
         let daemon = self.clone();
-        let revision = self.revisions.borrow().get(&param.id).copied();
-        glib::spawn_future_local(async move {
-            let result = daemon.activator.activate(&daemon.conn, &param).await;
-            daemon.pending_actions.borrow_mut().remove(&param.id);
+        let revision = self.revisions.borrow().get(&id).copied();
+        let task = glib::spawn_future_local(async move {
+            let result = if native {
+                daemon
+                    .activator
+                    .activate_after(&daemon.conn, &param, true)
+                    .await
+            } else {
+                daemon.activator.activate(&daemon.conn, &param).await
+            };
+            daemon.activation.borrow_mut().take();
+            daemon.pending_actions.borrow_mut().remove(&id);
             match result {
-                Ok(true) => {
+                Ok(true) if !native && daemon.revisions.borrow().get(&id).copied() == revision => {
                     daemon.set_panel_open(false);
-                    let current = daemon.revisions.borrow().get(&param.id).copied() == revision;
-                    if current {
-                        daemon.finish_action(param.id);
+                    if param.transient {
+                        daemon.finish_action(id);
+                    } else if daemon.store.borrow().config().hide_on_action {
+                        daemon.ui.hide_popup(id);
                     }
                 }
-                Ok(false) => {}
+                Ok(_) => {}
                 Err(error) => eprintln!("arch: notification activation: {error}"),
             }
         });
+        self.activation.replace(Some((id, task)));
     }
 
     fn set_panel_open(&self, open: bool) {
@@ -486,6 +565,9 @@ impl Daemon {
                 param.transient |= param.is_hardware_osd();
                 let transient = param.transient;
                 let res = self.store.borrow_mut().upsert(param.clone());
+                if res.replaced {
+                    self.cancel_for(res.id);
+                }
                 self.revision.set(self.revision.get().wrapping_add(1));
                 self.revisions
                     .borrow_mut()
@@ -518,6 +600,7 @@ impl Daemon {
             "CloseNotification" => {
                 let id: u32 = params.child_value(0).get().unwrap_or(0);
                 if self.store.borrow_mut().close(id) {
+                    self.cancel_for(id);
                     self.revisions.borrow_mut().remove(&id);
                     self.ui.remove_notification(id);
                     self.emit_closed(id, REASON_CLOSED_BY_CALL);
@@ -720,6 +803,7 @@ impl Daemon {
                 invocation.return_value(Some(&(dnd,).to_variant()));
             }
             "CloseAllNotifications" => {
+                self.cancel_activation();
                 let ids = self.store.borrow_mut().close_all();
                 self.revisions.borrow_mut().clear();
                 self.ui.clear_all();
@@ -733,6 +817,7 @@ impl Daemon {
                 let ids = self.store.borrow_mut().clear_history();
                 let removed = ids.len() as u32;
                 for id in ids {
+                    self.cancel_for(id);
                     self.revisions.borrow_mut().remove(&id);
                     self.ui.remove_notification(id);
                     self.emit_closed(id, REASON_DISMISSED);
@@ -796,8 +881,22 @@ mod protocol_tests {
                 let conn=daemon.conn.clone();
                 async move {conn.call_future(Some(CTRL_BUS),NOTIF_PATH,NOTIF_IFACE,"Notify",Some(&args),None,gio::DBusCallFlags::NONE,1000).await.unwrap().child_get::<u32>(0)}
             };
-            let id=submit(vec!["default","Open"],HashMap::from([("activation-token","provided-token".to_variant())])).await;
-            daemon.handle_ui_action(UiAction::Body{id});pause().await;
+            daemon.conn.call_future(Some("org.arch.NotificationTest"),"/test","org.arch.NotificationTest","Configure",Some(&("current",).to_variant()),None,gio::DBusCallFlags::NONE,1000).await.unwrap();
+            let id=submit(vec!["default","Open"],HashMap::from([("activation-token","provided-token".to_variant()),("desktop-entry","org.example.NotificationFixture".to_variant())])).await;
+            daemon.handle_ui_action(UiAction::Body{id});
+            daemon.handle_ui_action(UiAction::Body{id});
+            pause().await;
+            for _ in 0..20 {if !daemon.pending_actions.borrow().contains(&id){break;}pause().await;}
+            let state=daemon.conn.call_future(Some("org.arch.NotificationTest"),"/test","org.arch.NotificationTest","State",None,None,gio::DBusCallFlags::NONE,1000).await.unwrap().child_get::<String>(0);
+            assert_eq!(state.matches("address:0xabc").count(),1,"{state}");
+            {
+                let received=signals.borrow();
+                let ordered:Vec<_>=received.iter().filter(|(_,args)|args.child_get::<u32>(0)==id).collect();
+                assert_eq!(ordered.iter().map(|(name,_)|name.as_str()).collect::<Vec<_>>(),["ActivationToken","ActionInvoked","NotificationClosed"]);
+                assert_eq!(ordered[0].1.child_get::<String>(1),"provided-token");
+                assert_eq!(ordered[1].1.child_get::<String>(1),"default");
+                assert_eq!(ordered[2].1.child_get::<u32>(1),REASON_DISMISSED);
+            }
             let actions=signals.borrow().iter().filter(|(name,_)| name=="ActionInvoked").count();
             assert_eq!(actions,1);assert!(signals.borrow().iter().any(|(name,_)|name=="ActivationToken"));
             assert!(daemon.store.borrow().get(id).is_none());
@@ -809,6 +908,18 @@ mod protocol_tests {
             let explicit=submit(vec!["custom","Keep action"],HashMap::new()).await;
             daemon.handle_ui_action(UiAction::Invoke{id:explicit,action:"custom".into()});pause().await;
             assert_eq!(signals.borrow().iter().filter(|(name,_)|name=="ActionInvoked").count(),actions+1);
+            let resident=submit(vec!["open-app","Open Application"],HashMap::from([("resident",true.to_variant()),("app-id","org.example.NotificationFixture".to_variant())])).await;
+            daemon.handle_ui_action(UiAction::Body{id:resident});
+            daemon.handle_ui_action(UiAction::Invoke{id:resident,action:"open-app".into()});
+            pause().await;
+            assert!(daemon.store.borrow().get(resident).is_some());
+            assert_eq!(signals.borrow().iter().filter(|(n,a)|n=="ActionInvoked" && a.get::<(u32,String)>()==Some((resident,"open-app".into()))).count(),1);
+            assert!(signals.borrow().iter().any(|(n,a)|n=="ActivationToken"&&a.child_get::<u32>(0)==resident));
+            let generic=submit(vec![],HashMap::from([("app-id","org.example.NotificationFixture".to_variant())])).await;
+            daemon.handle_ui_action(UiAction::Body{id:generic});
+            for _ in 0..20 {if !daemon.pending_actions.borrow().contains(&generic){break;}pause().await;}
+            assert!(daemon.store.borrow().get(generic).is_some());
+            assert!(!daemon.ui.visible_toast(generic));
             let before=daemon.store.borrow().count();
             for tag in ["volume_notif","microphone_notif","brightness_notif"] {
                 submit(vec![],HashMap::from([("x-canonical-private-synchronous",tag.to_variant()),("value",40i32.to_variant())])).await;

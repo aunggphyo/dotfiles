@@ -9,7 +9,8 @@ pub(super) enum Confirmation {
     DeleteHost,
     RemoveReference,
     ReplaceCredential,
-    Restore,
+    Import,
+
     Discard,
 }
 
@@ -22,7 +23,8 @@ impl Confirmation {
             Self::DeleteHost => ("Saved SSH host", "server", "Delete host"),
             Self::RemoveReference => ("SSH identity", "file-key", "Remove reference"),
             Self::ReplaceCredential => ("Saved credential", "key-round", "Replace credential"),
-            Self::Restore => ("Encrypted SSH backup", "history", "Restore backup"),
+            Self::Import => ("Confirm import", "file-input", "Replace"),
+
             Self::Discard => ("Unsaved changes", "pencil", "Discard"),
         }
     }
@@ -68,7 +70,7 @@ impl Dialog {
         } else {
             button(submit)
         };
-        let destructive = confirmation || submit == "Restore backup";
+        let destructive = confirmation;
         accept.add_css_class(if destructive {
             "destructive-action"
         } else {

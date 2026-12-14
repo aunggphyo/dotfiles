@@ -353,7 +353,7 @@ impl Pane {
                     p.spawn(plan);
                 }
                 other => {
-                    p.finish(None);
+                    p.finish_inner(None, false);
                     match other {
                         Ok(Err(Problem::Locked)) => m.lock(),
                         Ok(Err(Problem::Passphrase)) => m.secrets(
@@ -366,8 +366,7 @@ impl Pane {
                                 }
                             },
                         ),
-                        Ok(Err(Problem::Error(e))) => m.message(&e),
-                        _ => m.message("Could not prepare the SSH session"),
+                        _ => m.feedback.connection_failed(),
                     }
                 }
             }
@@ -481,6 +480,10 @@ impl Pane {
         }
     }
     fn finish(&self, exit: Option<i32>) {
+        self.finish_inner(exit, true)
+    }
+    fn finish_inner(&self, exit: Option<i32>, report: bool) {
+        let report = report && self.state.get().live();
         self.clear_sources();
         self.plan.take();
         self.child.take();
@@ -492,6 +495,18 @@ impl Pane {
         );
         self.terminal.set_input_enabled(false);
         if let Some(m) = self.owner.upgrade() {
+            if report && !m.closed.get() {
+                match self.state.get() {
+                    State::Failed => m.feedback.connection_failed(),
+                    State::Lost => m.feedback.send(
+                        "Connection lost",
+                        "The SSH connection dropped.",
+                        "warning",
+                        None,
+                    ),
+                    _ => {}
+                }
+            }
             m.sessions.exited(self.id);
         }
     }

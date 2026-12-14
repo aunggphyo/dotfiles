@@ -125,6 +125,7 @@ impl Manager {
                             Confirmation::RemoveReference,
                             move |this| {
                                 this.operation(
+                                    Notice::Removed,
                                     move |backend| {
                                         let mut next = backend.index()?.clone();
                                         next.identities.remove(&path);
@@ -157,6 +158,7 @@ impl Manager {
             false,
             |this, path| {
                 this.operation(
+                    Notice::Key,
                     move |backend| {
                         let canonical = path
                             .canonicalize()
@@ -204,6 +206,7 @@ impl Manager {
                     return;
                 }
                 this.operation(
+                    Notice::Generated,
                     move |backend| {
                         let (dir, path) = identities::generate(&name, password)?;
                         let mut next = backend.index()?.clone();

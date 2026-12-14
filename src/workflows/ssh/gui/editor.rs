@@ -529,7 +529,6 @@ impl Manager {
             editor.root.set_sensitive(true);
             match result {
                 Ok(()) => {
-                    this.message("");
                     this.hosts.reveal(this, &saved_name);
                     this.show_selected(false);
                 }
@@ -598,11 +597,12 @@ mod tests {
             assert!(!terminal_marker.exists());
             editor.save.emit_clicked();
             until(|| {
-                manager
-                    .entries
-                    .borrow()
-                    .iter()
-                    .any(|host| host.name == "Fixture host")
+                !manager.is_busy()
+                    && manager
+                        .entries
+                        .borrow()
+                        .iter()
+                        .any(|host| host.name == "Fixture host")
             })
             .await;
 
@@ -611,16 +611,23 @@ mod tests {
             assert!(!editor.save.is_sensitive());
             editor.host.set_text("new.example.test");
             editor.save.emit_clicked();
-            until(|| manager.entries.borrow()[0].hostname == "new.example.test").await;
+            until(|| {
+                !manager.is_busy() && manager.entries.borrow()[0].hostname == "new.example.test"
+            })
+            .await;
 
             manager
                 .hosts
                 .activate_menu_item("Fixture host", "Duplicate");
             let editor = manager.form.borrow().clone().unwrap();
             editor.save.emit_clicked();
-            until(|| manager.entries.borrow().len() == 2).await;
+            until(|| !manager.is_busy() && manager.entries.borrow().len() == 2).await;
             manager.navigate(Route::Settings);
-            until(|| manager.stack.visible_child_name().as_deref() == Some("settings")).await;
+            until(|| {
+                !manager.is_busy()
+                    && manager.stack.visible_child_name().as_deref() == Some("settings")
+            })
+            .await;
             manager.navigate(Route::Sessions);
             assert_eq!(
                 manager.stack.visible_child_name().as_deref(),
@@ -628,7 +635,10 @@ mod tests {
             );
             assert_eq!(manager.sessions.created(), 0);
             manager.navigate(Route::Keys);
-            until(|| manager.stack.visible_child_name().as_deref() == Some("keys")).await;
+            until(|| {
+                !manager.is_busy() && manager.stack.visible_child_name().as_deref() == Some("keys")
+            })
+            .await;
             assert!(!terminal_marker.exists());
 
             manager.manage(
@@ -639,7 +649,7 @@ mod tests {
                     assert!(result.is_ok());
                 },
             );
-            until(|| manager.entries.borrow().len() == 1).await;
+            until(|| !manager.is_busy() && manager.entries.borrow().len() == 1).await;
             assert!(!terminal_marker.exists());
             manager.lock();
             until(|| !manager.is_busy()).await;

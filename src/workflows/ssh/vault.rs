@@ -1,5 +1,6 @@
 //! The JSON index is readable while locked. Each credential is authenticated
 //! against its SSH destination and authentication method.
+pub(super) mod backup;
 use super::Host;
 use crate::common::{Result, fail};
 use argon2::{Algorithm, Argon2, Block, Params, Version};

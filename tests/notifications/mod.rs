@@ -81,6 +81,7 @@ fn configure(bus: &gio::DBusConnection, state: &State, case: &str) {
     }
     let mut clients = match case {
         "current" | "other" => vec![client("0xabc", APP, 0)],
+        "context" => vec![client("0x111", APP, 2), client("0x222", APP, 0)],
         "multiple" => vec![
             client("0x111", APP, 3),
             client("0x222", APP, 1),
@@ -156,11 +157,7 @@ fn register(bus: &gio::DBusConnection, state: &State, listeners: &Listeners) {
 fn fixtures(root: &Path) {
     let config = root.join("config");
     let apps = root.join("data/applications");
-    for dir in [
-        &apps,
-        &root.join("bin"),
-        &root.join("run/hypr/fixture"),
-    ] {
+    for dir in [&apps, &root.join("bin"), &root.join("run/hypr/fixture")] {
         fs::create_dir_all(dir).unwrap();
     }
     icons_at(&config);
@@ -176,6 +173,11 @@ fn fixtures(root: &Path) {
     for (name, dbus) in [("NotificationFixture", true), ("LaunchFixture", false)] {
         fs::write(apps.join(format!("org.example.{name}.desktop")),format!("[Desktop Entry]\nType=Application\nName=Notification Fixture\nExec={}\nStartupWMClass=org.example.{name}\nDBusActivatable={dbus}\n",exe.display())).unwrap();
     }
+    fs::copy(
+        apps.join("org.example.NotificationFixture.desktop"),
+        apps.join("org.example.fixture.desktop.desktop"),
+    )
+    .unwrap();
     let opener = root.join("fixture-opener");
     script(&opener, r#"printf '%s\n' "$1" >> "$HOME/opened-uri""#);
     fs::write(apps.join("org.example.FileOpener.desktop"),format!("[Desktop Entry]\nType=Application\nName=Fixture file opener\nExec={} %u\nMimeType=image/png;inode/directory;text/plain;\n",opener.display())).unwrap();

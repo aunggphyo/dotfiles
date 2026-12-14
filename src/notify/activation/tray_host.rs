@@ -75,7 +75,7 @@ pub(crate) fn register(bus: &gio::DBusConnection) -> Option<(gio::RegistrationId
     Some((reg, id))
 }
 
-async fn owner(bus: &gio::DBusConnection, name: &str) -> Option<String> {
+pub(super) async fn owner(bus: &gio::DBusConnection, name: &str) -> Option<String> {
     if gio::dbus_is_unique_name(name) {
         return Some(name.to_owned());
     }
@@ -215,12 +215,7 @@ fn candidate(c: &Value, id: &TrayIdentity) -> bool {
         return false;
     };
     let source = &id.source;
-    if pid == source.pid {
-        return true; // apply already revalidated the owner and start time
-    }
-    if same_process(source, pid)
-        && (descends(source, pid, source.pid) || descends(source, source.pid, pid))
-    {
+    if related_window(c, source) {
         return true;
     }
     // A desktop class alone can collide across unrelated clients.
@@ -287,7 +282,7 @@ fn apply(id: &TrayIdentity, target: Option<&Restoration>) -> Result<Outcome> {
             &restore.target,
         )
     } else {
-        format!("hl.dispatch(hl.dsp.focus({{window='address:{addr}'}}))")
+        focus_command(&addr)
     };
     // Once a visible window was selected, never send a second toggle even
     // if the compositor disconnects before acknowledging the dispatch.

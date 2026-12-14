@@ -2,7 +2,11 @@
 mod action_menu;
 mod dialog;
 mod editor;
+mod feedback;
+mod help;
 mod hosts;
+mod transfer;
+use feedback::Notice;
 mod keys;
 mod picker;
 mod select;
@@ -32,6 +36,7 @@ pub(super) enum Route {
     Keys,
     ImportKey,
     Settings,
+    Help,
     Vault,
 }
 
@@ -44,6 +49,7 @@ impl Route {
             [flag] if flag == "--import" => Self::Import,
             [flag] if flag == "--keys" => Self::Keys,
             [flag] if flag == "--import-key" => Self::ImportKey,
+            [flag] if flag == "--help-page" => Self::Help,
             [flag] if flag == "--settings" => Self::Settings,
             [flag] if flag == "--vault" => Self::Vault,
             [flag, host] if flag == "--edit" && !host.trim().is_empty() => Self::Edit(host.clone()),
@@ -68,6 +74,7 @@ impl Route {
             Self::Import => vec!["--import".into()],
             Self::Keys => vec!["--keys".into()],
             Self::ImportKey => vec!["--import-key".into()],
+            Self::Help => vec!["--help-page".into()],
             Self::Settings => vec!["--settings".into()],
             Self::Vault => vec!["--vault".into()],
         }
@@ -207,6 +214,7 @@ fn outline(name: &'static str, size: i32) -> gtk::DrawingArea {
             let mut cache = cache.borrow_mut();
             if let Some(pixbuf) = cache.get(&(name, pixels)) { return Some(pixbuf.clone()); }
             let svg = match name {
+                "circle-help" => include_str!("circle-help.svg"),
                 "lock-keyhole-open" => include_str!("lock-keyhole-open.svg"),
                 "key-round" => include_str!("../../../../assets/icons/hicolor/scalable/actions/arch-lucide-key-round-symbolic.svg"),
                 "terminal" | "sidebar-terminal" => include_str!("../../../../assets/icons/lucide/terminal.svg"),

@@ -19,7 +19,6 @@
 .ssh-manager headerbar { border-bottom: 1px solid @ssh_border; }
 .ssh-manager .ssh-pad { padding: 12px; }
 .ssh-manager .ssh-muted { color: @ssh_muted; font-size: 11px; }
-.ssh-manager .ssh-error { color: @ssh_error; padding: 6px 12px; }
 .ssh-manager list { background: @ssh_surface; color: @ssh_text; }
 .ssh-manager .ssh-host { min-height: 42px; border-radius: 6px; padding: 0 5px; }
 .ssh-manager .ssh-host:hover {
@@ -563,4 +562,18 @@ window.ssh-manager.ssh-dialog {
 .ssh-dialog filechooser row:selected {
   color: @ssh_hoverText;
   background: mix(@ssh_hover, @ssh_border, 0.6);
+}
+
+.ssh-manager button.ssh-help-row {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 7px 14px;
+}
+.ssh-manager button.ssh-help-row:hover,
+.ssh-manager button.ssh-help-row:focus-visible { background: @ssh_hover; }
+.ssh-manager .ssh-help-code {
+  padding: 8px 12px;
+  background: @ssh_hover;
 }

@@ -4,7 +4,6 @@ use crate::workflows::ssh::{
     valid_username,
     vault::{ConnectionMode, TerminalCursor, TerminalSettings},
 };
-use std::io::Write;
 
 fn section(title: &str) -> gtk::Box {
     let content = padded();
@@ -314,11 +313,7 @@ impl Manager {
                             lock_on_connect: lock_on_connect.is_active(),
                             embedded: embedded(),
                         },
-                        |this, result| {
-                            if result.is_ok() {
-                                this.message("");
-                            }
-                        },
+                        |_, _| {},
                     );
                 }
             }
@@ -336,7 +331,7 @@ impl Manager {
                 }
             }
         });
-        transfer.append(&row("OpenSSH configuration", &import));
+        transfer.append(&row("Configuration or backup", &import));
         let export = button("Export backup");
         control_width(&export);
         export.connect_clicked({
@@ -345,27 +340,16 @@ impl Manager {
                 if let Some(this) = weak.upgrade() {
                     this.choose_file("Export encrypted SSH backup", true, |this, path| {
                         this.operation(
+                            Notice::Backup(path.clone()),
                             move |backend| {
-                                backend.refresh()?;
-                                let parent = path.parent().ok_or_else(|| {
-                                    window::Problem::Error("Invalid backup path".into())
-                                })?;
-                                let mut file = tempfile::NamedTempFile::new_in(parent)
-                                    .map_err(|e| window::Problem::Error(e.to_string()))?;
-                                let data = serde_json::to_vec(backend.index()?)
-                                    .map_err(|e| window::Problem::Error(e.to_string()))?;
-                                file.write_all(&data)
-                                    .and_then(|()| file.as_file().sync_all())
-                                    .map_err(|e| window::Problem::Error(e.to_string()))?;
-                                file.persist_noclobber(path)
-                                    .map_err(|e| window::Problem::Error(e.to_string()))?;
+                                super::super::vault::backup::export(
+                                    &path,
+                                    backend.index()?,
+                                    &backend.session,
+                                )?;
                                 Ok(backend.state(false)?)
                             },
-                            |this, result| {
-                                if result.is_ok() {
-                                    this.message("Encrypted backup exported.");
-                                }
-                            },
+                            |_, _| {},
                         );
                     });
                 }
@@ -376,19 +360,10 @@ impl Manager {
         control_width(&restore);
         restore.connect_clicked({
             let weak = Rc::downgrade(self);
-            move |_| if let Some(this) = weak.upgrade() {
-                this.choose_file("Choose encrypted SSH backup", false, |this, path| {
-                    this.confirm("Replace the saved hosts, settings and credential vault with this backup?",
-                        Confirmation::Restore, move |this| {
-                            this.secrets("Verify SSH backup", &["Backup master password (if set)"], "Restore backup",
-                                move |this, mut secrets| {
-                                    let password = secrets.pop().expect("backup password field");
-                                    this.operation(move |backend| {
-                                        Ok(backend.restore_backup(&path, password)?)
-                                    }, |this, result| if result.is_ok() { this.message("Backup restored."); });
-                                });
-                        });
-                });
+            move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.choose_import(2);
+                }
             }
         });
         transfer.append(&row("Saved backup", &restore));

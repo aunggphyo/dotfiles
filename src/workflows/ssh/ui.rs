@@ -418,7 +418,7 @@ fn apply_save_host(
 pub(super) struct Backend {
     store: Store,
     index: Index,
-    session: Session,
+    pub(super) session: Session,
     local_user: String,
     expiry: Expiry,
 }
@@ -653,43 +653,6 @@ impl Backend {
         Ok(())
     }
 
-    pub(super) fn restore_backup(
-        &mut self,
-        path: &std::path::Path,
-        password: SecretText,
-    ) -> Result<Event> {
-        use std::io::Read;
-        use std::os::unix::fs::OpenOptionsExt;
-        self.require_unlocked()?;
-        let file = std::fs::File::options()
-            .read(true)
-            .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
-            .open(path)?;
-        const LIMIT: u64 = 16 * 1024 * 1024;
-        let meta = file.metadata()?;
-        if !meta.is_file() || meta.len() > LIMIT {
-            return fail("Choose an SSH backup under 16 MiB");
-        }
-        let mut data = Vec::new();
-        file.take(LIMIT + 1).read_to_end(&mut data)?;
-        if data.len() as u64 > LIMIT {
-            return fail("Choose an SSH backup under 16 MiB");
-        }
-        let mut next: Index = serde_json::from_slice(&data)?;
-        if next.has_vault() {
-            let mut check = Session::default();
-            check.unlock_with_password(&mut next, password.into_secret(), None, None, None)?;
-            for host in next.hosts.values().filter(|host| host.credential.is_some()) {
-                drop(check.decrypt(host)?);
-            }
-        } else if next.hosts.values().any(|host| host.credential.is_some()) {
-            return fail("This backup has encrypted credentials without a vault");
-        }
-        self.commit(next)?;
-        self.session.lock();
-        self.state(false)
-    }
-
     pub(super) fn prepare_connect(
         &mut self,
         name: &str,
@@ -840,7 +803,6 @@ impl Backend {
                     next.settings.embedded = embedded;
                 }
                 self.commit(next)?;
-                notify_ssh("Settings saved");
             }
             Request::ChangeMaster {
                 current,
@@ -861,7 +823,6 @@ impl Backend {
                     self.session.lock();
                     return Err(error);
                 }
-                notify_ssh("Master password updated");
                 return self.state(true);
             }
             Request::Connect { .. } | Request::Quit => {
@@ -930,7 +891,20 @@ pub(crate) fn serve() -> Result<()> {
                     Err(e) => (Err(e), "connect", Some(name)),
                 }
             }
-            req => (backend.manage(req), "save_host", None),
+            req => {
+                let feedback = match &req {
+                    Request::SaveSettings { .. } => Some("Settings saved"),
+                    Request::ChangeMaster { .. } => Some("Master password updated"),
+                    _ => None,
+                };
+                let result = backend.manage(req);
+                if result.is_ok()
+                    && let Some(text) = feedback
+                {
+                    notify_ssh(text);
+                }
+                (result, "save_host", None)
+            }
         };
         let event = match result {
             Ok(event) => event,

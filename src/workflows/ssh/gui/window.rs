@@ -58,7 +58,7 @@ pub(super) struct Manager {
     pub closed: Cell<bool>,
     pub worker: Worker,
     pub sessions: sessions::Sessions,
-    status: gtk::Label,
+    pub feedback: feedback::Feedback,
     pub(super) content: gtk::Overlay,
     backdrop: gtk::Revealer,
     pub(super) unlock_screen: unlock::Unlock,
@@ -117,14 +117,9 @@ impl Manager {
 
         let header = gtk::HeaderBar::new();
         window.set_titlebar(Some(&header));
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         content.set_vexpand(true);
-        root.append(&content);
-        let status = muted("");
-        status.add_css_class("ssh-error");
-        status.set_visible(false);
-        root.append(&status);
+        let feedback = feedback::Feedback::new(&window);
         let unlock_screen = unlock::Unlock::new();
         window.set_child(Some(&unlock_screen.root));
 
@@ -160,6 +155,7 @@ impl Manager {
             ("sessions", "Sessions", "sidebar-terminal"),
             ("keys", "SSH Keys", "key-round"),
             ("settings", "Settings", "settings"),
+            ("help", "Help", "circle-help"),
         ] {
             let button = gtk::ToggleButton::builder().tooltip_text(title).build();
             let icon = sidebar_icon(glyph);
@@ -196,7 +192,7 @@ impl Manager {
         sidebar.append(&lock);
 
         let workspace = gtk::Overlay::new();
-        workspace.set_child(Some(&root));
+        workspace.set_child(Some(&content));
         let shade = gtk::Box::new(gtk::Orientation::Vertical, 0);
         shade.add_css_class("ssh-dialog-backdrop");
         let backdrop = gtk::Revealer::builder()
@@ -214,7 +210,7 @@ impl Manager {
             sessions,
             settings_page,
             keys_page,
-            status,
+            feedback,
             content: workspace,
             backdrop,
             unlock_screen,
@@ -307,6 +303,7 @@ impl Manager {
                 "sessions" => Route::Sessions,
                 "keys" => Route::Keys,
                 "settings" => Route::Settings,
+                "help" => Route::Help,
                 _ => Route::Hosts,
             };
             button.connect_clicked({
@@ -528,9 +525,14 @@ impl Manager {
     }
 
     fn route(self: &Rc<Self>, route: Route) {
-        self.message("");
         match route {
             Route::Hosts => self.page("hosts"),
+            Route::Help => {
+                if self.stack.child_by_name("help").is_none() {
+                    self.stack.add_named(&help::page(self), Some("help"));
+                }
+                self.page("help");
+            }
             Route::Sessions => {
                 self.page("sessions");
                 self.sessions.focus();
@@ -597,7 +599,15 @@ impl Manager {
         request: Request,
         after: impl FnOnce(&Rc<Self>, Output<()>) + 'static,
     ) {
+        let notice = match &request {
+            Request::SaveHost { .. } => Some(Notice::Host),
+            Request::DeleteHost { .. } => Some(Notice::Deleted),
+            Request::SaveSettings { .. } => Some(Notice::Settings),
+            Request::ChangeMaster { .. } => Some(Notice::Master),
+            _ => None,
+        };
         self.run_operation(
+            notice,
             Box::new(move |backend| backend.manage(request).map_err(Into::into)),
             Box::new(after),
         );
@@ -605,6 +615,7 @@ impl Manager {
 
     pub fn operation(
         self: &Rc<Self>,
+        notice: Notice,
         job: impl FnOnce(&mut Backend) -> Output<Event> + Send + 'static,
         after: impl FnOnce(&Rc<Self>, Output<()>) + 'static,
     ) {
@@ -612,6 +623,7 @@ impl Manager {
             return;
         }
         self.run_operation(
+            Some(notice),
             Box::new(move |backend| {
                 backend.refresh()?;
                 backend.require_unlocked()?;
@@ -621,7 +633,7 @@ impl Manager {
         );
     }
 
-    fn run_operation(self: &Rc<Self>, job: Job, after: Reply) {
+    fn run_operation(self: &Rc<Self>, notice: Option<Notice>, job: Job, after: Reply) {
         if self.busy.replace(true) {
             return;
         }
@@ -681,7 +693,15 @@ impl Manager {
                     this.show_lock();
                     this.refresh();
                 }
-                Err(Problem::Error(message)) => this.message(message),
+                Err(Problem::Error(_)) | Ok(()) if notice.is_some() => {
+                    notice.unwrap().report(&this, result.is_ok())
+                }
+                Err(Problem::Error(message)) if !this.unlocked.get() => {
+                    this.unlock_screen.message(message)
+                }
+                Err(Problem::Error(_)) => this
+                    .feedback
+                    .error("Refresh failed", "Unable to refresh local SSH data."),
                 _ => {}
             }
             after(&this, result);
@@ -719,6 +739,7 @@ impl Manager {
             return;
         };
         self.operation(
+            Notice::Settings,
             move |backend| Ok(backend.set_timeout(seconds)?),
             move |this, result| {
                 if this.pending_timeout.get() == Some(seconds) {
@@ -773,8 +794,6 @@ impl Manager {
         self.terminals.take();
         clear(&self.keys_page);
         clear(&self.settings_page);
-        self.status.set_label("");
-        self.status.set_visible(false);
         self.page("hosts");
         self.unlock_screen.clear();
         self.unlock_screen.password.grab_focus();
@@ -895,13 +914,8 @@ impl Manager {
         }
     }
 
-    pub fn message(&self, text: &str) {
-        if !self.unlocked.get() {
-            self.unlock_screen.message(text);
-            return;
-        }
-        self.status.set_label(text);
-        self.status.set_visible(!text.is_empty());
+    pub fn message(&self, text: &'static str) {
+        self.feedback.error("SSH Manager", text);
     }
 
     pub fn confirm(
@@ -1040,13 +1054,22 @@ impl Manager {
         });
     }
 
-    #[allow(deprecated)]
     pub fn choose_file(
         self: &Rc<Self>,
         title: &str,
         save: bool,
         after: impl FnOnce(&Rc<Self>, PathBuf) + 'static,
     ) {
+        self.file_dialog(title, save.then_some("arch-ssh-backup.json"), after)
+    }
+    #[allow(deprecated)]
+    pub fn file_dialog(
+        self: &Rc<Self>,
+        title: &str,
+        filename: Option<&str>,
+        after: impl FnOnce(&Rc<Self>, PathBuf) + 'static,
+    ) {
+        let save = filename.is_some();
         // A local GTK chooser works with process dump protection. The desktop
         // portal cannot inspect a non-dumpable process under /proc.
         let chooser = gtk::FileChooserWidget::new(if save {
@@ -1058,8 +1081,8 @@ impl Manager {
         if let Ok(home) = crate::common::home() {
             let _ = chooser.set_current_folder(Some(&gio::File::for_path(home)));
         }
-        if save {
-            chooser.set_current_name("arch-ssh-backup.json");
+        if let Some(filename) = filename {
+            chooser.set_current_name(filename);
         }
         let body = padded();
         body.append(&chooser);
@@ -1104,9 +1127,9 @@ impl Manager {
         let generation = self.view_generation.get();
         let (reader, writer) = match std::os::unix::net::UnixStream::pair() {
             Ok(pair) => pair,
-            Err(error) => {
+            Err(_) => {
                 self.connecting.set(false);
-                self.message(&error.to_string());
+                self.feedback.connection_failed();
                 return;
             }
         };
@@ -1161,7 +1184,7 @@ impl Manager {
                         move |this, mut values| this.connect_external(name, values.pop()),
                     );
                 }
-                Err(Problem::Error(message)) => this.message(&message),
+                Err(Problem::Error(_)) => this.feedback.connection_failed(),
                 Ok(()) => this.refresh(),
             }
         });
@@ -1324,7 +1347,7 @@ fn dialog_lifecycle() {
             Confirmation::RemoveReference,
             Confirmation::ReplaceCredential,
             Confirmation::Discard,
-            Confirmation::Restore,
+            Confirmation::Import,
         ] {
             let calls = Rc::new(Cell::new(0));
             let count = calls.clone();
@@ -1338,13 +1361,13 @@ fn dialog_lifecycle() {
             assert!(!m.dialog_active.get());
         }
         m.confirm(
-            "Replace the saved hosts, settings and credential vault with this backup?",
-            Confirmation::Restore,
+            "Replace matching hosts and their saved credentials?",
+            Confirmation::Import,
             |m| {
                 m.secrets(
                     "Verify SSH backup",
-                    &["Backup master password (if set)"],
-                    "Restore backup",
+                    &["Original backup password"],
+                    "Preview",
                     |_, _| panic!("cancelled"),
                 );
             },

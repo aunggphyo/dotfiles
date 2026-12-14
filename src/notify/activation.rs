@@ -47,8 +47,16 @@ fn desktop_id(value: &str) -> Option<String> {
     if value.is_empty() || value.contains(['/', '\\', '\0']) {
         return None;
     }
-    let id = format!("{}.desktop", value.trim_end_matches(".desktop"));
-    gio::DesktopAppInfo::new(&id).map(|_| id)
+    // The application ID itself can end in ".desktop". Try the ID as
+    // supplied by the protocol before accepting a complete filename.
+    let id = format!("{value}.desktop");
+    if gio::DesktopAppInfo::new(&id).is_some() {
+        Some(id)
+    } else if value.ends_with(".desktop") && gio::DesktopAppInfo::new(value).is_some() {
+        Some(value.to_owned())
+    } else {
+        None
+    }
 }
 fn resolve(desktop: &str, app_id: &str, source: Option<u32>) -> Identity {
     let desktop = desktop_id(desktop).or_else(|| desktop_id(app_id));
@@ -70,7 +78,8 @@ fn resolve(desktop: &str, app_id: &str, source: Option<u32>) -> Identity {
                 .desktop
                 .as_ref()
                 .unwrap()
-                .trim_end_matches(".desktop")
+                .strip_suffix(".desktop")
+                .unwrap()
                 .to_string(),
         );
         identity.executable = app
@@ -78,7 +87,11 @@ fn resolve(desktop: &str, app_id: &str, source: Option<u32>) -> Identity {
             .file_name()
             .map(|s| s.to_string_lossy().into_owned());
         identity.dbus = app.boolean("DBusActivatable");
-    } else if !app_id.is_empty() {
+    }
+    if !app_id.is_empty()
+        && !app_id.contains(['/', '\\', '\0'])
+        && !identity.classes.iter().any(|c| c == app_id)
+    {
         identity.classes.push(app_id.to_owned());
     }
     identity
@@ -99,25 +112,21 @@ fn matches(client: &Value, identity: &Identity) -> bool {
     let Some(source) = &identity.process else {
         return false;
     };
-    if identity.desktop.is_some()
-        && source.executable.file_name().map(|s| s.to_string_lossy())
-            != identity.executable.as_deref().map(Into::into)
-    {
-        return false;
-    }
-    client["pid"]
-        .as_u64()
-        .and_then(|n| u32::try_from(n).ok())
-        .is_some_and(|pid| {
-            if pid == source.pid {
-                same_process(source, pid)
-            } else if same_process(source, pid) {
-                descends(source, source.pid, pid)
-            } else {
-                false
-            }
-        })
+    related_window(client, source)
 }
+
+// A Wayland window and the notification/tray connection can belong to
+// different processes in the same application. Never match by basename alone.
+fn related_window(client: &Value, source: &Process) -> bool {
+    let Some(pid) = client["pid"].as_u64().and_then(|p| u32::try_from(p).ok()) else {
+        return false;
+    };
+    same_process(source, source.pid)
+        && (pid == source.pid
+            || (same_process(source, pid)
+                && (descends(source, source.pid, pid) || descends(source, pid, source.pid))))
+}
+
 fn descends(source: &Process, mut child: u32, ancestor: u32) -> bool {
     for _ in 0..8 {
         let Some(parent) = fs::read_to_string(format!("/proc/{child}/stat"))
@@ -157,16 +166,72 @@ fn select<'a>(clients: &'a Value, identity: &Identity) -> Option<&'a Value> {
                 !identity.process.as_ref().is_some_and(|p| {
                     c["pid"].as_u64() == Some(u64::from(p.pid)) && same_process(p, p.pid)
                 }),
-                c["focusHistoryID"].as_i64().unwrap_or(i64::MAX),
+                c["focusHistoryID"].as_u64().unwrap_or(u64::MAX),
             )
         })
 }
+struct Windows {
+    best: Option<Value>,
+    multiple: bool,
+    active: bool,
+    hidden: bool,
+}
+
+// Both IPC and process provenance checks may touch the filesystem.
+async fn windows(identity: &Identity) -> Result<Windows> {
+    let identity = identity.clone();
+    gio::spawn_blocking(move || {
+        let clients = runtime::hypr(&["clients"]).map_err(|e| e.to_string())?;
+        let mut found = Windows {
+            best: select(&clients, &identity).cloned(),
+            multiple: false,
+            active: false,
+            hidden: false,
+        };
+        let mut count = 0;
+        for client in clients
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|c| matches(c, &identity))
+        {
+            if visible(client) {
+                count += 1;
+                found.active |= client["focusHistoryID"] == 0;
+            } else {
+                found.hidden = true;
+            }
+        }
+        found.multiple = count > 1;
+        Ok::<_, String>(found)
+    })
+    .await
+    .map_err(|_| "Window worker failed")?
+    .map_err(Into::into)
+}
+
 fn address(client: &Value) -> Result<String> {
     let s = client["address"].as_str().ok_or("Window has no address")?;
     if !s.starts_with("0x") || s.len() <= 2 || !s[2..].bytes().all(|b| b.is_ascii_hexdigit()) {
         return fail("Invalid window address");
     }
     Ok(s.to_owned())
+}
+async fn present(client: Value, identity: &Identity, target: Option<Placement>) -> Result<bool> {
+    let identity = identity.clone();
+    gio::spawn_blocking(move || {
+        match target {
+            Some(target) => restore(&client, &identity, &target),
+            None => focus(&client, &identity),
+        }
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|_| "Focus worker failed")?
+    .map_err(Into::into)
+}
+fn focus_command(addr: &str) -> String {
+    format!("hl.dispatch(hl.dsp.focus({{window='address:{addr}'}}))")
 }
 fn focus(client: &Value, identity: &Identity) -> Result<bool> {
     let addr = address(client)?;
@@ -179,10 +244,7 @@ fn focus(client: &Value, identity: &Identity) -> Result<bool> {
     {
         return Ok(false);
     }
-    runtime::eval(&format!(
-        "hl.dispatch(hl.dsp.focus({{ window = {} }}))",
-        runtime::lua(&format!("address:{addr}"))
-    ))?;
+    runtime::eval(&focus_command(&addr))?;
     Ok(true)
 }
 
@@ -311,6 +373,13 @@ async fn tray(bus: &gio::DBusConnection, identity: &Identity) -> Option<(String,
                 .map_or((item.as_str(), "/StatusNotifierItem"), |index| {
                     (&item[..index], &item[index..])
                 });
+            if !gio::dbus_is_name(name) || !glib::Variant::is_object_path(path) {
+                continue;
+            }
+            let Some(dest) = tray_host::owner(bus, name).await else {
+                continue;
+            };
+            let name = dest.as_str();
             let Some(pid) = owner_pid(bus, name).await else {
                 continue;
             };
@@ -340,7 +409,7 @@ async fn tray(bus: &gio::DBusConnection, identity: &Identity) -> Option<(String,
                     .process
                     .as_ref()
                     .is_some_and(|p| p.pid == pid && same_process(p, pid));
-                let exact_id = identity.desktop.is_some() && identity.classes.contains(&id);
+                let exact_id = !id.is_empty() && identity.classes.contains(&id);
                 if proc_match || exact_id {
                     found.push((name.to_owned(), path.to_owned(), iface.to_owned()));
                 }
@@ -420,7 +489,15 @@ impl Activator {
         bus: &gio::DBusConnection,
         notification: &NotificationParam,
     ) -> Result<bool> {
-        glib::future_with_timeout(Duration::from_secs(6), self.run(bus, notification))
+        self.activate_after(bus, notification, false).await
+    }
+    pub async fn activate_after(
+        &self,
+        bus: &gio::DBusConnection,
+        notification: &NotificationParam,
+        native: bool,
+    ) -> Result<bool> {
+        glib::future_with_timeout(Duration::from_secs(6), self.run(bus, notification, native))
             .await
             .unwrap_or(Ok(false))
     }
@@ -428,6 +505,7 @@ impl Activator {
         &self,
         bus: &gio::DBusConnection,
         notification: &NotificationParam,
+        native: bool,
     ) -> Result<bool> {
         let desktop = notification.desktop_entry.clone();
         let app_id = notification.app_id.clone();
@@ -436,9 +514,31 @@ impl Activator {
         } else {
             owner_pid(bus, &notification.sender).await
         };
-        let identity = gio::spawn_blocking(move || resolve(&desktop, &app_id, source))
-            .await
-            .map_err(|_| "Identity worker failed")?;
+        let name = notification.app_name.clone();
+        let identity = gio::spawn_blocking(move || {
+            let mut identity = resolve(&desktop, &app_id, source);
+            // A display name alone must never authorize a launch. Accept a
+            // unique installed name only when the sender executable agrees.
+            if identity.desktop.is_none()
+                && identity.classes.is_empty()
+                && !name.is_empty()
+                && let Some(proc) = &identity.process
+            {
+                let mut entries = gio::AppInfo::all().into_iter().filter(|a| {
+                    a.name().eq_ignore_ascii_case(&name)
+                        && a.executable().file_name() == proc.executable.file_name()
+                });
+                if let Some(app) = entries.next()
+                    && entries.next().is_none()
+                    && let Some(id) = app.id()
+                {
+                    identity = resolve(id.as_str(), "", source);
+                }
+            }
+            identity
+        })
+        .await
+        .map_err(|_| "Identity worker failed")?;
         let key = identity
             .desktop
             .clone()
@@ -452,17 +552,16 @@ impl Activator {
             busy: self.busy.clone(),
         };
         super::trace::mark("activation_begin", notification.id);
-        let clients =
-            gio::spawn_blocking(|| runtime::hypr(&["clients"]).map_err(|e| e.to_string()))
-                .await
-                .map_err(|_| "Compositor worker failed")??;
-        if let Some(client) = select(&clients, &identity).cloned() {
-            let copied = identity.clone();
-            let result =
-                gio::spawn_blocking(move || focus(&client, &copied).map_err(|e| e.to_string()))
-                    .await
-                    .map_err(|_| "Focus worker failed")??;
-            super::trace::mark("activation_focused", notification.id);
+        let initial = windows(&identity).await?;
+        let contextual = native && source.is_some();
+        // A default action may select a different sibling window. Let a
+        // matching focus event win over our generic focus-history ranking.
+        let ambiguous = contextual && initial.multiple;
+        if !ambiguous && let Some(client) = initial.best.as_ref() {
+            let result = present(client.clone(), &identity, None).await?;
+            if result {
+                super::trace::mark("activation_focused", notification.id);
+            }
             return Ok(result);
         }
         if identity.desktop.is_none() && identity.process.is_none() {
@@ -478,21 +577,32 @@ impl Activator {
         .flatten() else {
             return Ok(false);
         };
-        let path = runtime::socket(true)?;
         let connection = gio::SocketClient::new()
-            .connect_future(&gio::UnixSocketAddress::new(&path))
+            .connect_future(&gio::UnixSocketAddress::new(&runtime::socket(true)?))
             .await?;
         let events = gio::DataInputStream::new(&connection.input_stream());
-        // Subscribe before the last snapshot and before any activation operation.
-        let latest = gio::spawn_blocking(|| runtime::hypr(&["clients"]).map_err(|e| e.to_string()))
+        // Subscribe before the final snapshot. Only wait when a live sender
+        // needs to choose a sibling or map a window after ActionInvoked.
+        let mut latest = windows(&identity).await?;
+        if contextual && (ambiguous || latest.best.is_none()) {
+            glib::future_with_timeout(Duration::from_millis(500), async {
+                while !latest.active && (ambiguous || latest.best.is_none()) {
+                    if !window_changed(&events).await? {
+                        break;
+                    }
+                    latest = windows(&identity).await?;
+                }
+                Ok::<_, Box<dyn std::error::Error>>(())
+            })
             .await
-            .map_err(|_| "Compositor worker failed")??;
-        if let Some(client) = select(&latest, &identity).cloned() {
-            let copied = identity.clone();
-            return gio::spawn_blocking(move || focus(&client, &copied).map_err(|e| e.to_string()))
-                .await
-                .map_err(|_| "Focus worker failed")?
-                .map_err(Into::into);
+            .unwrap_or(Ok(()))?;
+        }
+        if ambiguous && latest.active {
+            return Ok(true);
+        }
+        if let Some(client) = latest.best {
+            let restore = contextual && initial.best.is_none();
+            return present(client, &identity, restore.then_some(target)).await;
         }
         let tray = tray(bus, &identity).await;
         let service = service(&identity);
@@ -501,6 +611,12 @@ impl Activator {
         } else {
             false
         };
+        // Endpoint discovery is asynchronous. Revalidate before issuing a
+        // toggle or launch, including after a native-action timeout.
+        let current = windows(&identity).await?;
+        if let Some(client) = current.best {
+            return present(client, &identity, None).await;
+        }
         let restored;
         if let Some((name, path, iface)) = tray {
             if request(
@@ -545,6 +661,9 @@ impl Activator {
             }
             restored = true;
         } else {
+            if contextual || current.hidden {
+                return Ok(false);
+            }
             let copied = identity.clone();
             if gio::spawn_blocking(move || process_running(&copied))
                 .await
@@ -668,10 +787,25 @@ mod protocol_tests {
         context.block_on(async {
             let bus = gio::bus_get_future(gio::BusType::Session).await.unwrap();
             let activator = Rc::new(Activator::default());
+            for hint in [
+                "org.example.fixture.desktop",
+                "org.example.fixture.desktop.desktop",
+            ] {
+                let id = resolve(hint, "", None);
+                assert_eq!(
+                    id.desktop.as_deref(),
+                    Some("org.example.fixture.desktop.desktop")
+                );
+                assert!(
+                    id.classes
+                        .contains(&"org.example.fixture.desktop".to_owned())
+                );
+            }
             for case in [
                 "current",
                 "other",
                 "multiple",
+                "context",
                 "tray",
                 "dbus",
                 "launch",
@@ -721,7 +855,9 @@ mod protocol_tests {
                     "org.arch.NotificationTest".into()
                 };
                 let start = std::time::Instant::now();
-                let result = if case == "rapid" {
+                let result = if case == "context" {
+                    activator.activate_after(&bus, &param, true).await.unwrap()
+                } else if case == "rapid" {
                     let bus2 = bus.clone();
                     let p = param.clone();
                     let manager = activator.clone();
@@ -779,6 +915,13 @@ mod protocol_tests {
                     );
                     assert_eq!(state["activations"], 1);
                 }
+                if case == "context" {
+                    assert!(
+                        code.is_empty(),
+                        "already focused by original action: {code}"
+                    );
+                    assert_eq!(state["activations"], 0);
+                }
                 if case == "multiple" {
                     assert!(
                         code.contains("address:0x222")
@@ -830,7 +973,22 @@ mod live_tests {
                             && c["fullscreen"] == 0
                     })
                     .unwrap();
-                for client in [&original, other, &original, other, &original] {
+                let selected = std::env::var("ARCH_NOTIFY_LIVE_CLASSES").ok();
+                let targets = if let Some(list) = &selected {
+                    list.split(',')
+                        .map(|class| {
+                            clients
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .find(|c| visible(c) && c["class"] == class)
+                                .expect("test window must already exist")
+                        })
+                        .collect::<Vec<_>>()
+                } else {
+                    vec![&original, other, &original, other, &original]
+                };
+                for client in targets {
                     let args = (
                         "unrelated display",
                         0u32,
@@ -848,8 +1006,8 @@ mod live_tests {
                     let param = NotificationParam::from_dbus_args(&args).unwrap();
                     let start = std::time::Instant::now();
                     assert!(manager.activate(&bus, &param).await.unwrap());
-                    let duration = start.elapsed().as_secs_f64() * 1000.;
                     let after = runtime::hypr(&["activewindow"]).unwrap();
+                    let duration = start.elapsed().as_secs_f64() * 1000.;
                     assert_eq!(after["address"], client["address"]);
                     assert_eq!(after["workspace"]["id"], client["workspace"]["id"]);
                     assert_eq!(after["floating"], client["floating"]);

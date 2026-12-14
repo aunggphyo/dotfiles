@@ -8,6 +8,30 @@ use crate::workflows::ssh::vault::TerminalSettings;
 use std::cell::{Cell, RefCell};
 use vte4::prelude::*;
 
+use gtk::gdk::Key;
+const PAGE_KEYS: [Key; 2] = [Key::Page_Up, Key::Page_Down];
+const PANE_KEYS: &[(Key, Action, &str)] = &[
+    (Key::c, Action::Copy, "Copy selection"),
+    (Key::v, Action::Paste, "Paste clipboard"),
+    (Key::f, Action::Search, "Search terminal output"),
+    (Key::d, Action::SplitVertical, "Split vertically"),
+];
+pub(super) fn terminal_shortcuts() -> Vec<(String, &'static str)> {
+    let mut rows = vec![];
+    for (k, action) in PAGE_KEYS.into_iter().zip(["Previous tab", "Next tab"]) {
+        rows.push((
+            format!("Ctrl+{}", k.name().unwrap().replace('_', " ")),
+            action,
+        ));
+    }
+    for &(key, _, action) in PANE_KEYS {
+        rows.push((
+            format!("Ctrl+Shift+{}", key.name().unwrap().to_uppercase()),
+            action,
+        ));
+    }
+    rows
+}
 #[derive(Clone, Copy)]
 enum Action {
     SplitVertical,
@@ -365,11 +389,11 @@ impl Sessions {
             }
             if key == Key::Escape && s.search.is_visible() {
                 s.hide_search();
-            } else if mods == Mod::CONTROL_MASK && matches!(key, Key::Page_Up | Key::Page_Down) {
+            } else if mods == Mod::CONTROL_MASK && PAGE_KEYS.contains(&key) {
                 let len = s.book.n_pages();
                 if let Some(i) = s.book.current_page() {
                     s.book.set_current_page(Some(
-                        (i + if key == Key::Page_Up { len - 1 } else { 1 }) % len,
+                        (i + if key == PAGE_KEYS[0] { len - 1 } else { 1 }) % len,
                     ));
                 }
             } else if mods == Mod::CONTROL_MASK | Mod::SHIFT_MASK {
@@ -380,11 +404,14 @@ impl Sessions {
                             s.close(&m, tab, None);
                         }
                     }
-                    Key::c => s.action(&m, Action::Copy),
-                    Key::v => s.action(&m, Action::Paste),
-                    Key::f => s.action(&m, Action::Search),
-                    Key::d => s.action(&m, Action::SplitVertical),
-                    _ => return glib::Propagation::Proceed,
+                    k => {
+                        if let Some((_, action, _)) = PANE_KEYS.iter().find(|(key, _, _)| *key == k)
+                        {
+                            s.action(&m, *action)
+                        } else {
+                            return glib::Propagation::Proceed;
+                        }
+                    }
                 }
             } else {
                 return glib::Propagation::Proceed;
@@ -526,7 +553,6 @@ impl Sessions {
     }
 
     fn insert(&self, m: &Rc<Manager>, name: String, split: Option<gtk::Orientation>) -> Rc<Pane> {
-        m.message("");
         m.page("sessions");
         self.hide_search();
         let id = self.next.get() + 1;

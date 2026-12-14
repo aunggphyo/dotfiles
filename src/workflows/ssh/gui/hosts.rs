@@ -1,9 +1,5 @@
 use super::{window::Manager, *};
-use crate::workflows::ssh::{
-    ConfigWatch, Host, configured, home,
-    ui::{HostItem, Request},
-    valid_destination, valid_hostname, valid_username, visible,
-};
+use crate::workflows::ssh::ui::{HostItem, Request};
 use std::{cell::RefCell, collections::BTreeMap};
 
 struct Row {
@@ -33,7 +29,7 @@ impl Hosts {
         let panel = padded();
         panel.add_css_class("ssh-host-list");
         let add = icon_button("plus", "Add host");
-        let import = icon_button("file-input", "Import OpenSSH config");
+        let import = icon_button("file-input", "Import SSH configuration or backup");
         panel.append(&toolbar("Hosts", &[&add, &import]));
         let search = gtk::SearchEntry::builder()
             .placeholder_text("Search hosts")
@@ -408,60 +404,6 @@ impl Manager {
                 );
             },
         );
-    }
-
-    pub fn import_config(self: &Rc<Self>) {
-        self.choose_file("Import hosts from OpenSSH config", false, |this, path| {
-            this.operation(
-                move |backend| {
-                    let mut imported = BTreeMap::<String, Host>::new();
-                    if !path.is_file() {
-                        return Err(window::Problem::Error(
-                            "Choose an OpenSSH configuration file".into(),
-                        ));
-                    }
-                    configured(
-                        &path,
-                        &home()?,
-                        &mut imported,
-                        &mut vec![],
-                        &mut vec![],
-                        &mut ConfigWatch::default(),
-                    );
-                    let existing = visible(backend.index()?)?;
-                    let mut next = backend.index()?.clone();
-                    let mut count = 0;
-                    for (name, mut host) in imported {
-                        if existing.contains_key(&name) || !valid_destination(&name) {
-                            continue;
-                        }
-                        if host.hostname.is_empty() {
-                            host.hostname = host.alias.clone();
-                        }
-                        if !valid_hostname(&host.hostname)
-                            || (!host.user.is_empty() && !valid_username(&host.user))
-                        {
-                            continue;
-                        }
-                        next.hidden.remove(&name);
-                        next.hosts.insert(name, host);
-                        count += 1;
-                    }
-                    if count == 0 {
-                        return Err(window::Problem::Error(
-                            "No new named hosts found in this configuration".into(),
-                        ));
-                    }
-                    backend.commit(next)?;
-                    Ok(backend.state(false)?)
-                },
-                |this, result| {
-                    if result.is_ok() {
-                        this.message("");
-                    }
-                },
-            );
-        });
     }
 }
 
