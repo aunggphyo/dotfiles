@@ -899,7 +899,14 @@ fn indicator(kind: &str) -> Result<()> {
             };
             if previous.borrow().as_str() != class {
                 previous.replace(class.into());
-                emit(&json!({"text":"\u{00a0}","class":class}));
+                // Network icons are CSS images. Bluetooth uses the same Lucide
+                // font as the other Waybar controls, independent of icon theme.
+                let text = match class {
+                    "blueman-disabled" => crate::icons::glyph("bluetooth-off"),
+                    "blueman-tray" | "blueman-active" => crate::icons::glyph("bluetooth"),
+                    _ => "\u{00a0}",
+                };
+                emit(&json!({"text":text,"class":class}));
             }
         }
     };

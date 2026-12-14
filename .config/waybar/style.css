@@ -821,8 +821,7 @@ menu menuitem:active,
   padding-left: 8px;
   padding-right: 8px;
 }
-#custom-network_popup,
-#custom-bluetooth_popup {
+#custom-network_popup {
   background-repeat: no-repeat;
   background-position: center;
   background-size: 20px;
@@ -836,9 +835,27 @@ menu menuitem:active,
 #custom-network_popup.nm-signal-50 { background-image: -gtk-icontheme("nm-signal-50"); }
 #custom-network_popup.nm-signal-75 { background-image: -gtk-icontheme("nm-signal-75"); }
 #custom-network_popup.nm-signal-100 { background-image: -gtk-icontheme("nm-signal-100"); }
-#custom-bluetooth_popup.blueman-tray { background-image: -gtk-icontheme("blueman-tray"); }
-#custom-bluetooth_popup.blueman-disabled { background-image: -gtk-icontheme("blueman-disabled"); }
-#custom-bluetooth_popup.blueman-active { background-image: -gtk-icontheme("blueman-active"); }
+
+#custom-bluetooth_popup {
+  font-family: "Arch Lucide";
+  font-size: 16px;
+  color: @waybar_text;
+}
+#custom-bluetooth_popup.blueman-disabled {
+  color: @waybar_muted;
+}
+#controls #custom-bluetooth_popup:hover {
+  color: @waybar_hover_text;
+}
+/* The bundled Bluetooth glyph lacks the two connected-state dots. Draw
+ * only those marks in the existing icon slot, leaving the glass untouched. */
+#custom-bluetooth_popup.blueman-active {
+  background-image: radial-gradient(circle at 24% 50%, currentColor 0.65px, transparent 1.05px),
+                    radial-gradient(circle at 76% 50%, currentColor 0.65px, transparent 1.05px);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 20px;
+}
 
 #window label { font-weight: 600; }
 #window label.medium-fallback { font-weight: 500; }
