@@ -927,8 +927,23 @@ fn waybar_integrates_with_existing_desktop() {
         groups["group/status"]["modules"],
         serde_json::json!(["custom/battery", "custom/power"])
     );
-    // CSS owns the outer insets. Keep only the icon-to-count separator.
-    assert_eq!(modules["custom/notifications"]["format"], "{icon} {text}");
+    let bell = &modules["custom/notifications"];
+    assert_eq!(bell["format"], "{icon}");
+    assert_eq!(bell["exec-on-event"], false);
+    assert!(bell.get("tooltip-format").is_none());
+    for prefix in ["", "inhibited-", "dnd-", "dnd-inhibited-"] {
+        let glyph = if prefix.starts_with("dnd-") {
+            '\u{100008}'
+        } else {
+            '\u{100007}'
+        };
+        for suffix in ["none", "notification"] {
+            assert_eq!(
+                bell["format-icons"][format!("{prefix}{suffix}")],
+                glyph.to_string()
+            );
+        }
+    }
     assert_eq!(tray["custom/battery"]["format"], "{}");
     assert_eq!(
         waybar["modules-right"],

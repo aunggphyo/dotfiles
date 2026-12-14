@@ -178,7 +178,7 @@ Control the native notification daemon or stream Waybar status.
                 None,
             ) && let Some(json) = res.child_value(0).get::<String>()
             {
-                println!("{json}");
+                println!("{}", waybar_status(&json));
             }
         };
         let _sub = conn.subscribe_to_signal(
@@ -190,7 +190,7 @@ Control the native notification daemon or stream Waybar status.
             gio::DBusSignalFlags::NONE,
             move |signal| {
                 if let Some(json) = signal.parameters.child_value(0).get::<String>() {
-                    println!("{json}");
+                    println!("{}", waybar_status(&json));
                 }
             },
         );
@@ -204,4 +204,63 @@ Control the native notification daemon or stream Waybar status.
         MainLoop::new(None, false).run();
     }
     Ok(())
+}
+
+// Keep the daemon's count and state authoritative. Only the Waybar client
+// adds presentation text, including on the initial subscription snapshot.
+fn waybar_status(json: &str) -> String {
+    let Ok(mut status) = serde_json::from_str::<serde_json::Value>(json) else {
+        return json.to_owned();
+    };
+    let Some(count) = status["text"]
+        .as_str()
+        .and_then(|n| n.parse::<usize>().ok())
+    else {
+        return json.to_owned();
+    };
+    let mut tooltip = match count {
+        0 => "No unread notifications".to_owned(),
+        1 => "1 unread notification".to_owned(),
+        n => format!("{n} unread notifications"),
+    };
+    if status["alt"]
+        .as_str()
+        .is_some_and(|s| s.starts_with("dnd-"))
+    {
+        tooltip.push_str("\nDo Not Disturb enabled");
+    }
+    tooltip.push_str(
+        "\nLeft Click: Launch Notification Center\nRight Click: Do not Disturb\nScroll: Volume",
+    );
+    status["tooltip"] = tooltip.into();
+    status.to_string()
+}
+
+#[cfg(test)]
+#[test]
+fn waybar_bell_keeps_counts_in_the_tooltip() {
+    for (count, summary) in [
+        (0, "No unread notifications"),
+        (1, "1 unread notification"),
+        (12, "12 unread notifications"),
+        (1000, "1000 unread notifications"),
+    ] {
+        for prefix in ["", "inhibited-", "dnd-", "dnd-inhibited-"] {
+            let state = format!(
+                "{prefix}{}",
+                if count == 0 { "none" } else { "notification" }
+            );
+            let input = serde_json::json!({"text":count.to_string(), "class":state, "alt":state});
+            let output: serde_json::Value =
+                serde_json::from_str(&waybar_status(&input.to_string())).unwrap();
+            assert_eq!(output["alt"], state);
+            assert_eq!(output["class"], state);
+            let tip = output["tooltip"].as_str().unwrap();
+            assert_eq!(tip.lines().next(), Some(summary));
+            assert_eq!(
+                tip.contains("Do Not Disturb enabled"),
+                prefix.starts_with("dnd-")
+            );
+        }
+    }
 }
