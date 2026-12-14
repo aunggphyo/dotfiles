@@ -151,7 +151,7 @@ fn format_duration(seconds: i64) -> String {
     }
 }
 
-fn battery_json(bus: &gio::DBusConnection) -> Result<serde_json::Value> {
+fn battery_json(bus: &gio::DBusConnection, waybar_markup: bool) -> Result<serde_json::Value> {
     let d = crate::bus::properties(bus, UPOWER, BATTERY_PATH, DEVICE)?;
     if d.lookup::<u32>("Type")? != Some(2) || d.lookup::<bool>("IsPresent")? != Some(true) {
         return Ok(json!({"text":""}));
@@ -250,15 +250,23 @@ fn battery_json(bus: &gio::DBusConnection) -> Result<serde_json::Value> {
         .ok()
         .flatten()
         .unwrap_or_default();
+    // Only the Waybar stream uses Pango. Keep the percentage in the label font.
+    let text = if waybar_markup {
+        format!(
+            "<span font_desc='Arch Lucide 16px' letter_spacing='2048'>{icon}</span> {capacity}%"
+        )
+    } else {
+        format!("{icon} {capacity}%")
+    };
     Ok(
-        json!({"text":format!("{icon} {capacity}%"),"class":classes,"tooltip":format!("{label}{duration_note} · {:.1} W\rPower mode: {profile}\rClick battery for power menu", power),
+        json!({"text":text,"class":classes,"tooltip":format!("{label}{duration_note} · {:.1} W\rPower mode: {profile}\rClick battery for power menu", power),
             "percentage":capacity,"state":class,"state_label":label,"time_remaining":duration,"power_profile":profile,"available_profiles":available,"health":health,"power_watts":power}),
     )
 }
 pub fn battery(args: &[String]) -> Result<()> {
     let bus = crate::bus::connect(gio::BusType::System)?;
     if args.is_empty() {
-        if let Ok(value) = battery_json(&bus) {
+        if let Ok(value) = battery_json(&bus, false) {
             println!("{value}");
         }
         return Ok(());
@@ -303,7 +311,7 @@ pub fn battery(args: &[String]) -> Result<()> {
             }
             println!(
                 "{}",
-                battery_json(&bus).unwrap_or_else(|_| json!({"text":""}))
+                battery_json(&bus, !quiet).unwrap_or_else(|_| json!({"text":""}))
             )
         }
     };

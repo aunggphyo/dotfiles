@@ -9,8 +9,8 @@
   },
   "clock": {
     "interval": 60,
-    "format": "􀀚 {:%I:%M %p}",
-    "format-alt": "􀀚 {:L%H:%M  􀀍 %Y, %d %B, %A}",
+    "format": "<span font_desc='Arch Lucide 16px' letter_spacing='2048'>􀀚</span> {:%I:%M %p}",
+    "format-alt": "<span font_desc='Arch Lucide 16px' letter_spacing='2048'>􀀚</span> {:L%H:%M  <span font_desc='Arch Lucide 16px' letter_spacing='2048'>􀀍</span> %Y, %d %B, %A}",
     "tooltip": false,
     "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s calendar 2>/dev/null || exec $HOME/.local/bin/arch calendar",
     "format-alt-click": "click-right"

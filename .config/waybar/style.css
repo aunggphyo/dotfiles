@@ -200,6 +200,11 @@ box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).crit
   color: #b5a078;
 }
 
+#tray > * > image {
+  min-width: 20px;
+  min-height: 20px;
+}
+
 #tray image {
   background: transparent;
   box-shadow: none;
@@ -240,6 +245,10 @@ tooltip {
 }
 
 #custom-hypr_layout {
+  /* Keep the enclosed layout letters on a single text face. */
+  font-family: "Noto Sans Mono CJK KR";
+  font-size: 16px;
+  min-width: 20px;
   color: #8e9bae;
 }
 
@@ -836,9 +845,14 @@ menu menuitem:active,
 #custom-network_popup.nm-signal-75 { background-image: -gtk-icontheme("nm-signal-75"); }
 #custom-network_popup.nm-signal-100 { background-image: -gtk-icontheme("nm-signal-100"); }
 
-#custom-bluetooth_popup {
+#custom-bluetooth_popup,
+#custom-quick_settings,
+#custom-power {
   font-family: "Arch Lucide";
   font-size: 16px;
+}
+
+#custom-bluetooth_popup {
   color: @waybar_text;
 }
 #custom-bluetooth_popup.blueman-disabled {
