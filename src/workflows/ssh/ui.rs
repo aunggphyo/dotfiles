@@ -598,11 +598,35 @@ impl Backend {
         )
     }
 
+    pub(super) fn activity(&self) -> super::vault::Activity {
+        self.session.activity()
+    }
+
+    fn sync_timeout(&mut self, next: &Index) {
+        if next.settings.auto_lock_seconds != self.index.settings.auto_lock_seconds {
+            self.session.refresh_timer(
+                lifetime_from_seconds(next.settings.auto_lock_seconds),
+                expire_callback(&self.expiry),
+            );
+        }
+    }
+
+    pub(super) fn set_timeout(&mut self, seconds: u64) -> Result<Event> {
+        if seconds > 86_400 {
+            return fail("Invalid auto-lock timeout");
+        }
+        let mut next = self.index.clone();
+        next.settings.auto_lock_seconds = seconds;
+        self.commit(next)?;
+        self.state(false)
+    }
+
     pub(super) fn refresh(&mut self) -> Result<()> {
         let (store, index) = Store::load()?;
         if !self.index.same_vault(&index) {
             self.session.lock();
         }
+        self.sync_timeout(&index);
         self.store = store;
         self.index = index;
         Ok(())
@@ -624,6 +648,7 @@ impl Backend {
     pub(super) fn commit(&mut self, next: Index) -> Result<()> {
         self.require_unlocked()?;
         self.store.save(&next)?;
+        self.sync_timeout(&next);
         self.index = next;
         Ok(())
     }
@@ -815,10 +840,6 @@ impl Backend {
                     next.settings.embedded = embedded;
                 }
                 self.commit(next)?;
-                self.session.refresh_timer(
-                    lifetime_from_seconds(self.index.settings.auto_lock_seconds),
-                    expire_callback(&self.expiry),
-                );
                 notify_ssh("Settings saved");
             }
             Request::ChangeMaster {

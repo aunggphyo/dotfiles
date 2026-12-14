@@ -460,7 +460,7 @@ impl Manager {
         if removing_credential {
             self.confirm(
                 "Replace the stored SSH credential?",
-                "Replace credential",
+                Confirmation::ReplaceCredential,
                 |this| this.save_editor(),
             );
         } else {

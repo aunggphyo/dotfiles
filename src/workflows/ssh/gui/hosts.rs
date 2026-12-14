@@ -396,7 +396,7 @@ impl Manager {
         }
         self.confirm(
             &format!("Delete “{name}”?"),
-            "Delete host",
+            Confirmation::DeleteHost,
             move |manager| {
                 manager.manage(
                     Request::DeleteHost { name: name.clone() },

@@ -233,21 +233,18 @@ impl Manager {
         self.settings_page.append(&master);
 
         let initial_terminal = terminal.selected();
-        let initial_timeout = timeout.selected();
         let changed = {
             let embedded = embedded.clone();
             let user = user.downgrade();
             let port = port.downgrade();
             let terminal = terminal.downgrade();
-            let timeout = timeout.downgrade();
             let lock_on_connect = lock_on_connect.downgrade();
             let save = save.downgrade();
             move || {
-                let (Some(user), Some(port), Some(terminal), Some(timeout), Some(lock), Some(save)) = (
+                let (Some(user), Some(port), Some(terminal), Some(lock), Some(save)) = (
                     user.upgrade(),
                     port.upgrade(),
                     terminal.upgrade(),
-                    timeout.upgrade(),
                     lock_on_connect.upgrade(),
                     save.upgrade(),
                 ) else {
@@ -263,7 +260,6 @@ impl Manager {
                             || port.ok().flatten() != Some(prefs.default_port)
                             || embedded().as_ref() != Some(&prefs.embedded)
                             || terminal.selected() != initial_terminal
-                            || timeout.selected() != initial_timeout
                             || lock.is_active() != prefs.lock_on_connect),
                 );
             }
@@ -281,8 +277,15 @@ impl Manager {
             move |_| changed()
         });
         timeout.connect_selected_notify({
-            let changed = changed.clone();
-            move |_| changed()
+            let weak = Rc::downgrade(self);
+            let options = timeouts.clone();
+            move |model| {
+                if let Some(this) = weak.upgrade()
+                    && let Some((_, seconds)) = options.get(model.selected() as usize)
+                {
+                    this.select_timeout(*seconds);
+                }
+            }
         });
         for dropdown in [&mode, &font, &cursor] {
             let changed = changed.clone();
@@ -381,7 +384,7 @@ impl Manager {
             move |_| if let Some(this) = weak.upgrade() {
                 this.choose_file("Choose encrypted SSH backup", false, |this, path| {
                     this.confirm("Replace the saved hosts, settings and credential vault with this backup?",
-                        "Restore backup", move |this| {
+                        Confirmation::Restore, move |this| {
                             this.secrets("Verify SSH backup", &["Backup master password (if set)"], "Restore backup",
                                 move |this, mut secrets| {
                                     let password = secrets.pop().expect("backup password field");

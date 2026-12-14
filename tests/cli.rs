@@ -1755,6 +1755,8 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
             "TERM=xterm-256color",
             "ssh",
             "-oStrictHostKeyChecking=yes",
+            "-F",
+            home.join("arch-ssh-keepalive.conf").to_str().unwrap(),
             "--",
             "swan-vps"
         ]

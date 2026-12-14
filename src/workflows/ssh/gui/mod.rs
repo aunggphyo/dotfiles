@@ -1,5 +1,6 @@
 //! On-demand GTK4 SSH Manager.
 mod action_menu;
+mod dialog;
 mod editor;
 mod hosts;
 mod keys;
@@ -12,6 +13,7 @@ mod unlock;
 mod window;
 
 use super::{Result, fail, harden};
+use dialog::Confirmation;
 use gtk4::{self as gtk, glib, prelude::*};
 use std::rc::Rc;
 
@@ -207,7 +209,7 @@ fn outline(name: &'static str, size: i32) -> gtk::DrawingArea {
             let svg = match name {
                 "lock-keyhole-open" => include_str!("lock-keyhole-open.svg"),
                 "key-round" => include_str!("../../../../assets/icons/hicolor/scalable/actions/arch-lucide-key-round-symbolic.svg"),
-                "terminal" => include_str!("../../../../assets/icons/lucide/terminal.svg"),
+                "terminal" | "sidebar-terminal" => include_str!("../../../../assets/icons/lucide/terminal.svg"),
                 "columns-2" => include_str!("columns-2.svg"),
                 "rows-2" => include_str!("rows-2.svg"),
                 "search" => include_str!("../../../../assets/icons/lucide/search.svg"),
@@ -241,6 +243,16 @@ fn outline(name: &'static str, size: i32) -> gtk::DrawingArea {
             };
             let loader = gdk_pixbuf::PixbufLoader::with_type("svg").ok()?;
             loader.set_size(pixels, pixels);
+            // The prompt occupies only 16 of Lucide's 24 units. Crop its
+            // viewBox symmetrically and retain a 1.5px stroke at 18px.
+            let adjusted;
+            let svg = if name == "sidebar-terminal" {
+                adjusted = svg.replace("0 0 24 24", "2 2 20 20")
+                    .replace("stroke-width=\"2\"", "stroke-width=\"1.667\"");
+                adjusted.as_str()
+            } else {
+                svg
+            };
             loader.write(svg.as_bytes()).ok()?;
             loader.close().ok()?;
             let pixbuf = loader.pixbuf()?;

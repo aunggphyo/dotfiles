@@ -22,18 +22,39 @@ use vte4::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum State {
     Connecting,
+    Reconnecting,
+    Lost,
     Connected,
     Disconnected,
     Failed,
 }
 impl State {
     pub fn live(self) -> bool {
-        matches!(self, Self::Connecting | Self::Connected)
+        self.pending() || self == Self::Connected
+    }
+    fn pending(self) -> bool {
+        matches!(self, Self::Connecting | Self::Reconnecting)
+    }
+    fn after_exit(self, status: Option<i32>, stopped: bool) -> Self {
+        use std::os::unix::process::ExitStatusExt;
+        if stopped {
+            return Self::Disconnected;
+        }
+        let code = status.and_then(|raw| std::process::ExitStatus::from_raw(raw).code());
+        // ssh exits 255 for transport failures. Other exit codes can be
+        // returned by a remote command completing normally.
+        match (self, code) {
+            (Self::Connected, Some(255) | None) => Self::Lost,
+            (Self::Connected, _) | (_, Some(0)) => Self::Disconnected,
+            _ => Self::Failed,
+        }
     }
     pub fn label(self) -> &'static str {
         match self {
             Self::Connecting => "Connecting",
             Self::Connected => "Connected",
+            Self::Reconnecting => "Reconnecting",
+            Self::Lost => "Connection lost",
             Self::Disconnected => "Disconnected",
             Self::Failed => "Failed",
         }
@@ -132,6 +153,7 @@ pub struct Pane {
     pub name: String,
     pub terminal: vte4::Terminal,
     pub frame: gtk::Box,
+    pub close: gtk::Button,
     pub state: Cell<State>,
     pub port: Cell<Option<u16>>,
     owner: Weak<Manager>,
@@ -166,6 +188,20 @@ impl Pane {
         overlay.set_child(Some(&scroll));
         let size = gtk::DrawingArea::builder().can_target(false).build();
         overlay.add_overlay(&size);
+        let close = icon_button("x", "Close pane");
+        close.set_child(Some(&outline("x", 12)));
+        close.add_css_class("ssh-close-pane");
+        close.set_halign(gtk::Align::End);
+        close.set_valign(gtk::Align::Start);
+        close.set_focus_on_click(false);
+        close.set_visible(false);
+        let weak = Rc::downgrade(m);
+        close.connect_clicked(move |_| {
+            if let Some(m) = weak.upgrade().filter(|m| m.unlocked.get()) {
+                m.sessions.close_pane(&m, tab, id);
+            }
+        });
+        overlay.add_overlay(&close);
         frame.append(&overlay);
         let p = Rc::new(Self {
             id,
@@ -173,6 +209,7 @@ impl Pane {
             name,
             terminal,
             frame,
+            close,
             owner: Rc::downgrade(m),
             state: Cell::new(State::Disconnected),
             port: Default::default(),
@@ -207,7 +244,7 @@ impl Pane {
                 m.sessions.activate(p.tab, p.id);
             }
         });
-        p.terminal.add_controller(focus);
+        p.frame.add_controller(focus);
         let weak = Rc::downgrade(m);
         p.terminal.connect_copy_clipboard(move |t| {
             t.stop_signal_emission_by_name("copy-clipboard");
@@ -239,6 +276,10 @@ impl Pane {
         p
     }
 
+    pub(super) fn generation(&self) -> u64 {
+        self.generation.get()
+    }
+
     pub fn configure(&self, prefs: &TerminalSettings) {
         self.theme.borrow().apply(&self.terminal, prefs);
         self.terminal.set_enable_a11y(true);
@@ -253,7 +294,10 @@ impl Pane {
         self.terminal.set_audible_bell(false);
         self.terminal.unselect_all();
         self.terminal.search_set_regex(None, 0);
-        if self.state.get() == State::Connecting {
+        // OpenSSH may already have published its authenticated master
+        // socket while the directory notification is still queued in GTK.
+        self.authenticated();
+        if self.state.get().pending() {
             self.stop();
         }
     }
@@ -262,10 +306,15 @@ impl Pane {
         if !m.unlocked.get() || self.state.get().live() || self.stopping.get() {
             return;
         }
-        self.state.set(State::Connecting);
+        self.generation.set(self.generation.get().wrapping_add(1));
+        let retry = self.state.get() != State::Disconnected || self.exit.get().is_some();
+        self.state.set(if retry {
+            State::Reconnecting
+        } else {
+            State::Connecting
+        });
         self.exit.set(None);
         self.port.set(None);
-        self.terminal.reset(true, true);
         self.terminal.set_input_enabled(true);
         m.sessions.update();
         let worker = m.worker.clone();
@@ -297,6 +346,10 @@ impl Pane {
                 Ok(Ok((plan, theme))) => {
                     p.theme.replace(theme);
                     p.configure(&m.sessions.prefs.borrow());
+                    if retry {
+                        // Reset terminal modes for the new shell, retaining history.
+                        p.terminal.reset(true, false);
+                    }
                     p.spawn(plan);
                 }
                 other => {
@@ -396,7 +449,7 @@ impl Pane {
     }
     fn authenticated(&self) {
         if self.stopping.get()
-            || self.state.get() != State::Connecting
+            || !self.state.get().pending()
             || !self
                 .plan
                 .borrow()
@@ -432,12 +485,11 @@ impl Pane {
         self.plan.take();
         self.child.take();
         self.exit.set(exit);
-        self.state
-            .set(if self.stopping.replace(false) || exit == Some(0) {
-                State::Disconnected
-            } else {
-                State::Failed
-            });
+        self.state.set(
+            self.state
+                .get()
+                .after_exit(exit, self.stopping.replace(false)),
+        );
         self.terminal.set_input_enabled(false);
         if let Some(m) = self.owner.upgrade() {
             m.sessions.exited(self.id);
@@ -468,5 +520,56 @@ impl Pane {
         } else {
             self.finish(None);
         }
+    }
+}
+
+#[cfg(test)]
+impl Pane {
+    pub(super) fn local_child(self: &Rc<Self>) {
+        self.test_child(State::Connected, &["/usr/bin/sleep", "30"]);
+    }
+
+    pub(super) fn test_child(self: &Rc<Self>, state: State, argv: &[&str]) {
+        let host = crate::workflows::ssh::Host {
+            alias: "fixture".into(),
+            hostname: "127.0.0.1".into(),
+            port: Some(2222),
+            ..Default::default()
+        };
+        let mut plan = Embedded::new(&host, true, None, None, None).unwrap();
+        plan.argv = argv.iter().map(|s| s.to_string()).collect();
+        self.state.set(state);
+        self.configure(&TerminalSettings::default());
+        self.spawn(plan);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn ssh_exit_status_distinguishes_transport_loss_from_shell_exit() {
+    for (state, exit, stopped, expected) in [
+        (State::Connected, 255 << 8, false, State::Lost),
+        (State::Connected, 15, false, State::Lost),
+        (State::Connected, 15, true, State::Disconnected),
+        (State::Connected, 1 << 8, false, State::Disconnected),
+        (State::Connected, 0, false, State::Disconnected),
+        (State::Connecting, 255 << 8, false, State::Failed),
+        (State::Reconnecting, 255 << 8, false, State::Failed),
+    ] {
+        assert_eq!(
+            state.after_exit(Some(exit), stopped).label(),
+            expected.label()
+        );
+    }
+}
+
+#[cfg(test)]
+impl Pane {
+    // Publish the same marker OpenSSH creates, without dispatching the
+    // directory monitor until the caller has locked the vault.
+    pub(super) fn publish_control(&self) -> std::os::unix::net::UnixListener {
+        let plan = self.plan.borrow();
+        std::os::unix::net::UnixListener::bind(plan.as_ref().unwrap().directory().join("control"))
+            .unwrap()
     }
 }

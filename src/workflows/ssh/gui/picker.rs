@@ -2,7 +2,7 @@
 //! GTK recycles visible rows instead of allocating widgets for every host.
 use super::{window::Manager, *};
 use crate::workflows::ssh::ui::HostItem;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 struct Choice {
     name: String,
@@ -117,8 +117,11 @@ impl Picker {
 
         let weak = Rc::downgrade(m);
         let menu = pop.downgrade();
+        // One selection per presentation, including during the popdown transition.
+        let committed = Rc::new(Cell::new(false));
+        let picked = committed.clone();
         list.connect_activate(move |view, pos| {
-            let Some(pop) = menu.upgrade().filter(|p| p.is_mapped()) else {
+            let Some(pop) = menu.upgrade().filter(|p| p.is_mapped() && !picked.get()) else {
                 return;
             };
             let Some(m) = weak.upgrade().filter(|m| m.unlocked.get()) else {
@@ -132,6 +135,7 @@ impl Picker {
                 return;
             };
             let name = item.borrow::<Choice>().name.clone();
+            picked.set(true);
             pop.popdown();
             m.sessions.open(&m, name, None);
         });
@@ -203,6 +207,7 @@ impl Picker {
         });
         let entry = search.clone();
         pop.connect_map(move |_| {
+            committed.set(false);
             search.grab_focus();
         });
         pop.connect_closed(move |_| {

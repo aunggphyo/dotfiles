@@ -165,22 +165,73 @@ fn open(key: &Key, aad: &[u8], value: &Sealed) -> Result<Secret> {
         .map_err(|_| "Master password or vault authentication failed".into())
 }
 
-// A timer drops the key even when Rofi is still waiting for input. Replacing
-// the slot isolates a new unlock from the previous unlock's timer.
+struct Idle {
+    last: Instant,
+    limit: Option<Duration>,
+}
+
+impl Idle {
+    fn remaining(&self, now: Instant) -> Option<Duration> {
+        self.limit
+            .map(|limit| limit.saturating_sub(now.duration_since(self.last)))
+    }
+
+    fn expired(&self, now: Instant) -> bool {
+        self.remaining(now) == Some(Duration::ZERO)
+    }
+
+    fn record(&mut self, now: Instant) {
+        // A delayed worker must never let late input resurrect an expired key.
+        if !self.expired(now) {
+            self.last = now;
+        }
+    }
+}
+
+struct CachedKey {
+    key: Box<Key>,
+    idle: Idle,
+    wake: Option<std::sync::mpsc::SyncSender<()>>,
+}
+
+// GTK can update the current deadline without acquiring the backend lock or
+// extending the lifetime of a key. Each unlock owns a distinct slot.
+#[derive(Default, Clone)]
+pub(super) struct Activity(std::sync::Weak<Mutex<Option<CachedKey>>>);
+
+impl Activity {
+    pub(super) fn record(&self) {
+        if let Some(slot) = self.0.upgrade()
+            && let Some(cache) = slot.lock().unwrap().as_mut()
+        {
+            cache.idle.record(Instant::now());
+        }
+    }
+
+    pub(super) fn unlocked(&self) -> bool {
+        self.0.upgrade().is_some_and(|slot| {
+            slot.lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|cache| !cache.idle.expired(Instant::now()))
+        })
+    }
+}
+
 #[derive(Default)]
 pub struct Session {
-    key: Arc<Mutex<Option<Box<Key>>>>,
-    timer: Option<std::sync::mpsc::Sender<()>>,
-    pub deadline: Option<Instant>,
+    key: Arc<Mutex<Option<CachedKey>>>,
 }
 impl Session {
+    pub(super) fn activity(&self) -> Activity {
+        Activity(Arc::downgrade(&self.key))
+    }
+
     pub fn unlocked(&self) -> bool {
-        self.key.lock().unwrap().is_some()
+        self.activity().unlocked()
     }
     pub fn lock(&mut self) {
-        self.deadline = None;
-        self.timer.take();
-        self.key = Arc::default();
+        self.key.lock().unwrap().take();
     }
     // An SSH launch may outlive this caller or a subsequent unlock. Drop only
     // the key from the session that authorized the connection.
@@ -278,53 +329,96 @@ impl Session {
         }
         Ok(())
     }
-    pub fn refresh_timer(
-        &mut self,
-        lifetime: Option<Duration>,
-        on_expire: Option<Box<dyn FnOnce() + Send>>,
-    ) {
-        let Some(existing) = self.key.lock().unwrap().clone() else {
-            return;
-        };
-        self.cache(existing, lifetime, on_expire);
-    }
     fn cache(
         &mut self,
         key: Box<Key>,
         lifetime: Option<Duration>,
         on_expire: Option<Box<dyn FnOnce() + Send>>,
     ) {
-        self.timer.take();
-        self.key = Arc::new(Mutex::new(Some(key)));
-        let Some(lifetime) = lifetime else {
-            self.deadline = None;
+        self.lock();
+        self.key = Arc::new(Mutex::new(Some(CachedKey {
+            key,
+            idle: Idle {
+                last: Instant::now(),
+                limit: None,
+            },
+            wake: None,
+        })));
+        self.refresh_timer(lifetime, on_expire);
+    }
+
+    pub fn refresh_timer(
+        &mut self,
+        lifetime: Option<Duration>,
+        on_expire: Option<Box<dyn FnOnce() + Send>>,
+    ) {
+        let mut guard = self.key.lock().unwrap();
+        let Some(cache) = guard.as_mut() else { return };
+        if cache.idle.expired(Instant::now()) || cache.idle.limit == lifetime {
             return;
-        };
-        self.deadline = Some(Instant::now() + lifetime);
+        }
+        cache.idle.limit = lifetime;
+        if let Some(wake) = &cache.wake {
+            // Coalesce preference changes. Ordinary input only extends the
+            // deadline, so it never needs to wake or restart the sleeper.
+            let _ = wake.try_send(());
+            return;
+        }
+        let (wake, timer) = std::sync::mpsc::sync_channel(1);
+        cache.wake = Some(wake);
         let slot = Arc::downgrade(&self.key);
-        let (stop, timer) = std::sync::mpsc::channel();
-        self.timer = Some(stop);
         std::thread::spawn(move || {
-            if matches!(
-                timer.recv_timeout(lifetime),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            ) && slot
-                .upgrade()
-                .is_some_and(|slot| slot.lock().unwrap().take().is_some())
-                && let Some(cb) = on_expire
-            {
-                cb();
+            loop {
+                let remaining = {
+                    let Some(slot) = slot.upgrade() else { return };
+                    let mut guard = slot.lock().unwrap();
+                    let Some(cache) = guard.as_ref() else { return };
+                    let remaining = cache.idle.remaining(Instant::now());
+                    if remaining == Some(Duration::ZERO) {
+                        guard.take();
+                        drop(guard);
+                        if let Some(cb) = on_expire {
+                            cb();
+                        }
+                        return;
+                    }
+                    remaining
+                };
+                // Manual lock and lock-on-connect drop the sender immediately.
+                match remaining {
+                    Some(wait) => {
+                        if matches!(
+                            timer.recv_timeout(wait),
+                            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+                        ) {
+                            return;
+                        }
+                    }
+                    None => {
+                        if timer.recv().is_err() {
+                            return;
+                        }
+                    }
+                }
             }
         });
     }
+    fn valid_key(slot: &Option<CachedKey>) -> Result<&Key> {
+        Ok(slot
+            .as_ref()
+            .filter(|cache| !cache.idle.expired(Instant::now()))
+            .ok_or("Vault has locked")?
+            .key
+            .as_ref())
+    }
     pub fn encrypt(&self, host: &Host, msg: &[u8]) -> Result<Sealed> {
         let slot = self.key.lock().unwrap();
-        seal(slot.as_ref().ok_or("Vault has locked")?, &host.aad()?, msg)
+        seal(Self::valid_key(&slot)?, &host.aad()?, msg)
     }
     pub fn decrypt(&self, host: &Host) -> Result<Secret> {
         let slot = self.key.lock().unwrap();
         open(
-            slot.as_ref().ok_or("Vault has locked")?,
+            Self::valid_key(&slot)?,
             &host.aad()?,
             host.credential.as_ref().ok_or("Missing credential")?,
         )
@@ -440,6 +534,102 @@ mod tests {
         assert!(open(&key, &host.aad().unwrap(), &record).is_err());
         record.bytes[0] ^= 1;
         assert!(open(&key, &aad, &record).is_err());
+    }
+
+    #[test]
+    fn inactivity_requires_a_full_quiet_interval() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut idle = Idle {
+            last: start,
+            limit: Some(Duration::from_secs(900)),
+        };
+        assert!(!idle.expired(at(899)));
+        assert!(idle.expired(at(900)));
+        for second in [899, 1798, 2697] {
+            idle.record(at(second));
+            assert_eq!(
+                idle.remaining(at(second + 1)),
+                Some(Duration::from_secs(899))
+            );
+        }
+        assert!(!idle.expired(at(3597) - Duration::from_nanos(1)));
+        idle.record(at(3597));
+        assert!(idle.expired(at(3597)));
+        assert_eq!(idle.last, at(2697));
+    }
+
+    #[test]
+    fn changing_timeout_retains_the_last_input() {
+        let start = Instant::now();
+        let mut idle = Idle {
+            last: start,
+            limit: None,
+        };
+        idle.record(start + Duration::from_secs(100));
+        let now = start + Duration::from_secs(170);
+        for seconds in [900_u64, 300, 60] {
+            idle.limit = Some(Duration::from_secs(seconds));
+            assert_eq!(
+                idle.remaining(now),
+                Some(Duration::from_secs(seconds.saturating_sub(70)))
+            );
+        }
+        idle.limit = None;
+        assert_eq!(idle.remaining(now + Duration::from_secs(86400)), None);
+    }
+
+    #[test]
+    fn obsolete_activity_and_launch_cannot_affect_reunlock() {
+        let mut session = Session::default();
+        let key = || Box::new(Zeroizing::new([1; 32]));
+        for _ in 0..3 {
+            let (tx, rx) = std::sync::mpsc::channel();
+            session.cache(
+                key(),
+                Some(Duration::from_secs(900)),
+                Some(Box::new(move || tx.send(()).unwrap())),
+            );
+            let previous = session.activity();
+            let on_launch = session.lock_on_launch();
+            session.lock();
+            session.cache(key(), None, None);
+            previous.record();
+            assert!(!previous.unlocked());
+            assert!(!on_launch());
+            assert!(matches!(
+                rx.recv_timeout(Duration::from_secs(2)),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+            ));
+            assert!(session.unlocked());
+            assert!(session.lock_on_launch()());
+            assert!(!session.unlocked());
+        }
+    }
+
+    #[test]
+    fn sleeper_rechecks_input_and_shortened_timeout() {
+        let mut session = Session::default();
+        let (tx, rx) = std::sync::mpsc::channel();
+        session.cache(
+            Box::new(Zeroizing::new([1; 32])),
+            Some(Duration::from_secs(900)),
+            Some(Box::new(move || tx.send(()).unwrap())),
+        );
+        session.refresh_timer(None, None);
+        session.key.lock().unwrap().as_mut().unwrap().idle.last =
+            Instant::now() - Duration::from_secs(901);
+        assert!(session.unlocked());
+        session.activity().record();
+        session.refresh_timer(Some(Duration::from_secs(300)), None);
+        assert!(session.unlocked());
+        session.key.lock().unwrap().as_mut().unwrap().idle.last =
+            Instant::now() - Duration::from_secs(61);
+        session.refresh_timer(Some(Duration::from_secs(60)), None);
+        session.activity().record();
+        assert!(!session.unlocked());
+        rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert!(session.key.lock().unwrap().is_none());
     }
 
     #[test]

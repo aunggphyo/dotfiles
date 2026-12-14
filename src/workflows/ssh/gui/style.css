@@ -81,32 +81,34 @@
 }
 
 .ssh-manager .ssh-sidebar {
-  background: mix(@ssh_surface, @ssh_hover, 0.28);
+  min-width: 46px;
+  background: @ssh_surface;
   border-right: 1px solid alpha(@ssh_text, 0.12);
-  padding: 7px 6px 8px;
-}
-.ssh-manager button.ssh-nav,
-.ssh-manager button.ssh-lock-button {
-  min-width: 32px;
-  min-height: 32px;
   padding: 0;
-  border: 1px solid transparent;
+}
+.ssh-manager .ssh-sidebar > separator {
+  background: @ssh_border;
+  min-height: 1px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.ssh-manager button.ssh-nav {
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
   background: transparent;
   color: @ssh_muted;
 }
-.ssh-manager button.ssh-nav:hover,
-.ssh-manager button.ssh-lock-button:hover,
 .ssh-manager button.ssh-icon-button:hover,
 .ssh-manager menubutton.ssh-icon-button > button:hover {
   background: @ssh_hover;
   color: @ssh_hoverText;
 }
-.ssh-manager button.ssh-nav:checked {
-  background: mix(@ssh_hover, @ssh_border, 0.62);
-  color: @ssh_hoverText;
-}
-.ssh-manager button.ssh-nav:focus-visible,
-.ssh-manager button.ssh-lock-button:focus-visible,
 .ssh-manager button.ssh-icon-button:focus-visible {
   outline: 1px solid @ssh_muted;
   outline-offset: -2px;
@@ -203,45 +205,74 @@
   min-width: 13px;
   min-height: 13px;
   border-radius: 5px;
-  margin: 0 -5px -5px 0;
+  margin: 0 2px 2px 0;
 }
 .ssh-manager .ssh-book, .ssh-manager .ssh-book > header {
   background: @ssh_surface;
   border: none;
   box-shadow: none;
 }
-.ssh-manager .ssh-book > header {
-  border-bottom: 1px solid alpha(@ssh_text, 0.12);
-  padding: 3px 5px;
+/* The title bar already draws the top separator. Reset GTK's notebook
+   offsets so tab fills meet both horizontal separators. */
+.ssh-manager .ssh-book > header,
+.ssh-manager .ssh-book > header > tabs {
+  padding: 0;
+  margin: 0;
+  border-spacing: 0;
 }
+.ssh-manager .ssh-book > header { border-bottom: 1px solid @ssh_border; }
 .ssh-manager .ssh-book tab {
   background: transparent;
   color: @ssh_muted;
-  min-height: 28px;
+  min-height: 33px;
   border: none;
+  outline: none;
   box-shadow: none;
-  margin: 0 2px;
+  margin: 0;
   padding: 0 5px 0 8px;
-  border-radius: 5px;
+  border-radius: 0;
 }
-.ssh-manager .ssh-book tab:hover { background: @ssh_hover; }
-.ssh-manager .ssh-book tab:checked, .ssh-manager .ssh-find button:checked {
+.ssh-manager .ssh-book tab + tab { border-left: 1px solid @ssh_border; }
+.ssh-manager button.ssh-nav:checked,
+.ssh-manager .ssh-book tab:checked {
+  background: mix(@ssh_surface, @ssh_hover, 0.7);
+  color: @ssh_hoverText;
+}
+.ssh-manager button.ssh-nav:hover,
+.ssh-manager button.ssh-nav:focus-visible,
+.ssh-manager .ssh-book tab:hover,
+.ssh-manager .ssh-book:focus-visible tab:checked { background: @ssh_hover; }
+.ssh-manager button.ssh-nav:focus-visible { color: @ssh_hoverText; }
+.ssh-manager button.ssh-nav:active,
+.ssh-manager .ssh-book tab:active, .ssh-manager .ssh-find button:checked {
   background: mix(@ssh_hover, @ssh_border, 0.6);
   color: @ssh_hoverText;
 }
+.ssh-manager .ssh-pane button.ssh-close-pane,
 .ssh-manager .ssh-book tab button.ssh-close-tab {
   min-height: 18px;
   min-width: 18px;
   padding: 0;
   opacity: 0;
 }
+.ssh-manager .ssh-pane button.ssh-close-pane {
+  margin: 4px 12px 0 0;
+  color: @ssh_muted;
+  background: @ssh_surface;
+}
+.ssh-manager .ssh-pane button.ssh-close-pane:hover,
+.ssh-manager .ssh-pane button.ssh-close-pane:focus-visible {
+  color: @ssh_hoverText;
+  background: @ssh_hover;
+}
+.ssh-manager .ssh-pane:hover button.ssh-close-pane,
+.ssh-manager .ssh-pane:focus-within button.ssh-close-pane,
 .ssh-manager .ssh-book tab:hover button.ssh-close-tab,
-.ssh-manager .ssh-book tab:checked button.ssh-close-tab,
-.ssh-manager .ssh-book tab button.ssh-close-tab:focus-visible { opacity: 1; }
-.ssh-manager .ssh-split .ssh-pane { border: 1px solid alpha(@ssh_text, 0.08); }
-.ssh-manager .ssh-split .ssh-pane:focus-within { border-color: alpha(@ssh_muted, 0.6); }
+.ssh-manager .ssh-book tab:focus-within button.ssh-close-tab,
+.ssh-manager .ssh-book:focus-visible tab:checked button.ssh-close-tab { opacity: 1; }
 .ssh-manager .ssh-split > separator {
-  min-height: 1px; min-width: 1px; background: @ssh_border; box-shadow: none;
+  min-height: 1px;
+  background: @ssh_border;
 }
 .ssh-manager vte-terminal { padding: 7px; }
 .ssh-manager .ssh-dot { font-size: 10px; color: @ssh_muted; }
@@ -261,6 +292,7 @@
 .ssh-manager spinbutton {
   color: @ssh_text; background: @ssh_hover; border: 1px solid @ssh_border; border-radius: 6px;
 }
+.ssh-manager .ssh-pane,
 .ssh-manager .ssh-pane scrolledwindow,
 .ssh-manager .ssh-pane vte-terminal { border: none; outline: none; box-shadow: none; }
 
@@ -474,4 +506,54 @@
 .ssh-manager entry text,
 .ssh-manager passwordentry text {
   font-weight: 400;
+}
+
+/* Only SSH Manager modal surfaces share the popover's smoked fill. */
+window.ssh-manager.ssh-dialog {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.ssh-manager .ssh-dialog-backdrop {
+  background: alpha(@ssh_surface, 0.20);
+}
+.ssh-dialog .ssh-dialog-panel {
+  background: linear-gradient(to bottom, alpha(mix(@ssh_surface, @ssh_hoverText, 0.025), 0.95), alpha(@ssh_surface, 0.95));
+  border-radius: 12px;
+  color: @ssh_text;
+}
+.ssh-dialog .ssh-dialog-heading,
+.ssh-dialog .ssh-dialog-heading label {
+  color: @ssh_hoverText;
+  font-weight: 600;
+}
+.ssh-dialog .ssh-dialog-footer { padding: 9px 12px; }
+.ssh-dialog .ssh-dialog-footer button.destructive-action {
+  color: @ssh_error;
+  background: alpha(@ssh_error, 0.1);
+  border-color: transparent;
+}
+.ssh-dialog .ssh-dialog-footer button.destructive-action:hover {
+  background: alpha(@ssh_error, 0.17);
+}
+.ssh-dialog .ssh-dialog-footer button.destructive-action:active {
+  background: alpha(@ssh_error, 0.24);
+}
+.ssh-dialog .ssh-dialog-footer button:focus-visible {
+  outline: 1px solid @ssh_muted;
+  outline-offset: -2px;
+}
+.ssh-dialog filechooser,
+.ssh-dialog filechooser .view,
+.ssh-dialog filechooser viewport,
+.ssh-dialog filechooser columnview,
+.ssh-dialog filechooser listview,
+.ssh-dialog filechooser placessidebar {
+  color: @ssh_text;
+  background: @ssh_surface;
+}
+.ssh-dialog filechooser row:hover { background: @ssh_hover; }
+.ssh-dialog filechooser row:selected {
+  color: @ssh_hoverText;
+  background: mix(@ssh_hover, @ssh_border, 0.6);
 }

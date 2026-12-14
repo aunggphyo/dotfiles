@@ -123,7 +123,7 @@ impl Manager {
                         let path = key.path.clone();
                         this.confirm(
                             "Remove this identity reference? The key files will stay on disk.",
-                            "Remove reference",
+                            Confirmation::RemoveReference,
                             move |this| {
                                 this.operation(
                                     move |backend| {
@@ -187,35 +187,41 @@ impl Manager {
         body.append(&field("Key name", &name));
         body.append(&field("Passphrase", &pass));
         body.append(&field("Confirm passphrase", &confirm));
-        self.prompt("Generate Ed25519 key", &body, "Generate key", move |this| {
-            let name = name.text().trim().to_owned();
-            let password = Secret::new(pass.text().as_bytes().to_vec());
-            let confirmation = Secret::new(confirm.text().as_bytes().to_vec());
-            pass.set_text("");
-            confirm.set_text("");
-            if password != confirmation {
-                this.message("Key passphrases differ.");
-                return;
-            }
-            this.operation(
-                move |backend| {
-                    let (dir, path) = identities::generate(&name, password)?;
-                    let mut next = backend.index()?.clone();
-                    next.identities.insert(
-                        path.to_str()
-                            .ok_or_else(|| Problem::Error("Invalid identity path".into()))?
-                            .into(),
-                    );
-                    backend.commit(next)?;
-                    let _ = dir.keep();
-                    Ok(backend.state(false)?)
-                },
-                |this, result| {
-                    if result.is_ok() {
-                        this.load_keys();
-                    }
-                },
-            );
-        });
+        self.prompt(
+            "Generate Ed25519 key",
+            "key-round",
+            &body,
+            "Generate key",
+            move |this| {
+                let name = name.text().trim().to_owned();
+                let password = Secret::new(pass.text().as_bytes().to_vec());
+                let confirmation = Secret::new(confirm.text().as_bytes().to_vec());
+                pass.set_text("");
+                confirm.set_text("");
+                if password != confirmation {
+                    this.message("Key passphrases differ.");
+                    return;
+                }
+                this.operation(
+                    move |backend| {
+                        let (dir, path) = identities::generate(&name, password)?;
+                        let mut next = backend.index()?.clone();
+                        next.identities.insert(
+                            path.to_str()
+                                .ok_or_else(|| Problem::Error("Invalid identity path".into()))?
+                                .into(),
+                        );
+                        backend.commit(next)?;
+                        let _ = dir.keep();
+                        Ok(backend.state(false)?)
+                    },
+                    |this, result| {
+                        if result.is_ok() {
+                            this.load_keys();
+                        }
+                    },
+                );
+            },
+        );
     }
 }

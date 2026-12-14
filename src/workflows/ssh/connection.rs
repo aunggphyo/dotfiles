@@ -76,11 +76,37 @@ impl Channel {
         Ok(Some(stream))
     }
 }
+// OpenSSH uses the first value it sees. Command-line -o keepalives would
+// override even an explicit per-host zero. Let OpenSSH evaluate both normal
+// config files (including Host/Match/Include), then fill only unset values.
+// External terminals can start after the manager exits, so share a runtime
+// file containing only these static directives.
+const CLIENT_CONFIG: &str = "Include ~/.ssh/config
+Host *
+    Include /etc/ssh/ssh_config
+Host *
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    TCPKeepAlive yes
+";
+
+fn client_config() -> Result<String> {
+    let path = runtime()?.join("arch-ssh-keepalive.conf");
+    if fs::read(&path).as_deref().ok() != Some(CLIENT_CONFIG.as_bytes()) {
+        crate::common::write_atomic(&path, CLIENT_CONFIG.as_bytes())?;
+    }
+    Ok(path.to_str().ok_or("Invalid SSH runtime path")?.to_owned())
+}
+
 fn args(host: &Host, managed: bool) -> Result<Vec<String>> {
     if host.alias.starts_with('-') || host.alias.is_empty() {
         return fail("Invalid SSH alias");
     }
-    let mut args = vec!["-oStrictHostKeyChecking=yes".into()];
+    let mut args = vec![
+        "-oStrictHostKeyChecking=yes".into(),
+        "-F".into(),
+        client_config()?,
+    ];
     if managed {
         if !super::valid_destination(&host.hostname)
             || !host.user.is_empty() && !super::valid_destination(&host.user)
@@ -570,13 +596,19 @@ mod tests {
             identity_file: String::new(),
         };
         let unmanaged = args(&host, false).unwrap();
-        assert_eq!(unmanaged, ["-oStrictHostKeyChecking=yes", "--", "prod"]);
+        let config = client_config().unwrap();
+        assert_eq!(
+            unmanaged,
+            ["-oStrictHostKeyChecking=yes", "-F", &config, "--", "prod"]
+        );
 
         let managed = args(&host, true).unwrap();
         assert_eq!(
             managed,
             [
                 "-oStrictHostKeyChecking=yes",
+                "-F",
+                &config,
                 "-oHostName=10.0.0.2",
                 "-l",
                 "deploy",
@@ -593,5 +625,48 @@ mod tests {
             ..host
         };
         assert!(args(&bad, true).is_err());
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn openssh_keepalives_are_fallbacks() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config");
+    // Exercise OpenSSH's actual first-value and Include handling without
+    // reading any real host definitions or contacting a server.
+    let user = dir.path().join("user");
+    fs::write(
+        &user,
+        "Host custom\n ServerAliveInterval 0\n ServerAliveCountMax 8\n TCPKeepAlive no\n",
+    )
+    .unwrap();
+    let config = CLIENT_CONFIG
+        .replace("~/.ssh/config", &user.to_string_lossy())
+        .replace(
+            "/etc/ssh/ssh_config",
+            &dir.path().join("missing").to_string_lossy(),
+        );
+    fs::write(&path, config).unwrap();
+    for (host, interval, count, tcp) in [("default", 30, 3, "true"), ("custom", 0, 8, "false")] {
+        let output = Command::new("/usr/bin/ssh")
+            .args(["-G", "-F"])
+            .arg(&path)
+            .arg(host)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let settings = String::from_utf8(output.stdout).unwrap();
+        for option in [
+            format!("serveraliveinterval {interval}"),
+            format!("serveralivecountmax {count}"),
+            format!("tcpkeepalive {tcp}"),
+        ] {
+            assert!(settings.lines().any(|line| line == option), "{option}");
+        }
     }
 }
