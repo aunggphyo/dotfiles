@@ -9,16 +9,16 @@
   text-shadow: none;
 }
 window {
-  background-color: @popup_glass;
+  background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   color: @popup_text;
 }
 button {
   color: @popup_text;
-  background-color: @popup_surface;
+  background-color: alpha(@popup_hoverText, 0.05);
   background-repeat: no-repeat;
   background-position: center 38%;
   background-size: 42px;
-  border: 1px solid @popup_border;
+  border: 1px solid transparent;
   padding: 16px;
   margin: 0;
   outline-style: none;
@@ -27,26 +27,21 @@ button {
     border-color 150ms ease;
 }
 button:hover {
-  background-color: @popup_hover;
-  border-color: @popup_hoverText;
+  background-color: alpha(@popup_hoverText, 0.09);
 }
 button:hover label {
   color: @popup_hoverText;
-}
-#lock:hover {
-  border-color: @popup_hoverText;
 }
 #lock:hover label {
   color: @popup_hoverText;
 }
 button:focus {
   color: @popup_text;
-  background-color: @popup_surface;
-  border-color: @popup_border;
+  background-color: alpha(@popup_hoverText, 0.12);
   background-size: 42px;
 }
 button:active {
-  background-color: @popup_hover;
+  background-color: alpha(@popup_hoverText, 0.11);
 }
 #lock {
   background-image: url("icons/solid-lock.png");

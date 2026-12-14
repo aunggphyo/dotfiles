@@ -220,9 +220,8 @@ ShellRoot {
         }
         background: Rectangle {
             radius: root.theme.rowRadius ?? 8
-            color: action.hovered || action.down ? (root.theme.hover ?? "transparent") : "transparent"
-            border.width: action.visualFocus ? 1 : 0
-            border.color: root.theme.hoverBorder ?? "transparent"
+            color: action.visualFocus ? (root.theme.hoverBorder ?? "transparent")
+                  : action.hovered || action.down ? (root.theme.hover ?? "transparent") : "transparent"
             Behavior on color { ColorAnimation { duration: Motion.PopupMotion.duration("hover") } }
         }
         contentItem: RowLayout {
@@ -451,9 +450,12 @@ ShellRoot {
             opacity: popup.fade * (root.theme.opacity ?? 1)
             radius: root.theme.panelRadius ?? 12
             readonly property color baseSurface: root.theme.surface ?? "transparent"
-            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
+            // ClippingRectangle accepts a single fill. Use the gradient midpoint.
+            readonly property color tone: root.theme.hoverText ?? baseSurface
+            readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
+            color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * 0.95)
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.06)
+            border.color: "transparent"
             contentInsideBorder: false
             clip: true
             focus: true

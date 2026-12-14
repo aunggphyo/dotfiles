@@ -83,7 +83,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "b47017591ef7bad3fc0c60cf2f64251e12536dd9fcf561870882c5194852a6dc",
+      "sha256": "6c631f2d0eab68299a4ee39809e26892a15ff448c6320bf752f94e861d64cdff",
       "mode": 420
     },
     {
@@ -400,12 +400,12 @@
     },
     {
       "path": ".config/hypr/rofi/dwm-dmenu-horiz.rasi",
-      "sha256": "f7700d16df4a470a1dda5d0e2c34734357470e169f1f5200604b1d4f5fd0b2fc",
+      "sha256": "b3ef92546d8b55e680261b9d67daf4cc840ec7cb4e36d42c9f23312f6fb7efa8",
       "mode": 420
     },
     {
       "path": ".config/hypr/rofi/dwm-dmenu-vert.rasi",
-      "sha256": "4e969da464f2d2c206b35dbd85cf16cbbc4f8a24bb15d787f0e8d73985dc5b8b",
+      "sha256": "e6b7bcc98280f3d6d870120a13fe81d521314119f34db70395ac54d2d2f4ef80",
       "mode": 420
     },
     {
@@ -415,7 +415,7 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "692410d857bb3aa3ab14ba1390850dcb11946962836b87223a3a4887500f3887",
+      "sha256": "8d7be6635d6bec38c0bef37facdb9829c4c247c225164a9eece31dcb4404361e",
       "mode": 420
     },
     {
@@ -425,7 +425,7 @@
     },
     {
       "path": ".config/hypr/rofi/style.rasi",
-      "sha256": "3e60b96b5aaaebcfde8bad70f2eee6e6987d56d4cc012ba959b6612fa8fe020f",
+      "sha256": "aa48c6ddd3e920159b0dee153d6dcaa572eef87dbc80fa58b5d7eba0780b9311",
       "mode": 420
     },
     {
@@ -595,7 +595,7 @@
     },
     {
       "path": ".config/waybar/popup.css",
-      "sha256": "230bfcd0993bc4c80ce7d5703878e1437cab0c656647685c2b3e3c0b59178508",
+      "sha256": "72fb5ae851314de2aca212c981f9be1d8de8454304b895bf16388e493f811044",
       "mode": 420
     },
     {
@@ -605,7 +605,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "8f9207637c99e74f938f619a50ff3f643612a392589803f709f676d853d9e19b",
+      "sha256": "0d4cd81a22074b4a8668309c9c4a545ec0a4f0adad6c84b74b0aa3569bd1d5c5",
       "mode": 420
     },
     {
@@ -775,7 +775,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "2250e2f6dfd479e51382ad6afd102ca124836bbd15c9ab6d53954af784e37314",
+      "sha256": "5e4b5f1344a372d9ae87cb683594ca3678604b8d33c873a09a31297da526f05c",
       "mode": 420
     },
     {
@@ -883,7 +883,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "c43f3c06ff19f001b580e05ceb309ac16a7c9b1f0a7da46621c9dc8d7b8d6bb7",
+      "sha256": "b5434b29dc2f2f5b427a6ca5f35bf24f96c5d0ba1341700f4f26fc2fe7224016",
       "mode": 420
     },
     {
@@ -946,7 +946,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/widgets/StyledToolTipContent.qml",
-      "sha256": "78c20c03c28a84f5c326ebd950d7a77cd2eb3bf9689fed2d8ee3d1ae068be97e",
+      "sha256": "dd1a63be7ee34fb47e3076c1eab52ff01a0a5d80752d4355f13efa301c31c7f3",
       "mode": 420
     },
     {
@@ -1187,7 +1187,7 @@
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "c43c32c339d16fffb2eca4573f1ace8b00b7e86a838ca063c7e883cbb3b09968",
+      "sha256": "724ca6d16d5dfc8f221fd70695b72ff9fb84827fe06fc797ce332e11d03b9681",
       "mode": 420
     },
     {
@@ -1464,7 +1464,7 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "cd19805f57b6e84280e1d4ba246f58b1ce94772ba5c62c37fcd920c314ce6d9f",
+      "sha256": "536070e098229f724e644fa0de9037314066a5ef82880e75cfc967ab324fcd22",
       "mode": 420
     },
     {
@@ -2659,7 +2659,7 @@
     },
     {
       "path": ".config/quickshell/shared/SpotlightPopup.qml",
-      "sha256": "137c18dcf5766ce1b695c740e40706722ace372afaaa696fdad36dad8377eda0",
+      "sha256": "4bd31806f5c0979a5244393733fe0cc9b13efa79b8907a386972ec1ac912af4f",
       "mode": 420
     },
     {
@@ -2833,7 +2833,7 @@
     },
     {
       "path": ".config/quickshell/shared/Connectivity.qml",
-      "sha256": "ac845c9b2f47bb8e2a0799967c0bcaed0f58613d292397d1320179d141e93028",
+      "sha256": "a51b6cc977bbb6a6e42e27bf070883d2c18c787a85366e38d4db2c2c9114a3b7",
       "mode": 420
     },
     {

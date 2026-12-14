@@ -26,6 +26,10 @@ const CONTENT_Y: u32 = 12;
 const OUTLINE: u32 = 1;
 const GLASS_ALPHA: f64 = 0.95;
 
+fn rofi_depth(r: u8, g: u8, b: u8) -> String {
+    format!("linear-gradient(to bottom, rgba({r},{g},{b},2.5%), rgba({r},{g},{b},0%))")
+}
+
 fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
     use std::{io::Write, os::unix::fs::PermissionsExt};
     let opacity = theme["opacity"].as_f64().unwrap_or(1.);
@@ -56,13 +60,14 @@ fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
         };
         let alpha = (alpha * 255.).round() as u8;
         rofi.push_str(&format!("    popup-{key}: #{rgb}{alpha:02x};\n"));
+        if key == "hoverText" {
+            rofi.push_str(&format!("    popup-depth: {};\n", rofi_depth(r, g, b)));
+        }
     }
     // Keep the base palette opaque for controls, text and separators.
     gtk.push_str(&format!(
         "@define-color popup_glass alpha(@popup_surface, {GLASS_ALPHA});\n\
-         @define-color glass_top rgba(255,255,255,0.14);\n\
-         @define-color glass_side rgba(255,255,255,0.055);\n\
-         @define-color glass_bottom rgba(255,255,255,0.025);\n"
+         @define-color popup_glass_top alpha(mix(@popup_surface, @popup_hoverText, 0.025), {GLASS_ALPHA});\n"
     ));
     gtk.push_str(&format!(
         "menu, .menu, .context-menu, window.popup decoration, .control-center, .notification-background .notification {{ border-radius: {PANEL}px; }}\n\
@@ -520,9 +525,11 @@ pub(crate) fn theme(path: &Path) -> Result<Value> {
     let muted = color("muted");
     let accent = color("accent");
     let message_padding = format!("{}px {}px", result["footerPaddingY"], 20);
+    let [r, g, b, _] = values["hoverText"].map(byte);
+    let depth = rofi_depth(r, g, b);
     result["rofi"] = json!([
         format!("* {{ text-color: {text}; border-color: {border}; font: {}; }}",font(11)),
-        format!("window {{ background-color: {}; border: {OUTLINE}px; border-color: {border}; border-radius: {PANEL}px; }}",color("surface")),
+        format!("window {{ background-color: {}; background-image: {depth}; border: {OUTLINE}px; border-color: transparent; border-radius: {PANEL}px; }}",color("surface")),
         format!("entry {{ font: {}; text-color: {text}; placeholder-color: {muted}; }}", serde_json::to_string(&format!("{family} {}px", result["spotlight"]["searchFontSize"])).unwrap()),
         format!("textbox-google {{ font: {}; text-color: {muted}; }}",font(16)),
         format!("textbox-escape {{ font: {}; text-color: {muted}; }}",font(9)),
@@ -714,7 +721,15 @@ mod tests {
         assert_eq!(defaults["surface"], t["surface"]);
         assert!(read(files[3]).contains("popup-surface: #1c1c1ef2"));
         assert!(read(files[2]).contains("popup_glass alpha(@popup_surface, 0.95)"));
+        assert!(read(files[2]).contains("popup_glass_top alpha(mix("));
+        assert!(read(files[3]).contains("popup-depth: linear-gradient("));
         assert!(t["rofi"].as_str().unwrap().contains("95.000%"));
+        assert!(
+            t["rofi"]
+                .as_str()
+                .unwrap()
+                .contains("border-color: transparent;")
+        );
         let mpv: Value = serde_json::from_str(&read("mpv/script-opts/arch-theme.json")).unwrap();
         for (key, value) in defaults.as_object().unwrap() {
             assert_eq!(&mpv[key], value);

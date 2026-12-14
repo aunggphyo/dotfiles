@@ -21,7 +21,12 @@ Item {
             horizontalCenter: root.horizontalCenter
         }
         readonly property color baseSurface: Appearance?.colors.colTooltip ?? "#3C4043"
-        color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
+        readonly property color tone: tooltipTextObject.color
+        readonly property color topFill: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.025))
+        gradient: Gradient {
+            GradientStop { position: 0; color: backgroundRectangle.topFill.alpha(0.95) }
+            GradientStop { position: 1; color: backgroundRectangle.baseSurface.alpha(0.95) }
+        }
         radius: Appearance.popup.controlRadius
         opacity: shown ? 1 : 0
         implicitWidth: root.implicitWidth

@@ -112,9 +112,12 @@ PanelWindow {
             clip: true
             radius: popup.metrics.popupRadius ?? 0
             readonly property color baseSurface: popup.theme.surface ?? "transparent"
-            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
+            // ClippingRectangle accepts a single fill. Use the gradient midpoint.
+            readonly property color tone: popup.theme.hoverText ?? baseSurface
+            readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
+            color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * 0.95)
             border.width: popup.metrics.separatorThickness ?? 0
-            border.color: Qt.rgba(1, 1, 1, 0.06)
+            border.color: "transparent"
             opacity: motion.opacity * (popup.theme.opacity ?? 1)
         }
     ]

@@ -28,6 +28,8 @@ window {
     width: @spotlight-width;
     transparency: "real";
     background-color: @popup-surface;
+    background-image: @popup-depth;
+    border-color: transparent;
     border: @popup-outline;
     border-radius: @popup-panel;
     padding: 0;

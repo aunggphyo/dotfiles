@@ -136,10 +136,13 @@ ShellRoot {
             id: card
             width: 484; height: 280
             readonly property color baseSurface: root.theme.surface ?? "transparent"
-            color: Qt.rgba(baseSurface.r, baseSurface.g, baseSurface.b, baseSurface.a * 0.95)
+            // ClippingRectangle accepts a single fill. Use the gradient midpoint.
+            readonly property color tone: root.theme.hoverText ?? baseSurface
+            readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
+            color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * 0.95)
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.06)
+            border.color: "transparent"
             focus: true
             Keys.onEscapePressed: root.close()
             y: panel.cardY
@@ -155,10 +158,10 @@ ShellRoot {
                     Rectangle {
                         Layout.preferredWidth: 184
                         Layout.fillHeight: true
-                        color: "transparent"
+                        color: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.05)
                         radius: (root.theme.rowRadius ?? 0)
                         border.width: 1
-                        border.color: (root.theme.border ?? "transparent")
+                        border.color: "transparent"
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 20

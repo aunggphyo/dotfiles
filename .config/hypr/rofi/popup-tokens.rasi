@@ -6,6 +6,7 @@
     popup-border: #2c2c2eff;
     popup-hover: #252527ff;
     popup-hoverText: #f0f0f2ff;
+    popup-depth: linear-gradient(to bottom, rgba(240,240,242,2.5%), rgba(240,240,242,0%));
     popup-hoverBorder: #38383aff;
     popup-accent: #f0f0f2ff;
     header-inset-14: 16px 14px;

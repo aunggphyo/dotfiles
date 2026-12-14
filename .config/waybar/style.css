@@ -15,12 +15,13 @@
 @import url("appearance.css");
 
 /* Bar-only glass. Use the current theme's foreground for contrast in either mode. */
-@define-color bar_glass alpha(@waybar_surface, 0.92);
-@define-color bar_hover alpha(@waybar_hover_text, 0.065);
-@define-color bar_active alpha(@waybar_hover_text, 0.10);
+@define-color bar_glass alpha(@waybar_surface, 0.94);
+@define-color bar_item alpha(@waybar_hover_text, 0.05);
+@define-color bar_hover alpha(@waybar_hover_text, 0.09);
+@define-color bar_active alpha(@waybar_hover_text, 0.11);
 @define-color bar_focus alpha(@waybar_hover_text, 0.12);
-@define-color bar_glass_hover alpha(mix(@waybar_surface, @waybar_hover_text, 0.065), 0.92);
-@define-color bar_glass_active alpha(mix(@waybar_surface, @waybar_hover_text, 0.10), 0.92);
+@define-color bar_glass_hover alpha(mix(@waybar_surface, @waybar_hover_text, 0.09), 0.94);
+@define-color bar_glass_active alpha(mix(@waybar_surface, @waybar_hover_text, 0.11), 0.94);
 
 * {
   font-family: "JetBrainsMono Nerd Font";
@@ -80,11 +81,11 @@ window#waybar.hidden {
 
 /* Tooltip styling */
 tooltip {
-  background: @popup_glass;
-  border: 2px transparent;
+  background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
+  border: 1px solid transparent;
   border-image: none;
   padding: 5px;
-  box-shadow: 0 0 0 1px;
+  box-shadow: none;
 }
 
 /* Waybar scaling: adjust tooltip label font-size to scale the bar */
@@ -158,14 +159,13 @@ box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).crit
   animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
-/* Only these group boxes paint glass. The shared edge tokens are
- * 14% top, 5.5% sides and 2.5% bottom. Keep the original 37px allocation. */
+/* Keep the original 37px allocation. Only the fill changes on standalone focus. */
 #connectivity,
 #controls,
 #status {
-  background: @bar_glass;
+  background-color: @bar_glass;
+  background-image: linear-gradient(to bottom, alpha(@waybar_hover_text, 0.025), alpha(@waybar_hover_text, 0));
   border: 1px solid transparent;
-  border-color: @glass_top @glass_side @glass_bottom;
   margin: 2px 1px;
   padding: 1px;
   box-shadow: none;
@@ -213,12 +213,6 @@ box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).crit
   -gtk-icon-style: regular;
   -gtk-icon-effect: none;
   opacity: 1;
-}
-
-tooltip {
-  border: 1px solid @waybar_border;
-  border-color: @glass_top @glass_side @glass_bottom;
-  box-shadow: none;
 }
 
 /* Give fallback glyphs the full title height. */
@@ -292,7 +286,7 @@ tooltip {
 #status.standalone.item-focus,
 #controls.standalone:focus,
 #status.standalone:focus {
-  border-color: @waybar_text;
+  background-color: alpha(mix(@waybar_surface, @waybar_hover_text, 0.12), 0.94);
 }
 
 /* Keep icon and label feedback separate from the one item-sized highlight. */
@@ -303,6 +297,17 @@ tooltip {
 #tray > *:hover,
 #tray > *:hover image {
   color: @waybar_hover_text;
+}
+
+/* Keep icon images intact and leave the clock, title and waveform clear. */
+label.module#custom-hypr_layout,
+label.module#custom-network_popup,
+label.module#custom-bluetooth_popup,
+label.module#custom-quick_settings,
+label.module#custom-notifications,
+label.module#custom-battery,
+label.module#custom-power {
+  background-color: @bar_item;
 }
 
 /* Only the module paints, never its event box, image or parent group. */
@@ -331,6 +336,11 @@ window#waybar box:not(.standalone) > widget > box > label.module:focus,
   background-color: @bar_focus;
 }
 
+/* The waveform never paints a second surface. */
+window#waybar .modules-left #status.media #custom-cava_mviz {
+  background-color: transparent;
+}
+
 /* The title and CAVA already include the old border space in their padding. */
 .modules-left #status.media #custom-cava_mviz,
 .modules-left #controls.title #window {
@@ -341,7 +351,7 @@ window#waybar box:not(.standalone) > widget > box > label.module:focus,
 /* Tray popup menus rendered by Waybar via libdbusmenu-gtk3 (nm-applet,
  * blueman, fcitx, etc., including nested submenus). Keep these rules
  * after the bar's broad hover selectors so hovered tray items cannot repaint
- * menu containers or children, and only the outer popup carries a border.
+ * menu containers or children.
  */
 window.popup,
 window.popup:hover,
@@ -448,12 +458,10 @@ menu:backdrop,
 #connectivity #tray menu:focus-within,
 #connectivity #tray menu:checked,
 #connectivity #tray menu:backdrop {
-  background: @popup_glass;
-  background-image: none;
+  background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   background-clip: border-box;
   color: @popup_text;
-  border: 1px solid @popup_border;
-  border-color: @glass_top @glass_side @glass_bottom;
+  border: 1px solid transparent;
   margin: 0;
   padding: 0;
   opacity: 1;
