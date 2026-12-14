@@ -1,4 +1,5 @@
 //! GTK4 layer-shell popup stack, shared card widget, and Control Center UI.
+use super::lifetime::{Pause, Timer};
 use super::model::{
     NotificationParam, NotifyConfig, PositionX, PositionY, RawImageData, SurfaceLayer, css_path,
     recognized_action_icon, safe_pango_markup,
@@ -7,7 +8,7 @@ use super::motion::{MotionBin, TOKENS, backdrop_input, motion_enabled};
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use super::toasts::ToastStack;
 use crate::{brightness, bus};
-use gio::glib::{self, ControlFlow, SourceId, VariantDict};
+use gio::glib::{self, ControlFlow, VariantDict};
 use gtk4::{
     Align, Application, Box as GtkBox, Button, CssProvider, EventControllerKey, IconTheme, Image,
     Label, ListBox, ListBoxRow, Orientation, Overflow, Picture, ProgressBar, Scale, ScrolledWindow,
@@ -1724,7 +1725,7 @@ pub struct NotifyUi {
     popup_cards: RefCell<HashMap<u32, (Rc<CardHandle>, ToastStack)>>,
     other_stacks: RefCell<Vec<(Window, ToastStack)>>,
     stack_backdrops: RefCell<Vec<Window>>,
-    popup_timers: RefCell<HashMap<u32, SourceId>>,
+    popup_timers: RefCell<HashMap<u32, Rc<Timer>>>,
     control_center: Rc<ControlCenterWidgets>,
     backdrops: RefCell<Vec<Window>>,
     on_action: ActionCallback,
@@ -2261,15 +2262,19 @@ impl NotifyUi {
     }
     fn sync_stack(self: &Rc<Self>, stack: &ToastStack) {
         let ids = stack.ids();
-        if ids.len() < 2 && stack.expanded() {
+        if ids.is_empty() && stack.expanded() {
             stack.expand(false);
             self.hide_stack_backdrops();
         }
         let cards = self.popup_cards.borrow();
         for (i, id) in ids.iter().enumerate() {
             if let Some((card, _)) = cards.get(id) {
+                if let Some(timer) = self.popup_timers.borrow().get(id) {
+                    timer.set(Pause::Expanded, stack.expanded());
+                }
                 card.stack_footer(
-                    (i == 0 && ids.len() > 1).then_some((ids.len() - 1, stack.expanded())),
+                    (i == 0 && (ids.len() > 1 || stack.expanded()))
+                        .then_some((ids.len() - 1, stack.expanded())),
                     self,
                     stack,
                 );
@@ -2403,7 +2408,9 @@ impl NotifyUi {
                 self.hide_popup(id);
                 return;
             }
-            self.hide_toast(id);
+            if self.popup_cards.borrow().contains_key(&id) {
+                self.hide_popup(id);
+            }
             if let Some(old) = self.osd_id.replace(Some(id))
                 && old != id
             {
@@ -2427,7 +2434,7 @@ impl NotifyUi {
                 *slot = Some(card);
             }
             self.osd_motion.osd(&self.osd_window, true);
-            self.reset_popup_timer(id, timeout_secs);
+            self.popup_timer(id).reset(timeout_secs);
             self.trace_paint(&self.osd_window, id);
             return;
         }
@@ -2463,7 +2470,12 @@ impl NotifyUi {
                 (stack.root().and_downcast::<Window>().unwrap(), stack)
             } else {
                 let (window, stack) = self.stack_for_output(&cfg);
-                match stack.admit(critical) {
+                match stack.admit(critical, |old| {
+                    self.popup_timers
+                        .borrow()
+                        .get(&old)
+                        .is_some_and(|t| t.protected())
+                }) {
                     super::toasts::Admission::Available => {}
                     super::toasts::Admission::Evict(old) => self.expire_visible(old),
                     super::toasts::Admission::HistoryOnly => {
@@ -2472,7 +2484,15 @@ impl NotifyUi {
                     }
                 }
                 let card = CardHandle::new(param, &cfg, false, self.on_action.clone());
-                stack.show_card(id, card.take_surface_content(), critical);
+                let content = card.take_surface_content();
+                self.popup_timer(id).bind(&content, &window);
+                let pinned = stack.ids().first().copied().filter(|front| {
+                    self.popup_timers
+                        .borrow()
+                        .get(front)
+                        .is_some_and(|t| t.interacting())
+                });
+                stack.show_card(id, content, critical, pinned);
                 self.popup_cards
                     .borrow_mut()
                     .insert(id, (card, stack.clone()));
@@ -2483,7 +2503,7 @@ impl NotifyUi {
                 window.present();
             }
             self.trace_paint(&window, id);
-            self.reset_popup_timer(id, timeout_secs);
+            self.popup_timer(id).reset(timeout_secs);
         } else {
             self.hide_popup(id);
         }
@@ -2507,34 +2527,25 @@ impl NotifyUi {
         }
     }
 
-    fn reset_popup_timer(self: &Rc<Self>, id: u32, timeout_secs: Option<u32>) {
-        if let Some(old) = self.popup_timers.borrow_mut().remove(&id) {
-            old.remove();
-        }
-        if let Some(secs) = timeout_secs {
-            let weak = Rc::downgrade(self);
-            let cb = self.on_action.clone();
-            let expire = move || {
-                if let Some(ui) = weak.upgrade() {
-                    ui.popup_timers.borrow_mut().remove(&id);
-                }
-                cb(UiAction::Close {
-                    id,
-                    reason: super::model::REASON_EXPIRED,
-                });
-            };
-            let source = if self.osd_id.get() == Some(id) {
-                glib::timeout_add_local_once(Duration::from_secs(secs.into()), expire)
-            } else {
-                glib::timeout_add_seconds_local_once(secs, expire)
-            };
-            self.popup_timers.borrow_mut().insert(id, source);
-        }
+    fn popup_timer(&self, id: u32) -> Rc<Timer> {
+        self.popup_timers
+            .borrow_mut()
+            .entry(id)
+            .or_insert_with(|| {
+                let cb = self.on_action.clone();
+                Timer::new(move || {
+                    cb(UiAction::Close {
+                        id,
+                        reason: super::model::REASON_EXPIRED,
+                    })
+                })
+            })
+            .clone()
     }
 
     pub fn hide_popup(self: &Rc<Self>, id: u32) {
         if let Some(timer) = self.popup_timers.borrow_mut().remove(&id) {
-            timer.remove();
+            timer.dismiss();
         }
         if self.osd_id.get() == Some(id) {
             super::trace::mark("osd_expired", id);
@@ -2554,7 +2565,7 @@ impl NotifyUi {
 
     pub fn hide_all_popups(self: &Rc<Self>) {
         for (_, timer) in self.popup_timers.borrow_mut().drain() {
-            timer.remove();
+            timer.dismiss();
         }
         self.osd_id.set(None);
         self.osd_motion.osd(&self.osd_window, false);
@@ -2990,7 +3001,7 @@ mod notification_renderer_tests {
             if critical {
                 p.urgency = super::super::model::Urgency::Critical;
             }
-            ui.upsert_notification(p, true, None);
+            ui.upsert_notification(p, true, (!critical).then_some(3));
             assert!(ui.stack.observe_children().n_items() <= 3);
         };
         add(1, true);
@@ -3019,6 +3030,19 @@ mod notification_renderer_tests {
                 .emit_clicked()
         };
         toggle();
+        add(5, false);
+        for _ in 0..6 {
+            settle();
+        }
+        assert!(
+            !actions
+                .borrow()
+                .iter()
+                .any(|a| matches!(a, UiAction::Close { id: 3 | 4, .. }))
+        );
+        assert_eq!(stack.ids(), [4, 3, 1]);
+        ui.hide_popup(3);
+        assert!(stack.expanded());
         add(5, false);
         assert!(stack.expanded());
         settle();
@@ -3054,6 +3078,55 @@ mod notification_renderer_tests {
         assert_eq!(stack.observe_children().n_items(), 1);
         ui.hide_all_popups();
         settle();
+    }
+
+    #[test]
+    #[ignore = "requires GTK and a Wayland layer-shell compositor"]
+    fn toast_menu_keeps_card_alive_after_pointer_leaves() {
+        gtk4::init().unwrap();
+        let app = Application::builder()
+            .application_id("org.arch.ToastMenuTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        app.register(gio::Cancellable::NONE).unwrap();
+        let expired = Rc::new(Cell::new(false));
+        let log = expired.clone();
+        let ui = NotifyUi::new(
+            &app,
+            NotifyConfig::default(),
+            Rc::new(move |action| {
+                if matches!(action, UiAction::Close { id: 77, .. }) {
+                    log.set(true);
+                }
+            }),
+        );
+        let wait = |ms| {
+            glib::MainContext::default().block_on(glib::timeout_future(Duration::from_millis(ms)))
+        };
+        let mut p = notification("regular");
+        p.id = 77;
+        ui.upsert_notification(p, true, Some(1));
+        let timer = ui.popup_timer(77);
+        timer.set(Pause::Pointer, true);
+        wait(350);
+        let menu = gtk4::Popover::new();
+        menu.set_autohide(false);
+        menu.set_child(Some(&Label::new(Some("Action"))));
+        menu.set_parent(&ui.popup_cards.borrow()[&77].0.summary);
+        menu.popup();
+        wait(200);
+        assert!(menu.is_mapped());
+        timer.set(Pause::Pointer, false);
+        assert!(timer.interacting());
+        wait(1150);
+        assert!(!expired.get());
+        menu.popdown();
+        wait(300);
+        menu.unparent();
+        assert!(!timer.interacting());
+        wait(1100);
+        assert!(expired.get());
+        ui.hide_all_popups();
     }
 
     #[test]

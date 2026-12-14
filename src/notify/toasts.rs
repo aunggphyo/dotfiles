@@ -4,10 +4,10 @@ use super::motion::{motion_enabled, smooth_out};
 use gtk4::{cairo, glib, graphene, gsk, prelude::*, subclass::prelude::*};
 use std::cell::{Cell, RefCell};
 
-const ENTER: i64 = 180_000;
-const EXIT: i64 = 140_000;
+pub(super) const ENTER: i64 = 150_000;
+const EXIT: i64 = 120_000;
 const GAP: i32 = 8;
-const SHIFT: i64 = 160_000;
+const SHIFT: i64 = 150_000;
 const LIMIT: usize = 3;
 
 pub(super) enum Admission {
@@ -311,21 +311,25 @@ impl ToastStack {
             self.imp().finish_exit.set(Some(source));
         }
     }
-    pub(super) fn admit(&self, critical: bool) -> Admission {
+    pub(super) fn admit(&self, critical: bool, protected: impl Fn(u32) -> bool) -> Admission {
         let rows = self.imp().rows.borrow();
         let live = rows.iter().filter(|r| r.reveal.to == 1.);
         if live.clone().count() < LIMIT {
             return Admission::Available;
         }
-        victim(live.map(|r| (r.id, r.critical)), critical)
-            .map_or(Admission::HistoryOnly, Admission::Evict)
+        victim(
+            live.filter(|r| !protected(r.id))
+                .map(|r| (r.id, r.critical)),
+            critical,
+        )
+        .map_or(Admission::HistoryOnly, Admission::Evict)
     }
     pub fn priority(&self, id: u32, critical: bool) {
         if let Some(row) = self.imp().rows.borrow_mut().iter_mut().find(|r| r.id == id) {
             row.critical = critical;
         }
     }
-    pub fn show_card(&self, id: u32, child: gtk4::Widget, critical: bool) {
+    pub fn show_card(&self, id: u32, child: gtk4::Widget, critical: bool, pinned: Option<u32>) {
         let now = glib::monotonic_time();
         let mut rows = self.imp().rows.borrow_mut();
         // An outgoing card still counts against the physical layer limit.
@@ -337,7 +341,11 @@ impl ToastStack {
                 .expect("evict before insert");
             rows.remove(index).child.unparent();
         }
-        child.insert_before(self, self.first_child().as_ref());
+        // Do not move the card beneath an active pointer or keyboard user.
+        let index = pinned
+            .and_then(|front| rows.iter().position(|r| r.id == front))
+            .map_or(0, |i| i + 1);
+        child.insert_before(self, rows.get(index).map(|r| &r.child));
         let mut row = if let Some(mut old) = previous {
             old.child.unparent();
             old.child = child;
@@ -356,7 +364,7 @@ impl ToastStack {
             }
         };
         row.reveal.retarget(1., now, ENTER);
-        rows.insert(0, row);
+        rows.insert(index, row);
         drop(rows);
         self.reflow();
     }

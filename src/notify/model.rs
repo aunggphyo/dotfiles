@@ -101,7 +101,7 @@ impl Default for NotifyConfig {
             control_center_width: 350,
             control_center_height: i32::MAX,
             notification_window_width: 340,
-            timeout: 6,
+            timeout: 3,
             timeout_low: 3,
             timeout_critical: 0,
             hide_on_clear: false,
@@ -710,12 +710,27 @@ impl NotificationStore {
 
         let timeout_secs = if param.is_hardware_osd() {
             Some(1)
-        } else if param.urgency == Urgency::Critical {
-            (self.config.timeout_critical > 0).then_some(self.config.timeout_critical)
-        } else if param.expire_timeout == 0 {
+        } else if param.urgency == Urgency::Critical || param.expire_timeout == 0 {
             None
-        } else if param.expire_timeout > 0 {
-            Some(((param.expire_timeout + 999) / 1000).max(1) as u32)
+        } else if matches!(param.semantic_class(), Some("error" | "warning"))
+            || param.category.ends_with(".warning")
+        {
+            Some(5)
+        } else if param.reminder_id.is_some()
+            || matches!(
+                param.category.as_str(),
+                "calendar" | "calendar.reminder" | "alarm.calendar" | "reminder"
+            )
+        {
+            Some(4)
+        } else if param.screenshot_path.is_some()
+            || param.semantic_class() == Some("success")
+            || matches!(
+                param.category.as_str(),
+                "screenshot" | "screenshot.saved" | "power.connected" | "battery.charging"
+            )
+        {
+            Some(2)
         } else {
             let secs = match param.urgency {
                 Urgency::Low => self.config.timeout_low,
@@ -1028,13 +1043,44 @@ mod tests {
     }
 
     #[test]
+    fn popup_timeout_policy() {
+        let mut store = NotificationStore::new(NotifyConfig::default());
+        for (category, secs) in [
+            ("", 3),
+            ("im.received", 3),
+            ("screenshot.saved", 2),
+            ("success", 2),
+            ("transfer.complete", 2),
+            ("power.connected", 2),
+            ("battery.charging", 2),
+            ("alarm.calendar", 4),
+            ("calendar.reminder", 4),
+            ("battery.low", 5),
+            ("warning", 5),
+            ("transfer.error", 5),
+            ("error", 5),
+        ] {
+            let mut p = sample("Timing");
+            p.category = category.into();
+            p.expire_timeout = 9000;
+            assert_eq!(
+                store.upsert(p.clone()).timeout_secs,
+                Some(secs),
+                "{category}"
+            );
+            p.expire_timeout = 0;
+            assert_eq!(store.upsert(p).timeout_secs, None);
+        }
+    }
+
+    #[test]
     fn critical_bypasses_dnd_and_never_auto_expires() {
         let mut store = NotificationStore::new(NotifyConfig::default());
         store.dnd = true;
 
         let normal = store.upsert(sample("Normal"));
         assert!(!normal.show_popup);
-        assert_eq!(normal.timeout_secs, Some(6));
+        assert_eq!(normal.timeout_secs, Some(3));
 
         let mut crit = sample("Critical");
         crit.urgency = Urgency::Critical;

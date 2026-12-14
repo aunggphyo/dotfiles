@@ -2,6 +2,7 @@
 mod activation;
 pub(crate) mod client;
 pub mod dbus;
+mod lifetime;
 pub mod model;
 mod motion;
 mod popup;
