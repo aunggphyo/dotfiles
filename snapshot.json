@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "00bcbad59c44d8dd9bce7abfbeea0bc12bf82b13d33c6460d22d550b18f4d212",
+      "sha256": "881ac4fe5e051e7f3552d3952ab19773a7349f6e8b0aa44112ee07971256d4ae",
       "mode": 420
     },
     {
@@ -1484,12 +1484,12 @@
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "94a3996005905718ba2ad3996a286c53238dab07c2d27b2b5ac3000025e731ff",
+      "sha256": "14fbfa24924039ad29a9949c850139752b004ba0eef0fdc02af3b085ec021ee9",
       "mode": 420
     },
     {
       "path": ".config/zsh/setup.zsh",
-      "sha256": "7de238fdcf4e6e1b75faa358d0d4ee8903faf3696dfcd4b54832a2a7828c6702",
+      "sha256": "6dbe5c0fac1054fca70a0f266e19ea5a9bd15f5f94a93711828b9d37f030a8c0",
       "mode": 420
     },
     {
