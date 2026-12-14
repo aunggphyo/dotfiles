@@ -14,6 +14,14 @@
 @define-color waybar_muted #98989D;
 @import url("appearance.css");
 
+/* Bar-only glass. Use the current theme's foreground for contrast in either mode. */
+@define-color bar_glass alpha(@waybar_surface, 0.92);
+@define-color bar_hover alpha(@waybar_hover_text, 0.065);
+@define-color bar_active alpha(@waybar_hover_text, 0.10);
+@define-color bar_focus alpha(@waybar_hover_text, 0.12);
+@define-color bar_glass_hover alpha(mix(@waybar_surface, @waybar_hover_text, 0.065), 0.92);
+@define-color bar_glass_active alpha(mix(@waybar_surface, @waybar_hover_text, 0.10), 0.92);
+
 * {
   font-family: "JetBrainsMono Nerd Font";
   font-weight: 400;
@@ -55,12 +63,6 @@
   margin-left: 0;
 }
 
-/* Special Case: Right Margin for Last Module in Right Section */
-.modules-right > widget:last-child .module:not(#custom-power) {
-  /* margin-right: 2px; */
-  margin-right: 0;
-}
-
 /* Window Styling */
 window#waybar {
   background-color: transparent;
@@ -99,47 +101,34 @@ window#waybar.empty {
   font-size: 14px;
 }
 
-/* Specific Module Styles */
+/* Foreground accents are independent of the glass and interaction fills. */
 #custom-battery,
-#clock,
 #network,
 #tray,
-#custom-cava_mviz,
-#custom-hypr_layout,
-#custom-power,
 #custom-notifications,
 #custom-quick_settings {
-  background-color: @popup_glass;
   color: @waybar_text;
 }
 
-#controls #custom-power,
+#status #custom-power,
 #network.disconnected {
   color: #b87c7c;
 }
 
-#custom-battery.charging,
-#custom-battery.plugged {
+#status #custom-battery.charging,
+#status #custom-battery.plugged {
   color: #8fa88b;
-  background: @popup_glass;
 }
 
+/* Keep the warning cadence without painting an inner outline. */
 @keyframes battery-warning-pulse {
-  from {
-    border-color: @waybar_border;
-  }
-  to {
-    border-color: #78653f;
-  }
+  from { background-color: transparent; }
+  to { background-color: alpha(#b5a078, 0.10); }
 }
 
 @keyframes battery-critical-pulse {
-  from {
-    border-color: @waybar_border;
-  }
-  to {
-    border-color: #9c5555;
-  }
+  from { background-color: transparent; }
+  to { background-color: alpha(#b87c7c, 0.10); }
 }
 
 .module:not(#custom-separator),
@@ -160,63 +149,45 @@ window#waybar.empty {
   color: #b87c7c;
 }
 
-box:not(:hover) > #custom-battery.warning.discharging:not(:hover) {
+box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).warning.discharging:not(:hover) {
   animation: battery-warning-pulse 1.4s ease-in-out infinite alternate;
 }
 
-box:not(:hover) > #custom-battery.critical.discharging:not(:hover),
-box:not(:hover) > #custom-battery.critical.empty:not(:hover) {
+box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).critical.discharging:not(:hover),
+box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).critical.empty:not(:hover) {
   animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
-/* Focused Label Background */
-label:focus {
-  background-color: @waybar_surface;
-}
-
-/* Tray Styles */
-#tray {
-  background-color: @popup_glass;
-}
-
-#tray > .passive {
-  -gtk-icon-effect: dim;
-}
-
-#tray > .needs-attention {
-  -gtk-icon-effect: highlight;
-  padding: 0 5px;
-  background-color: @popup_glass;
-}
-
-/* Window surface */
-#window {
-  background: @popup_glass;
-}
-
-/* Button margins or the tray wrapper border supply the second pixel of inset. */
+/* Only these group boxes paint glass. The shared edge tokens are
+ * 14% top, 5.5% sides and 2.5% bottom. Keep the original 37px allocation. */
 #connectivity,
 #controls,
 #status {
-  background: @popup_glass;
+  background: @bar_glass;
+  border: 1px solid transparent;
+  border-color: @glass_top @glass_side @glass_bottom;
   margin: 2px 1px;
   padding: 1px;
+  box-shadow: none;
+}
+
+/* Retain the old border allocation even when focused, selected or pressed.
+ * Use background-color so the connectivity icon images stay intact. */
+.module:not(#custom-separator),
+#connectivity #tray > * {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-image: none;
+  box-shadow: none;
+  outline: none;
 }
 
 #connectivity #tray {
-  background: transparent;
   margin: 0;
   padding: 0;
 }
 
-/* --- tray readability override (global) --- */
-#tray > *,
-#tray > .passive,
-#tray > .active,
-#tray > .needs-attention {
-  background: @popup_glass;
-  border: 1px solid @waybar_border;
-  border-color: @glass_top @glass_side @glass_bottom;
+#tray > * {
   margin-left: 1px;
   margin-right: 1px;
   padding-left: 2px;
@@ -225,8 +196,13 @@ label:focus {
   -gtk-icon-effect: none;
 }
 
+#tray > .needs-attention {
+  color: #b5a078;
+}
+
 #tray image {
   background: transparent;
+  box-shadow: none;
   color: @waybar_text;
   /* -gtk-icon-style: symbolic; */
   -gtk-icon-style: regular;
@@ -240,7 +216,7 @@ tooltip {
   box-shadow: none;
 }
 
-/* Give fallback glyphs the full height inside the title border. */
+/* Give fallback glyphs the full title height. */
 #window {
   font-weight: 600;
   color: @waybar_text;
@@ -263,44 +239,11 @@ tooltip {
   padding-bottom: 0;
 }
 
-/* Restrained accents for the layout indicator and interactive foregrounds. */
 #custom-hypr_layout {
   color: #8e9bae;
 }
 
-#custom-hypr_layout:hover {
-  color: @waybar_text;
-}
-
-#clock:hover,
-#custom-notifications:hover,
-#custom-quick_settings:hover,
-#tray > *:hover,
-#tray > *:hover image {
-  color: #8e9bae;
-}
-
 /* BEGIN waybar-calendar palette */
-window#waybar,
-window#waybar.empty {
-  background-color: transparent;
-  color: @waybar_text;
-}
-#custom-battery,
-#clock,
-#network,
-#tray,
-#custom-cava_mviz,
-#custom-hypr_layout,
-#custom-power,
-#custom-notifications,
-#custom-quick_settings,
-#connectivity {
-  background-color: @popup_glass;
-}
-#connectivity #tray {
-  background: transparent;
-}
 #clock {
   color: @waybar_text;
 }
@@ -309,93 +252,81 @@ window#waybar.empty {
 }
 /* END waybar-calendar palette */
 
-/* Graphite interaction states change only colors and corner radii.
- * Blank separator widgets retain their transparent spacing surfaces.
- * Existing border widths are preserved to keep every module's dimensions.
- */
-.module:not(#custom-separator) {
-  background-color: @popup_glass;
-  border: 1px solid @waybar_border;
-  border-color: @glass_top @glass_side @glass_bottom;
-}
-#connectivity,
-#controls,
-#status {
-  background-color: @popup_glass;
-  border: 1px solid @waybar_border;
-  border-color: @glass_top @glass_side @glass_bottom;
-}
-#tray > * {
-  background-color: @popup_glass;
-  border: 1px solid @waybar_border;
-  border-color: @glass_top @glass_side @glass_bottom;
-}
-
-/* Let the group supply the fill behind idle items. */
-#controls .module:not(:hover):not(:active),
-#status .module:not(:hover):not(:active),
-#connectivity #tray > *:not(:hover):not(:active) {
+/* Standalone content stays clear through every state. The GTK module mirrors
+ * interaction from the actual item, never from the surrounding group padding. */
+#controls.standalone > widget,
+#status.standalone > widget,
+#controls.standalone > widget *,
+#status.standalone > widget * {
   background-color: transparent;
-}
-
-/* A single module shares its group's glass. Keep the border allocation
- * so the label and its hover target stay in place. */
-#controls > widget:only-child .module,
-#status > widget:only-child .module {
   border-color: transparent;
+  box-shadow: none;
+  outline: none;
 }
 
-/* Waybar sets prelight on each custom module's box. Paint only its label.
- * The tray is also a module, but its children are the individual targets. */
-#controls > widget > box:not(#window):hover > label,
-#status > widget > box:hover > label,
-.module:not(#custom-separator):not(#tray):hover,
-.modules-left #controls #window:hover,
-#tray > *:hover,
-#tray > *:hover label,
-#tray > *:hover image {
-  background-color: @waybar_hover;
-  color: @waybar_hover_text;
-  border-color: @waybar_hover_border;
+#controls.standalone.item-hover,
+#status.standalone.item-hover {
+  background-color: @bar_glass_hover;
 }
 
-window#waybar #controls #clock.calendar-open,
-#controls > widget > box:not(#window):active > label,
-#status > widget > box:active > label,
-.module:not(#custom-separator):not(#tray):active,
-.modules-left #controls #window:active,
-#tray > *:active {
-  background-color: @waybar_surface;
-  border-color: @waybar_active_border;
+#controls.standalone.item-active,
+#status.standalone.item-active,
+#controls.standalone.item-pressed,
+#status.standalone.item-pressed,
+#controls.standalone.popup-open,
+#status.standalone.popup-open {
+  background-color: @bar_glass_active;
   transition-duration: 0ms;
 }
 
-/* Keep the visualizer's allocation by moving the 1px border into padding. */
-.modules-left #status.media #custom-cava_mviz {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  outline: none;
-  padding: 1px 5px;
+#controls.standalone.item-focus,
+#status.standalone.item-focus,
+#controls.standalone:focus,
+#status.standalone:focus {
+  border-color: @waybar_text;
 }
 
-/* Preserve the title's text inset and size after removing its inner border. */
+/* Keep icon and label feedback separate from the one item-sized highlight. */
+#controls > widget > box:not(#window):hover > label,
+#status > widget > box:hover > label:not(#custom-power),
+.module:not(.blank):not(#tray):not(#custom-power):hover,
+.modules-left #controls #window:hover,
+#tray > *:hover,
+#tray > *:hover image {
+  color: @waybar_hover_text;
+}
+
+/* Only the module paints, never its event box, image or parent group. */
+window#waybar box:not(.standalone) > widget > box:hover > label.module,
+window#waybar box:not(.standalone) > widget > box > label.module:hover,
+#connectivity #tray > *:hover {
+  background-color: @bar_hover;
+}
+
+window#waybar box:not(.standalone) > widget.item-pressed > box > label.module,
+window#waybar box:not(.standalone) > widget > box:active > label.module,
+window#waybar box:not(.standalone) > widget > box > label.module:active,
+window#waybar box:not(.standalone) > widget > box > label.module:checked,
+window#waybar box:not(.standalone) > widget > box > label.module:selected,
+window#waybar box:not(.standalone) > widget > box > label.module.popup-open,
+#connectivity #tray > *:active,
+#connectivity #tray > *:checked,
+#connectivity #tray > *:selected {
+  background-color: @bar_active;
+  transition-duration: 0ms;
+}
+
+window#waybar box:not(.standalone) > widget:focus > box > label.module,
+window#waybar box:not(.standalone) > widget > box > label.module:focus,
+#connectivity #tray > *:focus {
+  background-color: @bar_focus;
+}
+
+/* The title and CAVA already include the old border space in their padding. */
+.modules-left #status.media #custom-cava_mviz,
 .modules-left #controls.title #window {
-  background: transparent;
   border: 0;
-  box-shadow: none;
-  outline: none;
   padding: 1px 5px;
-}
-
-#tray > .needs-attention {
-  color: #b5a078;
-  border-color: @waybar_border;
-}
-
-#status #custom-battery.charging,
-#status #custom-battery.plugged {
-  color: #8fa88b;
 }
 
 /* Tray popup menus rendered by Waybar via libdbusmenu-gtk3 (nm-applet,
@@ -879,12 +810,12 @@ menu menuitem:active,
 #custom-power {
   min-width: 20px;
 }
-#status #custom-notifications,
+#controls #custom-notifications,
 #status #custom-battery {
   min-width: 24px;
 }
 
-#status #custom-notifications,
+#controls #custom-notifications,
 #status #custom-battery,
 #controls #clock {
   padding-left: 8px;

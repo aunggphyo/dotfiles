@@ -182,6 +182,15 @@ impl DeviceSelector {
     }
 
     pub fn show_choice(&self, value: &str) {
+        if self.label.text() == value
+            && self
+                .list
+                .selected_row()
+                .and_then(|row| row.child().and_downcast::<gtk4::Label>())
+                .is_some_and(|label| label.text() == value)
+        {
+            return;
+        }
         self.label.set_text(value);
         self.list.unselect_all();
         let mut row = self.list.first_child().and_downcast::<gtk4::ListBoxRow>();
@@ -201,25 +210,44 @@ impl DeviceSelector {
     }
 
     pub fn set_choices(&self, choices: &[String], on_select: impl Fn(String) + 'static) {
-        let old: Vec<_> = (0..)
-            .map_while(|index| self.list.row_at_index(index))
-            .filter_map(|row| row.child().and_downcast::<gtk4::Label>())
-            .map(|label| label.text().to_string())
-            .collect();
-        if old == choices {
-            return;
-        }
-        self.close();
-        while let Some(row) = self.list.first_child() {
-            self.list.remove(&row);
-        }
+        // Identical labels may now refer to a different monitor or input method.
         self.choose.replace(Some(Rc::new(on_select)));
-        for choice in choices {
-            let row = gtk4::ListBoxRow::new();
-            let label = gtk4::Label::new(Some(choice));
-            label.set_xalign(0.0);
-            row.set_child(Some(&label));
-            self.list.append(&row);
+        let mut changed = false;
+        for (index, choice) in choices.iter().enumerate() {
+            if let Some(row) = self.list.row_at_index(index as i32) {
+                if let Some(label) = row.child().and_downcast::<gtk4::Label>()
+                    && label.text().as_str() != choice
+                {
+                    label.set_text(choice);
+                    changed = true;
+                }
+            } else {
+                let row = gtk4::ListBoxRow::new();
+                let label = gtk4::Label::new(Some(choice));
+                label.set_xalign(0.0);
+                row.set_child(Some(&label));
+                self.list.append(&row);
+                changed = true;
+            }
+        }
+        while let Some(row) = self.list.row_at_index(choices.len() as i32) {
+            self.list.remove(&row);
+            changed = true;
+        }
+        if changed {
+            // A reused row may now carry a different option.
+            self.list.unselect_all();
+        }
+        if changed
+            && self.menu.opened()
+            && (choices.is_empty()
+                || !self
+                    .menu
+                    .parent()
+                    .and_downcast::<gtk4::Overlay>()
+                    .is_some_and(|panel| self.place_menu(&panel, true)))
+        {
+            self.close();
         }
     }
 
@@ -1508,7 +1536,7 @@ mod tests {
             // Reopening must stay responsive while a backend refresh is in flight.
             selector.busy.set(true);
             let toggle = &selector.button;
-            for cycle in 0..12 {
+            for cycle in 0..24 {
                 let start = Instant::now();
                 toggle.emit_clicked();
                 let call = start.elapsed();
@@ -1533,7 +1561,13 @@ mod tests {
                 let painted = Rc::new(Cell::new(false));
                 let observed = painted.clone();
                 let clock = selector.menu.frame_clock().unwrap();
-                let signal = clock.connect_after_paint(move |_| observed.set(true));
+                let mapped = start.elapsed();
+                let menu = selector.menu.clone();
+                let signal = clock.connect_after_paint(move |_| {
+                    if menu.opacity() > 0. {
+                        observed.set(true);
+                    }
+                });
                 selector.menu.queue_draw();
                 while !painted.get() && start.elapsed() < Duration::from_secs(2) {
                     context.iteration(false);
@@ -1541,7 +1575,7 @@ mod tests {
                 clock.disconnect(signal);
                 assert!(painted.get(), "reopened menu must render a frame");
                 eprintln!(
-                    "{} open {cycle}: call={call:?}, painted={:?}",
+                    "{} open {cycle}: call={call:?}, mapped={mapped:?}, painted={:?}",
                     if selector.input { "input" } else { "output" },
                     start.elapsed()
                 );
@@ -1555,7 +1589,14 @@ mod tests {
                     !selector.button.is_active(),
                     "dismissal must reset the toggle"
                 );
-                settle(Duration::from_millis(if cycle % 2 == 0 { 0 } else { 30 }));
+                // Exercise both mid-exit reversals and fully dismissed menus.
+                settle(Duration::from_millis(if cycle >= 11 {
+                    180
+                } else if cycle % 2 == 0 {
+                    0
+                } else {
+                    30
+                }));
             }
             selector.busy.set(false);
             selector.refresh();

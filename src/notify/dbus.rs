@@ -83,6 +83,7 @@ const CTRL_XML: &str = r#"
       <arg name="left" type="i" direction="in"/>
       <arg name="bottom" type="b" direction="in"/>
     </method>
+    <method name="TogglePopup"><arg type="s" direction="in"/></method>
     <method name="DismissPanels"/>
     <method name="ToggleVisibility"/>
     <method name="ToggleVisibilityAt">
@@ -131,6 +132,7 @@ pub struct Daemon {
     revisions: RefCell<HashMap<u32, u64>>,
     revision: Cell<u64>,
     recent_actions: RefCell<HashMap<(u32, String), std::time::Instant>>,
+    popups: RefCell<std::collections::VecDeque<(String, gio::DBusMethodInvocation)>>,
     _notif_reg: gio::RegistrationId,
     _ctrl_reg: gio::RegistrationId,
     _notif_owner: OwnerId,
@@ -229,6 +231,7 @@ impl Daemon {
             revisions: RefCell::default(),
             revision: Cell::new(0),
             recent_actions: RefCell::default(),
+            popups: RefCell::default(),
             _notif_reg: notif_reg,
             _ctrl_reg: ctrl_reg,
             _notif_owner: notif_owner,
@@ -545,8 +548,107 @@ impl Daemon {
         }
     }
 
+    fn queue_popup(self: &Rc<Self>, name: String, invocation: gio::DBusMethodInvocation) {
+        // These allowlisted workflows own their own startup locks and keep a
+        // connection to the menu until dismissal. Never serialize their lifetime
+        // with short toggles or run the backend on the GTK main context.
+        if matches!(
+            name.as_str(),
+            "wlogout" | "clipmanager" | "rofiemoji" | "keyhints" | "wallpaperselect"
+        ) && let Some(entry) = crate::workflows::lookup(&name)
+        {
+            gio::spawn_blocking(move || {
+                if let Err(error) = (entry.handler)(&[]) {
+                    eprintln!("{}: {error}", entry.name);
+                }
+            });
+            invocation.return_value(None);
+            return;
+        }
+        let mut queue = self.popups.borrow_mut();
+        if queue.len() >= 32 {
+            invocation.return_value(None);
+            return;
+        }
+        queue.push_back((name, invocation));
+        if queue.len() != 1 {
+            return;
+        }
+        let daemon = self.clone();
+        glib::spawn_future_local(async move {
+            use super::popup::{Request::*, prepare};
+            // Keep the current request at the head until delivery, so fast
+            // successive toggles cannot race geometry queries or reorder.
+            loop {
+                let Some((name, reply)) = daemon.popups.borrow().front().cloned() else {
+                    break;
+                };
+                let width = daemon.store.borrow().config().control_center_width;
+                let request = gio::spawn_blocking(move || prepare(&name, width.into()).ok()).await;
+                let delivered = match request {
+                    Ok(Some(Quick(screen, distance, left, bottom))) => {
+                        daemon
+                            .ui
+                            .toggle_quick_settings(&screen, distance, left, bottom);
+                        true
+                    }
+                    Ok(Some(Center(screen, left, bottom))) => {
+                        let next = !daemon.store.borrow().panel_open;
+                        daemon.set_panel_open_at(next, Some((screen, left, bottom)));
+                        true
+                    }
+                    Ok(Some(Shell(target, args, dismiss))) => {
+                        if dismiss {
+                            daemon.ui.dismiss_quick_settings();
+                            daemon.set_panel_open(false);
+                            daemon.ui.finish_popup_handoff();
+                        }
+                        use crate::workflows::runtime::{popup_reply, send_popup};
+                        let sent = gio::spawn_blocking(move || {
+                            send_popup(target, args).map_err(|e| e.to_string())
+                        })
+                        .await;
+                        match sent {
+                            Ok(Ok(Some(socket))) => {
+                                // A slow or missing acknowledgement must not hold
+                                // up the next click, even on a different popup.
+                                daemon.popups.borrow_mut().pop_front();
+                                glib::spawn_future_local(async move {
+                                    let result = gio::spawn_blocking(move || {
+                                        popup_reply(socket).map_err(|e| e.to_string())
+                                    })
+                                    .await;
+                                    if matches!(result, Ok(Ok(None))) {
+                                        reply.return_error(
+                                            gio::DBusError::Failed,
+                                            "Popup host unavailable",
+                                        );
+                                    } else {
+                                        reply.return_value(None);
+                                    }
+                                });
+                                continue;
+                            }
+                            Ok(Ok(None)) => false,
+                            _ => true,
+                        }
+                    }
+                    _ => false,
+                };
+                // Fall back to the normal cold launcher only when no request
+                // was delivered. A lost acknowledgement must never toggle twice.
+                if delivered {
+                    reply.return_value(None);
+                } else {
+                    reply.return_error(gio::DBusError::Failed, "Popup host unavailable");
+                }
+                daemon.popups.borrow_mut().pop_front();
+            }
+        });
+    }
+
     fn handle_ctrl_call(
-        &self,
+        self: &Rc<Self>,
         method: &str,
         params: &glib::Variant,
         invocation: gio::DBusMethodInvocation,
@@ -570,6 +672,7 @@ impl Daemon {
                 }
                 invocation.return_value(None);
             }
+            "TogglePopup" => self.queue_popup(params.child_get(0), invocation),
             "ToggleQuickSettings" => {
                 if let Some((monitor, top, left)) = params.get::<(String, i32, i32)>() {
                     self.ui.toggle_quick_settings(&monitor, top, left, false);

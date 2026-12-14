@@ -5,14 +5,14 @@
     "return-type": "json",
     "restart-interval": 3,
     "exec-on-event": false,
-    "on-click": "\"$HOME/.local/bin/arch\" battery-menu"
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s batteryMenu 2>/dev/null || exec \"$HOME/.local/bin/arch\" battery-menu"
   },
   "clock": {
     "interval": 60,
     "format": "􀀚 {:%I:%M %p}",
     "format-alt": "􀀚 {:L%H:%M  􀀍 %Y, %d %B, %A}",
     "tooltip": false,
-    "on-click": "$HOME/.local/bin/arch calendar",
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s calendar 2>/dev/null || exec $HOME/.local/bin/arch calendar",
     "format-alt-click": "click-right"
   },
   "hyprland/window": {

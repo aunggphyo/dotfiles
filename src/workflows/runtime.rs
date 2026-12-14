@@ -226,8 +226,14 @@ pub fn popup_geometry() -> Result<[Value; 3]> {
 
 /// Dispatch to an initialized popup without starting a second Qt process.
 pub fn popup_command(name: &str, args: serde_json::Value) -> Result<Option<bool>> {
-    use std::io::{BufRead, BufReader, Write};
+    match send_popup(name, args)? {
+        Some(socket) => popup_reply(socket),
+        None => Ok(None),
+    }
+}
 
+/// Serialize writes in input order, independently of the host's reply time.
+pub(crate) fn send_popup(name: &str, args: Value) -> Result<Option<UnixStream>> {
     let Ok(display) = env::var("WAYLAND_DISPLAY") else {
         return Ok(None);
     };
@@ -250,6 +256,11 @@ pub fn popup_command(name: &str, args: serde_json::Value) -> Result<Option<bool>
     // Once delivered, a failed acknowledgement must not replay the toggle.
     crate::notify::trace::mark("popup-request-dispatched", 0);
     socket.write_all(&bytes)?;
+    Ok(Some(socket))
+}
+
+pub(crate) fn popup_reply(socket: UnixStream) -> Result<Option<bool>> {
+    use std::io::{BufRead, BufReader};
     let mut reply = String::new();
     BufReader::new(socket).read_line(&mut reply)?;
     match reply.trim() {
@@ -257,6 +268,44 @@ pub fn popup_command(name: &str, args: serde_json::Value) -> Result<Option<bool>
         "closed" => Ok(Some(false)),
         "unavailable" => Ok(None),
         _ => fail("Popup did not acknowledge the request"),
+    }
+}
+
+/// Another launcher holds the startup lock. Watch before retrying so socket
+/// creation cannot be missed. A bind can briefly precede listen, so allow a
+/// short retry on that event rather than repeatedly spawning the IPC client.
+pub(crate) fn wait_for_popup(name: &str, args: Value, timeout: Duration) -> Result<bool> {
+    let Ok(display) = env::var("WAYLAND_DISPLAY") else {
+        return Ok(false);
+    };
+    let dir = runtime()?;
+    let path = dir.join(format!("arch-popup-{display}-{name}"));
+    let mut watch = super::file_watch::DirectoryWatch::new()?;
+    watch.add(&dir, false)?;
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if popup_command(name, args.clone())?.is_some() {
+            return Ok(true);
+        }
+        if path.exists() {
+            // Only retry the bind/listen race once per socket creation.
+            watch.wait(Some(Duration::from_millis(1)))?;
+            if popup_command(name, args.clone())?.is_some() {
+                return Ok(true);
+            }
+        }
+        loop {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() || !watch.wait(Some(left))? {
+                // One final attempt covers an event racing listen().
+                return Ok(popup_command(name, args)?.is_some());
+            }
+            let mut relevant = false;
+            watch.drain(|event, _| relevant |= event == path || event.as_os_str().is_empty())?;
+            if relevant {
+                break;
+            }
+        }
     }
 }
 

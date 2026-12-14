@@ -638,7 +638,7 @@ fn normal_installer_includes_calendar() {
         read_json(&temp.path().join(".config/waybar/modules")).unwrap();
     assert_eq!(
         modules["clock"]["on-click"],
-        "$HOME/.local/bin/arch calendar"
+        "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s calendar 2>/dev/null || exec $HOME/.local/bin/arch calendar"
     );
     let css = fs::read_to_string(temp.path().join(".config/waybar/style.css")).unwrap();
     assert!(css.contains("BEGIN waybar-calendar palette"));
@@ -888,7 +888,8 @@ fn waybar_integrates_with_existing_desktop() {
         serde_json::json!([
             "custom/network_popup",
             "custom/bluetooth_popup",
-            "custom/quick_settings"
+            "custom/quick_settings",
+            "custom/notifications"
         ])
     );
     let modules: serde_json::Value =
@@ -898,12 +899,14 @@ fn waybar_integrates_with_existing_desktop() {
         assert_eq!(tray["tray"]["icons"][applet], false);
         assert_eq!(
             modules[format!("custom/{kind}_popup")]["on-click"],
-            format!("$HOME/.local/bin/arch connectivity {kind}")
+            format!(
+                "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s {kind} 2>/dev/null || exec $HOME/.local/bin/arch connectivity {kind}"
+            )
         );
     }
     assert_eq!(
         modules["custom/quick_settings"]["on-click"],
-        "$HOME/.local/bin/arch notify-client --quick-settings"
+        "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s quick 2>/dev/null || exec $HOME/.local/bin/arch notify-client --quick-settings"
     );
     let waybar =
         crate::snapshot::jsonc(&fs::read_to_string(repo().join(".config/waybar/config")).unwrap())
@@ -922,24 +925,16 @@ fn waybar_integrates_with_existing_desktop() {
     );
     assert_eq!(
         groups["group/status"]["modules"],
-        serde_json::json!(["custom/notifications", "custom/battery"])
+        serde_json::json!(["custom/battery", "custom/power"])
     );
     // CSS owns the outer insets. Keep only the icon-to-count separator.
     assert_eq!(modules["custom/notifications"]["format"], "{icon} {text}");
     assert_eq!(tray["custom/battery"]["format"], "{}");
     assert_eq!(
         waybar["modules-right"],
-        serde_json::json!([
-            "group/connectivity",
-            "group/controls",
-            "group/status",
-            "group/controls#power"
-        ])
+        serde_json::json!(["group/connectivity", "group/controls", "group/status"])
     );
-    assert_eq!(
-        groups["group/controls#power"]["modules"],
-        serde_json::json!(["custom/power"])
-    );
+    assert!(groups.get("group/controls#power").is_none());
     let temp = tempfile::tempdir().unwrap();
     install(&repo(), temp.path(), true, false).unwrap();
     assert_eq!(

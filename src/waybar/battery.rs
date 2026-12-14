@@ -6,7 +6,6 @@ use std::{
     env, fs,
     path::PathBuf,
     process::{Command, Stdio},
-    thread,
     time::Duration,
 };
 
@@ -132,30 +131,31 @@ pub fn main(args: &[String]) -> Result<()> {
     match lock.try_lock() {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
-            for _ in 0..20 {
-                if Command::new("timeout")
-                    .args(["2", "quickshell", "-p"])
-                    .arg(&shell)
-                    .args([
-                        "ipc",
-                        "call",
-                        "batteryMenu",
-                        "toggle",
-                        &screen,
-                        &top.to_string(),
-                        &left.to_string(),
-                        &bottom.to_string(),
-                    ])
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()?
-                    .success()
-                {
-                    break;
-                }
-                thread::sleep(Duration::from_millis(50));
+            if crate::workflows::runtime::wait_for_popup(
+                "batteryMenu",
+                serde_json::json!([screen, top, left, bottom]),
+                Duration::from_secs(1),
+            )? || Command::new("timeout")
+                .args(["2", "quickshell", "-p"])
+                .arg(&shell)
+                .args([
+                    "ipc",
+                    "call",
+                    "batteryMenu",
+                    "toggle",
+                    &screen,
+                    &top.to_string(),
+                    &left.to_string(),
+                    &bottom.to_string(),
+                ])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()?
+                .success()
+            {
+                return Ok(());
             }
-            return Ok(());
+            return fail("Battery popup is locked but did not respond to IPC");
         }
         Err(e) => return Err(e.into()),
     }

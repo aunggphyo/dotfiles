@@ -21,7 +21,7 @@ use std::{
     os::fd::AsFd,
     process::Command,
     rc::Rc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const NM: &str = "org.freedesktop.NetworkManager";
@@ -65,8 +65,6 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     // Use the login host even on the first request after a restart, so a
     // standalone popup cannot race the login instance for its control socket.
-    let mut watch = crate::workflows::file_watch::DirectoryWatch::new()?;
-    watch.add(&runtime::runtime()?, false)?;
     let status = Command::new("qs")
         .args(["-d", "-n", "-p"])
         .arg(runtime::config()?.join("quickshell/spotlight_menus/shell.qml"))
@@ -75,19 +73,10 @@ pub fn main(args: &[String]) -> Result<()> {
     if !status.success() {
         return fail(format!("Could not open connectivity popup: {status}"));
     }
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        if runtime::popup_command("connectivity", request.clone())?.is_some() {
-            return Ok(());
-        }
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return fail("Connectivity popup did not initialize");
-        }
-        // A socket's creation event can arrive just before Qt calls listen.
-        if watch.wait(Some(left.min(Duration::from_millis(20))))? {
-            watch.drain(|_, _| {})?;
-        }
+    if runtime::wait_for_popup("connectivity", request, Duration::from_secs(3))? {
+        Ok(())
+    } else {
+        fail("Connectivity popup did not initialize")
     }
 }
 

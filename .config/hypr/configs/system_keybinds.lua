@@ -449,13 +449,15 @@ local function unbind(mods, key)
   end
 end
 
+local function popup_cmd(name, fallback)
+  return exec_cmd("busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s " .. name .. " 2>/dev/null || exec " .. fallback)
+end
+
 -- Converted from configs/Keybinds.conf
 bind(
   "SUPER",
   "D",
-  exec_cmd(
-    "$HOME/.local/bin/arch rofilauncher"
-  ),
+  popup_cmd("launcher", "$HOME/.local/bin/arch rofilauncher"),
   { description = "app launcher" }
 )
 bind("SUPER", "B", exec_cmd('xdg-open "https://"'), { description = "open default browser" })
@@ -474,10 +476,10 @@ bind(
   { description = "file manager" }
 )
 bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch ssh manager"), { description = "SSH session manager" })
-bind("SUPER", "H", exec_cmd("$HOME/.local/bin/arch keyhints"), { description = "help / cheat sheet" })
+bind("SUPER", "H", popup_cmd("keyhints", "$HOME/.local/bin/arch keyhints"), { description = "help / cheat sheet" })
 bind("SUPER ALT", "R", exec_cmd("$HOME/.local/bin/arch refresh"), { description = "refresh waybar and menus" })
-bind("SUPER ALT", "E", exec_cmd("$HOME/.local/bin/arch rofiemoji"), { description = "emoji menu" })
-bind("SUPER", "S", exec_cmd("$HOME/.local/bin/arch rofisearch"), { description = "web search" })
+bind("SUPER ALT", "E", popup_cmd("rofiemoji", "$HOME/.local/bin/arch rofiemoji"), { description = "emoji menu" })
+bind("SUPER", "S", popup_cmd("search", "$HOME/.local/bin/arch rofisearch"), { description = "web search" })
 bind(
   "SUPER CTRL",
   "S",
@@ -494,7 +496,7 @@ bind(
   exec_cmd("$HOME/.local/bin/arch changelayout toggle"),
   { description = "toggle layouts" }
 )
-bind("SUPER ALT", "V", exec_cmd("$HOME/.local/bin/arch clipmanager"), { description = "clipboard manager" })
+bind("SUPER ALT", "V", popup_cmd("clipmanager", "$HOME/.local/bin/arch clipmanager"), { description = "clipboard manager" })
 bind(
   "SUPER SHIFT",
   "B",
@@ -569,7 +571,7 @@ bind(
   { description = "Toggle Hyprsunset - night light" }
 )
 bind("SUPER SHIFT", "M", exec_cmd("$HOME/.local/bin/arch rofibeats"), { description = "online music" })
-bind("SUPER", "W", exec_cmd("$HOME/.local/bin/arch wallpaperselect"), { description = "select wallpaper" })
+bind("SUPER", "W", popup_cmd("wallpaperselect", "$HOME/.local/bin/arch wallpaperselect"), { description = "select wallpaper" })
 bind(
   "SUPER SHIFT",
   "W",
@@ -654,9 +656,9 @@ bind(
 )
 bind("SUPER", "L", exec_cmd("$HOME/.local/bin/arch lockscreen"), { description = "lock screen" })
 bind("SUPER SHIFT", "L", exec_cmd("$HOME/.local/bin/arch logout"), { description = "log out" })
-bind("CTRL ALT", "P", exec_cmd("$HOME/.local/bin/arch wlogout"), { description = "powermenu" })
+bind("CTRL ALT", "P", popup_cmd("wlogout", "\"$HOME/.local/bin/arch\" wlogout"), { description = "powermenu" })
 bind("CTRL ALT", "D", exec_cmd("$HOME/.local/bin/arch dock"), { description = "toggle dock" })
-bind("SUPER SHIFT", "N", exec_cmd("$HOME/.local/bin/arch notify-client -t"), { description = "notification panel" })
+bind("SUPER SHIFT", "N", exec_cmd("busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify ToggleVisibility 2>/dev/null || exec $HOME/.local/bin/arch notify-client -t"), { description = "notification panel" })
 bind(
   "SUPER SHIFT",
   "E",

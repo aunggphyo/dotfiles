@@ -25,13 +25,27 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
             labels.push(label);
         }
         gtk_widget_show_all(window);
-        assert_eq!(tips().len(), 5);
+        assert_eq!(tips().len(), MODULES.len());
         // Reinitialization and repeated map scans must not duplicate callbacks.
         gtk_module_init(null_mut(), null_mut());
         scan(window, null_mut());
-        assert_eq!(tips().len(), 5);
+        assert_eq!(tips().len(), MODULES.len());
         for (index, (&label, module)) in labels.iter().zip(MODULES).enumerate() {
             let tip = tips().into_iter().find(|tip| tip.widget == label).unwrap();
+            if tip.surface_only() {
+                let token = acquire(":test".into(), module.into());
+                let open = || {
+                    gtk_style_context_has_class(
+                        gtk_widget_get_style_context(label),
+                        c"popup-open".as_ptr(),
+                    ) != 0
+                };
+                assert!(open());
+                assert_eq!(gtk_widget_get_has_tooltip(label), 1);
+                release(":test", token);
+                assert!(!open());
+                continue;
+            }
             let calendar_open = || {
                 gtk_style_context_has_class(
                     gtk_widget_get_style_context(label),
@@ -42,6 +56,13 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
             for _ in 0..50 {
                 let first = acquire(":test".into(), module.into());
                 assert_eq!(calendar_open(), module == "clock");
+                assert_eq!(
+                    gtk_style_context_has_class(
+                        gtk_widget_get_style_context(label),
+                        c"popup-open".as_ptr()
+                    ) != 0,
+                    module != "clock"
+                );
                 assert_eq!(gtk_widget_get_has_tooltip(label), 0);
                 if index != 3 {
                     // Frequent Waybar updates cannot re-enable a held tooltip.
@@ -88,6 +109,9 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
         let token = acquire(":wrap".into(), MODULES[0].into());
         assert_ne!(token, 0);
         owner_gone(":wrap");
+        let has_class = |widget, name: &CStr| {
+            gtk_style_context_has_class(gtk_widget_get_style_context(widget), name.as_ptr()) != 0
+        };
         // Use the same GTK thread as the tooltip test.
         for name in [c"window", c"connectivity", c"controls", c"status"] {
             let wrapper = gtk_event_box_new();
@@ -101,6 +125,10 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
             gtk_container_add(group, second);
             gtk_widget_show_all(wrapper);
             scan(wrapper, null_mut());
+            assert!(!has_class(group, c"standalone"));
+            gtk_widget_set_state_flags(first, PRELIGHT, 0);
+            assert!(!has_class(group, c"item-hover"));
+            gtk_widget_unset_state_flags(first, PRELIGHT);
             assert_eq!(gtk_widget_get_visible(wrapper), 1);
             if name == c"window" {
                 for blank in [c"", c" \t　"] {
@@ -143,11 +171,46 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
             assert_eq!(gtk_widget_get_visible(input), 1);
             assert_eq!(gtk_widget_get_visible(wrapper), 1);
         }
+        assert!(has_class(controls, c"standalone"));
+        for (flag, class) in [
+            (PRELIGHT, c"item-hover"),
+            (FOCUSED, c"item-focus"),
+            (ACTIVE, c"item-active"),
+            (SELECTED, c"item-active"),
+            (CHECKED, c"item-active"),
+        ] {
+            gtk_widget_set_state_flags(title, flag, 0);
+            assert!(has_class(controls, class));
+            gtk_widget_unset_state_flags(title, flag);
+            assert!(!has_class(controls, class));
+        }
+        for end in [BUTTON_RELEASE, LEAVE, GRAB_BROKEN] {
+            for kind in [BUTTON_PRESS, end] {
+                let event = gdk_event_new(kind);
+                assert_eq!(surface_event(input, event, controls), 0);
+                assert_eq!(has_class(controls, c"item-pressed"), kind == BUTTON_PRESS);
+                gdk_event_free(event);
+            }
+        }
+        let clock_group = gtk_box_new(0, 0);
+        gtk_widget_set_name(clock_group, c"controls".as_ptr());
+        let clock_input = gtk_event_box_new();
+        let clock = gtk_label_new(c"time".as_ptr());
+        gtk_widget_set_name(clock, c"clock".as_ptr());
+        gtk_container_add(clock_input, clock);
+        gtk_container_add(clock_group, clock_input);
+        gtk_container_add(row, clock_group);
+        gtk_widget_show_all(clock_group);
+        let lease = acquire(":calendar".into(), "clock".into());
+        assert!(has_class(clock_group, c"popup-open"));
+        assert!(!has_class(clock, c"calendar-open"));
+        release(":calendar", lease);
+        assert!(!has_class(clock_group, c"popup-open"));
         gtk_widget_destroy(window);
         assert!(tips().is_empty());
         assert!(STATE.with(|state| state.borrow().leases.is_empty()));
     }
     println!(
-        "PASS: all five modules, 250 cycles, updates, overlapping owners, fresh hover, disabled Calendar, owner death, widget cleanup"
+        "PASS: five tooltip modules and two connectivity surfaces, 250 cycles, updates, overlapping owners, fresh hover, disabled Calendar, owner death, widget cleanup"
     );
 }

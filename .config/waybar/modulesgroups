@@ -21,26 +21,21 @@
     "modules": [
       "custom/network_popup",
       "custom/bluetooth_popup",
-      "custom/quick_settings"
+      "custom/quick_settings",
+      "custom/notifications"
     ]
   },
   "group/status": {
     "orientation": "horizontal",
     "modules": [
-      "custom/notifications",
-      "custom/battery"
+      "custom/battery",
+      "custom/power"
     ]
   },
   "group/controls#time": {
     "orientation": "horizontal",
     "modules": [
       "clock"
-    ]
-  },
-  "group/controls#power": {
-    "orientation": "horizontal",
-    "modules": [
-      "custom/power"
     ]
   }
 }

@@ -81,3 +81,42 @@ fn popup_session() {
         assert!(!log.contains(e), "{log}");
     }
 }
+
+#[test]
+#[ignore = "Wayland and Quickshell"]
+fn popup_rows_filter_restore_and_reorder() {
+    let tmp = tempdir().unwrap();
+    fs::copy(
+        ".config/quickshell/shared/motion/PopupRows.qml",
+        tmp.path().join("PopupRows.qml"),
+    )
+    .unwrap();
+    let shell = tmp.path().join("shell.qml");
+    fs::write(
+        &shell,
+        r#"
+import QtQuick
+import Quickshell
+ShellRoot {
+    PopupRows { id: rows }
+    Component.onCompleted: Qt.callLater(() => {
+        const all = ["__proto__", "constructor", "toString"].concat(
+            Array.from({ length: 10000 }, (_, i) => "key" + i));
+        const subset = all.filter((key, i) => i % 5 === 4);
+        for (const keys of [all, subset, all, all, [], subset,
+                            ["key49", "__proto__", "key9", "key4", "constructor"], all]) {
+            const start = Date.now();
+            rows.reconcile(keys);
+            console.log("Projection", keys.length, Date.now() - start);
+            if (rows.count !== keys.length || keys.some((key, i) => rows.get(i).entryKey !== key))
+                throw new Error("Unexpected projection");
+        }
+        console.log("ROW REUSE PASS");
+        Qt.quit();
+    })
+}
+"#,
+    )
+    .unwrap();
+    println!("{}", render(&mut qs(&shell), "ROW REUSE PASS"));
+}

@@ -236,6 +236,7 @@ impl MotionBin {
 
         let start_offset = imp.offset.get();
         let duration_us = duration as f64 * 1000. * (end_alpha - start_alpha).abs();
+        let requested = glib::monotonic_time();
         let start = Cell::new(None);
         let window = window.map(ObjectExt::downgrade);
         let tick = self.add_tick_callback(move |bin, clock| {
@@ -243,13 +244,21 @@ impl MotionBin {
                 return glib::ControlFlow::Break;
             }
             let window = window.as_ref().and_then(glib::WeakRef::upgrade);
-            // The first frame clock update can precede GTK's initial layout.
-            // Let that allocation finish at zero opacity before interpolation.
-            let now = clock.frame_time();
+            // Count time already spent waiting for the first drawable tick.
+            // Keep the passive OSD's original frame-relative timeline.
+            let now = if bin.imp().passive.get() {
+                clock.frame_time()
+            } else {
+                clock.frame_time().max(glib::monotonic_time())
+            };
             if bin.imp().passive.get() {
                 trace::mark("osd_frame", 0);
             }
-            let first = start.get().unwrap_or(now);
+            let first = start.get().unwrap_or(if bin.imp().passive.get() {
+                now
+            } else {
+                requested
+            });
             start.set(Some(first));
             let t =
                 if COMPOSITOR_MOTION.get() && WidgetExt::settings(bin).is_gtk_enable_animations() {

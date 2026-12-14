@@ -103,7 +103,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "39af0665d2f1a0bfadfb2c3a4bcc94bd58832249c0e301ebf78a619324fe4dc9",
+      "sha256": "00bcbad59c44d8dd9bce7abfbeea0bc12bf82b13d33c6460d22d550b18f4d212",
       "mode": 420
     },
     {
@@ -570,27 +570,27 @@
     },
     {
       "path": ".config/quickshell/shared/motion/PopupRows.qml",
-      "sha256": "106f2bdb18ae12bcfeb8527508aa79ceb697c33ea26cd6e822bdada0743c5ea1",
+      "sha256": "cc3e9eb505fdcb7e761098da3bfba33b749b822ae8671220ce4c29d812eda15c",
       "mode": 420
     },
     {
       "path": ".config/waybar/config",
-      "sha256": "e47275bf6d43397fd1812511cf297715d9a22d20009df29784ecd909892f9299",
+      "sha256": "84ecbb588a79bdf5a0fa12ee65eafac1154092d96592e4e4dbcd2e7de336ab8b",
       "mode": 420
     },
     {
       "path": ".config/waybar/modules",
-      "sha256": "15e122d470f02466ac63b22430c5c9608afb3f8808fd77048b11bece68a30184",
+      "sha256": "aeee1aacdaf03d3bd180f6b414ca9a46215a1e8100bb95b70c68214c2259db41",
       "mode": 420
     },
     {
       "path": ".config/waybar/modulescustom",
-      "sha256": "08304e2513e559fa8cb433041fbbe530f3d8abf7958563865dead04489496de8",
+      "sha256": "2eda132e2c3df4edc895cbd3fc9e6bf9b12dad92c8253e85d25bac622150e732",
       "mode": 420
     },
     {
       "path": ".config/waybar/modulesgroups",
-      "sha256": "ca30683ceef562c28035906989a1801ee4a23bbb5f6e3b115607e0911414b13e",
+      "sha256": "1a1888ed6eb7778cc8733851b37a7bb9c675eb2c96ebc604bb514abd05793d29",
       "mode": 420
     },
     {
@@ -605,7 +605,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "6b0db890dda1a105bf35621c53df127c3b42372a29794aaee2dd2814ea822eff",
+      "sha256": "85c3cd9a85bcc559255b6e726d14ead7a3d56ffcae1745d0e1e14168826b91ca",
       "mode": 420
     },
     {
@@ -1187,7 +1187,7 @@
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "e443d4c667648c870e0af78085959043ace308c02c5589bf39b3e88aff4887be",
+      "sha256": "c43c32c339d16fffb2eca4573f1ace8b00b7e86a838ca063c7e883cbb3b09968",
       "mode": 420
     },
     {
@@ -2810,7 +2810,7 @@
     },
     {
       "path": ".config/quickshell/spotlight_menus/shell.qml",
-      "sha256": "3fd937a2fa1e87a536192e1be4d1c1c430f0f96fb51e9df42dc7112b5d3b5df6",
+      "sha256": "88da32e9d991f2f7abf2d7c788ebc41e884632b3c9505c78132ecadc6321db02",
       "mode": 420
     },
     {
@@ -2819,7 +2819,7 @@
     },
     {
       "path": ".config/waybar/calendar/calendar_palette.css",
-      "sha256": "2808e7f011112c94833f6b1b99b3e1ecaf04d1a1c30ea012adbec7e99eb0c80b",
+      "sha256": "24848b9fecf845ad7fff941af68e99b9c3fd5b28c7286ade5b5764cebaeccde9",
       "mode": 420
     },
     {

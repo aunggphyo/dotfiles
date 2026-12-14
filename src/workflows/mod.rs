@@ -11,6 +11,7 @@ mod menus;
 pub(crate) use menus::emoji_catalog;
 pub(crate) mod runtime;
 pub(crate) use runtime::hypr;
+mod power_assets;
 mod services;
 mod session;
 mod spotlight;

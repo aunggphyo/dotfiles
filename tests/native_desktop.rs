@@ -858,3 +858,34 @@ fn scale_uses_selected_command_socket_and_propagates_compositor_rejections() {
     assert!(!home.join("config/hypr/user_configs/monitors.lua").exists());
     server.join().unwrap();
 }
+
+#[test]
+fn wlogout_uses_focused_scale_and_ignores_an_inflight_open() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(
+        home,
+        "hyprctl",
+        r#"printf '%s\n' '[{"focused":false},{"focused":true,"width":2560,"height":1440,"scale":1.25}]' '{}' '{}'"#,
+    );
+    tool(home, "wlogout", r#"printf '%s\n' "$*" >> "$HOME/opened""#);
+    let lock = fs::File::create(home.join("arch-wlogout.lock")).unwrap();
+    lock.lock().unwrap();
+    success(run(home, &["wlogout"]));
+    assert!(!home.join("opened").exists());
+    drop(lock);
+    // No cache or icon utility is installed in this home. Preserve the CSS,
+    // action layout and monitor index, including on a second open.
+    for _ in 0..2 {
+        success(run(home, &["wlogout"]));
+    }
+    let config = home.join("config/wlogout");
+    let expected = format!(
+        "--protocol layer-shell --no-span --primary-monitor 1 -b 3 -c 10 -r 10 -L 704 -R 704 -T 396 -B 396 -l {0}/layout -C {0}/style.css\n",
+        config.display()
+    );
+    assert_eq!(
+        fs::read_to_string(home.join("opened")).unwrap(),
+        expected.repeat(2)
+    );
+}

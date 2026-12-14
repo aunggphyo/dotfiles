@@ -142,7 +142,7 @@ ShellRoot {
         transport.flush();
         if (action === "apply" || action === "copy-text") {
             opened = false;
-            idleUnload.restart();
+            if (!sessionHost) idleUnload.restart();
         }
     }
 
@@ -241,7 +241,7 @@ ShellRoot {
             previous.connected = false;
             previous.destroy();
         }
-        idleUnload.restart();
+        if (!sessionHost) idleUnload.restart();
     }
 
     function toggle(menu: string, path: string): bool {

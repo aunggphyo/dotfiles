@@ -7,7 +7,7 @@
     "format": "{}",
     "tooltip": true,
     "tooltip-format": "Network",
-    "on-click": "$HOME/.local/bin/arch connectivity network",
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s network 2>/dev/null || exec $HOME/.local/bin/arch connectivity network",
     "on-click-right": "nm-connection-editor"
   },
   "custom/bluetooth_popup": {
@@ -18,21 +18,21 @@
     "format": "{}",
     "tooltip": true,
     "tooltip-format": "Bluetooth",
-    "on-click": "$HOME/.local/bin/arch connectivity bluetooth",
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s bluetooth 2>/dev/null || exec $HOME/.local/bin/arch connectivity bluetooth",
     "on-click-right": "blueman-manager"
   },
   "custom/quick_settings": {
     "format": "􀁊",
     "align": 0.5,
     "tooltip-format": "Settings",
-    "on-click": "$HOME/.local/bin/arch notify-client --quick-settings"
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s quick 2>/dev/null || exec $HOME/.local/bin/arch notify-client --quick-settings"
   },
   "custom/hypr_layout": {
     "exec": "$HOME/.local/bin/arch hypreventwatch layout",
     "return-type": "json",
     "restart-interval": 10,
     "format": "{}",
-    "on-click": "$HOME/.local/bin/arch hyprlayoutmodule menu",
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s workspaceLayout 2>/dev/null || exec $HOME/.local/bin/arch hyprlayoutmodule menu",
     "on-click-right": "$HOME/.local/bin/arch hyprlayoutmodule next",
     "tooltip": true,
     "escape": false
@@ -48,7 +48,7 @@
   "custom/power": {
     "format": "􀁃",
     "align": 0.5,
-    "on-click": "$HOME/.local/bin/arch wlogout",
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s wlogout 2>/dev/null || exec \"$HOME/.local/bin/arch\" wlogout",
     "tooltip": true,
     "tooltip-format": "Left Click: Logout Menu"
   },
@@ -68,7 +68,7 @@
     },
     "return-type": "json",
     "exec": "$HOME/.local/bin/arch notify-client -swb",
-    "on-click": "$HOME/.local/bin/arch notify-client --waybar-panel",
+    "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s center 2>/dev/null || exec $HOME/.local/bin/arch notify-client --waybar-panel",
     "on-click-right": "$HOME/.local/bin/arch notify-client -d",
     "on-scroll-up": "$HOME/.local/bin/arch volume --inc",
     "on-scroll-down": "$HOME/.local/bin/arch volume --dec",

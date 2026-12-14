@@ -3,10 +3,15 @@ const HARNESS: &str = r###"
     property int perfStep: 0
     property double perfStart: Date.now()
     property bool perfCapturing: false
+    property bool perfSeen: false
     Connections {
         target: panel.contentItem.Window.window
         function onFrameSwapped() {
             if (!panel.visible || card.opacity <= 0) return;
+            if (panel.opened && !root.perfSeen) {
+                root.perfSeen = true;
+                console.log("PERF_BUFFER step=" + root.perfStep + " ms=" + (Date.now() - root.perfStart));
+            }
             if (card.width <= 0 || card.height <= 0 || (panel.opened && panel.dynamicHeight
                     && card.height !== Math.min(panel.heightLimit, Math.ceil(panel.naturalContentHeight))))
                 throw new Error("Intermediate popup geometry " + card.width + "x" + card.height);
@@ -58,6 +63,7 @@ const HARNESS: &str = r###"
         onTriggered: {
             if (panel.visible || root.wanted) throw new Error("hidden popup retained visibility/grab");
             root.perfStart = Date.now();
+            root.perfSeen = false;
             root.toggle(root.popupScreen, root.popupTop, root.popupLeft);
             perfDriver.start();
         }

@@ -348,11 +348,44 @@ pub fn logout() -> Result<()> {
     }
     fail("Could not end the Hyprland session")
 }
+
+fn power_layer_pid(layers: &serde_json::Value) -> Option<rustix::process::Pid> {
+    layers
+        .as_object()?
+        .values()
+        .filter_map(|output| output["levels"].as_object())
+        .flat_map(|levels| levels.values())
+        .flat_map(array)
+        .find(|layer| layer["namespace"] == "logout_dialog")
+        .and_then(|layer| layer["pid"].as_u64())
+        .and_then(|pid| i32::try_from(pid).ok())
+        .and_then(rustix::process::Pid::from_raw)
+}
+
 pub fn power_menu() -> Result<()> {
-    if status("pgrep", &["-x", "wlogout"]) {
-        return run("pkill", &["-x", "wlogout"]);
+    // Serialize from before the monitor query through child exit. A second
+    // request during startup is ignored. A mapped menu still toggles closed.
+    let guard = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(runtime()?.join("arch-wlogout.lock"))?;
+    let starting = match guard.try_lock() {
+        Ok(()) => false,
+        Err(fs::TryLockError::WouldBlock) => true,
+        Err(fs::TryLockError::Error(err)) => return Err(err.into()),
+    };
+    let [monitors, _, layers] = popup_geometry()?;
+    if let Some(pid) = power_layer_pid(&layers) {
+        // Target only the mapped wlogout in this compositor session.
+        if text(format!("/proc/{pid}/comm")).trim() == "wlogout" {
+            rustix::process::kill_process(pid, rustix::process::Signal::TERM)?;
+            return Ok(());
+        }
     }
-    let monitors = hypr(&["monitors"])?;
+    if starting {
+        return Ok(());
+    }
     let (index, m) = array(&monitors)
         .iter()
         .enumerate()
@@ -364,7 +397,9 @@ pub fn power_menu() -> Result<()> {
     let x = ((w - 640) / 2).max(16).to_string();
     let y = ((h - 360) / 2).max(16).to_string();
     let config = config()?.join("wlogout");
-    let mut child = Command::new("wlogout")
+    let mut command = Command::new("wlogout");
+    let style = super::power_assets::configure(&mut command, &config);
+    let mut child = command
         .args([
             "--protocol",
             "layer-shell",
@@ -388,7 +423,7 @@ pub fn power_menu() -> Result<()> {
             "-l",
             &config.join("layout").to_string_lossy(),
             "-C",
-            &config.join("style.css").to_string_lossy(),
+            &style.to_string_lossy(),
         ])
         .spawn()?;
     let _tooltip = crate::waybar::tooltips::Guard::acquire("custom-power").ok();
@@ -403,6 +438,13 @@ pub fn waybar(args: &[String]) -> Result<()> {
     let a = action(args, "start", &["start", "restart", "r"])?;
     crate::waybar::tooltips::install()?;
     let _lock = lock("waybar")?;
+    let result = start_waybar(a);
+    // The optional GTK cache must never delay or prevent Waybar from mapping.
+    let _ = super::power_assets::prepare();
+    result
+}
+
+fn start_waybar(a: &str) -> Result<()> {
     let bar_config = super::displays::waybar_config()?;
     let standard = config()?.join("waybar/config");
     let service = bar_config == standard

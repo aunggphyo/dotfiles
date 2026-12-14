@@ -5,7 +5,6 @@ use std::{
     env, fs,
     path::PathBuf,
     process::{Command, Stdio},
-    thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -152,11 +151,13 @@ pub fn main(args: &[String]) -> Result<()> {
     match lock.try_lock() {
         Ok(()) => {}
         Err(std::fs::TryLockError::WouldBlock) => {
-            for _ in 0..20 {
-                if toggle(&shell)? {
-                    return Ok(());
-                }
-                thread::sleep(Duration::from_millis(50));
+            if crate::workflows::runtime::wait_for_popup(
+                "calendar",
+                serde_json::json!([screen, top, bottom]),
+                Duration::from_secs(1),
+            )? || toggle(&shell)?
+            {
+                return Ok(());
             }
             return fail("Calendar popup is locked but did not respond to IPC");
         }

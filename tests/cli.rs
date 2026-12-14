@@ -1894,12 +1894,13 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         serde_json::json!([
             "custom/network_popup",
             "custom/bluetooth_popup",
-            "custom/quick_settings"
+            "custom/quick_settings",
+            "custom/notifications"
         ])
     );
     assert_eq!(
         json(".config/waybar/modulescustom")["custom/quick_settings"]["on-click"],
-        "$HOME/.local/bin/arch notify-client --quick-settings"
+        "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s quick 2>/dev/null || exec $HOME/.local/bin/arch notify-client --quick-settings"
     );
     assert!(
         fs::read_to_string(target.join(".config/systemd/user/arch-notify.service"))

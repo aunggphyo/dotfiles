@@ -48,7 +48,9 @@ const HARNESS: &str = r###"
                     root.require(cardItem.width === root.stableWidth, "Shared width");
                     const height = cardItem.height;
                     root.themeSource.values = Object.assign({}, root.theme, { surface: "#282830", muted: "#aaaaae" });
-                    root.require(Qt.colorEqual(cardItem.color, "#282830") && cardItem.height === height, "Theme updates preserve dimensions");
+                    root.require(Qt.colorEqual(cardItem.baseSurface, "#282830")
+                        && Qt.colorEqual(cardItem.color, Qt.rgba(40 / 255, 40 / 255, 48 / 255, 0.95))
+                        && cardItem.height === height, "Glass theme updates preserve dimensions");
                     root.close();
                     root.step = 6;
                     checkHidden.start();

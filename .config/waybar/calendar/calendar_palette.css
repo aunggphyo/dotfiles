@@ -1,25 +1,6 @@
 /* BEGIN waybar-calendar palette */
-window#waybar,
-window#waybar.empty {
-  background-color: transparent;
-  color: #d1d1d6;
-}
-#custom-battery,
-#clock,
-#network,
-#tray,
-#custom-cava_mviz,
-#custom-hypr_layout,
-#custom-power,
-#custom-notifications,
-#connectivity {
-  background-color: @popup_glass;
-}
-#connectivity #tray {
-  background: transparent;
-}
 #clock {
-  color: #d1d1d6;
+  color: @waybar_text;
 }
 #clock:hover {
   color: #8e9bae;

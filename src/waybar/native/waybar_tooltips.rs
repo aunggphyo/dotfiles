@@ -13,12 +13,14 @@ use std::{
     rc::Rc,
 };
 
-const MODULES: [&str; 5] = [
+const MODULES: [&str; 7] = [
     "custom-notifications",
     "custom-quick_settings",
     "custom-battery",
     "clock",
     "custom-power",
+    "custom-network_popup",
+    "custom-bluetooth_popup",
 ];
 const XML: &CStr = c"<node><interface name='org.arch.Waybar.Tooltips'><method name='Acquire'><arg type='s' direction='in'/><arg type='u' direction='out'/></method><method name='Release'><arg type='u' direction='in'/></method></interface></node>";
 const IFACE: &CStr = c"org.arch.Waybar.Tooltips";
@@ -59,18 +61,43 @@ fn held(module: &str) -> bool {
     })
 }
 impl Tip {
+    fn surface_only(&self) -> bool {
+        matches!(
+            self.module,
+            "custom-network_popup" | "custom-bluetooth_popup"
+        )
+    }
     fn apply(&self) {
         self.changing.set(true);
         // SAFETY: the state retains this tip only until the widget's weak notify.
         unsafe {
             let open = held(self.module);
-            if self.module == "clock" {
-                let context = gtk_widget_get_style_context(self.widget);
-                if open {
-                    gtk_style_context_add_class(context, c"calendar-open".as_ptr());
-                } else {
-                    gtk_style_context_remove_class(context, c"calendar-open".as_ptr());
+            // GTK 3 cannot select an ancestor from a descendant's popup state.
+            let mut surface = self.widget;
+            while !surface.is_null() {
+                if gtk_style_context_has_class(
+                    gtk_widget_get_style_context(surface),
+                    c"standalone".as_ptr(),
+                ) != 0
+                {
+                    surface_class(surface, c"popup-open", open);
+                    break;
                 }
+                surface = gtk_widget_get_parent(surface);
+            }
+            if surface.is_null() {
+                let class = if self.module == "clock" {
+                    c"calendar-open"
+                } else {
+                    c"popup-open"
+                };
+                surface_class(self.widget, class, open);
+            }
+            // Connectivity already owns its tooltips. Only mirror its existing
+            // popup lease, without changing event handling or tooltip state.
+            if self.surface_only() {
+                self.changing.set(false);
+                return;
             }
             gtk_widget_set_has_tooltip(
                 self.widget,
@@ -331,6 +358,100 @@ unsafe extern "C" fn watch_child(child: Ptr, group: Ptr) {
     }
 }
 
+// A Waybar group has one event box per configured item. Count all children,
+// including temporarily hidden ones, so a multi-item group never lights up.
+unsafe extern "C" fn count_items(_: Ptr, data: Ptr) {
+    unsafe { *data.cast::<usize>() += 1 }
+}
+
+unsafe fn surface_class(widget: Ptr, name: &CStr, enabled: bool) {
+    unsafe {
+        let style = gtk_widget_get_style_context(widget);
+        if enabled {
+            gtk_style_context_add_class(style, name.as_ptr());
+        } else {
+            gtk_style_context_remove_class(style, name.as_ptr());
+        }
+    }
+}
+
+unsafe extern "C" fn collect_flags(widget: Ptr, data: Ptr) {
+    unsafe {
+        *data.cast::<c_uint>() |= gtk_widget_get_state_flags(widget);
+        if g_type_check_instance_is_a(widget, gtk_container_get_type()) != 0 {
+            gtk_container_foreach(widget, collect_flags, data);
+        }
+    }
+}
+
+// Event boxes, content boxes and labels can receive different GTK states.
+// Mirror them without changing GTK focus, event delivery or widget geometry.
+unsafe extern "C" fn surface_state(_: Ptr, _: c_uint, group: Ptr) {
+    unsafe {
+        let mut flags: c_uint = 0;
+        gtk_container_foreach(group, collect_flags, (&raw mut flags).cast());
+        surface_class(group, c"item-hover", flags & PRELIGHT != 0);
+        surface_class(group, c"item-focus", flags & FOCUSED != 0);
+        surface_class(
+            group,
+            c"item-active",
+            flags & (ACTIVE | CHECKED | SELECTED) != 0,
+        );
+    }
+}
+
+// GtkEventBox does not set ACTIVE like GtkButton. Observe its events without
+// consuming them, including a popup taking the pointer grab during a press.
+unsafe extern "C" fn surface_event(_: Ptr, event: Ptr, group: Ptr) -> c_int {
+    unsafe {
+        match *event.cast::<c_int>() {
+            BUTTON_PRESS => surface_class(group, c"item-pressed", true),
+            BUTTON_RELEASE | LEAVE | GRAB_BROKEN => surface_class(group, c"item-pressed", false),
+            _ => {}
+        }
+    }
+    0
+}
+
+unsafe extern "C" fn watch_surface_child(widget: Ptr, group: Ptr) {
+    unsafe {
+        g_signal_connect_object(
+            widget,
+            c"state-flags-changed".as_ptr(),
+            callback(surface_state as *const ()),
+            group,
+            0,
+        );
+        if gtk_widget_get_parent(widget) == group {
+            g_signal_connect_object(
+                widget,
+                c"event".as_ptr(),
+                callback(surface_event as *const ()),
+                group,
+                0,
+            );
+        }
+        if g_type_check_instance_is_a(widget, gtk_container_get_type()) != 0 {
+            gtk_container_foreach(widget, watch_surface_child, group);
+        }
+    }
+}
+
+// Grouped GtkEventBoxes need press feedback on their own module only.
+unsafe extern "C" fn watch_group_item(input: Ptr, _: Ptr) {
+    unsafe {
+        if g_type_check_instance_is_a(input, gtk_event_box_get_type()) != 0 {
+            g_signal_connect_object(
+                input,
+                c"event".as_ptr(),
+                callback(surface_event as *const ()),
+                input,
+                0,
+            );
+        }
+    }
+}
+
 unsafe fn watch_container(widget: Ptr, name: &[u8]) {
     unsafe {
         if !matches!(name, b"window" | b"connectivity" | b"controls" | b"status")
@@ -340,6 +461,17 @@ unsafe fn watch_container(widget: Ptr, name: &[u8]) {
             return;
         }
         g_object_set_data(widget, WATCHED.as_ptr(), widget);
+        if matches!(name, b"controls" | b"status") {
+            let mut count = 0usize;
+            gtk_container_foreach(widget, count_items, (&raw mut count).cast());
+            if count == 1 {
+                surface_class(widget, c"standalone", true);
+                gtk_container_foreach(widget, watch_surface_child, widget);
+                surface_state(null_mut(), 0, widget);
+            } else {
+                gtk_container_foreach(widget, watch_group_item, null_mut());
+            }
+        }
         gtk_container_foreach(widget, watch_child, widget);
         if name != b"window" {
             sync_visibility(null_mut(), null_mut(), widget);
@@ -368,6 +500,10 @@ unsafe extern "C" fn scan(widget: Ptr, _: Ptr) {
         unsafe {
             g_object_set_data(widget, DATA.as_ptr(), data);
             g_object_weak_ref(widget, forgotten, data);
+            if tip.surface_only() {
+                tip.apply();
+                return;
+            }
             g_signal_connect_data(
                 widget,
                 c"notify::has-tooltip".as_ptr(),

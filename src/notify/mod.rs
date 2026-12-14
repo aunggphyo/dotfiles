@@ -4,6 +4,7 @@ pub(crate) mod client;
 pub mod dbus;
 pub mod model;
 mod motion;
+mod popup;
 mod quick;
 mod segmented;
 pub(crate) mod sound;

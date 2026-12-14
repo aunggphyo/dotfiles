@@ -41,6 +41,14 @@ pub struct VTable {
     pub set_property: Option<Callback>,
     pub padding: [usize; 8],
 }
+pub const ACTIVE: c_uint = 1 << 0;
+pub const PRELIGHT: c_uint = 1 << 1;
+pub const SELECTED: c_uint = 1 << 2;
+pub const FOCUSED: c_uint = 1 << 5;
+pub const CHECKED: c_uint = 1 << 11;
+pub const BUTTON_PRESS: c_int = 4;
+pub const BUTTON_RELEASE: c_int = 7;
+pub const GRAB_BROKEN: c_int = 35;
 pub const ENTER: c_int = 10;
 pub const LEAVE: c_int = 11;
 pub const NORMAL: c_int = 0;
@@ -55,6 +63,10 @@ unsafe extern "C" {
     pub fn gtk_style_context_add_class(context: Ptr, class: *const c_char);
     pub fn gtk_style_context_remove_class(context: Ptr, class: *const c_char);
     #[cfg(test)]
+    pub fn gtk_widget_set_state_flags(widget: Ptr, flags: c_uint, clear: c_int);
+    #[cfg(test)]
+    pub fn gtk_widget_unset_state_flags(widget: Ptr, flags: c_uint);
+    pub fn gtk_widget_get_state_flags(widget: Ptr) -> c_uint;
     pub fn gtk_style_context_has_class(context: Ptr, class: *const c_char) -> c_int;
     pub fn gtk_widget_get_type() -> usize;
     pub fn gtk_label_get_type() -> usize;

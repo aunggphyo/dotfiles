@@ -63,11 +63,16 @@ ShellRoot {
         requestMonth(month.getFullYear(), month.getMonth() + delta);
     }
     function goToday() {
-        today = new Date();
-        selected = today;
-        requestMonth(today.getFullYear(), today.getMonth());
+        const now = new Date();
+        if (!Calendar.same(today, now)) today = now;
+        if (!Calendar.same(selected, now)) selected = now;
+        if (month.getFullYear() !== now.getFullYear() || month.getMonth() !== now.getMonth())
+            requestMonth(now.getFullYear(), now.getMonth());
     }
-    Timer { interval: 1000; running: root.wanted; repeat: true; onTriggered: root.today = new Date() }
+    Timer { interval: 1000; running: root.wanted; repeat: true; onTriggered: {
+        const now = new Date();
+        if (!Calendar.same(root.today, now)) root.today = now;
+    } }
     Motion.PopupCommand {
         name: "calendar"
         receive: args => { root.toggle(...args); return root.wanted; }
