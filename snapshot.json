@@ -49,12 +49,12 @@
     {
       "path": ".config/fcitx5/config",
       "sha256": "228c7a772c1e250f5b2051659029b10e71d2ae8e72954c131ca39a5ba4ec4bce",
-      "mode": 384
+      "mode": 420
     },
     {
       "path": ".config/fcitx5/profile",
       "sha256": "2ec9dbb059b00a6d4ab2f917bc275900749e79437af4627e9f4633ada4dfdc9f",
-      "mode": 384
+      "mode": 420
     },
     {
       "path": ".config/fontconfig/conf.d/60-desktop-font.conf",
@@ -1409,7 +1409,7 @@
     },
     {
       "path": ".config/starship.toml",
-      "sha256": "0b70edbe3bdd8a11e76d53534240054bcd15cd48f52f160011252bedd5bb5b38",
+      "sha256": "75bd437f3ef92fd7b713177a3e56c3f4f55728f423a6893126f187a8534e8c4d",
       "mode": 420
     },
     {
@@ -2993,6 +2993,11 @@
     {
       "path": ".config/arch/notifications/icons/lucide-music-2-symbolic.svg",
       "sha256": "1ad2be9dd9fc04dd1d4202e15eef2cf5663ffaad9834ec97ad2c5cd564586720",
+      "mode": 420
+    },
+    {
+      "path": ".config/systemd/system/arch-docker-bridges.service",
+      "sha256": "dfbfa9ad7347fac8377435d836c8984be5bbaacf33b3fd61c6d5c05eafa9aab5",
       "mode": 420
     }
   ]
