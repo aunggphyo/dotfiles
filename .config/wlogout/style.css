@@ -32,13 +32,12 @@ button:hover {
 button:hover label {
   color: @popup_hoverText;
 }
-#lock:hover label {
-  color: @popup_hoverText;
-}
+/* GTK 3 draws this outline when keyboard focus is visible. */
 button:focus {
-  color: @popup_text;
-  background-color: alpha(@popup_hoverText, 0.12);
-  background-size: 42px;
+  outline-style: solid;
+  outline-width: 1px;
+  outline-offset: -2px;
+  outline-color: alpha(@popup_hoverText, 0.45);
 }
 button:active {
   background-color: alpha(@popup_hoverText, 0.11);
