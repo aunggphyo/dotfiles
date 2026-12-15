@@ -204,7 +204,8 @@ pub fn collect(home: &Path) -> Result<Selection> {
         }
     }
     for name in [
-        "ghostty.conf",
+        "kitty.conf",
+        "kitty-colors.conf",
         "hyprview-layout.conf",
         "display-layouts.json",
     ] {
@@ -245,13 +246,16 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "swappy/config",
         "fontconfig/conf.d/60-desktop-font.conf",
         "fontconfig/conf.d/61-arch-lucide.conf",
-        "ghostty/config",
-        "ghostty/wallust.conf",
+        "kitty/kitty.conf",
+        "kitty/theme.conf",
+        "kitty/keybindings.conf",
+        "xdg-terminals.list",
         "fcitx5/config",
         "fcitx5/profile",
         "fcitx5/conf/classicui.conf",
         "Thunar/accels.scm",
         "Thunar/uca.xml",
+        "xfce4/helpers.rc",
         "gtk-3.0/bookmarks",
         "xfce4/xfconf/xfce-perchannel-xml/thunar.xml",
         "gtk-3.0/settings.ini",
@@ -269,7 +273,6 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "zed/keymap.json",
         "zed/themes",
         "zsh/setup.zsh",
-        "fastfetch/config-pokemon.jsonc",
     ] {
         add(home, &format!(".config/{root}"), &mut selected)?;
     }
@@ -399,7 +402,12 @@ pub fn collect(home: &Path) -> Result<Selection> {
             candidates.push(p);
         }
     }
-    for name in ["wallust.toml", "wallust-hyprland.conf"] {
+    for name in [
+        "wallust.toml",
+        "wallust-hyprland.conf",
+        "wallust-kitty.toml",
+        "wallust-kitty-v4.toml",
+    ] {
         add(home, &format!(".config/hypr/wallust/{name}"), &mut selected)?;
     }
     add(home, ".config/hypr/wallust/templates", &mut selected)?;
@@ -460,7 +468,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             &mut selected,
         )?;
     }
-    for root in ["ghostty", "qt5ct", "qt6ct", "gtk-3.0", "gtk-4.0"] {
+    for root in ["qt5ct", "qt6ct", "gtk-3.0", "gtk-4.0"] {
         let base = home.join(".config").join(root);
         let text = selected
             .iter()

@@ -1,8 +1,9 @@
 /* Global Rofi runtime configuration overrides
- * Ensures terminal-based apps launched from drun/run use Ghostty.
+ * Ensures terminal-based apps launched from drun/run use Kitty.
  */
 configuration {
-  terminal: "ghostty";
+  terminal: "kitty";
   // keep run-shell explicit to avoid theme overrides changing behavior
-  run-shell-command: "{terminal} -e {cmd}";
+  run-shell-command: "{terminal} -- {cmd}";
+  ssh-command: "{terminal} -- {ssh-client} [-p {port}] {host}";
 }

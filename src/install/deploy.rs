@@ -1,8 +1,13 @@
 //! Resolve the same destination and content for preview and apply. Never read
 //! through a destination symlink or print the contents of local settings.
 use super::{merge::Previous, *};
+use sha2::{Digest, Sha256};
 
 pub(super) const BASE: &str = ".local/state/arch/install-base";
+const LEGACY_KITTY_CONFIG_SHA256: [u8; 32] = [
+    0xc2, 0x44, 0xb2, 0x33, 0xc1, 0x08, 0xe1, 0x90, 0x45, 0x55, 0x2e, 0xfb, 0x61, 0xb8, 0x45, 0xc2,
+    0x80, 0x00, 0x3b, 0xee, 0x0c, 0xf9, 0x25, 0xa4, 0xbc, 0x12, 0x99, 0xed, 0x7c, 0x47, 0xfb, 0x96,
+];
 
 pub(super) fn revision(repo: &Path) -> Option<String> {
     if !repo.join(".git").exists() {
@@ -183,7 +188,18 @@ pub(super) fn snapshot(
                 return Ok(Change::Keep);
             }
         } else if protect && let Some(previous) = previous {
-            data = previous.merge(repo, target, &item.path, &local, data)?;
+            // The restored Kitty config can predate the recorded install base.
+            // Replace the known copy while preserving any user-edited version.
+            if item.path == ".config/kitty/kitty.conf"
+                && Sha256::digest(&local)[..] == LEGACY_KITTY_CONFIG_SHA256
+            {
+                return Ok(Change::Write(data, mode(&dest)?));
+            }
+            data = match item.path.as_str() {
+                thunar::ACTIONS_PATH => thunar::merge_actions(&local, &data)?,
+                thunar::HELPERS_PATH => thunar::merge_helpers(&local, &data)?,
+                _ => previous.merge(repo, target, &item.path, &local, data)?,
+            };
             if data == local {
                 return Ok(Change::Keep);
             }

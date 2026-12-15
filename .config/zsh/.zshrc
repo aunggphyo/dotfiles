@@ -1,10 +1,3 @@
-# Start the logo generator while Oh My Zsh loads. Fastfetch still writes
-# directly to this terminal before the first prompt.
-if [[ -o interactive && -t 1 && ${TERM:-dumb} != dumb && ${DOTFILES_POKEMON:-1} != 0 ]] &&
-    (( $+commands[pokemon-colorscripts] )); then
-    exec {_arch_logo_fd}< <(exec pokemon-colorscripts --no-title -s -r)
-fi
-
 # Oh My Zsh: set the theme and plugins before loading the framework.
 # Starship takes over the prompt later in this file.
 export ZSH="$HOME/.oh-my-zsh"
@@ -96,9 +89,11 @@ fi
 unfunction _arch_nvm_version
 
 # Laravel CLI
-. "$HOME/.config/laravel-cli/env.sh"
+if [[ -r "$HOME/.config/laravel-cli/env.sh" ]]; then
+    . "$HOME/.config/laravel-cli/env.sh"
+fi
 
-# Interactive extras: load autosuggestions, syntax highlighting, and Pokémon Fastfetch.
+# Interactive extras: load autosuggestions and syntax highlighting.
 # Load these last so syntax highlighting can see widgets registered above.
 source "$HOME/.config/zsh/setup.zsh"
 

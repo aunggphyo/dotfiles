@@ -126,7 +126,7 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "dropterminal",
         former_path: "hypr/scripts/dropterminal.sh",
-        usage: "[-d | --debug] [--startup | --init] TERMINAL",
+        usage: "[-d | --debug] [--startup | --init] [TERMINAL]",
         summary: "Show or hide a dropdown terminal",
         handler: |args| session::dropdown(args),
     },
@@ -143,13 +143,6 @@ pub const COMMANDS: &[Workflow] = &[
         usage: "[--toggle]",
         summary: "Toggle game mode and desktop effects",
         handler: |args| hardware::gamemode(args),
-    },
-    Workflow {
-        name: "ghosttythemeguard",
-        former_path: "hypr/scripts/ghosttythemeguard.sh",
-        usage: "[--notify]",
-        summary: "Repair a missing Ghostty theme",
-        handler: |args| session::ghostty_guard(args),
     },
     Workflow {
         name: "hypreventwatch",

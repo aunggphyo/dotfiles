@@ -1,6 +1,7 @@
 //! Native Rofi menus, preferences and small media integrations.
 use super::{
     runtime::*,
+    session::{DEFAULT_TERMINAL, terminal_args},
     spotlight::{self, Row},
 };
 use crate::common::{Result, fail};
@@ -254,7 +255,7 @@ pub fn default_value(key: &str) -> Result<String> {
         }
     }
     Ok(match key {
-        "term" => "ghostty",
+        "term" => DEFAULT_TERMINAL,
         "files" => "thunar",
         "edit" => "nano",
         "search_engine" => "https://www.google.com/search?q={}",
@@ -659,10 +660,12 @@ pub fn edit(path: &Path) -> Result<()> {
     let mut cmd = if tui {
         let mut term = words(&default_value("term")?)?;
         if term.is_empty() {
-            term.push("ghostty".into())
+            term.push(DEFAULT_TERMINAL.into())
         }
         let mut c = Command::new(&term[0]);
-        c.args(&term[1..]).arg("-e").args(&argv);
+        let options: Vec<_> = term[1..].iter().map(String::as_str).collect();
+        let payload: Vec<_> = argv.iter().map(String::as_str).collect();
+        c.args(terminal_args(&term[0], &options, &payload));
         c
     } else {
         let mut c = Command::new(&argv[0]);

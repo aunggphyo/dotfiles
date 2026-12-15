@@ -16,9 +16,11 @@ local wallust = (ok and helper and helper.load_wallust_colors)
   and helper.load_wallust_colors(home .. "/.config/hypr/wallust/wallust-hyprland.conf")
   or {}
 
--- Match the item borders in waybar/style.css (#2C2C2E).
-local active_col = "rgba(2c2c2eff)"
-local inactive_col = active_col
+-- Reuse Waybar's active (#48484A), hover (#38383A), and base (#2C2C2E) border colors.
+local active_col = "rgba(48484ae6)"
+local inactive_col = "rgba(2c2c2ea6)"
+local active_edge = { colors = { active_col, "rgba(38383ad9)" }, angle = 90 }
+local inactive_edge = { colors = { "rgba(38383aa6)", inactive_col }, angle = 90 }
 
 hl.config({
   general = {
@@ -26,8 +28,8 @@ hl.config({
     gaps_in = 4,
     gaps_out = 6,
     col = {
-      active_border = active_col,
-      inactive_border = inactive_col,
+      active_border = active_edge,
+      inactive_border = inactive_edge,
     },
   },
 })
@@ -66,8 +68,8 @@ hl.config({
 hl.config({
   group = {
     col = {
-      border_active = active_col,
-      border_inactive = inactive_col,
+      border_active = active_edge,
+      border_inactive = inactive_edge,
     },
     groupbar = {
       col = {

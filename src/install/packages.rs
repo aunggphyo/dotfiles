@@ -77,10 +77,10 @@ pub const OFFICIAL: &[&str] = &[
     "kvantum-qt5",         // qt5ct selects the Kvantum style too
 
     /*** Terminal and shell ***/
-    "ghostty",                 // Default terminal emulator
+    "kitty",                   // Default terminal emulator
+    "xdg-terminal-exec",       // Resolve the default terminal for desktop launchers
     "zsh",                     // Interactive shell configured by the dotfiles
     "starship",                // Render the customized shell prompt
-    "fastfetch",               // Show system information in the terminal
     "btop",                    // Monitor CPU, memory, disks, network, and processes
     "lsd",                     // List files with icons and colors
     "fzf",                     // Fuzzy-select files, history, and command output
@@ -91,6 +91,7 @@ pub const OFFICIAL: &[&str] = &[
 
     /*** File management and archives ***/
     "thunar",                // Default graphical file manager
+    "xfce4-settings",        // XFCE preferred-application helper used by exo-open
     "thunar-volman",         // Handle removable media in Thunar
     "tumbler",               // Generate file thumbnails for Thunar
     "ffmpegthumbnailer",     // Generate thumbnails for video files
@@ -221,7 +222,6 @@ pub const AUR: &[&str] = &[
     "whitesur-icon-theme",      // WhiteSur icons used by the desktop theme
     "gtk-engine-murrine",       // GTK 2 theme engine
     "ttf-victor-mono",          // Victor Mono coding font
-    "pokemon-colorscripts-git", // Print colored Pokémon sprites in terminals
     "wallust",                  // Generate desktop color palettes from wallpapers
     "bibata-cursor-theme",      // Bibata mouse pointer theme
 
@@ -306,7 +306,6 @@ pub const AUR: &[&str] = &[
 // wlogout 1.2.2-0
 //
 // # Not currently installed (required on the target):
-// # ghostty
 // # ttf-nerd-fonts-symbols-mono
 // # papirus-icon-theme
 // # bibata-cursor-theme

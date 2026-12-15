@@ -28,6 +28,13 @@ const RETIRED_POPUPS: &[&str] = &[
     ".config/quickshell/ssh_manager/shell.qml",
     ".config/hypr/rofi/config-ssh.rasi",
 ];
+// Only remove the exact copies shipped by the previous terminal setup.
+const RETIRED_TERMINAL_CONFIGS: &[(&str, &str)] = &[
+    (
+        ".config/fastfetch/config-pokemon.jsonc",
+        "4395f4d6c0ca704da0d441d2cb09d94af69b8b620398265e266814e811124051",
+    ),
+];
 
 const STATE_DIR: &str = ".local/state/arch";
 
@@ -475,6 +482,18 @@ fn install_snapshot(
                 }
             }
         }
+        let mut retired_terminal_configs = Vec::new();
+        for &(path, shipped_hash) in RETIRED_TERMINAL_CONFIGS {
+            let dest = target.join(path);
+            if !files.iter().any(|entry| entry.path == path)
+                && check_parents(target, &dest).is_ok()
+                && !is_link(&dest)
+                && dest.is_file()
+                && hash(&dest)? == shipped_hash
+            {
+                retired_terminal_configs.push((PathBuf::from(path), Source::RemoveRetiredFile));
+            }
+        }
         let destinations = files
             .iter()
             .map(|item| {
@@ -512,6 +531,7 @@ fn install_snapshot(
                     .map(|path| (PathBuf::from(path), Source::RemoveRetiredFile)),
             )
             .chain(retired_links)
+            .chain(retired_terminal_configs)
             .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)))
             .chain(
                 revision

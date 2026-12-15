@@ -40,6 +40,10 @@ The installer saves the current commit, fast-forwards a clean `main` checkout, b
 
 Use `./install.sh --update` from a local checkout. Running `arch update` alone applies the current checkout without fetching or building. Without a saved commit it treats differences from `HEAD` as local edits.
 
+## SSH from Kitty
+
+External SSH sessions inherit the terminal's capabilities from Kitty. If a remote host lacks the `xterm-kitty` terminfo entry, connect with `kitten ssh HOST` from Kitty to install it on the remote account.
+
 ## Guides
 
 - [Desktop tools](docs/desktop-tools.md)

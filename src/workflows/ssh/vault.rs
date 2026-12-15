@@ -721,7 +721,7 @@ mod tests {
 
     #[test]
     fn terminal_preferences_are_backward_compatible_and_bounded() {
-        let old: Settings = serde_json::from_str(r#"{"terminal":"ghostty"}"#).unwrap();
+        let old: Settings = serde_json::from_str(r#"{"terminal":"kitty"}"#).unwrap();
         assert_eq!(old.embedded, TerminalSettings::default());
         assert!(!old.embedded.copy_selection);
         assert!(old.embedded.confirm_close);

@@ -1114,7 +1114,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 87);
+    assert_eq!(entries.len(), 86);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -1644,7 +1644,7 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     assert!(!raw.contains("ssh-password-fixture"));
 
     script(home, "alacritty", "exit 0");
-    fs::write(home.join("tools/ghostty"), "not executable").unwrap();
+    fs::write(home.join("tools/kitty"), "not executable").unwrap();
     let options_request = serde_json::json!({"op": "terminal_options"});
     writeln!(stdin, "{options_request}").unwrap();
     let options = read_event();
@@ -1751,8 +1751,6 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
         [
             "start",
             "--",
-            "env",
-            "TERM=xterm-256color",
             "ssh",
             "-oStrictHostKeyChecking=yes",
             "-F",
@@ -2049,18 +2047,18 @@ while IFS= read -r row; do
 done
 exit 1"#,
     );
-    script(&home, "ghostty", "exit 1");
+    script(&home, "kitty", "exit 1");
     script(&home, "systemd-run", r#"printf '%s\n' "$@" > "$HOME/args""#);
     success(
         command(&home, &["settings"])
-            .env("TERMINAL", "ghostty")
+            .env_remove("TERMINAL")
             .output()
             .unwrap(),
     );
     assert_eq!(
         fs::read_to_string(home.join("args")).unwrap(),
         format!(
-            "--user\n--scope\n--collect\n--quiet\n--\nghostty\n-e\n/usr/bin/bash\n{}\n--update-if-needed\n",
+            "--user\n--scope\n--collect\n--quiet\n--\nkitty\n--\n/usr/bin/bash\n{}\n--update-if-needed\n",
             installer.display()
         )
     );

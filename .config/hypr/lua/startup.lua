@@ -23,8 +23,6 @@ end
 local startup_commands = {
   -- Keep GTK/Chromium window close buttons hidden across logins.
   { "gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", "appmenu:" },
-  -- Fix an unresolvable Ghostty theme before the terminal is ever opened.
-  { "$HOME/.local/bin/arch", "ghosttythemeguard" },
   { "$HOME/.local/bin/arch", "wallpaperdaemon" },
   { "$HOME/.local/bin/arch", "waybarstartup" },
   { "fcitx5", "-d" }, -- Start the saved English/Burmese input configuration.
@@ -55,7 +53,7 @@ local startup_commands = {
   -- arch luaconfigwatch watches the loaded directories and pokes the entrypoint.
   { "$HOME/.local/bin/arch", "luaconfigwatch" },
   { "$HOME/.local/bin/arch", "hyprsunset", "init" },
-  { "$HOME/.local/bin/arch", "dropterminal", "--startup", "ghostty" },
+  { "$HOME/.local/bin/arch", "dropterminal", "--startup" },
   -- Clipboard history: one supervised watcher handles every offered type
   -- (text, images, uri-lists) and is restarted if wl-paste dies.
   { "$HOME/.local/bin/arch", "clipboardwatcher" },

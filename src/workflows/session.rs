@@ -9,8 +9,10 @@ use std::{
 };
 
 // In Auto preference order. Each entry has its executable and display name.
+pub(super) const DEFAULT_TERMINAL: &str = "kitty";
+const DROPDOWN_CLASS: &str = "kitty-dropterm";
 pub(super) const TERMINALS: &[(&str, &str)] = &[
-    ("ghostty", "Ghostty"),
+    (DEFAULT_TERMINAL, "Kitty"),
     ("alacritty", "Alacritty"),
     ("wezterm", "WezTerm"),
     ("konsole", "Konsole"),
@@ -22,12 +24,16 @@ pub(super) fn launch_terminal(program: &str, options: &[&str], payload: &[&str])
     launch(program, &terminal_args(program, options, payload))
 }
 
-fn terminal_args<'a>(program: &str, options: &[&'a str], payload: &[&'a str]) -> Vec<&'a str> {
+pub(super) fn terminal_args<'a>(
+    program: &str,
+    options: &[&'a str],
+    payload: &[&'a str],
+) -> Vec<&'a str> {
     let mut args = options.to_vec();
     if !payload.is_empty() {
         match Path::new(program).file_name().and_then(|s| s.to_str()) {
             Some("wezterm") => args.extend(["start", "--"]),
-            Some("gnome-terminal") => args.push("--"),
+            Some("kitty" | "gnome-terminal") => args.push("--"),
             Some("foot") => {}
             _ => args.push("-e"),
         }
@@ -39,7 +45,7 @@ fn terminal_args<'a>(program: &str, options: &[&'a str], payload: &[&'a str]) ->
 pub fn terminal(args: &[String]) -> Result<()> {
     let requested = args.first().map(String::as_str).unwrap_or("");
     let requested = if requested.starts_with('$') {
-        env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into())
+        env::var("TERMINAL").unwrap_or_else(|_| DEFAULT_TERMINAL.into())
     } else {
         requested.into()
     };
@@ -53,7 +59,7 @@ pub fn terminal(args: &[String]) -> Result<()> {
 }
 
 pub(crate) fn launch_update_terminal(script: &Path) -> Result<()> {
-    let requested = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".into());
+    let requested = env::var("TERMINAL").unwrap_or_else(|_| DEFAULT_TERMINAL.into());
     let script = script.to_str().ok_or("Invalid installer path")?;
     // Quick Settings runs inside arch-notify.service. Restarting that unit kills
     // its entire control group, so move the terminal itself into a separate scope.
@@ -260,7 +266,7 @@ pub fn dock(args: &[String]) -> Result<()> {
                 "-i",
                 "32",
                 "-g",
-                "ghostty-dropterm",
+                DROPDOWN_CLASS,
                 "-mb",
                 "7",
                 "-mt",
@@ -642,13 +648,12 @@ pub fn dropdown(args: &[String]) -> Result<()> {
         argv.extend(words(arg)?)
     }
     if argv.is_empty() {
-        return fail("Specify a terminal command");
+        argv.push(DEFAULT_TERMINAL.into());
     }
-    let class = if argv[0] == "ghostty" {
-        if !argv.iter().any(|a| a.starts_with("--class")) {
-            argv.push("--class=ghostty-dropterm".into())
-        }
-        "ghostty-dropterm".to_owned()
+    let program = Path::new(&argv[0]).file_name().and_then(|s| s.to_str());
+    let class = if program == Some(DEFAULT_TERMINAL) {
+        argv.insert(1, format!("--class={DROPDOWN_CLASS}"));
+        DROPDOWN_CLASS.to_owned()
     } else {
         Path::new(&argv[0])
             .file_name()
@@ -672,11 +677,11 @@ pub fn dropdown(args: &[String]) -> Result<()> {
     let find = |list: &serde_json::Value| {
         array(list)
             .iter()
-            .find(|c| {
-                strv(c, "address") == old.trim()
-                    || strv(c, "class").eq_ignore_ascii_case(&class)
+            .filter(|c| {
+                strv(c, "class").eq_ignore_ascii_case(&class)
                     || strv(c, "initialClass").eq_ignore_ascii_case(&class)
             })
+            .max_by_key(|c| strv(c, "address") == old.trim())
             .cloned()
     };
     let mut client = find(&clients);
@@ -752,72 +757,6 @@ pub fn dropdown(args: &[String]) -> Result<()> {
         "hl.dispatch(hl.dsp.focus({{ window = {window} }}))"
     ))
 }
-pub fn ghostty_guard(args: &[String]) -> Result<()> {
-    let notify_changes = action(args, "silent", &["silent", "notify"])? == "notify";
-    let config = config()?;
-    let listed = output("ghostty", &["+list-themes"]).unwrap_or_default();
-    let mut changed = false;
-    for path in [
-        config.join("hypr/user_configs/ghostty.conf"),
-        config.join("ghostty/config"),
-    ] {
-        if !path.is_file() {
-            continue;
-        }
-        let original = text(&path);
-        let theme = original.lines().find_map(|l| {
-            l.trim()
-                .strip_prefix("theme")
-                .and_then(|s| s.trim().strip_prefix('='))
-                .map(|s| s.trim().trim_matches('"'))
-        });
-        if let Some(theme) = theme {
-            let valid = theme.split(',').all(|t| {
-                let t = t
-                    .trim()
-                    .trim_start_matches("light:")
-                    .trim_start_matches("dark:");
-                Path::new(t).is_absolute() && Path::new(t).is_file()
-                    || config.join("ghostty/themes").join(t).is_file()
-                    || env_path("GHOSTTY_RESOURCES_DIR")
-                        .is_some_and(|p| p.join("themes").join(t).is_file())
-                    || listed
-                        .lines()
-                        .any(|l| l.trim_end_matches(" (user)").trim_end_matches(" (builtin)") == t)
-            });
-            if !valid {
-                let rewritten = original
-                    .lines()
-                    .map(|l| {
-                        if l.trim_start().starts_with("theme") && l.contains('=')
-                            || l.trim_start().starts_with("config-file")
-                                && l.contains("wallust.conf")
-                        {
-                            format!("#{l}")
-                        } else {
-                            l.into()
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n")
-                    + "\n";
-                save(path, rewritten)?;
-                changed = true
-            }
-        }
-    }
-    if changed {
-        let _ = run("pkill", &["-SIGUSR2", "-x", "ghostty"]);
-        if notify_changes {
-            notify(
-                "Ghostty colors restored",
-                "Configured theme was not installed",
-            )
-        }
-    }
-    Ok(())
-}
-
 pub fn restart_bar_detached() -> Result<()> {
     let exe = env::current_exe()?;
     let unit = format!("arch-waybar-refresh-{}", std::process::id());

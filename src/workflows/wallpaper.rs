@@ -821,12 +821,8 @@ pub fn colors(path: Option<&Path>) -> Result<()> {
             + "\n";
         save(rofi, rewritten)?
     }
-    for (name, signal) in [
-        ("waybar", "-SIGUSR2"),
-        ("cava", "-SIGUSR2"),
-        ("ghostty", "-SIGUSR2"),
-    ] {
-        let _ = run("pkill", &[signal, "-x", name]);
+    for name in ["waybar", "cava"] {
+        let _ = run("pkill", &["-SIGUSR2", "-x", name]);
     }
     eval(
         "local home = os.getenv('XDG_CONFIG_HOME') or ((os.getenv('HOME') or '') .. '/.config'); pcall(dofile, home .. '/hypr/lua/decorations.lua'); pcall(dofile, home .. '/hypr/user_configs/user_decorations.lua')",

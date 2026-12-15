@@ -58,7 +58,6 @@ Backups of the previous active files, binary and installed greeter components ar
 
 - `.config/gtk-3.0/gtk.css`
 - `.config/hypr/radius.lua`
-- `.config/hypr/rofi/config-ghostty-theme.rasi`
 - `.config/hypr/rofi/config-kitty-theme.rasi`
 - `.config/hypr/rofi/config-wallpaper.rasi`
 - `.config/hypr/rofi/config-zsh-theme.rasi`

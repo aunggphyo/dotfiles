@@ -106,7 +106,7 @@ apply_window_rule({
 apply_window_rule({
   name = "tag-terminal-emulators",
   match = {
-    class = "^(ghostty|wezterm|Alacritty|ghostty-dropterm)$",
+    class = "^(kitty|net[.]kovidgoyal[.]kitty|kitty-dropterm|wezterm|Alacritty)$",
   },
   tag = "+terminal",
 })
@@ -1106,7 +1106,7 @@ apply_window_rule({
 apply_window_rule({
   name = "dropterminal",
   match = {
-    class = "ghostty-dropterm",
+    class = "kitty-dropterm",
   },
   float = true,
 })

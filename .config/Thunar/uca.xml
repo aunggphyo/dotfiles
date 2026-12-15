@@ -16,8 +16,9 @@
 	<name>Open Terminal Here</name>
 	<submenu></submenu>
 	<unique-id>1703572977408169-1</unique-id>
-	<command>exo-open --working-directory %f --launch TerminalEmulator</command>
-	<description>Launch TerminalEmulator</description>
+	<!-- Thunar shell-quotes the substituted path. -->
+	<command>kitty --directory %f</command>
+	<description>Open Kitty in this folder</description>
 	<range></range>
 	<patterns>*</patterns>
 	<startup-notify/>

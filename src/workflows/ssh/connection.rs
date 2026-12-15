@@ -183,12 +183,8 @@ fn select_terminal(pref: &str) -> Result<&'static str> {
         .ok_or_else(|| "No supported terminal emulator found in PATH for SSH".into())
 }
 
-const SSH_TERM: &str = "xterm-256color";
-
 fn launch_ssh(terminal: &str, args: &[String]) -> Result<()> {
-    // The emulator sets TERM for its child, so apply the override inside it.
-    let term = format!("TERM={SSH_TERM}");
-    let mut cmd = vec!["env", &term, "ssh"];
+    let mut cmd = vec!["ssh"];
     cmd.extend(args.iter().map(String::as_str));
     launch_terminal(terminal, &[], &cmd)
 }
@@ -372,7 +368,8 @@ impl Embedded {
             format!("-oControlPath={control}"),
         ];
         args.retain(|arg| arg != "-oControlPath=none");
-        let mut environment = vec![format!("TERM={SSH_TERM}"), "COLORTERM=truecolor".into()];
+        // VTE supplies the TERM value for its own PTY.
+        let mut environment = vec!["COLORTERM=truecolor".into()];
         let mut password = None;
         let mut agent = None;
         match (host.auth, secret) {
@@ -525,7 +522,6 @@ pub(crate) fn session(argv: &[String]) -> Result<()> {
         .join("arch-ssh-askpass");
     Err(Command::new("/usr/bin/ssh")
         .args(args)
-        .env("TERM", SSH_TERM)
         .env("SSH_ASKPASS", helper)
         .env("SSH_ASKPASS_REQUIRE", "force")
         .env("LC_ALL", "C")
@@ -568,7 +564,7 @@ mod tests {
                 .iter()
                 .any(|a| a == "-oStrictHostKeyChecking=yes")
         );
-        assert!(first.environment.iter().any(|a| a == "TERM=xterm-256color"));
+        assert!(!first.environment.iter().any(|a| a.starts_with("TERM=")));
         assert!(
             first
                 .argv
