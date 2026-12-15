@@ -95,6 +95,9 @@ elif [[ -r /usr/share/nvm/init-nvm.sh ]]; then
 fi
 unfunction _arch_nvm_version
 
+# Laravel CLI
+. "$HOME/.config/laravel-cli/env.sh"
+
 # Interactive extras: load autosuggestions, syntax highlighting, and Pokémon Fastfetch.
 # Load these last so syntax highlighting can see widgets registered above.
 source "$HOME/.config/zsh/setup.zsh"
