@@ -228,7 +228,7 @@
     },
     {
       "path": ".config/hypr/lua/window_rules.lua",
-      "sha256": "8d1845c3cd430e7d58dfd498465d1e12163ec3512c4606bdc4e7924f534b583f",
+      "sha256": "e242749c634d8484c13ad3e0ba1400b2a3dc51512a4602e19599a83bbcbe2702",
       "mode": 420
     },
     {

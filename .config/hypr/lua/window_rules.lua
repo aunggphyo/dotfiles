@@ -72,6 +72,14 @@ apply_window_rule({
 })
 
 apply_window_rule({
+  name = "tag-browser-zen",
+  match = {
+    class = "^(zen-alpha|zen|app[.]zen_browser[.]zen)$",
+  },
+  tag = "+browser",
+})
+
+apply_window_rule({
   name = "tag-nox-notifications",
   match = {
     class = "^(nox-notification-center|nox-notification-popup)$",

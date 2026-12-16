@@ -214,9 +214,10 @@ pub const OFFICIAL: &[&str] = &[
 #[rustfmt::skip]
 pub const AUR: &[&str] = &[
     /*** Browsing, messaging, and remote access ***/
-    "brave-bin",   // Brave desktop web browser
-    "viber",       // Viber desktop messaging and calls
-    "anydesk-bin", // AnyDesk remote desktop access client
+    "brave-bin",       // Brave desktop web browser
+    "zen-browser-bin", // Zen desktop web browser
+    "viber",           // Viber desktop messaging and calls
+    "anydesk-bin",     // AnyDesk remote desktop access client
 
     /*** Appearance and terminal customization ***/
     "whitesur-icon-theme",      // WhiteSur icons used by the desktop theme

@@ -30,11 +30,13 @@ pub fn rebuild(args: &[String]) -> Result<()> {
 }
 
 fn excluded(path: &Path) -> bool {
+    // Zen assets are deployed into the detected profile by the installer.
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    path.starts_with(".config/arch/calendar")
+    path.starts_with(".config/zen")
+        || path.starts_with(".config/arch/calendar")
         || path.starts_with(".config/pulse")
         || path
             .components()
