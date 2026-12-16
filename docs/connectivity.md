@@ -34,10 +34,10 @@ Tests did not disconnect the live Wi-Fi session, submit credentials, pair a new 
 
 Measurements used a monotonic clock on the 60 Hz physical output. Pixel timings cover click dispatch and compositor capture. Layer timings end when Hyprland reports the layer.
 
-| Surface | Native tray click to pixels | Arch Waybar click to pixels | Arch warm command to layer | Arch cold command to layer |
-| --- | ---: | ---: | ---: | ---: |
-| Network | 46.6 ms | 78.5 ms | 43.5 ms | 366.9 ms |
-| Bluetooth | 47.0 ms | 78.7 ms | 42.7 ms | 338.8 ms |
+| Surface   | Native tray click to pixels | Arch Waybar click to pixels | Arch warm command to layer | Arch cold command to layer |
+| --------- | --------------------------: | --------------------------: | -------------------------: | -------------------------: |
+| Network   |                     46.6 ms |                     78.5 ms |                    43.5 ms |                   366.9 ms |
+| Bluetooth |                     47.0 ms |                     78.7 ms |                    42.7 ms |                   338.8 ms |
 
 The warm columns are medians. Each cold measurement starts with the Quickshell host stopped. The additional Waybar command and layer mapping cost made the new path slower than the old tray path. The 30 ms warm and 100 ms cold targets remain open. No artificial opening or interaction delay was added.
 

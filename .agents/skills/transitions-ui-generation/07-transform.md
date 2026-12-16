@@ -8,14 +8,18 @@ There is a version of a UI on screen and the agent has made a new version of it:
 
 ```js
 import { transform } from "./ui-generation.js";
-await transform(oldCard, newCard).finished;          // or generate(oldCard, { variant: "transform", to: newCard })
+await transform(oldCard, newCard).finished; // or generate(oldCard, { variant: "transform", to: newCard })
 ```
 
 Both versions must be **laid out where they will be seen** when it starts, so each can be measured. Stack them in one place, for example one grid cell:
 
 ```css
-.slot { display: grid; }
-.slot > * { grid-area: 1 / 1; }
+.slot {
+  display: grid;
+}
+.slot > * {
+  grid-area: 1 / 1;
+}
 ```
 
 The new version is hidden until its reveal; the old one is hidden at the end (`visibility: hidden`; pass `hideFrom: false` to keep it, or remove it yourself once `finished` resolves). Run it back the other way with `transform(newCard, oldCard)`.
@@ -37,11 +41,11 @@ useLayoutEffect(() => {
 
 Phases as fractions of `duration` (default `2800ms`).
 
-| Phase | Window | What happens |
-| --- | --- | --- |
-| Read | 0 to 0.24 | The old version stays as it is. A dot field ripples out around it, a probe line sweeps across, guides draw out along the card's edges, corner handles and a size label appear, dotted outlines trace over its parts and the reticle hops from part to part with its size (`READING V1`). |
+| Phase | Window       | What happens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Read  | 0 to 0.24    | The old version stays as it is. A dot field ripples out around it, a probe line sweeps across, guides draw out along the card's edges, corner handles and a size label appear, dotted outlines trace over its parts and the reticle hops from part to part with its size (`READING V1`).                                                                                                                                                                                                                                                                     |
 | Morph | 0.24 to 0.84 | The real UI morphs (`cubic-bezier(.45, 0, .15, 1)`), top first: the card grows or shrinks to its new size, each matched part moves and resizes into its new place with its content changing over (text keeps its size, boxes stretch). The outline, guides, handles and size label follow the card; dotted outlines ride with each part; the reticle reads the part changing (`button 256×40 → 166×40`). Gone parts dissolve; new parts get dots flying in, are traced dot by dot (`+ frame 292×36`), and fade up inside their outline (`MORPHING V1 → V2`). |
-| Clean | 0.86 to 1 | The drawing fades out (`V2 READY`). |
+| Clean | 0.86 to 1    | The drawing fades out (`V2 READY`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 The morph runs on the browser's view transitions (`document.startViewTransition`). Where they aren't available (or with `morph: false`) it falls back to a dotted regeneration: the old version goes into its wireframe behind a scan line, the wireframe morphs, and the new version comes in behind a second scan line.
 
@@ -51,15 +55,15 @@ Each version is read like the `ui` variant reads a component (boxes, buttons, in
 
 ## Options
 
-| Option | Default | Notes |
-| --- | --- | --- |
-| `duration` | `2800` | ms for the whole regeneration. Keep it between `2000` and `4000`. |
-| `delay` | `0` | ms before it starts. |
-| `labels` | `true` | The status line, counts and the reticle's size change. |
-| `versions` | `["V1", "V2"]` | Names in the labels (pass `["v2", "v1"]` when going back). |
-| `hideFrom` | `true` | Hide the old version at the end. |
-| `morph` | `true` | The real-UI morph where view transitions exist; `false` always uses the dotted regeneration. |
-| `onDone` | `null` | Called with the new version when it is in. |
+| Option     | Default        | Notes                                                                                        |
+| ---------- | -------------- | -------------------------------------------------------------------------------------------- |
+| `duration` | `2800`         | ms for the whole regeneration. Keep it between `2000` and `4000`.                            |
+| `delay`    | `0`            | ms before it starts.                                                                         |
+| `labels`   | `true`         | The status line, counts and the reticle's size change.                                       |
+| `versions` | `["V1", "V2"]` | Names in the labels (pass `["v2", "v1"]` when going back).                                   |
+| `hideFrom` | `true`         | Hide the old version at the end.                                                             |
+| `morph`    | `true`         | The real-UI morph where view transitions exist; `false` always uses the dotted regeneration. |
+| `onDone`   | `null`         | Called with the new version when it is in.                                                   |
 
 ## Reduced motion
 

@@ -23,12 +23,12 @@ render nothing.
 
 ## Tunable variables
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `--matrix-cycle` | `1200ms` | sourced from `--p33-cycle` |
-| `--matrix-base` | `#d9d9d9` | sourced from `--p33-base` |
-| `--matrix-active` | `#85858f` | sourced from `--p33-active` |
-| `--matrix-ease` | `ease-in-out` | sourced from `--p33-ease` |
+| Variable          | Default       | Notes                       |
+| ----------------- | ------------- | --------------------------- |
+| `--matrix-cycle`  | `1200ms`      | sourced from `--p33-cycle`  |
+| `--matrix-base`   | `#d9d9d9`     | sourced from `--p33-base`   |
+| `--matrix-active` | `#85858f`     | sourced from `--p33-active` |
+| `--matrix-ease`   | `ease-in-out` | sourced from `--p33-ease`   |
 
 The `:root` defaults below match the live tuning on [transitions.dev](https://transitions.dev). Drop them into your global stylesheet once — every transition in this skill reads from semantic names like these, so multiple transitions can share a single `:root` block.
 
@@ -57,14 +57,25 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
   animation-delay: calc(var(--d, 0) * 1ms);
 }
 /* Hole positions (rounded variants) render nothing. */
-.t-matrix i.is-gap { visibility: hidden; animation: none; }
+.t-matrix i.is-gap {
+  visibility: hidden;
+  animation: none;
+}
 @keyframes t-matrix-pulse {
-  0%, 45%, 100% { background-color: var(--matrix-base); }
-  15%           { background-color: var(--matrix-active); }
+  0%,
+  45%,
+  100% {
+    background-color: var(--matrix-base);
+  }
+  15% {
+    background-color: var(--matrix-active);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-matrix i { animation: none !important; }
+  .t-matrix i {
+    animation: none !important;
+  }
 }
 ```
 
@@ -81,9 +92,12 @@ const RING = [1, 2, 7, 11, 14, 13, 8, 4];
 const INNER = [5, 6, 9, 10];
 const TWINKLE = [7, 2, 11, 5, 14, 9, 0, 12, 3, 15, 6, 10, 13, 1, 8, 4];
 
-const cycle = parseFloat(
-  getComputedStyle(document.documentElement).getPropertyValue("--matrix-cycle")
-) || 1200;
+const cycle =
+  parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(
+      "--matrix-cycle",
+    ),
+  ) || 1200;
 
 document.querySelectorAll(".t-matrix").forEach((loader) => {
   const variant = loader.getAttribute("data-variant");
@@ -96,7 +110,10 @@ document.querySelectorAll(".t-matrix").forEach((loader) => {
     } else if (variant === "scan") {
       dot.style.setProperty("--d", String(Math.round(col * (cycle / 10))));
     } else if (variant === "twinkle") {
-      dot.style.setProperty("--d", String(Math.round(TWINKLE[idx] * (cycle / 16))));
+      dot.style.setProperty(
+        "--d",
+        String(Math.round(TWINKLE[idx] * (cycle / 16))),
+      );
     } else if (variant === "orbit") {
       const k = RING.indexOf(idx);
       if (k !== -1) {
@@ -112,4 +129,3 @@ document.querySelectorAll(".t-matrix").forEach((loader) => {
   }
 });
 ```
-

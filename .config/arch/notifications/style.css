@@ -514,7 +514,9 @@ switch.arch-soft-switch image {
 .notification-background .close-button,
 .quick-settings button,
 .quick-device-menu row {
-  transition: background-color 120ms ease-out, color 120ms ease-out;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
 }
 
 .quick-device-menu row.active {
@@ -532,10 +534,10 @@ switch.arch-soft-switch image {
 /* OutCubic selection easing. */
 .quick-settings .quick-languages button,
 .quick-settings .quick-languages button:active {
-  transition: background-color 100ms cubic-bezier(0.333333, 1, 0.666667, 1),
-              color 100ms cubic-bezier(0.333333, 1, 0.666667, 1);
+  transition:
+    background-color 100ms cubic-bezier(0.333333, 1, 0.666667, 1),
+    color 100ms cubic-bezier(0.333333, 1, 0.666667, 1);
 }
-
 
 .quick-settings .quick-system-row {
   padding: 6px 12px;
@@ -555,7 +557,9 @@ switch.arch-soft-switch image {
   min-width: 32px;
   min-height: 24px;
   border-radius: 3px;
-  transition: color 100ms ease-out, background-color 100ms ease-out;
+  transition:
+    color 100ms ease-out,
+    background-color 100ms ease-out;
 }
 .quick-settings .quick-appearance button:hover {
   background: transparent;

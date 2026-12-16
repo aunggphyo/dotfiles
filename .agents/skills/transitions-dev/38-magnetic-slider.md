@@ -9,8 +9,14 @@ Thumb and fill are written from one position value and carry the same spring, so
 ## HTML usage
 
 ```html
-<div class="t-mslider" role="slider" tabindex="0"
-     aria-valuemin="1" aria-valuemax="5" aria-valuenow="3">
+<div
+  class="t-mslider"
+  role="slider"
+  tabindex="0"
+  aria-valuemin="1"
+  aria-valuemax="5"
+  aria-valuenow="3"
+>
   <div class="t-mslider-track">
     <span class="t-mslider-dots"></span>
     <span class="t-mslider-fill"></span>
@@ -35,18 +41,18 @@ rounded cap shows to the left of the thumb on an empty track.
 
 ## Tunable variables
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `--mslider-snap` | `380ms` | sourced from `--p38-snap-dur` |
-| `--mslider-grab` | `180ms` | sourced from `--p38-grab-dur` |
-| `--mslider-grab-scale` | `1.06` | sourced from `--p38-grab-scale` |
-| `--mslider-h` | `32px` | sourced from `--p38-h` |
-| `--mslider-thumb` | `32px` | sourced from `--p38-thumb` |
-| `--mslider-inset` | `0px` | sourced from `--p38-inset` |
-| `--mslider-track` | `#e8e8ea` | sourced from `--p38-track-bg` |
-| `--mslider-fill` | `#17181c` | sourced from `--p38-fill-bg` |
-| `--mslider-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | sourced from `--p38-ease` |
-| `--mslider-snap-ease` | `cubic-bezier(0.34, 1.45, 0.64, 1)` | sourced from `--p38-snap-ease` |
+| Variable               | Default                             | Notes                           |
+| ---------------------- | ----------------------------------- | ------------------------------- |
+| `--mslider-snap`       | `380ms`                             | sourced from `--p38-snap-dur`   |
+| `--mslider-grab`       | `180ms`                             | sourced from `--p38-grab-dur`   |
+| `--mslider-grab-scale` | `1.06`                              | sourced from `--p38-grab-scale` |
+| `--mslider-h`          | `32px`                              | sourced from `--p38-h`          |
+| `--mslider-thumb`      | `32px`                              | sourced from `--p38-thumb`      |
+| `--mslider-inset`      | `0px`                               | sourced from `--p38-inset`      |
+| `--mslider-track`      | `#e8e8ea`                           | sourced from `--p38-track-bg`   |
+| `--mslider-fill`       | `#17181c`                           | sourced from `--p38-fill-bg`    |
+| `--mslider-ease`       | `cubic-bezier(0.22, 1, 0.36, 1)`    | sourced from `--p38-ease`       |
+| `--mslider-snap-ease`  | `cubic-bezier(0.34, 1.45, 0.64, 1)` | sourced from `--p38-snap-ease`  |
 
 The `:root` defaults below match the live tuning on [transitions.dev](https://transitions.dev). Drop them into your global stylesheet once — every transition in this skill reads from semantic names like these, so multiple transitions can share a single `:root` block.
 
@@ -74,7 +80,9 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
   touch-action: none;
   cursor: grab;
 }
-.t-mslider:active { cursor: grabbing; }
+.t-mslider:active {
+  cursor: grabbing;
+}
 .t-mslider-track {
   position: absolute;
   inset: 0;
@@ -92,7 +100,9 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
   inset: 0;
   clip-path: inset(0 var(--cut, 50%) 0 0 round 999px 0 0 999px);
 }
-.t-mslider-fill { background: var(--mslider-fill); }
+.t-mslider-fill {
+  background: var(--mslider-fill);
+}
 .t-mslider-thumb {
   position: absolute;
   top: 50%;
@@ -101,7 +111,9 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
   height: var(--mslider-thumb);
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.13);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.13);
   transform: translate(var(--x, 0px), -50%) scale(1);
   transition: transform var(--mslider-grab) var(--mslider-ease);
 }
@@ -111,7 +123,9 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
   transition: none;
 }
 .t-mslider.is-grabbed .t-mslider-fill,
-.t-mslider.is-grabbed .t-mslider-dots--on { transition: none; }
+.t-mslider.is-grabbed .t-mslider-dots--on {
+  transition: none;
+}
 /* Released: thumb and fill run the same spring to the stop. */
 .t-mslider.is-snapping .t-mslider-thumb {
   transition: transform var(--mslider-snap) var(--mslider-snap-ease);
@@ -128,7 +142,9 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
 @media (prefers-reduced-motion: reduce) {
   .t-mslider-thumb,
   .t-mslider-fill,
-  .t-mslider-dots--on { transition: none !important; }
+  .t-mslider-dots--on {
+    transition: none !important;
+  }
 }
 ```
 
@@ -149,7 +165,9 @@ let dragging = false;
 const px = (name) =>
   parseFloat(getComputedStyle(slider).getPropertyValue(name)) || 0;
 const travel = () =>
-  slider.getBoundingClientRect().width - px("--mslider-thumb") - px("--mslider-inset") * 2;
+  slider.getBoundingClientRect().width -
+  px("--mslider-thumb") -
+  px("--mslider-inset") * 2;
 
 // One writer for both layers: the fill is cut to the thumb's centre, so
 // the colour always ends under it however the two are sized.
@@ -158,7 +176,10 @@ function paint(ratio) {
   const x = travel() * ratio;
   const centre = px("--mslider-inset") + x + px("--mslider-thumb") / 2;
   slider.style.setProperty("--x", x.toFixed(2) + "px");
-  slider.style.setProperty("--cut", (100 - (centre / w) * 100).toFixed(2) + "%");
+  slider.style.setProperty(
+    "--cut",
+    (100 - (centre / w) * 100).toFixed(2) + "%",
+  );
   // At the first stop the fill would still show its rounded cap beside
   // the thumb, so collapse it entirely.
   slider.classList.toggle("is-min", ratio <= 0.0005);
@@ -173,13 +194,16 @@ function commit(i) {
 
 function ratioFrom(e) {
   const r = slider.getBoundingClientRect();
-  const x = e.clientX - r.left - px("--mslider-inset") - px("--mslider-thumb") / 2;
+  const x =
+    e.clientX - r.left - px("--mslider-inset") - px("--mslider-thumb") / 2;
   return Math.max(0, Math.min(1, x / travel()));
 }
 
 slider.addEventListener("pointerdown", (e) => {
   dragging = true;
-  try { slider.setPointerCapture(e.pointerId); } catch {}
+  try {
+    slider.setPointerCapture(e.pointerId);
+  } catch {}
   slider.classList.remove("is-snapping");
   slider.classList.add("is-grabbed");
   paint(ratioFrom(e));
@@ -194,9 +218,12 @@ function release(e) {
   slider.classList.remove("is-grabbed");
   slider.classList.add("is-snapping");
   commit(Math.round(ratioFrom(e) * last));
-  const dur = parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue("--mslider-snap")
-  ) || 380;
+  const dur =
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--mslider-snap",
+      ),
+    ) || 380;
   setTimeout(() => slider.classList.remove("is-snapping"), dur + 40);
 }
 slider.addEventListener("pointerup", release);
@@ -205,8 +232,11 @@ slider.addEventListener("pointercancel", release);
 // Keyboard: one stop per press, same spring as a release.
 slider.addEventListener("keydown", (e) => {
   const step =
-    e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 :
-    e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
+    e.key === "ArrowRight" || e.key === "ArrowUp"
+      ? 1
+      : e.key === "ArrowLeft" || e.key === "ArrowDown"
+        ? -1
+        : 0;
   if (!step) return;
   e.preventDefault();
   slider.classList.add("is-snapping");
@@ -217,4 +247,3 @@ slider.addEventListener("keydown", (e) => {
 commit(index);
 addEventListener("resize", () => paint(index / last));
 ```
-

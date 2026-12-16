@@ -455,6 +455,10 @@ filechooser placessidebar.sidebar row.sidebar-row button.sidebar-button {
   -gtk-icon-style: regular;
 }
 
-.arch-chooser-dialog .chooser-header label { font-weight: 600; }
+.arch-chooser-dialog .chooser-header label {
+  font-weight: 600;
+}
 .arch-chooser-dialog .chooser-actions button label,
-.arch-chooser-dialog .chooser-files:selected { font-weight: 500; }
+.arch-chooser-dialog .chooser-files:selected {
+  font-weight: 500;
+}

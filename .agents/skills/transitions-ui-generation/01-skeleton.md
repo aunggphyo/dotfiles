@@ -29,15 +29,15 @@ Mark a child `data-t-generate-skip` to leave it out (a decorative layer, a live 
 
 Phases as fractions of `duration` (default `2400ms`). The reveal ends a little past the drawing.
 
-| Phase | Window | What happens |
-| --- | --- | --- |
-| Dot field | 0 to 0.30 | Dots ripple out from the centre; matrix rain runs until about 0.86. |
-| Probe | 0.02 to 0.24 | A dotted vertical line sweeps left to right, lighting the dots it passes. |
-| Guides | 0.04 to 0.30 | Lines along the four edges, running past the corners. |
-| Outline | 0.10 to 0.42 | Both halves from the top centre, with particles landing on it and corner handles popping in. A size label counts up with a build timer. |
-| Parts | 0.28 to 0.74 | Each part traced in document order, icons stroke by stroke. Key elements get guides, handles and a size label. The reticle and coordinate readout follow the part being drawn. |
-| Reveal | 0.74 to 1.055 | The real UI comes in behind the scan line, fading and sharpening (`cubic-bezier(0.22, 1, 0.36, 1)`), while the drawing is wiped away. |
-| Clean | 0.84 to 1.04 | The dot field and guides fade out. |
+| Phase     | Window        | What happens                                                                                                                                                                   |
+| --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dot field | 0 to 0.30     | Dots ripple out from the centre; matrix rain runs until about 0.86.                                                                                                            |
+| Probe     | 0.02 to 0.24  | A dotted vertical line sweeps left to right, lighting the dots it passes.                                                                                                      |
+| Guides    | 0.04 to 0.30  | Lines along the four edges, running past the corners.                                                                                                                          |
+| Outline   | 0.10 to 0.42  | Both halves from the top centre, with particles landing on it and corner handles popping in. A size label counts up with a build timer.                                        |
+| Parts     | 0.28 to 0.74  | Each part traced in document order, icons stroke by stroke. Key elements get guides, handles and a size label. The reticle and coordinate readout follow the part being drawn. |
+| Reveal    | 0.74 to 1.055 | The real UI comes in behind the scan line, fading and sharpening (`cubic-bezier(0.22, 1, 0.36, 1)`), while the drawing is wiped away.                                          |
+| Clean     | 0.84 to 1.04  | The dot field and guides fade out.                                                                                                                                             |
 
 Every easing in the drawing is a smooth ease-out (`cubic-bezier(0.16, 1, 0.3, 1)`). Lines are drawn as small round dots that keep flowing along the line in its drawing direction.
 

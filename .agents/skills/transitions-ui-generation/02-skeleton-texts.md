@@ -10,7 +10,7 @@ Everything the skeleton mode draws, plus text that tells the story of an agent a
 import { generate } from "./ui-generation.js";
 generate(element, {
   mode: "skeleton-texts",
-  done: "Invite modal ready",   // the last step
+  done: "Invite modal ready", // the last step
 });
 ```
 
@@ -20,11 +20,11 @@ generate(element, {
 
 ## The three texts
 
-| Text | Where | What it shows |
-| --- | --- | --- |
-| **Agent log** | Left of the element | `AGENT.LOG // PARTS 06/09`, then one line per part as it is reached: an id, the part type, its position and size, and a progress bar that ends in `[  ok  ]`. Scrolls as it grows. |
+| Text           | Where                | What it shows                                                                                                                                                                                                                                                             |
+| -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agent log**  | Left of the element  | `AGENT.LOG // PARTS 06/09`, then one line per part as it is reached: an id, the part type, its position and size, and a progress bar that ends in `[  ok  ]`. Scrolls as it grows.                                                                                        |
 | **Motion CSS** | Right of the element | `MOTION.CSS // 0249 TOKENS`: the transitions.dev motion tokens, then a rule per part with its real radius, type and colours and the transition it gets, typed out at a steady rate with a caret. The footer shows tokens per second, line count, and `WRITING` / `READY`. |
-| **Step line** | Under the element | One step at a time with a pulsing dot: the `steps` option, then `done` as the UI comes in. |
+| **Step line**  | Under the element    | One step at a time with a pulsing dot: the `steps` option, then `done` as the UI comes in.                                                                                                                                                                                |
 
 Pass `code: [...]` (an array of lines) to stream your own CSS or code instead of the derived rules. Keep it under about 60 lines.
 

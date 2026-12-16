@@ -16,13 +16,13 @@ Discovery traverses nested projects and workspace directories in the configured 
 
 ## Targets
 
-| Category | Scope |
-| --- | --- |
-| History | Cliphist's verified Bolt database, emoji usage, the Arch notification daemon's in-memory history, and the configured Zsh, Bash, or Fish history file. Application, search, wallpaper, and SSH history rows are unavailable because those Arch components have no separate history stores. |
-| Packages | Bun and npm download caches, the pnpm store via native prune, Yarn Classic cache or the modern global mirror, Go module cache, redundant Cargo registry versions, old Pacman archives, and built package archives in yay and paru checkouts. |
-| Build | Go build and test caches, Cargo targets, Next.js output, Turborepo caches, and Vite caches. Cargo target environment variables and simple Cargo, Next.js, Turbo, and Vite configuration values are used when a generated cache can be verified within a project root. |
-| Projects | Top-level dependency directories per project or workspace. Nested copies inside a selected dependency directory are included once. |
-| System | Arch wallpaper video previews and weather forecast cache, and verified PNGs in freedesktop thumbnail cache locations. |
+| Category | Scope                                                                                                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| History  | Cliphist's verified Bolt database, emoji usage, the Arch notification daemon's in-memory history, and the configured Zsh, Bash, or Fish history file. Application, search, wallpaper, and SSH history rows are unavailable because those Arch components have no separate history stores. |
+| Packages | Bun and npm download caches, the pnpm store via native prune, Yarn Classic cache or the modern global mirror, Go module cache, redundant Cargo registry versions, old Pacman archives, and built package archives in yay and paru checkouts.                                              |
+| Build    | Go build and test caches, Cargo targets, Next.js output, Turborepo caches, and Vite caches. Cargo target environment variables and simple Cargo, Next.js, Turbo, and Vite configuration values are used when a generated cache can be verified within a project root.                     |
+| Projects | Top-level dependency directories per project or workspace. Nested copies inside a selected dependency directory are included once.                                                                                                                                                        |
+| System   | Arch wallpaper video previews and weather forecast cache, and verified PNGs in freedesktop thumbnail cache locations.                                                                                                                                                                     |
 
 Cargo keeps the newest verified stable release per package and registry, all prereleases and unverified entries, and versions found in discovered lockfiles. An unreadable or missing lockfile can make Cargo pruning unavailable. Package GC holds Cargo's cache locks. Registry indexes, Git dependencies, binaries, toolchains, credentials, and installation metadata stay intact. [Cargo cache locking](https://doc.rust-lang.org/nightly/nightly-rustc/cargo/util/cache_lock/index.html)
 

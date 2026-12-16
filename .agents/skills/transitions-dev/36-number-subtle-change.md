@@ -30,12 +30,12 @@ the font size of the number.
 
 ## Tunable variables
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `--subtle-dur` | `455ms` | sourced from `--p35-dur` |
-| `--subtle-distance` | `0.14em` | sourced from `--p35-distance` |
-| `--subtle-blur` | `0.042em` | sourced from `--p35-blur` |
-| `--subtle-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | sourced from `--p35-ease` |
+| Variable            | Default                          | Notes                         |
+| ------------------- | -------------------------------- | ----------------------------- |
+| `--subtle-dur`      | `455ms`                          | sourced from `--p35-dur`      |
+| `--subtle-distance` | `0.14em`                         | sourced from `--p35-distance` |
+| `--subtle-blur`     | `0.042em`                        | sourced from `--p35-blur`     |
+| `--subtle-ease`     | `cubic-bezier(0.22, 1, 0.36, 1)` | sourced from `--p35-ease`     |
 
 The `:root` defaults below match the live tuning on [transitions.dev](https://transitions.dev). Drop them into your global stylesheet once — every transition in this skill reads from semantic names like these, so multiple transitions can share a single `:root` block.
 
@@ -56,9 +56,19 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
   align-items: baseline;
   font-variant-numeric: tabular-nums;
 }
-.t-subtle-slot { position: relative; display: inline-block; }
-.t-subtle-new { display: inline-block; }
-.t-subtle-old { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.t-subtle-slot {
+  position: relative;
+  display: inline-block;
+}
+.t-subtle-new {
+  display: inline-block;
+}
+.t-subtle-old {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  pointer-events: none;
+}
 .t-subtle-number.is-animating .t-subtle-new {
   animation: t-subtle-in var(--subtle-dur) var(--subtle-ease) both;
 }
@@ -74,15 +84,21 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
 }
 @keyframes t-subtle-out {
   to {
-    transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1) * -1));
+    transform: translateY(
+      calc(var(--subtle-distance) * var(--subtle-dir, 1) * -1)
+    );
     opacity: 0;
     filter: blur(var(--subtle-blur));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-subtle-number .t-subtle-new { animation: none !important; }
-  .t-subtle-number .t-subtle-old { display: none; }
+  .t-subtle-number .t-subtle-new {
+    animation: none !important;
+  }
+  .t-subtle-number .t-subtle-old {
+    display: none;
+  }
 }
 ```
 
@@ -129,4 +145,3 @@ function setValue(next) {
   number.classList.add("is-animating");
 }
 ```
-

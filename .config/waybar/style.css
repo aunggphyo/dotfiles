@@ -123,13 +123,21 @@ window#waybar.empty {
 
 /* Keep the warning cadence without painting an inner outline. */
 @keyframes battery-warning-pulse {
-  from { background-color: transparent; }
-  to { background-color: alpha(#b5a078, 0.10); }
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: alpha(#b5a078, 0.1);
+  }
 }
 
 @keyframes battery-critical-pulse {
-  from { background-color: transparent; }
-  to { background-color: alpha(#b87c7c, 0.10); }
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: alpha(#b87c7c, 0.1);
+  }
 }
 
 .module:not(#custom-separator),
@@ -138,7 +146,10 @@ window#waybar.empty {
 #status,
 #tray > *,
 #tray > * image {
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
 }
 
 #custom-battery.warning.discharging {
@@ -150,12 +161,21 @@ window#waybar.empty {
   color: #b87c7c;
 }
 
-box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).warning.discharging:not(:hover) {
+box:not(:hover)
+  > #custom-battery:not(.popup-open):not(:active):not(
+    :focus
+  ).warning.discharging:not(:hover) {
   animation: battery-warning-pulse 1.4s ease-in-out infinite alternate;
 }
 
-box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).critical.discharging:not(:hover),
-box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).critical.empty:not(:hover) {
+box:not(:hover)
+  > #custom-battery:not(.popup-open):not(:active):not(
+    :focus
+  ).critical.discharging:not(:hover),
+box:not(:hover)
+  > #custom-battery:not(.popup-open):not(:active):not(
+    :focus
+  ).critical.empty:not(:hover) {
   animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
@@ -164,7 +184,11 @@ box:not(:hover) > #custom-battery:not(.popup-open):not(:active):not(:focus).crit
 #controls,
 #status {
   background-color: @bar_glass;
-  background-image: linear-gradient(to bottom, alpha(@waybar_hover_text, 0.025), alpha(@waybar_hover_text, 0));
+  background-image: linear-gradient(
+    to bottom,
+    alpha(@waybar_hover_text, 0.025),
+    alpha(@waybar_hover_text, 0)
+  );
   border: 1px solid transparent;
   margin: 2px 1px;
   padding: 1px;
@@ -812,7 +836,6 @@ menu > arrow:disabled,
   color: transparent;
 }
 
-
 menu menuitem:active,
 .menu menuitem:active,
 .context-menu menuitem:active,
@@ -844,7 +867,11 @@ menu menuitem:active,
 #custom-notifications.inhibited-notification,
 #custom-notifications.dnd-notification,
 #custom-notifications.dnd-inhibited-notification {
-  background-image: radial-gradient(circle, @waybar_notification_red 60%, transparent 72%);
+  background-image: radial-gradient(
+    circle,
+    @waybar_notification_red 60%,
+    transparent 72%
+  );
   background-repeat: no-repeat;
   background-size: 5px 5px;
   background-position: calc(50% + 6px) calc(50% - 6px);
@@ -856,14 +883,30 @@ menu menuitem:active,
   background-size: 20px;
   color: transparent;
 }
-#custom-network_popup.nm-no-connection { background-image: -gtk-icontheme("nm-no-connection"); }
-#custom-network_popup.nm-device-wired { background-image: -gtk-icontheme("nm-device-wired"); }
-#custom-network_popup.nm-device-wwan { background-image: -gtk-icontheme("nm-device-wwan"); }
-#custom-network_popup.nm-signal-0 { background-image: -gtk-icontheme("nm-signal-0"); }
-#custom-network_popup.nm-signal-25 { background-image: -gtk-icontheme("nm-signal-25"); }
-#custom-network_popup.nm-signal-50 { background-image: -gtk-icontheme("nm-signal-50"); }
-#custom-network_popup.nm-signal-75 { background-image: -gtk-icontheme("nm-signal-75"); }
-#custom-network_popup.nm-signal-100 { background-image: -gtk-icontheme("nm-signal-100"); }
+#custom-network_popup.nm-no-connection {
+  background-image: -gtk-icontheme("nm-no-connection");
+}
+#custom-network_popup.nm-device-wired {
+  background-image: -gtk-icontheme("nm-device-wired");
+}
+#custom-network_popup.nm-device-wwan {
+  background-image: -gtk-icontheme("nm-device-wwan");
+}
+#custom-network_popup.nm-signal-0 {
+  background-image: -gtk-icontheme("nm-signal-0");
+}
+#custom-network_popup.nm-signal-25 {
+  background-image: -gtk-icontheme("nm-signal-25");
+}
+#custom-network_popup.nm-signal-50 {
+  background-image: -gtk-icontheme("nm-signal-50");
+}
+#custom-network_popup.nm-signal-75 {
+  background-image: -gtk-icontheme("nm-signal-75");
+}
+#custom-network_popup.nm-signal-100 {
+  background-image: -gtk-icontheme("nm-signal-100");
+}
 
 #custom-bluetooth_popup,
 #custom-quick_settings,
@@ -885,17 +928,27 @@ menu menuitem:active,
 /* The bundled Bluetooth glyph lacks the two connected-state dots. Draw
  * only those marks in the existing icon slot, leaving the glass untouched. */
 #custom-bluetooth_popup.blueman-active {
-  background-image: radial-gradient(circle at 24% 50%, currentColor 0.65px, transparent 1.05px),
-                    radial-gradient(circle at 76% 50%, currentColor 0.65px, transparent 1.05px);
+  background-image:
+    radial-gradient(circle at 24% 50%, currentColor 0.65px, transparent 1.05px),
+    radial-gradient(circle at 76% 50%, currentColor 0.65px, transparent 1.05px);
   background-position: center;
   background-repeat: no-repeat;
   background-size: 20px;
 }
 
-#window label { font-weight: 600; }
-#window label.medium-fallback { font-weight: 500; }
-menu menuitem label { font-weight: 500; }
-menu menuitem accelerator, tooltip label { font-weight: 400; }
+#window label {
+  font-weight: 600;
+}
+#window label.medium-fallback {
+  font-weight: 500;
+}
+menu menuitem label {
+  font-weight: 500;
+}
+menu menuitem accelerator,
+tooltip label {
+  font-weight: 400;
+}
 
 /* Native Running Applications items share the controls and tray dimensions. */
 #controls.running-applications #running-app-item {
@@ -908,7 +961,9 @@ menu menuitem accelerator, tooltip label { font-weight: 400; }
   color: @waybar_text;
   box-shadow: none;
   outline: none;
-  transition: background-color 70ms, color 70ms;
+  transition:
+    background-color 70ms,
+    color 70ms;
 }
 
 #controls.running-applications #running-app-item #running-app-label {

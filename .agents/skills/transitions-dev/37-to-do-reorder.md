@@ -30,15 +30,15 @@ behind its later siblings.
 
 ## Tunable variables
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `--reorder-shift` | `220ms` | sourced from `--p37-shift-dur` |
-| `--reorder-lift-dur` | `180ms` | sourced from `--p37-lift-dur` |
-| `--reorder-drop` | `260ms` | sourced from `--p37-drop-dur` |
-| `--reorder-lift` | `1.02` | sourced from `--p37-lift` |
-| `--reorder-tilt` | `0.6deg` | sourced from `--p37-tilt` |
-| `--reorder-gap` | `6px` | sourced from `--p37-gap` |
-| `--reorder-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | sourced from `--p37-ease` |
+| Variable              | Default                          | Notes                          |
+| --------------------- | -------------------------------- | ------------------------------ |
+| `--reorder-shift`     | `220ms`                          | sourced from `--p37-shift-dur` |
+| `--reorder-lift-dur`  | `180ms`                          | sourced from `--p37-lift-dur`  |
+| `--reorder-drop`      | `260ms`                          | sourced from `--p37-drop-dur`  |
+| `--reorder-lift`      | `1.02`                           | sourced from `--p37-lift`      |
+| `--reorder-tilt`      | `0.6deg`                         | sourced from `--p37-tilt`      |
+| `--reorder-gap`       | `6px`                            | sourced from `--p37-gap`       |
+| `--reorder-ease`      | `cubic-bezier(0.22, 1, 0.36, 1)` | sourced from `--p37-ease`      |
 | `--reorder-drop-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | sourced from `--p37-drop-ease` |
 
 The `:root` defaults below match the live tuning on [transitions.dev](https://transitions.dev). Drop them into your global stylesheet once — every transition in this skill reads from semantic names like these, so multiple transitions can share a single `:root` block.
@@ -88,29 +88,31 @@ The `:root` defaults below match the live tuning on [transitions.dev](https://tr
 .t-reorder-item.is-dragging {
   z-index: 2;
   cursor: grabbing;
-  transform:
-    translateY(var(--dy, 0px))
-    scale(var(--reorder-lift))
+  transform: translateY(var(--dy, 0px)) scale(var(--reorder-lift))
     rotate(var(--reorder-tilt));
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
   transition: box-shadow var(--reorder-lift-dur) var(--reorder-ease);
 }
 .t-reorder-item.is-settling {
   z-index: 2;
-  animation: t-reorder-land var(--reorder-drop) var(--reorder-drop-ease) forwards;
+  animation: t-reorder-land var(--reorder-drop) var(--reorder-drop-ease)
+    forwards;
 }
 @keyframes t-reorder-land {
   from {
-    transform:
-      translateY(var(--dy, 0px))
-      scale(var(--reorder-lift))
+    transform: translateY(var(--dy, 0px)) scale(var(--reorder-lift))
       rotate(var(--reorder-tilt));
   }
-  to { transform: translateY(var(--rest, 0px)) scale(1) rotate(0deg); }
+  to {
+    transform: translateY(var(--rest, 0px)) scale(1) rotate(0deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-reorder-item { transition: none !important; animation: none !important; }
+  .t-reorder-item {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 ```
 
@@ -132,7 +134,7 @@ const slot = () => {
 };
 const ms = (name, fb) => {
   const v = parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue(name)
+    getComputedStyle(document.documentElement).getPropertyValue(name),
   );
   return Number.isFinite(v) ? v : fb;
 };
@@ -142,7 +144,10 @@ list.addEventListener("pointerdown", (e) => {
   if (!item || e.button !== 0) return;
   // Grabbing again mid-settle would let the old drop's cleanup wipe the
   // new drag's transforms, so commit it first.
-  if (pending) { clearTimeout(pending.timer); pending.run(); }
+  if (pending) {
+    clearTimeout(pending.timer);
+    pending.run();
+  }
   const rows = Array.from(list.children);
   drag = {
     item,
@@ -155,7 +160,9 @@ list.addEventListener("pointerdown", (e) => {
   // Capture keeps the drag alive when the pointer leaves the row, but it
   // throws for a pointer the element never saw. The drag works without
   // it, so a failure here must not cost the lift.
-  try { item.setPointerCapture(e.pointerId); } catch {}
+  try {
+    item.setPointerCapture(e.pointerId);
+  } catch {}
   item.classList.add("is-dragging");
   item.style.setProperty("--dy", "0px");
 });
@@ -168,7 +175,7 @@ list.addEventListener("pointermove", (e) => {
   // Half a slot of travel commits to the next index.
   const to = Math.max(
     0,
-    Math.min(drag.rows.length - 1, drag.from + Math.round(dy / drag.step))
+    Math.min(drag.rows.length - 1, drag.from + Math.round(dy / drag.step)),
   );
   if (to === drag.to) return;
   drag.to = to;
@@ -203,11 +210,12 @@ function end() {
     });
     d.item.classList.remove("is-settling");
     void list.offsetHeight; // flush before transitions come back
-    d.rows.forEach((row) => { row.style.transition = ""; });
+    d.rows.forEach((row) => {
+      row.style.transition = "";
+    });
   };
   pending = { run, timer: setTimeout(run, ms("--reorder-drop", 260)) };
 }
 list.addEventListener("pointerup", end);
 list.addEventListener("pointercancel", end);
 ```
-

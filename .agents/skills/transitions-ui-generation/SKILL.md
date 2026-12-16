@@ -1,7 +1,7 @@
 ---
 name: transitions-ui-generation
 license: Free for personal and commercial use; see LICENSE.txt (no redistribution of the library itself)
-description: "Make any UI, headline or image appear as if an AI agent is generating it, or show an agent working on UI already on screen. Variants: ui (a dotted wireframe drawn from the element's own structure, then the real UI behind a scan line), generation (the same in finer dots, the UI fading straight in), text (each glyph traced along its outline in flowing dots), small-text, image (sketch, halftone, colour dots, then the photo), auto, transform (an old UI morphing into a new one), scan (a band of dots sweeping over a UI on screen) and analyze (its parts tracked and labelled). Modes: skeleton, and skeleton + generation texts. Any framework. Use for a \"generation animation\", \"AI generating the UI\", \"agent building the component\", \"wireframe to UI reveal\", \"make it look generated\", \"headline generation\", \"image generation reveal\", \"morph old UI into new\", \"agent scanning the UI\", \"analyzing the screen\", or AI output being built. Commands: transitions generate, transitions generate texts, transitions generate preview."
+description: 'Make any UI, headline or image appear as if an AI agent is generating it, or show an agent working on UI already on screen. Variants: ui (a dotted wireframe drawn from the element''s own structure, then the real UI behind a scan line), generation (the same in finer dots, the UI fading straight in), text (each glyph traced along its outline in flowing dots), small-text, image (sketch, halftone, colour dots, then the photo), auto, transform (an old UI morphing into a new one), scan (a band of dots sweeping over a UI on screen) and analyze (its parts tracked and labelled). Modes: skeleton, and skeleton + generation texts. Any framework. Use for a "generation animation", "AI generating the UI", "agent building the component", "wireframe to UI reveal", "make it look generated", "headline generation", "image generation reveal", "morph old UI into new", "agent scanning the UI", "analyzing the screen", or AI output being built. Commands: transitions generate, transitions generate texts, transitions generate preview.'
 ---
 
 # Transitions UI generation
@@ -10,17 +10,17 @@ Plays an "agent is generating this" animation over any element on the page, then
 
 ## Variants
 
-| Variant | What it generates | Use for | Reference |
-| --- | --- | --- | --- |
-| **`ui`** (default) | The component's dotted wireframe: dot field, guides, outline, every box, text line and icon, then the real UI behind a scan line. | Cards, panels, components an agent produced. | [01-skeleton.md](./01-skeleton.md) |
-| **`text`** | Every glyph traced along its real outline in flowing dots, then fading in one by one (140ms after its outline, 90ms each, 90ms apart on a gentle in-out curve), with dots flying in to each glyph. | Headlines, titles, pull quotes, slide titles. | [03-text.md](./03-text.md) |
-| **`small-text`** | A dotted line through each line of text; the characters fade in as it passes. | Eyebrows, subtitles, captions, labels. | [04-small-text.md](./04-small-text.md) |
-| **`image`** | A dotted frame, a sketch of the photo's tones, a fine halftone of its pixels, a dot matrix in its colours, then the photo. | Hero images, image cards, covers. | [05-image.md](./05-image.md) |
-| **`auto`** | Text and images in one block: text at `display` (32px) or larger as `text`, smaller as `small-text`, every image as `image`. | A hero or editorial block mixing a headline, copy and a photo. | |
-| **`transform`** | One version of a UI morphing into a new one: nothing fades away, every matched part (and the card) moves and resizes into its new place with its content changing over, under the generation effect (dot field, probe, guides, handles, reticle, parts traced in, gone parts dissolving). `transform(oldEl, newEl)` or `generate(oldEl, { variant: "transform", to: newEl })`. | An agent editing or redesigning a component it made: "make it more premium", a regenerated result. | [07-transform.md](./07-transform.md) |
-| **`generation`** (UI generation) | The `ui` variant's wireframe in finer dots, then the real UI fading straight in (no scan line). | The same moments as `ui`, quieter; several cards at once. | [08-generation.md](./08-generation.md) |
-| **`scan`** | A UI on screen being scanned and left as it is: a leaning band of dots, built from its own layout, sweeps over it again and again, with its dotted wireframe, corner brackets and size tags on the parts it crosses, and dust shed off them. `scan(el)` or `generate(el, { variant: "scan" })`; loops until `cancel()`. | An agent reading, reviewing or about to edit a UI that is already there. | [09-scan.md](./09-scan.md) |
-| **`analyze`** | A UI on screen being analyzed: four of its parts tracked at once, each in a thin box with its name, number and coordinates on a leader, the targets tied together, hopping from part to part. `analyze(el)` or `generate(el, { variant: "analyze" })`; loops until `cancel()`. | An agent understanding a screen or picking the parts to change; a vision step. | [10-analyze.md](./10-analyze.md) |
+| Variant                          | What it generates                                                                                                                                                                                                                                                                                                                                                              | Use for                                                                                            | Reference                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **`ui`** (default)               | The component's dotted wireframe: dot field, guides, outline, every box, text line and icon, then the real UI behind a scan line.                                                                                                                                                                                                                                              | Cards, panels, components an agent produced.                                                       | [01-skeleton.md](./01-skeleton.md)     |
+| **`text`**                       | Every glyph traced along its real outline in flowing dots, then fading in one by one (140ms after its outline, 90ms each, 90ms apart on a gentle in-out curve), with dots flying in to each glyph.                                                                                                                                                                             | Headlines, titles, pull quotes, slide titles.                                                      | [03-text.md](./03-text.md)             |
+| **`small-text`**                 | A dotted line through each line of text; the characters fade in as it passes.                                                                                                                                                                                                                                                                                                  | Eyebrows, subtitles, captions, labels.                                                             | [04-small-text.md](./04-small-text.md) |
+| **`image`**                      | A dotted frame, a sketch of the photo's tones, a fine halftone of its pixels, a dot matrix in its colours, then the photo.                                                                                                                                                                                                                                                     | Hero images, image cards, covers.                                                                  | [05-image.md](./05-image.md)           |
+| **`auto`**                       | Text and images in one block: text at `display` (32px) or larger as `text`, smaller as `small-text`, every image as `image`.                                                                                                                                                                                                                                                   | A hero or editorial block mixing a headline, copy and a photo.                                     |                                        |
+| **`transform`**                  | One version of a UI morphing into a new one: nothing fades away, every matched part (and the card) moves and resizes into its new place with its content changing over, under the generation effect (dot field, probe, guides, handles, reticle, parts traced in, gone parts dissolving). `transform(oldEl, newEl)` or `generate(oldEl, { variant: "transform", to: newEl })`. | An agent editing or redesigning a component it made: "make it more premium", a regenerated result. | [07-transform.md](./07-transform.md)   |
+| **`generation`** (UI generation) | The `ui` variant's wireframe in finer dots, then the real UI fading straight in (no scan line).                                                                                                                                                                                                                                                                                | The same moments as `ui`, quieter; several cards at once.                                          | [08-generation.md](./08-generation.md) |
+| **`scan`**                       | A UI on screen being scanned and left as it is: a leaning band of dots, built from its own layout, sweeps over it again and again, with its dotted wireframe, corner brackets and size tags on the parts it crosses, and dust shed off them. `scan(el)` or `generate(el, { variant: "scan" })`; loops until `cancel()`.                                                        | An agent reading, reviewing or about to edit a UI that is already there.                           | [09-scan.md](./09-scan.md)             |
+| **`analyze`**                    | A UI on screen being analyzed: four of its parts tracked at once, each in a thin box with its name, number and coordinates on a leader, the targets tied together, hopping from part to part. `analyze(el)` or `generate(el, { variant: "analyze" })`; loops until `cancel()`.                                                                                                 | An agent understanding a screen or picking the parts to change; a vision step.                     | [10-analyze.md](./10-analyze.md)       |
 
 `text`, `small-text`, `image` and `auto` are drawn by [`text-image-generation.js`](./text-image-generation.js), which ships with this skill; `generate(el, { variant })` from `ui-generation.js` hands them over. Those variants generate only their own content; the rest of the element shows as it is.
 
@@ -40,9 +40,9 @@ In order, over one build (default `2400ms` of drawing, about `2.6s` in all):
 
 Every variant takes the same two modes (for the text and image variants, `skeleton` maps to their `trace` and `skeleton-texts` to `trace-texts`: an agent log of every glyph and image and a step line, see [06-text-image-texts.md](./06-text-image-texts.md)).
 
-| Mode | What you get | Use for | Reference |
-| --- | --- | --- | --- |
-| **`skeleton`** | The dotted drawing and the reveal. | Most places: a card or panel an agent produced, an empty state filling in, a hero moment. | [01-skeleton.md](./01-skeleton.md) |
+| Mode                 | What you get                                                                                                                                                                                                                      | Use for                                                                                                                                                                                                            | Reference                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| **`skeleton`**       | The dotted drawing and the reveal.                                                                                                                                                                                                | Most places: a card or panel an agent produced, an empty state filling in, a hero moment.                                                                                                                          | [01-skeleton.md](./01-skeleton.md)             |
 | **`skeleton-texts`** | The same, plus generation texts: an agent log (one line per part with a progress bar), the motion CSS being written (the element's own values on the transitions.dev token scale), and a step line ("Planning layout" … "Ready"). | Showcases and launch moments where the "agent at work" story matters: landing pages, demos, onboarding, product videos. Needs space beside or under the element; it places the texts only where the page is empty. | [02-skeleton-texts.md](./02-skeleton-texts.md) |
 
 ## Decision rules
@@ -116,7 +116,9 @@ await run.finished; // the real UI is fully in
 **Attribute API** (plays each element once it scrolls into view)
 
 ```html
-<section data-t-generate="skeleton-texts" data-t-generate-delay="200">…</section>
+<section data-t-generate="skeleton-texts" data-t-generate-delay="200">
+  …
+</section>
 <script type="module">
   import { auto } from "./ui-generation.js";
   auto();
@@ -137,7 +139,11 @@ export function GeneratedCard({ data }) {
     const run = generate(ref.current, { mode: "skeleton" });
     return () => run.cancel();
   }, [data]); // replays when new data arrives
-  return <div ref={ref} className="card">{/* … */}</div>;
+  return (
+    <div ref={ref} className="card">
+      {/* … */}
+    </div>
+  );
 }
 ```
 
@@ -146,8 +152,11 @@ export function GeneratedCard({ data }) {
 ```js
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import { generate } from "@/lib/ui-generation.js";
-const el = ref(null); let run;
-onMounted(() => { run = generate(el.value, { mode: "skeleton" }); });
+const el = ref(null);
+let run;
+onMounted(() => {
+  run = generate(el.value, { mode: "skeleton" });
+});
 onBeforeUnmount(() => run && run.cancel());
 ```
 
@@ -155,7 +164,10 @@ onBeforeUnmount(() => run && run.cancel());
 
 ```js
 import { generate } from "$lib/ui-generation.js";
-export function generating(node, mode = "skeleton") { const run = generate(node, { mode }); return { destroy: () => run.cancel() }; }
+export function generating(node, mode = "skeleton") {
+  const run = generate(node, { mode });
+  return { destroy: () => run.cancel() };
+}
 // <div use:generating={"skeleton-texts"}>…</div>
 ```
 
@@ -173,41 +185,41 @@ tl.seek(1200); // e.g. from the video's render loop
 
 `generate(element, options)` returns `{ finished, cancel, element }`. `finished` resolves when the real UI is fully in. `cancel()` stops at once and shows the element as it is. Calling `generate` again on the same element cancels the previous run.
 
-| Option | Default | Notes |
-| --- | --- | --- |
-| `variant` | `"ui"` | `"ui"`, `"text"`, `"small-text"`, `"image"` or `"auto"`. |
-| `mode` | `"skeleton"` | `"skeleton"` or `"skeleton-texts"`. |
-| `duration` | `2400` | ms of drawing. The whole run is about `duration × 1.09`. Keep it between `1600` and `3600`. |
-| `delay` | `0` | ms before it starts (stagger several elements with it). |
-| `steps` | `["Planning layout", "Drawing structure", "Writing styles", "Adding motion"]` | The step line (`skeleton-texts`). |
-| `done` | `"Ready"` | The last step, shown as the UI comes in. Use the component's name, for example `"Invite modal ready"`. |
-| `code` | derived | Lines for the motion CSS panel. By default the element's own radius, type and colours with transitions.dev motion tokens. |
-| `title` | derived | Name in the motion CSS header (else `aria-label` or the first heading). |
-| `maxParts` | `60` | Most parts traced; the largest are kept. |
-| `keys` | `5` | Key elements that get guides, handles and a size label. |
-| `onDone` | `null` | Called with the element when the run ends. |
+| Option     | Default                                                                       | Notes                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `variant`  | `"ui"`                                                                        | `"ui"`, `"text"`, `"small-text"`, `"image"` or `"auto"`.                                                                  |
+| `mode`     | `"skeleton"`                                                                  | `"skeleton"` or `"skeleton-texts"`.                                                                                       |
+| `duration` | `2400`                                                                        | ms of drawing. The whole run is about `duration × 1.09`. Keep it between `1600` and `3600`.                               |
+| `delay`    | `0`                                                                           | ms before it starts (stagger several elements with it).                                                                   |
+| `steps`    | `["Planning layout", "Drawing structure", "Writing styles", "Adding motion"]` | The step line (`skeleton-texts`).                                                                                         |
+| `done`     | `"Ready"`                                                                     | The last step, shown as the UI comes in. Use the component's name, for example `"Invite modal ready"`.                    |
+| `code`     | derived                                                                       | Lines for the motion CSS panel. By default the element's own radius, type and colours with transitions.dev motion tokens. |
+| `title`    | derived                                                                       | Name in the motion CSS header (else `aria-label` or the first heading).                                                   |
+| `maxParts` | `60`                                                                          | Most parts traced; the largest are kept.                                                                                  |
+| `keys`     | `5`                                                                           | Key elements that get guides, handles and a size label.                                                                   |
+| `onDone`   | `null`                                                                        | Called with the element when the run ends.                                                                                |
 
 Mark any child with `data-t-generate-skip` to leave it out of the drawing. Attribute API: `data-t-generate-variant` picks the variant.
 
 **Text, small text, image and auto** take these options too (the defaults are the text demo's tuned settings):
 
-| Option | Default | Notes |
-| --- | --- | --- |
-| `duration` | `3000` | ms of building. The whole run is about `duration × 1.06`. Keep it between `2000` and `4500`; give long headlines more. |
-| `display` | `32` | px, `auto` variant: text at this size or larger is traced glyph by glyph; smaller text gets a dotted line. |
-| `maxGlyphs` | `140` | Most glyphs traced; the rest only ink in. |
-| `fade` | `90` | ms each character (or word) takes to fade in. |
-| `fadeDelay` | `140` | ms between a character's dotted drawing finishing and its fade starting. A long delay runs the build past `duration`. |
-| `fadeStagger` | `90` | ms between one character's fade and the next (one word's with `fadeBy: "word"`; with `"gradient"` it sets the sweep's pace). `null` follows the tracing. A character never fades in before its own drawing is done. |
-| `sequenceEase` | `[0.37, -0.02, 0.73, 0.88]` | How the starts of the glyphs, smaller lines and images (and so their fades) spread over the build: `"linear"`, `"ease-in"` (sparse first, then crowding in), `"ease-out"` (a burst first, then settling), `"ease-in-out"` or `"smooth-out"` (`--ease-smooth-out`: most of the text in early, the last characters settling slowly), or your own curve as `[x1, y1, x2, y2]` or `"cubic-bezier(x1, y1, x2, y2)"`. Also shapes `fadeStagger`, keeping its total. |
-| `fadeBy` | `"character"` | `"character"`, `"word"` (a word fades in once its last character would; a word runs across inline elements and ends at whitespace or a new block) or `"gradient"` (a soft gradient mask sweeps left to right along each line, its edge reaching each character when that character would start to fade, as wide as the front travels in `fade`). |
-| `dotScale` | `1` | Scales the dots, their spacing and the moving heads, for type shown smaller or larger than it is set (a scaled scene in a video). |
-| `guides` | `false` | Type guides (cap height, x-height, baseline, descender, font spec). |
-| `focus` | `false` | The focus bracket on the glyph or image being drawn, with its label. |
-| `readout` | `false` | The coordinate readout on the moving dot. |
-| `particles` | `true` | Dots flying in to where each glyph starts. |
-| `steps` | `["Setting type", "Tracing glyphs", "Sampling images", "Inking"]` | The step line (`trace-texts`). |
-| `done` | `"Ready"` | The last step. |
+| Option         | Default                                                           | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duration`     | `3000`                                                            | ms of building. The whole run is about `duration × 1.06`. Keep it between `2000` and `4500`; give long headlines more.                                                                                                                                                                                                                                                                                                                                        |
+| `display`      | `32`                                                              | px, `auto` variant: text at this size or larger is traced glyph by glyph; smaller text gets a dotted line.                                                                                                                                                                                                                                                                                                                                                    |
+| `maxGlyphs`    | `140`                                                             | Most glyphs traced; the rest only ink in.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `fade`         | `90`                                                              | ms each character (or word) takes to fade in.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `fadeDelay`    | `140`                                                             | ms between a character's dotted drawing finishing and its fade starting. A long delay runs the build past `duration`.                                                                                                                                                                                                                                                                                                                                         |
+| `fadeStagger`  | `90`                                                              | ms between one character's fade and the next (one word's with `fadeBy: "word"`; with `"gradient"` it sets the sweep's pace). `null` follows the tracing. A character never fades in before its own drawing is done.                                                                                                                                                                                                                                           |
+| `sequenceEase` | `[0.37, -0.02, 0.73, 0.88]`                                       | How the starts of the glyphs, smaller lines and images (and so their fades) spread over the build: `"linear"`, `"ease-in"` (sparse first, then crowding in), `"ease-out"` (a burst first, then settling), `"ease-in-out"` or `"smooth-out"` (`--ease-smooth-out`: most of the text in early, the last characters settling slowly), or your own curve as `[x1, y1, x2, y2]` or `"cubic-bezier(x1, y1, x2, y2)"`. Also shapes `fadeStagger`, keeping its total. |
+| `fadeBy`       | `"character"`                                                     | `"character"`, `"word"` (a word fades in once its last character would; a word runs across inline elements and ends at whitespace or a new block) or `"gradient"` (a soft gradient mask sweeps left to right along each line, its edge reaching each character when that character would start to fade, as wide as the front travels in `fade`).                                                                                                              |
+| `dotScale`     | `1`                                                               | Scales the dots, their spacing and the moving heads, for type shown smaller or larger than it is set (a scaled scene in a video).                                                                                                                                                                                                                                                                                                                             |
+| `guides`       | `false`                                                           | Type guides (cap height, x-height, baseline, descender, font spec).                                                                                                                                                                                                                                                                                                                                                                                           |
+| `focus`        | `false`                                                           | The focus bracket on the glyph or image being drawn, with its label.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `readout`      | `false`                                                           | The coordinate readout on the moving dot.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `particles`    | `true`                                                            | Dots flying in to where each glyph starts.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `steps`        | `["Setting type", "Tracing glyphs", "Sampling images", "Inking"]` | The step line (`trace-texts`).                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `done`         | `"Ready"`                                                         | The last step.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Mark any child with `data-t-trace-skip` to leave it out of those variants.
 
@@ -215,27 +227,27 @@ Mark any child with `data-t-trace-skip` to leave it out of those variants.
 
 In [`ui-generation.css`](./ui-generation.css). Light values shown; dark values switch with `prefers-color-scheme` or `[data-theme="dark"]`.
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `--gen-line` | `#9a9a9a` | The dotted lines: outline, parts, guides. |
-| `--gen-strong` | `#6c6c6c` | Moving dot heads, handles, reticle, lit dots, labels. |
-| `--gen-ink` | `rgba(13, 13, 13, 0.32)` | The resting dot field. |
-| `--gen-surface` | `#ffffff` | Fill of the corner handles (match the page background). |
-| `--gen-text` / `--gen-muted` | `#0d0d0d` / `#8b8b8b` | Panel headings and copy (`skeleton-texts`). |
-| `--gen-dot` | `2.1px` | Dot size on the traced lines. |
-| `--gen-font` | Roboto Mono, monospace | Labels and panels. |
+| Variable                     | Default                  | Notes                                                   |
+| ---------------------------- | ------------------------ | ------------------------------------------------------- |
+| `--gen-line`                 | `#9a9a9a`                | The dotted lines: outline, parts, guides.               |
+| `--gen-strong`               | `#6c6c6c`                | Moving dot heads, handles, reticle, lit dots, labels.   |
+| `--gen-ink`                  | `rgba(13, 13, 13, 0.32)` | The resting dot field.                                  |
+| `--gen-surface`              | `#ffffff`                | Fill of the corner handles (match the page background). |
+| `--gen-text` / `--gen-muted` | `#0d0d0d` / `#8b8b8b`    | Panel headings and copy (`skeleton-texts`).             |
+| `--gen-dot`                  | `2.1px`                  | Dot size on the traced lines.                           |
+| `--gen-font`                 | Roboto Mono, monospace   | Labels and panels.                                      |
 
 The text and image variants read theirs from [`text-image-generation.css`](./text-image-generation.css) (on a dark page their halftone flips too: light dots grow with brightness):
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `--tig-line` | `#9a9a9a` | Dotted lines: glyph outlines, text lines, frames, guides. |
-| `--tig-strong` | `#6c6c6c` | Dot heads, handles, reticle, labels, halftone dots as they land. |
-| `--tig-ink` | `rgba(13, 13, 13, 0.5)` | Halftone dots once they settle. |
-| `--tig-surface` | `#ffffff` | Fill of the corner handles. |
-| `--tig-text` / `--tig-muted` | `#0d0d0d` / `#8b8b8b` | Log heading and copy (`trace-texts`). |
-| `--tig-dot` | `2.1px` | Dot size on the traced lines. |
-| `--tig-font` | Roboto Mono, monospace | Labels and texts. |
+| Variable                     | Default                 | Notes                                                            |
+| ---------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| `--tig-line`                 | `#9a9a9a`               | Dotted lines: glyph outlines, text lines, frames, guides.        |
+| `--tig-strong`               | `#6c6c6c`               | Dot heads, handles, reticle, labels, halftone dots as they land. |
+| `--tig-ink`                  | `rgba(13, 13, 13, 0.5)` | Halftone dots once they settle.                                  |
+| `--tig-surface`              | `#ffffff`               | Fill of the corner handles.                                      |
+| `--tig-text` / `--tig-muted` | `#0d0d0d` / `#8b8b8b`   | Log heading and copy (`trace-texts`).                            |
+| `--tig-dot`                  | `2.1px`                 | Dot size on the traced lines.                                    |
+| `--tig-font`                 | Roboto Mono, monospace  | Labels and texts.                                                |
 
 Keep the drawing monochrome. Grey dots read as "the agent's working layer"; the real UI brings the colour when it arrives.
 

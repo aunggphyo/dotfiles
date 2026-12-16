@@ -8,8 +8,9 @@ A UI already on screen that an agent is analyzing part by part: "understanding t
 
 ```js
 import { analyze } from "./ui-generation.js";
-const run = analyze(card);         // or generate(card, { variant: "analyze" }); loops until cancelled
-await agentFinished; run.cancel();
+const run = analyze(card); // or generate(card, { variant: "analyze" }); loops until cancelled
+await agentFinished;
+run.cancel();
 ```
 
 Pass `loop: false` and a `duration` (default `4200`) to end on its own.
@@ -26,11 +27,11 @@ Monochrome, in the overlay's own colours (`--gen-text`, `--gen-strong`, `--gen-s
 
 ## Options
 
-| Option | Default | What it does |
-| --- | --- | --- |
-| `loop` | `true` | Track until cancelled; `false` ends after `duration`. |
-| `duration` | `4200` | ms, when not looping (it fades in and out over `300ms`). |
-| `delay` | `0` | ms before it starts. |
+| Option     | Default | What it does                                             |
+| ---------- | ------- | -------------------------------------------------------- |
+| `loop`     | `true`  | Track until cancelled; `false` ends after `duration`.    |
+| `duration` | `4200`  | ms, when not looping (it fades in and out over `300ms`). |
+| `delay`    | `0`     | ms before it starts.                                     |
 
 ## Reduced motion
 

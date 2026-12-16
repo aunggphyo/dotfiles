@@ -10,35 +10,35 @@ Rofi reads complete dmenu snapshots before mapping. Its shared Rasi themes fit t
 
 First invocation of each live smoke-test series on the physical 1920×1200 output at 1.0× and 60.002 Hz. The monotonic timer starts at command dispatch and ends when Hyprland first reports the layer. The second series used the deployed changes after restarting the Quickshell host and the GTK service. The baseline GTK service was already warm. The warm column is a separate idle-desktop run, with three reopens per menu.
 
-| Menu | First map before, ms | First map after, ms | Warm map after, median ms |
-| --- | ---: | ---: | ---: |
-| Application Launcher | 46.3 | 50.4 | 44.2 |
-| Workspace Layout | 213.9 | 66.8 | 37.0 |
-| Google Search | 246.1 | 51.2 | 36.1 |
-| Emoji Picker | 248.8 | 60.5 | 65.9 |
-| Clipboard History | 40.0 | 50.8 | 74.9 |
-| Wallpaper Effects | 49.0 | 90.5 | 50.7 |
-| Wallpaper Picker | 179.6 | 44.5 | 42.1 |
-| Keyboard Shortcuts | 58.4 | 131.0 | 43.5 |
-| Monitor Layout | 49.8 | 53.4 | 36.0 |
-| Calendar | 195.0 | 51.7 | 43.1 |
-| Battery | 177.1 | 41.1 | 34.4 |
-| Quick Settings | 31.1 | 125.4 | 37.5 |
-| Notification Center | 30.9 | 128.1 | 36.5 |
-| Cleanup Manager | — | — | 43.0 |
+| Menu                 | First map before, ms | First map after, ms | Warm map after, median ms |
+| -------------------- | -------------------: | ------------------: | ------------------------: |
+| Application Launcher |                 46.3 |                50.4 |                      44.2 |
+| Workspace Layout     |                213.9 |                66.8 |                      37.0 |
+| Google Search        |                246.1 |                51.2 |                      36.1 |
+| Emoji Picker         |                248.8 |                60.5 |                      65.9 |
+| Clipboard History    |                 40.0 |                50.8 |                      74.9 |
+| Wallpaper Effects    |                 49.0 |                90.5 |                      50.7 |
+| Wallpaper Picker     |                179.6 |                44.5 |                      42.1 |
+| Keyboard Shortcuts   |                 58.4 |               131.0 |                      43.5 |
+| Monitor Layout       |                 49.8 |                53.4 |                      36.0 |
+| Calendar             |                195.0 |                51.7 |                      43.1 |
+| Battery              |                177.1 |                41.1 |                      34.4 |
+| Quick Settings       |                 31.1 |               125.4 |                      37.5 |
+| Notification Center  |                 30.9 |               128.1 |                      36.5 |
+| Cleanup Manager      |                    — |                   — |                      43.0 |
 
 The layer measurements include command startup and scheduling. An isolated first-buffer probe used 600 emoji and 750 clipboard entries with model delivery delayed by 350 ms. Median warm time from socket dispatch to the first Qt buffer with visible opacity was 28.7 → 23.9 ms for Emoji and 20.2 → 20.5 ms for Clipboard. Each warm opening began at its cached height of 347 or 469 logical px and stayed there when the unchanged response arrived. With a cold, delayed clipboard response, the 140 px loading card expanded to 469 px after receiving the model. Standalone cold Qt startup still exceeded 100 ms. Observed QML animation callbacks were commonly 16–17 ms apart. GTK audio selector first-paint samples ranged from 1.9–20.1 ms across 24 warm opens with the backend busy.
 
-| Surface | Exercised |
-| --- | --- |
-| Launcher, Workspace Layout, Search | Open, filter, navigate, dismiss, and inspect chrome at DPR 1.0 and 1.2. A separate GIO fixture verified app additions and removals. |
-| Emoji, Clipboard, Effects, Shortcuts, Monitor Layout | Live open, filtering, rapid handoff, and dismissal. Delayed emoji and clipboard fixtures exercised large models, empty states, and filesystem invalidation. Cleanup mutations used isolated Rust fixtures. |
-| Wallpaper Picker and Cleanup Manager | Inspected compositor captures. Tested three- and 30-tile wallpaper views, scrolling, selection via IPC, repeated reopen, and short CPU and disk load. Cleanup opened with retained category metadata. Under a short concurrent CPU and disk load, Wallpaper mapped in 37–79 ms, Emoji in 80–86 ms, Battery in 43–46 ms, and Quick Settings in 39–43 ms. |
-| Battery and Calendar | Live open, warm reopen, Escape, and GTK-to-QML handoffs at 1.0× and 1.2×. A delayed battery health update grew from 111 to 152 logical px over eight observed frames with fixed top and bottom anchors. |
-| Quick Settings, audio selectors, Notification Center | Live open, Escape, and handoffs. GTK tests exercised selector opening during backend work, top and bottom anchoring, audio hotplug, and stable row identity. |
-| Network and Bluetooth | Observed the native DBusMenu requests from both Waybar tray menus. |
-| Rofi and Power | Parsed the bundled Rasi files and opened window, file browser, run, and dmenu modes. Rendering probes showed the list viewport kept its initial top edge with the new filtering setting. Opened and dismissed the compositor-owned power menu. |
-| Overview and Expose | Restarted both processes and opened from their normal commands without a fixed startup wait. In a two-sample run, standalone launch mapped in 212 and 214 ms, respectively. |
+| Surface                                              | Exercised                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launcher, Workspace Layout, Search                   | Open, filter, navigate, dismiss, and inspect chrome at DPR 1.0 and 1.2. A separate GIO fixture verified app additions and removals.                                                                                                                                                                                                                     |
+| Emoji, Clipboard, Effects, Shortcuts, Monitor Layout | Live open, filtering, rapid handoff, and dismissal. Delayed emoji and clipboard fixtures exercised large models, empty states, and filesystem invalidation. Cleanup mutations used isolated Rust fixtures.                                                                                                                                              |
+| Wallpaper Picker and Cleanup Manager                 | Inspected compositor captures. Tested three- and 30-tile wallpaper views, scrolling, selection via IPC, repeated reopen, and short CPU and disk load. Cleanup opened with retained category metadata. Under a short concurrent CPU and disk load, Wallpaper mapped in 37–79 ms, Emoji in 80–86 ms, Battery in 43–46 ms, and Quick Settings in 39–43 ms. |
+| Battery and Calendar                                 | Live open, warm reopen, Escape, and GTK-to-QML handoffs at 1.0× and 1.2×. A delayed battery health update grew from 111 to 152 logical px over eight observed frames with fixed top and bottom anchors.                                                                                                                                                 |
+| Quick Settings, audio selectors, Notification Center | Live open, Escape, and handoffs. GTK tests exercised selector opening during backend work, top and bottom anchoring, audio hotplug, and stable row identity.                                                                                                                                                                                            |
+| Network and Bluetooth                                | Observed the native DBusMenu requests from both Waybar tray menus.                                                                                                                                                                                                                                                                                      |
+| Rofi and Power                                       | Parsed the bundled Rasi files and opened window, file browser, run, and dmenu modes. Rendering probes showed the list viewport kept its initial top edge with the new filtering setting. Opened and dismissed the compositor-owned power menu.                                                                                                          |
+| Overview and Expose                                  | Restarted both processes and opened from their normal commands without a fixed startup wait. In a two-sample run, standalone launch mapped in 212 and 214 ms, respectively.                                                                                                                                                                             |
 
 Physical refresh-rate coverage was limited to 60 Hz. A temporary 2× headless output verified centered placement and Battery and Calendar positioning from explicit anchors on a second logical output. Native tray behavior and compositor-rendered animations depend on GTK3, Rofi, and Hyprland. The installed Quickshell build reported a Qt 6.12.0 versus 6.12.1 runtime mismatch. The 30 ms warm and 100 ms cold targets were met in some probes. Full command-to-frame latency, sustained load, and hover frame pacing remain unverified across every surface. Four live launcher hover samples changed compositor pixels 13.0–23.7 ms after virtual pointer dispatch.
 
@@ -103,10 +103,10 @@ response was held for 350 ms after the test socket connected, using a 600-emoji
 catalog and a 750-entry clipboard fixture. Each version had one cold and three
 warm samples per menu.
 
-| Menu | First card height before → after | Warm first buffer, median before → after | Cold first buffer before → after |
-| --- | ---: | ---: | ---: |
-| Emoji Picker | 176–177 → 347 logical px | 13.0 → 21.6 ms | 183.2 → 196.9 ms |
-| Clipboard History | 140 → 469 logical px | 14.5 → 16.7 ms | 166.8 → 185.2 ms |
+| Menu              | First card height before → after | Warm first buffer, median before → after | Cold first buffer before → after |
+| ----------------- | -------------------------------: | ---------------------------------------: | -------------------------------: |
+| Emoji Picker      |         176–177 → 347 logical px |                           13.0 → 21.6 ms |                 183.2 → 196.9 ms |
+| Clipboard History |             140 → 469 logical px |                           14.5 → 16.7 ms |                 166.8 → 185.2 ms |
 
 The previous first buffers showed an empty one-row body. On warm opens the
 new first buffer contained the cached model at its final height. The delayed
@@ -131,16 +131,16 @@ the tray providers.
 
 Measured on the 1920×1200 laptop panel at scale 1.2 and 60.002 Hz. A monotonic clock measured from invocation of the same Arch commands used by the shortcuts and modules until Hyprland reported the layer. Repeated samples were taken with brief pauses between closing and reopening. For processes that have a retained warm state, the warm medians exclude the first cold invocation. The old Emoji Picker and Clipboard History launched a new Qt process every time.
 
-| Component | Before, median ms | After, median ms |
-| --- | ---: | ---: |
-| Application Launcher | 73.5 | 43.1 |
-| Google Search | 50.8 | 34.2 |
-| Emoji Picker | 218.1 | 41.3 |
-| Clipboard History | 211.3 | 42.8 |
-| Battery | 63.4 | 34.9 |
-| Calendar | 97.0 | 43.6 |
-| Quick Settings | 43.9 | 35.7 |
-| Notification Center | 61.5 | 41.3 |
+| Component            | Before, median ms | After, median ms |
+| -------------------- | ----------------: | ---------------: |
+| Application Launcher |              73.5 |             43.1 |
+| Google Search        |              50.8 |             34.2 |
+| Emoji Picker         |             218.1 |             41.3 |
+| Clipboard History    |             211.3 |             42.8 |
+| Battery              |              63.4 |             34.9 |
+| Calendar             |              97.0 |             43.6 |
+| Quick Settings       |              43.9 |             35.7 |
+| Notification Center  |              61.5 |             41.3 |
 
 A separate four-open, warm-launcher probe sampled a small region of the compositor output. Median detection of the first changed sample was 26.2 ms before and 22.8 ms after. This estimate depends on when the sampling client gets a frame. The same runs recorded four keyboard enters and four leaves on each version. Current Wayland frame callbacks commonly arrived 16–17 ms apart. The capture probe did not establish a before/after frame-drop rate.
 

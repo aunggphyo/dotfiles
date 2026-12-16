@@ -68,7 +68,7 @@
     },
     {
       "path": ".config/gtk-3.0/gtk.css",
-      "sha256": "6c631f2d0eab68299a4ee39809e26892a15ff448c6320bf752f94e861d64cdff",
+      "sha256": "eee14cf9117077940e6b25b2bb85d952e7b93e3575d897f90c9ae0b6ce8321fb",
       "mode": 420
     },
     {
@@ -575,7 +575,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "417169d2858a8d1f0c8ac1d7e174c32754b35bc996bd57473bbdca5d4b85b30d",
+      "sha256": "3159f96de4b6addeff6d863377f80fdfbf74a2029c9d7a4832c589d2ae8a4801",
       "mode": 420
     },
     {
@@ -745,7 +745,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "5e4b5f1344a372d9ae87cb683594ca3678604b8d33c873a09a31297da526f05c",
+      "sha256": "a73d6e496bcabc54301dfbae8e3b167246376d4cfc36e25aa7af5085cd81bb78",
       "mode": 420
     },
     {
@@ -1434,7 +1434,7 @@
     },
     {
       "path": ".config/wlogout/style.css",
-      "sha256": "356737ac82eeac6f97cde964c3ab25a94be5214bb235fe4ff78f346ef194c723",
+      "sha256": "02f9a4c393366a249d5b3901a0770877cb968bab48ce00463433b4d553d78a74",
       "mode": 420
     },
     {
@@ -1449,7 +1449,7 @@
     },
     {
       "path": ".config/zed/settings.json",
-      "sha256": "9aa02996019c8f83b834fecd973fcba36732a48de637074c24800479278a5ca5",
+      "sha256": "4a0cb6765a0a0eb44495139445699835ea02043f4b4d8d3c244d571e6d0bf1c3",
       "mode": 420
     },
     {
