@@ -134,15 +134,19 @@ menupopup menucaption,
     corner-shape: round !important;
 }
 
-/* Sidebar rows use height constraints for their vertical space. */
+/* Zen supplies the vertical space through row heights and keeps content centered. */
 #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not(.tabbrowser-tab .tabbrowser-tab)
     > .tab-stack > .tab-background,
 #tabbrowser-tabs[orient="vertical"] :is(#tabs-newtab-button, #vertical-tabs-newtab-button) {
-    min-height: calc(var(--tab-min-height) - 4px) !important;
+    min-height: calc(var(--tab-min-height) - 8px) !important;
 }
 
 @media -moz-pref("zen.tabs.show-newtab-vertical") {
     #tabbrowser-tabs[orient="vertical"] #tabs-newtab-button {
-        max-height: calc(var(--tab-min-height) - 4px) !important;
+        max-height: calc(var(--tab-min-height) - 8px) !important;
+    }
+
+    #tabbrowser-tabs[orient="vertical"] #tabs-newtab-button > .toolbarbutton-text {
+        min-height: 0 !important;
     }
 }
