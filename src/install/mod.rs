@@ -970,7 +970,7 @@ pub fn parse(args: &[String]) -> Result<Options> {
             }
             "--config" => opt.config_only = true,
             "--portable-monitor" => opt.portable = true,
-            "--force" => opt.force = true,
+            "--overwrite" | "--force" => opt.force = true,
             "--skip-mirrors" => opt.skip_mirrors = true,
             "--interactive" => opt.interactive = true,
             "--help" | "-h" => opt.help = true,
@@ -992,7 +992,7 @@ pub fn parse(args: &[String]) -> Result<Options> {
         return fail("Choose yay or paru.");
     }
     if opt.force && opt.packages_only {
-        return fail("--force applies only to configuration");
+        return fail("--overwrite and --force apply only to configuration");
     }
     if opt.config_only && opt.packages {
         return fail("--config cannot be combined with package installation flags");
@@ -1126,7 +1126,8 @@ install
     ├── --dry-run           Preview packages and configuration
     ├── --apply             Apply installation with backups
     ├── --config            Deploy configuration and CLI only
-    ├── --force             Replace local settings instead of preserving edits
+    ├── --overwrite         Replace existing files managed by the config installer
+    ├── --force             Alias for --overwrite
     ├── --packages          Install packages only
     ├── --skip-mirrors      Skip the Reflector mirror refresh
     ├── --aur-helper NAME   yay or paru
@@ -1136,7 +1137,8 @@ install
 Examples:
   arch install --sddm
   arch install --binary --apply
-  arch install --config --dry-run"
+  arch install --config --dry-run
+  arch install --config --apply --overwrite"
         );
         return Ok(());
     }

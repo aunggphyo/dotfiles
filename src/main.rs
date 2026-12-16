@@ -67,6 +67,7 @@ arch
 │   ├── --binary\tPreview CLI installation; --apply installs it
 │   ├── --calendar\tInstall calendar integration
 │   ├── --config\tDeploy desktop configuration and CLI
+│   ├── --overwrite\tReplace existing managed configuration files
 │   ├── --packages\tInstall desktop packages only
 │   ├── --skip-mirrors\tSkip the Reflector mirror refresh
 │   ├── --dry-run\tPreview desktop installation

@@ -31,7 +31,8 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (GlobalStates.overviewOpen && /^(openwindow|closewindow|movewindow|workspace|focusedmon|monitor|activewindow|changefloatingmode|fullscreen|configreloaded|windowtitle|moveworkspace|openlayer|closelayer|pin|togglegroup|moveintogroup|moveoutofgroup)/.test(event.name))
+            if (GlobalStates.overviewOpen && (event.name === "custom" && event.data === "arch-window-order"
+                || /^(openwindow|closewindow|movewindow|workspace|focusedmon|monitor|activewindow|changefloatingmode|fullscreen|configreloaded|windowtitle|moveworkspace|openlayer|closelayer|pin|togglegroup|moveintogroup|moveoutofgroup)/.test(event.name)))
                 root.refresh();
         }
     }

@@ -1,6 +1,7 @@
 mod apps;
 mod popup_theme;
 pub(crate) use popup_theme::{rofi_theme, sync_appearance, theme as popup_palette};
+mod window_order;
 mod workspace;
 
 use crate::common::{Result, fail};
@@ -38,9 +39,21 @@ pub fn main(args: &[String]) -> Result<()> {
         [flag] if flag == "--help" || flag == "-h" => main(&[]),
         [command, rest @ ..] if command == "popup-theme" => popup_theme::main(rest),
         [command] if command == "overview-snapshot" => {
+            let mut clients = crate::workflows::hypr(&["clients"])?;
+            if let Some(clients) = clients.as_array_mut() {
+                clients.sort_by_cached_key(|client| {
+                    window_order::WindowOrder::new(
+                        client["workspace"]["id"].as_i64().unwrap_or(0),
+                        client["at"][0].as_i64().unwrap_or(0),
+                        client["at"][1].as_i64().unwrap_or(0),
+                        client["stableId"].as_str().unwrap_or(""),
+                        client["address"].as_str().unwrap_or(""),
+                    )
+                });
+            }
             println!(
                 "{}",
-                serde_json::json!({"clients": crate::workflows::hypr(&["clients"])?, "monitors": crate::workflows::hypr(&["monitors"])?})
+                serde_json::json!({"clients": clients, "monitors": crate::workflows::hypr(&["monitors"])?})
             );
             Ok(())
         }

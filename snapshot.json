@@ -545,12 +545,12 @@
     },
     {
       "path": ".config/waybar/config",
-      "sha256": "84ecbb588a79bdf5a0fa12ee65eafac1154092d96592e4e4dbcd2e7de336ab8b",
+      "sha256": "7109f7423d93e7084ea932a13b885814f2cf78957abc2ceded4e3f8ac89f7a86",
       "mode": 420
     },
     {
       "path": ".config/waybar/modules",
-      "sha256": "792526fd3a5aefb155307c5e9518ae5d459682853895ff4308f79e81207f0b7c",
+      "sha256": "511a666f6454992983cf7e142bae5a491d4388b87b8100638035f23f4278d130",
       "mode": 420
     },
     {
@@ -560,7 +560,7 @@
     },
     {
       "path": ".config/waybar/modulesgroups",
-      "sha256": "1a1888ed6eb7778cc8733851b37a7bb9c675eb2c96ebc604bb514abd05793d29",
+      "sha256": "f3e3924a03e9cc1327b89a8b070596371f0b6a1641c3a5105080f25a2b25fd24",
       "mode": 420
     },
     {
@@ -575,7 +575,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "71a7cde1305a278512f8c769d2a706b65324521d29680c483322ce87b040b2ba",
+      "sha256": "417169d2858a8d1f0c8ac1d7e174c32754b35bc996bd57473bbdca5d4b85b30d",
       "mode": 420
     },
     {
@@ -931,7 +931,7 @@
     },
     {
       "path": ".config/quickshell/overview/modules/overview/OverviewWidget.qml",
-      "sha256": "ef5f29f830297f0e6b6f5254ac6ccae88d1c8bee6e23385661810dfd3dbf9032",
+      "sha256": "c9863113b7c6e8ce54daeb0dcddbbe454e5c37e2900919526162eb9c9f83eedd",
       "mode": 420
     },
     {
@@ -956,7 +956,7 @@
     },
     {
       "path": ".config/quickshell/overview/services/HyprlandData.qml",
-      "sha256": "0ab0bd0b239512fcf4b1ff3310acf20b1d39861343602c63908bf6870523b7fb",
+      "sha256": "255d15a5f9f3d54e1e3aa041ed3cf5e09b8e7dd8e8e731befa4dcf9a784adbc6",
       "mode": 420
     },
     {

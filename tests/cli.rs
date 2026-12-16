@@ -96,6 +96,7 @@ fn install_flags_route_components_without_tools_and_reject_ambiguous_actions() {
     for output in [&help, &install_help] {
         assert!(output.contains("--packages"));
         assert!(output.contains("--config"));
+        assert!(output.contains("--overwrite"));
         assert!(!output.contains("--packages-only"));
         assert!(!output.contains("--config-only"));
     }
@@ -117,6 +118,7 @@ fn install_flags_route_components_without_tools_and_reject_ambiguous_actions() {
         &["install", "--sddm", "--binary"][..],
         &["install", "--calendar", "--calendar"][..],
         &["install", "--binary", "--config"][..],
+        &["install", "--packages", "--overwrite"][..],
     ] {
         assert!(!run(home, args).status.success());
     }
@@ -1930,6 +1932,10 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
     fs::write(target.join("keep-user-file"), "user content").unwrap();
     let config = target.join(".config/arch/notifications/config.json");
     fs::write(&config, r#"{"control-center-height":426}"#).unwrap();
+    let starship = target.join(".config/starship.toml");
+    let shipped_starship = fs::read(&starship).unwrap();
+    let local_starship = b"add_newline = false\n";
+    fs::write(&starship, local_starship).unwrap();
     use std::os::unix::fs::MetadataExt;
     let unchanged = target.join(".config/waybar/modulesgroups");
     let inode = fs::metadata(&unchanged).unwrap().ino();
@@ -1948,9 +1954,15 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
     );
     assert!(style.is_symlink());
     assert_eq!(fs::metadata(&unchanged).unwrap().ino(), inode);
-    let mut forced = args.to_vec();
-    forced.push("--force");
-    success(run(home, &forced));
+    assert_eq!(fs::read(&starship).unwrap(), local_starship);
+    let mut overwrite_preview = preview.to_vec();
+    overwrite_preview.push("--overwrite");
+    assert!(success(run(home, &overwrite_preview)).contains("Update: .config/starship.toml"));
+    assert_eq!(fs::read(&starship).unwrap(), local_starship);
+    let mut overwrite = args.to_vec();
+    overwrite.push("--overwrite");
+    success(run(home, &overwrite));
+    assert_eq!(fs::read(&starship).unwrap(), shipped_starship);
     assert!(!style.is_symlink());
     assert_eq!(
         json(".config/arch/notifications/config.json")["control-center-height"],

@@ -896,3 +896,44 @@ menu menuitem:active,
 #window label.medium-fallback { font-weight: 500; }
 menu menuitem label { font-weight: 500; }
 menu menuitem accelerator, tooltip label { font-weight: 400; }
+
+/* Native Running Applications items share the controls and tray dimensions. */
+#controls.running-applications #running-app-item {
+  min-width: 20px;
+  min-height: 21px;
+  margin: 1px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: @waybar_text;
+  box-shadow: none;
+  outline: none;
+  transition: background-color 70ms, color 70ms;
+}
+
+#controls.running-applications #running-app-item #running-app-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+#controls.running-applications #running-app-item image {
+  -gtk-icon-style: regular;
+  -gtk-icon-effect: none;
+}
+
+#controls.running-applications #running-app-item:hover {
+  background-color: @bar_hover;
+  color: @waybar_hover_text;
+  transition-duration: 70ms;
+}
+
+#controls.running-applications #running-app-item.selected {
+  background-color: transparent;
+  color: @waybar_hover_text;
+}
+
+#controls.running-applications #running-app-item.running-app-active-paint,
+#controls.running-applications #running-app-item:active {
+  background-color: @bar_active;
+  color: @waybar_hover_text;
+}

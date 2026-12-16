@@ -152,41 +152,38 @@ Item {
             implicitWidth: workspaceColumnLayout.implicitWidth
             implicitHeight: workspaceColumnLayout.implicitHeight
 
+            // Traversal follows the snapshot order; stacking still uses the
+            // compositor's pinned, floating and focus-history rules.
+            readonly property var orderedToplevels: {
+                const byAddress = new Map(ToplevelManager.toplevels.values.map(toplevel => [
+                    `0x${toplevel.HyprlandToplevel.address}`, toplevel
+                ]));
+                return root.windows.filter(win => win.mapped !== false && !win.hidden
+                    && root.visibleWorkspaceIds.indexOf(win.workspace?.id) !== -1)
+                    .map(win => byAddress.get(win.address)).filter(Boolean);
+            }
+            readonly property var stackRanks: {
+                const stack = ToplevelManager.toplevels.values.filter(toplevel =>
+                    orderedToplevels.includes(toplevel));
+                stack.sort((a, b) => {
+                    const winA = root.windowByAddress[`0x${a.HyprlandToplevel.address}`];
+                    const winB = root.windowByAddress[`0x${b.HyprlandToplevel.address}`];
+                    if (winA?.pinned !== winB?.pinned)
+                        return winA?.pinned ? 1 : -1;
+                    if (winA?.floating !== winB?.floating)
+                        return winA?.floating ? 1 : -1;
+                    return (winB?.focusHistoryID ?? 0) - (winA?.focusHistoryID ?? 0);
+                });
+                return new Map(stack.map((toplevel, index) => [
+                    `0x${toplevel.HyprlandToplevel.address}`, index
+                ]));
+            }
+
             Repeater { // Window repeater
-                model: ScriptModel {
-                    values: {
-                        return ToplevelManager.toplevels.values.filter((toplevel) => {
-                            const address = `0x${toplevel.HyprlandToplevel.address}`
-                            var win = windowByAddress[address]
-                            return win?.mapped !== false && !win?.hidden
-                                && root.visibleWorkspaceIds.indexOf(win?.workspace?.id) !== -1;
-                        }).sort((a, b) => {
-                            // Proper stacking order based on Hyprland's window properties
-                            const addrA = `0x${a.HyprlandToplevel.address}`
-                            const addrB = `0x${b.HyprlandToplevel.address}`
-                            const winA = windowByAddress[addrA]
-                            const winB = windowByAddress[addrB]
-                            
-                            // 1. Pinned windows are always on top
-                            if (winA?.pinned !== winB?.pinned) {
-                                return winA?.pinned ? 1 : -1
-                            }
-                            
-                            // 2. Floating windows above tiled windows
-                            if (winA?.floating !== winB?.floating) {
-                                return winA?.floating ? 1 : -1
-                            }
-                            
-                            // 3. Within same category, sort by focus history
-                            // Lower focusHistoryID = more recently focused = higher in stack
-                            return (winB?.focusHistoryID ?? 0) - (winA?.focusHistoryID ?? 0)
-                        })
-                    }
-                }
+                model: ScriptModel { values: windowSpace.orderedToplevels }
                 delegate: OverviewWindow {
                     id: window
                     required property var modelData
-                    required property int index
                     property int monitorId: windowData?.monitor
                     property var monitor: HyprlandData.monitors.find(m => m.id === monitorId)
                     property var address: `0x${modelData.HyprlandToplevel.address}`
@@ -231,7 +228,7 @@ Item {
                         }
                     }
 
-                    z: atInitPosition ? (root.windowZ + index) : root.windowDraggingZ
+                    z: atInitPosition ? (root.windowZ + (windowSpace.stackRanks.get(address) ?? 0)) : root.windowDraggingZ
                     Drag.hotSpot.x: targetWindowWidth / 2
                     Drag.hotSpot.y: targetWindowHeight / 2
                     MouseArea {

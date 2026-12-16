@@ -6,9 +6,9 @@
       "custom/cava_mviz"
     ]
   },
-  "group/controls#title": {
+  "group/controls#running-applications": {
     "orientation": "horizontal",
-    "modules": ["hyprland/window"]
+    "modules": ["custom/running-applications"]
   },
   "group/connectivity": {
     "orientation": "horizontal",

@@ -4,6 +4,8 @@ fn main() {
     println!("cargo:rerun-if-changed=src/font_weight.rs");
     println!("cargo:rerun-if-changed=src/waybar/native/gtk3.rs");
     println!("cargo:rerun-if-changed=src/waybar/native/tray.rs");
+    println!("cargo:rerun-if-changed=src/waybar/native/running_apps.rs");
+    println!("cargo:rerun-if-changed=src/desktop/window_order.rs");
     println!("cargo:rerun-if-changed=src/install/chooser_dialog.rs");
     build_module("src/install/chooser.rs", "chooser", "chooser.so");
     build_module(

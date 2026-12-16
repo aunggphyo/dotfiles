@@ -3,6 +3,7 @@
 #[path = "../../font_weight.rs"]
 mod font_weight;
 mod gtk3;
+mod running_apps;
 mod tray;
 use gtk3::*;
 use std::{
@@ -481,7 +482,16 @@ unsafe fn watch_container(widget: Ptr, name: &[u8]) {
 
 unsafe extern "C" fn scan(widget: Ptr, _: Ptr) {
     let name = unsafe { CStr::from_ptr(gtk_widget_get_name(widget)) }.to_bytes();
-    unsafe { watch_container(widget, name) };
+    unsafe {
+        if gtk_style_context_has_class(
+            gtk_widget_get_style_context(widget),
+            c"running-applications".as_ptr(),
+        ) == 0
+        {
+            watch_container(widget, name);
+        }
+        running_apps::scan(widget, name);
+    }
     if let Some(&module) = MODULES.iter().find(|module| module.as_bytes() == name)
         && unsafe { g_object_get_data(widget, DATA.as_ptr()).is_null() }
     {
