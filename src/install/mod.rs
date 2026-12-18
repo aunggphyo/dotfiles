@@ -39,6 +39,16 @@ const RETIRED_TERMINAL_CONFIGS: &[(&str, &str)] = &[
 
 const STATE_DIR: &str = ".local/state/arch";
 
+// Route early session messages to the same daemon Hyprland starts, even
+// when another provider (e.g. Dunst) ships a system-wide activation file.
+const NOTIFICATIONS_PATH: &str =
+    ".local/share/dbus-1/services/org.freedesktop.Notifications.service";
+const NOTIFICATIONS_SERVICE: &str = "[D-BUS Service]
+Name=org.freedesktop.Notifications
+SystemdService=arch-notify.service
+Exec=/usr/bin/systemctl --user start arch-notify.service
+";
+
 const SECRETS_PATH: &str = ".local/share/dbus-1/services/org.freedesktop.secrets.service";
 const SECRETS_SERVICE: &str = "[D-BUS Service]
 Name=org.freedesktop.secrets
@@ -92,6 +102,7 @@ pub fn preflight(repo: &Path, target: &Path) -> Result<Vec<Entry>> {
             Path::new(STATE_DIR).join("backups/.probe"),
             PathBuf::from(crate::desktop::INSTALL_PATH),
             PathBuf::from(SECRETS_PATH),
+            PathBuf::from(NOTIFICATIONS_PATH),
             PathBuf::from(deploy::BASE),
         ])
         .chain(
@@ -411,6 +422,8 @@ fn install_snapshot(
     // Older snapshots already supply their own activation file.
     let revision = deploy::revision(repo);
     let zen_changes = zen::changes(repo, target)?;
+    let generate_notifications =
+        desktop_binary.is_some() && !files.iter().any(|item| item.path == NOTIFICATIONS_PATH);
     let generate_secrets = !files.iter().any(|item| item.path == SECRETS_PATH);
     println!(
         "{}: {} files -> {}",
@@ -419,6 +432,7 @@ fn install_snapshot(
             + 3 * usize::from(desktop_binary.is_some())
             + zen_changes.len()
             + usize::from(generate_secrets)
+            + usize::from(generate_notifications)
             + usize::from(revision.is_some()),
         target.display()
     );
@@ -464,7 +478,7 @@ fn install_snapshot(
             Binary(&'a Path),
             GtkModule(&'static [u8]),
             RemoveRetiredFile,
-            SecretsService,
+            Activation(&'static str),
             Revision(&'a str),
             Zen(Change),
         }
@@ -541,7 +555,18 @@ fn install_snapshot(
             )
             .chain(retired_links)
             .chain(retired_terminal_configs)
-            .chain(generate_secrets.then(|| (PathBuf::from(SECRETS_PATH), Source::SecretsService)))
+            .chain(generate_secrets.then(|| {
+                (
+                    PathBuf::from(SECRETS_PATH),
+                    Source::Activation(SECRETS_SERVICE),
+                )
+            }))
+            .chain(generate_notifications.then(|| {
+                (
+                    PathBuf::from(NOTIFICATIONS_PATH),
+                    Source::Activation(NOTIFICATIONS_SERVICE),
+                )
+            }))
             .chain(
                 revision
                     .as_deref()
@@ -569,14 +594,14 @@ fn install_snapshot(
                 Source::Binary(binary) => Change::binary(&dest, binary)?,
                 Source::GtkModule(bytes) => Change::file(&dest, bytes, 0o644)?,
                 Source::RemoveRetiredFile => Change::Remove,
-                Source::SecretsService if existed && !force => {
-                    if !is_link(&dest) && fs::read(&dest)? == SECRETS_SERVICE.as_bytes() {
+                Source::Activation(service) if existed && !force => {
+                    if !is_link(&dest) && fs::read(&dest)? == service.as_bytes() {
                         Change::Same
                     } else {
                         Change::Keep
                     }
                 }
-                Source::SecretsService => Change::file(&dest, SECRETS_SERVICE.as_bytes(), 0o644)?,
+                Source::Activation(service) => Change::file(&dest, service.as_bytes(), 0o644)?,
                 Source::Zen(change) => change,
                 Source::Revision(id) => Change::file(&dest, id.as_bytes(), 0o600)?,
             };

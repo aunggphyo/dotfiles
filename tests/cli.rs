@@ -1909,6 +1909,20 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
             .unwrap()
             .contains("ExecStart=%h/.local/bin/arch notifyd")
     );
+    let activation =
+        target.join(".local/share/dbus-1/services/org.freedesktop.Notifications.service");
+    let shipped_activation = fs::read_to_string(&activation).unwrap();
+    assert!(
+        shipped_activation
+            .lines()
+            .any(|line| line == "Name=org.freedesktop.Notifications")
+    );
+    assert!(
+        shipped_activation
+            .lines()
+            .any(|line| line == "SystemdService=arch-notify.service")
+    );
+    fs::write(&activation, "custom provider").unwrap();
     let binary = target.join(".local/bin/arch");
     assert!(
         success(
@@ -1952,6 +1966,7 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
         json(".config/arch/notifications/config.json")["control-center-height"],
         426
     );
+    assert_eq!(fs::read_to_string(&activation).unwrap(), "custom provider");
     assert!(style.is_symlink());
     assert_eq!(fs::metadata(&unchanged).unwrap().ino(), inode);
     assert_eq!(fs::read(&starship).unwrap(), local_starship);
@@ -1962,6 +1977,7 @@ fn configuration_install_deploys_arch_quick_settings_and_supports_repeat_updates
     let mut overwrite = args.to_vec();
     overwrite.push("--overwrite");
     success(run(home, &overwrite));
+    assert_eq!(fs::read_to_string(&activation).unwrap(), shipped_activation);
     assert_eq!(fs::read(&starship).unwrap(), shipped_starship);
     assert!(!style.is_symlink());
     assert_eq!(
