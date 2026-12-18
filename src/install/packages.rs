@@ -144,6 +144,7 @@ pub const OFFICIAL: &[&str] = &[
     "libpulse",            // pactl/paplay used by audio controls and system sounds
     "sof-firmware",        // Load Sound Open Firmware for supported audio hardware
     "wireplumber",         // Manage PipeWire devices and routing policy
+    "rtkit",               // Allow PipeWire to request realtime scheduling
     "pamixer",             // Audio backend called by arch volume
     "pavucontrol",         // Adjust audio streams and devices from a GUI
     "playerctl",           // Installed Waybar dependency; arch uses MPRIS directly

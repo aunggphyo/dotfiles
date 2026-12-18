@@ -784,7 +784,7 @@ fn backup_selects_active_dependencies_and_prunes_only_managed_files() {
         [0xff, 0x00, 0x80]
     );
     assert!(
-        fs::read_to_string(output.join(".config/hypr/lua/startup.lua"))
+        !fs::read_to_string(output.join(".config/hypr/lua/startup.lua"))
             .unwrap()
             .contains("fcitx5 -d")
     );

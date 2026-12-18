@@ -235,6 +235,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "quickshell/config.json",
         "sddm",
         "mpv",
+        "systemd/system/arch-docker-bridges.service",
         "systemd/user/arch-notify.service",
         "systemd/user/waybar.service.d/tooltips.conf",
         "systemd/user/xdg-desktop-portal-gtk.service.d/chooser.conf",
@@ -488,7 +489,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
     let startup = hypr.join("lua/startup.lua");
     generated.insert(startup.clone(), fs::read_to_string(startup)?.replace(
         "  \"$HOME/.config/hypr/initial-boot.sh\",",
-        "  -- \"$HOME/.config/hypr/initial-boot.sh\", -- Stock theme reset excluded from this snapshot.\n  \"fcitx5 -d\", -- Start the saved English/Burmese input configuration."));
+        "  -- \"$HOME/.config/hypr/initial-boot.sh\", -- Stock theme reset excluded from this snapshot."));
     for name in ["decorations.lua", "laptops.lua", "settings.lua"] {
         let p = hypr.join("lua").join(name);
         if selected.contains(&p) {

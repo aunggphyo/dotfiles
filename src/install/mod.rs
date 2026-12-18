@@ -422,9 +422,23 @@ fn install_snapshot(
     // Older snapshots already supply their own activation file.
     let revision = deploy::revision(repo);
     let zen_changes = zen::changes(repo, target)?;
-    let generate_notifications =
-        desktop_binary.is_some() && !files.iter().any(|item| item.path == NOTIFICATIONS_PATH);
-    let generate_secrets = !files.iter().any(|item| item.path == SECRETS_PATH);
+    // Only the live home can rely on this machine's system activation files.
+    let live = target == home()?;
+    let dunst_routes_to_arch = live
+        && fs::read_link(target.join(".config/systemd/user/dunst.service"))
+            .is_ok_and(|link| link == Path::new("arch-notify.service"))
+        && fs::read_to_string("/usr/share/dbus-1/services/org.knopwob.dunst.service")
+            .is_ok_and(|s| s.lines().any(|line| line == "SystemdService=dunst.service"));
+    let system_keyring = live
+        && fs::read_to_string("/usr/share/dbus-1/services/org.freedesktop.secrets.service")
+            .is_ok_and(|s| {
+                s.lines()
+                    .any(|line| line.starts_with("Exec=/usr/bin/gnome-keyring-daemon "))
+            });
+    let generate_notifications = desktop_binary.is_some()
+        && !dunst_routes_to_arch
+        && !files.iter().any(|item| item.path == NOTIFICATIONS_PATH);
+    let generate_secrets = !system_keyring && !files.iter().any(|item| item.path == SECRETS_PATH);
     println!(
         "{}: {} files -> {}",
         if apply { "Install" } else { "Preview" },

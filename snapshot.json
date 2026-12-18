@@ -178,7 +178,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "cfa12b6d4d69a9ba7e06a7c42a2c3a2fd48d8d94014a160ab686ba6fe44be8bc",
+      "sha256": "04ce3ce2ee177c589490e60b46594d2e38fb8bbafd4e922965396c2ce7212118",
       "mode": 420
     },
     {
@@ -980,7 +980,7 @@
     },
     {
       "path": ".config/quickshell/qs_hyprview/common/Appearance.qml",
-      "sha256": "2511f810feac27b64c52702e2f1d9f6bf7883803754749be9b577aceb6807a66",
+      "sha256": "3a9c181dd9457bfde14238036afd9077121891dd2dbd9699763a4a49f19aaeba",
       "mode": 420
     },
     {
@@ -1055,7 +1055,7 @@
     },
     {
       "path": ".config/quickshell/qs_hyprview/modules/SearchBox.qml",
-      "sha256": "2bd5b9ab09e5608a570765a9ffc9b6bf9fef4040546187ae670f0311e4deb8c0",
+      "sha256": "7d959b895211edb36780572a8514adef1549e5dce071eef73635d27ff928caa6",
       "mode": 420
     },
     {

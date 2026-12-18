@@ -25,7 +25,7 @@ local startup_commands = {
   { "gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", "appmenu:" },
   { "$HOME/.local/bin/arch", "wallpaperdaemon" },
   { "$HOME/.local/bin/arch", "waybarstartup" },
-  { "fcitx5", "-d" }, -- Start the saved English/Burmese input configuration.
+  -- XDG autostart already starts Fcitx5 for this session.
   { "dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "XDG_CURRENT_DESKTOP", "WEATHER_UNITS", "TERMINAL" },
   { "systemctl", "--user", "import-environment", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "XDG_CURRENT_DESKTOP", "WEATHER_UNITS", "TERMINAL" },
   { "$HOME/.local/bin/arch", "polkit" },
@@ -53,7 +53,6 @@ local startup_commands = {
   -- arch luaconfigwatch watches the loaded directories and pokes the entrypoint.
   { "$HOME/.local/bin/arch", "luaconfigwatch" },
   { "$HOME/.local/bin/arch", "hyprsunset", "init" },
-  { "$HOME/.local/bin/arch", "dropterminal", "--startup" },
   -- Clipboard history: one supervised watcher handles every offered type
   -- (text, images, uri-lists) and is restarted if wl-paste dies.
   { "$HOME/.local/bin/arch", "clipboardwatcher" },
