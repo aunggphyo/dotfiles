@@ -215,7 +215,7 @@ pub const OFFICIAL: &[&str] = &[
 #[rustfmt::skip]
 pub const AUR: &[&str] = &[
     /*** Browsing, messaging, and remote access ***/
-    "brave-bin",       // Brave desktop web browser
+    "google-chrome",   // Google Chrome stable web browser
     "zen-browser-bin", // Zen desktop web browser
     "viber",           // Viber desktop messaging and calls
     "anydesk-bin",     // AnyDesk remote desktop access client
