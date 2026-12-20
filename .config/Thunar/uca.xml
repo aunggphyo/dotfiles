@@ -17,8 +17,8 @@
 	<submenu></submenu>
 	<unique-id>1703572977408169-1</unique-id>
 	<!-- Thunar shell-quotes the substituted path. -->
-	<command>kitty --directory %f</command>
-	<description>Open Kitty in this folder</description>
+	<command>ghostty --working-directory=%f</command>
+	<description>Open Ghostty in this folder</description>
 	<range></range>
 	<patterns>*</patterns>
 	<startup-notify/>

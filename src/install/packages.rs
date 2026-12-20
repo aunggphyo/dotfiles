@@ -77,7 +77,7 @@ pub const OFFICIAL: &[&str] = &[
     "kvantum-qt5",         // qt5ct selects the Kvantum style too
 
     /*** Terminal and shell ***/
-    "kitty",                   // Default terminal emulator
+    "ghostty",                 // Default terminal emulator
     "xdg-terminal-exec",       // Resolve the default terminal for desktop launchers
     "zsh",                     // Interactive shell configured by the dotfiles
     "starship",                // Render the customized shell prompt

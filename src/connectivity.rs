@@ -16,7 +16,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     io::{self, Write},
     os::fd::AsFd,
     process::Command,
@@ -29,6 +29,7 @@ const NM_ROOT: &str = "/org/freedesktop/NetworkManager";
 const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
 const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
 const WIFI: &str = "org.freedesktop.NetworkManager.Device.Wireless";
+const DEVICE_STATE_UNAVAILABLE: u32 = 20;
 const WIFI_CREATE_CAPABILITIES: u32 = 0x40 | 0x80; // AP or ad-hoc
 const AP: &str = "org.freedesktop.NetworkManager.AccessPoint";
 const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
@@ -295,12 +296,30 @@ struct Model {
     completed: RefCell<Vec<Value>>,
 }
 
+fn action_error(error: Box<dyn std::error::Error>) -> String {
+    match error.downcast::<glib::Error>() {
+        Ok(mut error) => {
+            gio::DBusError::strip_remote_error(&mut error);
+            error.message().to_owned()
+        }
+        Err(error) => error.to_string(),
+    }
+}
+
+struct WifiScan {
+    id: u32,
+    waiting: HashSet<String>,
+    error: Option<String>,
+}
+
 struct Service {
     conn: DBusConnection,
     network: Model,
     bluetooth: Model,
     visible: Cell<bool>,
     network_visible: Cell<bool>,
+    scan: RefCell<Option<WifiScan>>,
+    discovery_request: Cell<Option<u32>>,
     discovery: Cell<bool>,
     busy_discovery: Cell<bool>,
     owned_discovery: RefCell<Vec<String>>,
@@ -350,6 +369,77 @@ impl Service {
             }
             model.running.set(false);
         });
+    }
+
+    // RequestScan only acknowledges the request. LastScan changes separately
+    // on each radio, and may arrive before its method reply.
+    fn scan(self: &Rc<Self>, id: u32) {
+        if self.scan.borrow().is_some() {
+            return;
+        }
+        let adapters: Vec<_> = self.network.value.borrow()["adapters"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+        if adapters.is_empty() {
+            emit(&json!({"completed":[{"id":id,"error":"No Wi-Fi adapter available."}]}));
+            return;
+        }
+        self.scan.replace(Some(WifiScan {
+            id,
+            waiting: adapters.iter().cloned().collect(),
+            error: None,
+        }));
+        for adapter in adapters {
+            let service = self.clone();
+            glib::MainContext::default().spawn_local(async move {
+                let args = (HashMap::<String, Variant>::new(),).to_variant();
+                if let Err(error) =
+                    invoke(&service.conn, NM, &adapter, WIFI, "RequestScan", Some(args)).await
+                    && service
+                        .scan
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|scan| scan.id == id)
+                {
+                    service.finish_scan(Some(&adapter), Some(action_error(error)));
+                }
+            });
+        }
+    }
+
+    // A radio disappearing ends its part of the scan. A service or power
+    // loss cancels the entire request, including any outstanding replies.
+    fn finish_scan(&self, adapter: Option<&str>, error: Option<String>) {
+        let mut current = self.scan.borrow_mut();
+        let Some(scan) = current.as_mut() else { return };
+        if let Some(adapter) = adapter {
+            if !scan.waiting.remove(adapter) {
+                return;
+            }
+            if error.is_some() {
+                scan.error = error;
+            }
+            if !scan.waiting.is_empty() {
+                return;
+            }
+        }
+        emit(&json!({"completed":[{"id":scan.id,"error":scan.error}]}));
+        *current = None;
+    }
+
+    fn discovery_ended(&self, adapter: &str) {
+        let mut owned = self.owned_discovery.borrow_mut();
+        if let Some(index) = owned.iter().position(|path| path == adapter) {
+            owned.swap_remove(index);
+            if owned.is_empty() && !self.busy_discovery.get() {
+                self.discovery.set(false);
+                emit(&json!({"discovering":false}));
+            }
+        }
     }
 
     fn discovery(self: &Rc<Self>) {
@@ -405,7 +495,8 @@ impl Service {
                     }
                 }
             }
-            emit(&json!({"discovering":!service.owned_discovery.borrow().is_empty()}));
+            let completed = service.discovery_request.take().map(|id| json!([{"id":id}]));
+            emit(&json!({"discovering":!service.owned_discovery.borrow().is_empty(),"completed":completed}));
             service.busy_discovery.set(false);
         });
     }
@@ -429,7 +520,12 @@ impl Service {
                 }
                 return;
             }
+            "scan" if req.kind == "network" => {
+                self.scan(req.id);
+                return;
+            }
             "discover" => {
+                self.discovery_request.set(Some(req.id));
                 self.discovery.set(req.enabled);
                 self.discovery();
                 return;
@@ -455,15 +551,7 @@ impl Service {
                 service.discovery.set(false);
                 service.discovery();
             }
-            let error = result
-                .err()
-                .map(|error| match error.downcast::<glib::Error>() {
-                    Ok(mut error) => {
-                        gio::DBusError::strip_remote_error(&mut error);
-                        error.message().to_owned()
-                    }
-                    Err(error) => error.to_string(),
-                });
+            let error = result.err().map(action_error);
             model
                 .completed
                 .borrow_mut()
@@ -546,24 +634,6 @@ async fn perform(conn: &DBusConnection, state: &Value, req: &Request) -> Result<
                     Some((NM, "WirelessEnabled", req.enabled.to_variant()).to_variant()),
                 )
                 .await?;
-            }
-            "scan" => {
-                for adapter in state["adapters"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                {
-                    invoke(
-                        conn,
-                        NM,
-                        adapter,
-                        WIFI,
-                        "RequestScan",
-                        Some((HashMap::<String, Variant>::new(),).to_variant()),
-                    )
-                    .await?;
-                }
             }
             "connect" => {
                 let row = item(state, "available", &req.key)?;
@@ -771,6 +841,8 @@ pub fn serve() -> Result<()> {
         bluetooth: Model::default(),
         visible: Cell::new(false),
         network_visible: Cell::new(false),
+        scan: RefCell::default(),
+        discovery_request: Cell::default(),
         discovery: Cell::new(false),
         busy_discovery: Cell::new(false),
         owned_discovery: RefCell::default(),
@@ -791,6 +863,33 @@ pub fn serve() -> Result<()> {
                         let iface = signal.parameters.child_value(0);
                         let props = signal.parameters.child_value(1);
                         let props = VariantDict::new(Some(&props));
+                        let turned_off = |key: &str| props.lookup::<bool>(key) == Ok(Some(false));
+                        match iface.str() {
+                            Some(WIFI) if props.contains("LastScan") => {
+                                service.finish_scan(Some(signal.object_path), None);
+                            }
+                            Some(NM)
+                                if [
+                                    "WirelessEnabled",
+                                    "NetworkingEnabled",
+                                    "WirelessHardwareEnabled",
+                                ]
+                                .into_iter()
+                                .any(turned_off) =>
+                            {
+                                service.finish_scan(None, None)
+                            }
+                            Some(DEVICE)
+                                if turned_off("Managed")
+                                    || prop::<u32>(&props, "State") == DEVICE_STATE_UNAVAILABLE =>
+                            {
+                                service.finish_scan(Some(signal.object_path), None);
+                            }
+                            Some(ADAPTER) if turned_off("Powered") || turned_off("Discovering") => {
+                                service.discovery_ended(signal.object_path);
+                            }
+                            _ => {}
+                        }
                         let fields: &[&str] = match iface.str() {
                             Some(NM) => &[
                                 "NetworkingEnabled",
@@ -812,9 +911,25 @@ pub fn serve() -> Result<()> {
                         };
                         fields.iter().any(|key| props.contains(key))
                     }
-                    "InterfacesAdded" | "InterfacesRemoved" | "DeviceAdded" | "DeviceRemoved"
-                    | "AccessPointAdded" | "AccessPointRemoved" | "NewConnection"
-                    | "ConnectionRemoved" | "Updated" | "Removed" => true,
+                    "DeviceRemoved" => {
+                        if let Some(path) = signal.parameters.child_value(0).str() {
+                            service.finish_scan(Some(path), None);
+                        }
+                        true
+                    }
+                    "InterfacesRemoved" => {
+                        if !network
+                            && let Some((path, interfaces)) =
+                                signal.parameters.get::<(ObjectPath, Vec<String>)>()
+                            && interfaces.iter().any(|iface| iface == ADAPTER)
+                        {
+                            service.discovery_ended(&path);
+                        }
+                        true
+                    }
+                    "InterfacesAdded" | "DeviceAdded" | "AccessPointAdded"
+                    | "AccessPointRemoved" | "NewConnection" | "ConnectionRemoved" | "Updated"
+                    | "Removed" => true,
                     _ => false,
                 };
                 if relevant {
@@ -826,10 +941,14 @@ pub fn serve() -> Result<()> {
     let _owners = bus::watch_owners(&conn, {
         let service = service.clone();
         move |name| match name {
-            NM => service.update(true),
+            NM => {
+                service.finish_scan(None, None);
+                service.update(true);
+            }
             BLUEZ => {
                 service.owned_discovery.take();
                 service.discovery.set(false);
+                service.discovery();
                 service.update(false);
             }
             _ => (),

@@ -26,7 +26,7 @@ ShellRoot {
     property bool backendReady: false
     property var requested: new Set()
     property string queuedKey: ""
-    property int selectedIndex: 0
+    property alias selectedIndex: panel.selectedIndex
     readonly property string query: search.text.toLowerCase().trim()
     readonly property var results: {
         const items = snapshot?.items ?? [];
@@ -71,22 +71,15 @@ ShellRoot {
     }
 
     function moveSelection(step: int) {
-        if (!results.length)
-            return;
-        select((selectedIndex + step + results.length) % results.length);
+        panel.moveSelection(grid, results.length, step, 1);
     }
 
     function moveRow(step: int) {
-        const rows = Math.ceil(results.length / grid.columns);
-        if (rows < 2)
-            return;
-        const row = (Math.floor(selectedIndex / grid.columns) + step + rows) % rows;
-        select(Math.min(row * grid.columns + selectedIndex % grid.columns, results.length - 1));
+        panel.moveSelection(grid, results.length, step, grid.columns);
     }
 
     function select(index: int) {
-        selectedIndex = index;
-        grid.positionViewAtIndex(index, GridView.Contain);
+        panel.selectIndex(grid, index);
     }
 
     function send(index: int, preview: bool) {
@@ -293,7 +286,7 @@ ShellRoot {
 
                         HoverHandler {
                             cursorShape: Qt.PointingHandCursor
-                            onPointChanged: if (hovered && panel.pointerMoved(point.scenePosition)) root.selectedIndex = tile.index
+                            onPointChanged: if (hovered) panel.hoverIndex(tile.index, point.scenePosition)
                         }
                         TapHandler { onTapped: root.applySelection(tile.index) }
                     }

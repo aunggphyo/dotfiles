@@ -204,8 +204,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
         }
     }
     for name in [
-        "kitty.conf",
-        "kitty-colors.conf",
+        "ghostty.conf",
         "hyprview-layout.conf",
         "display-layouts.json",
     ] {
@@ -215,7 +214,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             &mut selected,
         )?;
     }
-    for (_, file) in SSH_DESKTOP_FILES {
+    for (_, file) in DESKTOP_FILES {
         add(home, file, &mut selected)?;
     }
     add(home, ".zshrc", &mut selected)?;
@@ -247,9 +246,8 @@ pub fn collect(home: &Path) -> Result<Selection> {
         "swappy/config",
         "fontconfig/conf.d/60-desktop-font.conf",
         "fontconfig/conf.d/61-arch-lucide.conf",
-        "kitty/kitty.conf",
-        "kitty/theme.conf",
-        "kitty/keybindings.conf",
+        "ghostty/config",
+        "ghostty/wallust.conf",
         "xdg-terminals.list",
         "fcitx5/config",
         "fcitx5/profile",
@@ -403,12 +401,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             candidates.push(p);
         }
     }
-    for name in [
-        "wallust.toml",
-        "wallust-hyprland.conf",
-        "wallust-kitty.toml",
-        "wallust-kitty-v4.toml",
-    ] {
+    for name in ["wallust.toml", "wallust-hyprland.conf"] {
         add(home, &format!(".config/hypr/wallust/{name}"), &mut selected)?;
     }
     add(home, ".config/hypr/wallust/templates", &mut selected)?;
@@ -469,7 +462,7 @@ pub fn collect(home: &Path) -> Result<Selection> {
             &mut selected,
         )?;
     }
-    for root in ["qt5ct", "qt6ct", "gtk-3.0", "gtk-4.0"] {
+    for root in ["ghostty", "qt5ct", "qt6ct", "gtk-3.0", "gtk-4.0"] {
         let base = home.join(".config").join(root);
         let text = selected
             .iter()

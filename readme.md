@@ -44,9 +44,9 @@ The installer saves the current commit, fast-forwards a clean `main` checkout, b
 
 Use `./install.sh --update` from a local checkout. Running `arch update` alone applies the current checkout without fetching or building. Without a saved commit it treats differences from `HEAD` as local edits.
 
-## SSH from Kitty
+## Ghostty
 
-External SSH sessions inherit the terminal's capabilities from Kitty. If a remote host lacks the `xterm-kitty` terminfo entry, connect with `kitten ssh HOST` from Kitty to install it on the remote account.
+Ghostty is the default terminal. Use `Super+Return` for a new window and `Super+Shift+Return` for the dropdown terminal. The terminal configuration and `Alt+S` shortcuts live in [Ghostty config](.config/ghostty/config).
 
 ## Guides
 

@@ -209,6 +209,7 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
         gtk_widget_destroy(window);
         assert!(tips().is_empty());
         assert!(STATE.with(|state| state.borrow().leases.is_empty()));
+        running_apps::tests::workspace_groups();
     }
     println!(
         "PASS: five tooltip modules and two connectivity surfaces, 250 cycles, updates, overlapping owners, fresh hover, disabled Calendar, owner death, widget cleanup"

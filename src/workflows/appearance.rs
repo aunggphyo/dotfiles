@@ -148,6 +148,17 @@ fn refresh() -> Result<()> {
     let light = settings().is_some_and(|settings| settings.string(KEY) == "prefer-light");
     let config = config()?;
     crate::desktop::sync_appearance(&config, light)?;
+    let terminal = config.join("ghostty/appearance.conf");
+    if config.join("ghostty/config").is_file() {
+        save(
+            &terminal,
+            if light {
+                "config-file = ?wallust.conf\n"
+            } else {
+                ""
+            },
+        )?;
+    }
     super::wallpaper::colors(None)?;
     if let Ok(bus) = crate::bus::connect(gio::BusType::Session) {
         let _ = bus.call_sync(

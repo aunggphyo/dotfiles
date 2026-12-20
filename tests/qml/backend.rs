@@ -38,6 +38,7 @@ fn backend() {
         json!([]),
     );
     let mut refuse = true;
+    let mut scan = None;
     for line in std::io::stdin().lock().lines() {
         let req = parse(&line.unwrap());
         let mut done = json!({"id":req["id"]});
@@ -56,7 +57,18 @@ fn backend() {
                     };
                 }
             }
-            "scan" => network["available"][1]["signal"] = json!(21),
+            "scan" => {
+                assert!(scan.replace(done).is_none());
+                continue;
+            }
+            "finishFixtureScan" => {
+                done = scan.take().unwrap();
+                network["available"][1]["signal"] = json!(21);
+            }
+            "discover" => {
+                println!("{}", json!({"discovering":req["enabled"],"completed":[done]}));
+                continue;
+            }
             _ => continue,
         }
         emit("network", &network, json!([done]));

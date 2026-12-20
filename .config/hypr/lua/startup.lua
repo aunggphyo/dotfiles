@@ -23,6 +23,8 @@ end
 local startup_commands = {
   -- Keep GTK/Chromium window close buttons hidden across logins.
   { "gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", "appmenu:" },
+  -- Fix an unresolvable Ghostty theme before the terminal is ever opened.
+  { "$HOME/.local/bin/arch", "ghosttythemeguard" },
   { "$HOME/.local/bin/arch", "wallpaperdaemon" },
   { "$HOME/.local/bin/arch", "waybarstartup" },
   -- XDG autostart already starts Fcitx5 for this session.

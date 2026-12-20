@@ -204,7 +204,7 @@ hl.config({
     vrr = 0,
     mouse_move_enables_dpms = true,
     enable_swallow = false,
-    swallow_regex = "^(kitty|net[.]kovidgoyal[.]kitty)$",
+    swallow_regex = "^(ghostty|com[.]mitchellh[.]ghostty)$",
     focus_on_activate = false,
     initial_workspace_tracking = 0,
     middle_click_paste = false,

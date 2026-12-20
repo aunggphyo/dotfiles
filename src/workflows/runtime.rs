@@ -641,8 +641,8 @@ mod tests {
     #[test]
     fn configured_words_are_data() {
         assert_eq!(
-            words("kitty --title 'a b; $HOME'").unwrap(),
-            ["kitty", "--title", "a b; $HOME"]
+            words("ghostty --title 'a b; $HOME'").unwrap(),
+            ["ghostty", "--title", "a b; $HOME"]
         );
         assert!(words("'unfinished").is_err());
         assert_eq!(lua("a\"]]\\\n"), "\"a\\\"]]\\\\\\n\"");

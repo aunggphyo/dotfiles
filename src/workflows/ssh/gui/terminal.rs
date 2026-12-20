@@ -64,42 +64,50 @@ impl State {
 #[derive(Default)]
 struct Theme {
     family: String,
-    size: Option<f64>,
+    size: Option<u16>,
     colors: std::collections::BTreeMap<String, String>,
 }
 impl Theme {
     fn load() -> Self {
         let mut theme = Self::default();
         if let Ok(config) = runtime::config() {
-            let dir = config.join("kitty");
-            let data = runtime::text(dir.join("kitty.conf"));
-            for line in data.lines() {
-                if line.trim() == "include theme.conf" {
-                    for line in runtime::text(dir.join("theme.conf")).lines() {
-                        theme.read_option(line);
+            let dir = config.join("ghostty");
+            let mut files = std::collections::VecDeque::from(["config"]);
+            let mut visited = std::collections::BTreeSet::new();
+            while let Some(file) = files.pop_front() {
+                if !visited.insert(file) {
+                    continue;
+                }
+                if let Ok(data) = std::fs::read_to_string(dir.join(file)) {
+                    for line in data.lines() {
+                        let Some((key, value)) = line.split_once('=') else {
+                            continue;
+                        };
+                        let value = value.trim().trim_matches('"');
+                        match key.trim() {
+                            "config-file" => match value.trim_start_matches('?') {
+                                "appearance.conf" => files.push_back("appearance.conf"),
+                                "wallust.conf" => files.push_back("wallust.conf"),
+                                _ => {}
+                            },
+                            "font-family" if !value.is_empty() => theme.family = value.to_owned(),
+                            "font-size" => theme.size = value.parse().ok(),
+                            "palette" => {
+                                if let Some((index, c)) = value.split_once('=') {
+                                    theme.colors.insert(index.trim().into(), c.trim().into());
+                                }
+                            }
+                            key if value.starts_with('#') => {
+                                theme.colors.insert(key.into(), value.into());
+                            }
+                            _ => {}
+                        }
                     }
-                } else {
-                    theme.read_option(line);
                 }
             }
         }
         theme
     }
-    fn read_option(&mut self, line: &str) {
-        let Some((key, value)) = line.trim().split_once(char::is_whitespace) else {
-            return;
-        };
-        let value = value.trim();
-        match key {
-            "font_family" if !value.is_empty() => self.family = value.to_owned(),
-            "font_size" => self.size = value.parse::<f64>().ok().filter(|size| size.is_finite()),
-            key if !key.starts_with('#') && value.starts_with('#') => {
-                self.colors.insert(key.into(), value.into());
-            }
-            _ => {}
-        }
-    }
-
     fn apply(&self, t: &vte4::Terminal, prefs: &TerminalSettings) {
         let color = |name: &str| {
             self.colors
@@ -107,27 +115,28 @@ impl Theme {
                 .and_then(|s| gtk::gdk::RGBA::parse(s).ok())
         };
         let palette = (0..16)
-            .map(|i| color(&format!("color{i}")))
+            .map(|i| color(&i.to_string()))
             .collect::<Option<Vec<_>>>()
             .unwrap_or_default();
-        let fg = color("foreground").or_else(|| gtk::gdk::RGBA::parse("#d1d1d6").ok());
-        let bg = color("background").or_else(|| gtk::gdk::RGBA::parse("#1c1c1e").ok());
+        let fg = color("foreground").or_else(|| gtk::gdk::RGBA::parse("#d4d4d4").ok());
+        let bg = color("background").or_else(|| gtk::gdk::RGBA::parse("#1e1e1e").ok());
         t.set_colors(
             fg.as_ref(),
             bg.as_ref(),
             &palette.iter().collect::<Vec<_>>(),
         );
-        t.set_color_cursor(color("cursor").as_ref());
-        t.set_color_highlight(color("selection_background").as_ref());
-        t.set_color_highlight_foreground(color("selection_foreground").as_ref());
+        t.set_color_cursor(color("cursor-color").as_ref());
+        t.set_color_highlight(color("selection-background").as_ref());
+        t.set_color_highlight_foreground(color("selection-foreground").as_ref());
         let mut font = gtk::pango::FontDescription::new();
         font.set_family(if self.family.is_empty() {
             "monospace"
         } else {
             &self.family
         });
-        let size = prefs.font_size.map(f64::from).or(self.size).unwrap_or(12.0);
-        font.set_size((size.clamp(6.0, 36.0) * f64::from(gtk::pango::SCALE)).round() as i32);
+        font.set_size(
+            i32::from(prefs.font_size.or(self.size).unwrap_or(12).clamp(6, 36)) * gtk::pango::SCALE,
+        );
         t.set_font(Some(&font));
         t.set_cursor_shape(match prefs.cursor {
             TerminalCursor::Block => vte4::CursorShape::Block,

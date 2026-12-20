@@ -24,14 +24,14 @@
 --   This keeps behavior explicit and avoids duplicate/conflicting binds.
 --
 -- 1. ADDING A BRAND NEW KEYBIND (combo not used by default):
---    bind("SUPER", "Z", exec_cmd("kitty"), { description = "Launch Kitty" })
+--    bind("SUPER", "Z", exec_cmd("ghostty"), { description = "Launch Ghostty" })
 --    bind("SUPER SHIFT", "V", exec_cmd("pavucontrol"), { description = "Audio Control" })
 --    bind("SUPER", "X", dispatch("killactive"), { description = "Close active window" })
 --
 -- 2. OVERRIDING AN EXISTING COMBO WITH A DIFFERENT APP/COMMAND:
---    -- To replace what SUPER+Return opens (default: kitty):
+--    -- To replace what SUPER+Return opens (default: ghostty):
 --    unbind("SUPER", "Return")
---    bind("SUPER", "Return", exec_cmd("kitty"), { description = "Launch Kitty" })
+--    bind("SUPER", "Return", exec_cmd("ghostty"), { description = "Launch Ghostty" })
 --
 -- 3. REBINDING / MOVING AN ACTION TO A NEW KEY COMBINATION:
 --    -- Example: Move File Manager from SUPER+E to SUPER+F, and use SUPER+E for Emacs:

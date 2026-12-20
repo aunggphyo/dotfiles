@@ -11,7 +11,7 @@ use rustix::{
     io::Errno,
 };
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     ffi::OsStr,
     fs,
     os::unix::ffi::OsStrExt,
@@ -202,7 +202,36 @@ pub(super) struct Measurements {
 }
 
 impl Measurements {
-    pub(super) fn estimate(&self, rows: &[super::Row]) -> (u64, bool) {
+    // Group hard-linked files with identical coverage once on the scan thread.
+    // The menu can then merge a few groups instead of hundreds of thousands
+    // of inodes for each selection. Cleanup plans and file identities are untouched.
+    pub(super) fn compact(&mut self) {
+        let mut files = HashMap::new();
+        for (index, (_, _, usage)) in self.entries.iter_mut().enumerate() {
+            for (inode, (bytes, links, seen)) in std::mem::take(&mut usage.links) {
+                let (_, _, locations) = files
+                    .entry(inode)
+                    .or_insert_with(|| (bytes, links, Vec::new()));
+                locations.push((index, seen));
+            }
+        }
+        let mut groups = HashMap::new();
+        for (inode, (bytes, links, locations)) in files {
+            if locations.iter().map(|(_, seen)| seen).sum::<u64>() >= links {
+                groups.entry((links, locations)).or_insert((inode, 0_u64)).1 += bytes;
+            }
+        }
+        for ((links, locations), (representative, bytes)) in groups {
+            for (index, seen) in locations {
+                self.entries[index]
+                    .2
+                    .links
+                    .insert(representative, (bytes, links, seen));
+            }
+        }
+    }
+
+    pub(super) fn estimate(&self, rows: &[&super::Row]) -> (u64, bool) {
         let categories: HashSet<_> = rows
             .iter()
             .filter(|row| row.status == super::Status::Ready)
@@ -215,12 +244,13 @@ impl Measurements {
             .filter(|(id, _, _)| categories.contains(id))
             .collect();
         paths.sort_by(|a, b| a.1.cmp(&b.1));
-        let mut covered: Vec<&Path> = Vec::new();
+        // With paths in component order, descendants immediately follow their root.
+        let mut covered: Option<&Path> = None;
         let mut usage = Usage::default();
         for (_, path, entry) in paths {
-            if !covered.iter().any(|root| path.starts_with(root)) {
+            if !covered.is_some_and(|root| path.starts_with(root)) {
                 usage.merge(entry);
-                covered.push(path);
+                covered = Some(path);
             }
         }
         let known = rows

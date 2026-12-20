@@ -821,7 +821,7 @@ pub fn colors(path: Option<&Path>) -> Result<()> {
             + "\n";
         save(rofi, rewritten)?
     }
-    for name in ["waybar", "cava"] {
+    for name in ["waybar", "cava", "ghostty"] {
         let _ = run("pkill", &["-SIGUSR2", "-x", name]);
     }
     eval(

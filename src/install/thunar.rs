@@ -114,6 +114,13 @@ pub(super) fn merge_actions(local: &[u8], incoming: &[u8]) -> Result<Vec<u8>> {
         .unwrap_or_else(|| shipped_action.to_vec());
     if let Some(index) = field_index(&action, "command") {
         action[index] = XmlEvent::Characters(command.into());
+        // Update the old shipped description, preserving custom wording.
+        if field(&action, "description") == Some("Open Kitty in this folder")
+            && let Some(index) = field_index(&action, "description")
+            && let Some(description) = field(shipped_action, "description")
+        {
+            action[index] = XmlEvent::Characters(description.into());
+        }
     } else {
         action = shipped_action.to_vec();
     }
@@ -191,7 +198,8 @@ mod tests {
 <action><name>Open Terminal Here</name><unique-id>local-2</unique-id>
 <command>exo-open --launch TerminalEmulator</command><directories/></action>
 <action><name>Open Terminal Here</name><unique-id>1703572977408169-1</unique-id>
-<command>kitty --directory "%f"</command><directories/></action>
+<command>kitty --directory %f</command><description>Open Kitty in this folder</description>
+<directories/></action>
 <action><name>Open Terminal Here</name><submenu>Project Tools</submenu>
 <command>custom-project-terminal %f</command><directories/></action>
 </actions>"#;
@@ -203,7 +211,11 @@ mod tests {
         };
         assert_eq!(
             field(&parsed.events[terminal.clone()], "command"),
-            Some("kitty --directory %f")
+            Some("ghostty --working-directory=%f")
+        );
+        assert_eq!(
+            field(&parsed.events[terminal.clone()], "description"),
+            Some("Open Ghostty in this folder")
         );
         assert_eq!(field(&parsed.events, "command"), Some("run \"%f\""));
         assert!(String::from_utf8_lossy(&merged).contains("<!-- local action -->"));
@@ -229,7 +241,7 @@ mod tests {
         assert_eq!(field(&parsed.events, "unique-id"), Some("custom-shortcut"));
         assert_eq!(
             field(&parsed.events, "command"),
-            Some("kitty --directory %f")
+            Some("ghostty --working-directory=%f")
         );
     }
 
@@ -237,10 +249,10 @@ mod tests {
     fn changes_only_the_terminal_preference_and_collapses_duplicate_keys() {
         let local =
             b"FileManager=Thunar\r\n# note\r\nTerminalEmulator=other\r\nTerminalEmulator=other\r\n";
-        let incoming = b"TerminalEmulator=kitty\n";
+        let incoming = b"TerminalEmulator=ghostty\n";
         assert_eq!(
             merge_helpers(local, incoming).unwrap(),
-            b"FileManager=Thunar\r\n# note\r\nTerminalEmulator=kitty\r\n"
+            b"FileManager=Thunar\r\n# note\r\nTerminalEmulator=ghostty\r\n"
         );
     }
 }

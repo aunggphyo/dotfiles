@@ -89,7 +89,7 @@ impl Manager {
         }
 
         let (font_button, font) = select::plain(
-            &std::iter::once("Kitty default".to_string())
+            &std::iter::once("Ghostty default".to_string())
                 .chain((6..=36).map(|i| format!("{i} pt")))
                 .collect::<Vec<_>>()
                 .iter()

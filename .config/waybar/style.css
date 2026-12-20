@@ -951,6 +951,15 @@ tooltip label {
 }
 
 /* Native Running Applications items share the controls and tray dimensions. */
+#controls.running-applications #running-app-workspace {
+  background-color: @bar_item;
+  transition: background-color 180ms ease;
+}
+
+#controls.running-applications #running-app-workspace.current {
+  background-color: @bar_hover;
+}
+
 #controls.running-applications #running-app-item {
   min-width: 20px;
   min-height: 21px;
@@ -961,9 +970,7 @@ tooltip label {
   color: @waybar_text;
   box-shadow: none;
   outline: none;
-  transition:
-    background-color 70ms,
-    color 70ms;
+  transition: background-color 180ms ease;
 }
 
 #controls.running-applications #running-app-item #running-app-label {
@@ -979,16 +986,9 @@ tooltip label {
 #controls.running-applications #running-app-item:hover {
   background-color: @bar_hover;
   color: @waybar_hover_text;
-  transition-duration: 70ms;
 }
 
 #controls.running-applications #running-app-item.selected {
-  background-color: transparent;
-  color: @waybar_hover_text;
-}
-
-#controls.running-applications #running-app-item.running-app-active-paint,
-#controls.running-applications #running-app-item:active {
   background-color: @bar_active;
   color: @waybar_hover_text;
 }

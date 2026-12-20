@@ -244,22 +244,51 @@ ShellRoot {
         onRequested: enabled => root.action(operation, "", enabled)
     }
 
+    component RefreshButton: Action {
+        id: refresh
+        required property bool spinning
+        implicitWidth: 28
+        // Keep the button padding and hover surface. Bypass the text row's
+        // label spacing and center the square SVG even at odd button heights.
+        contentItem: Item {
+            Icon {
+                id: glyph
+                text: "refresh-cw"
+                anchors.centerIn: parent
+                anchors.alignWhenCentered: false
+                width: font.pixelSize
+                height: width
+                transformOrigin: Item.Center
+                NumberAnimation on rotation {
+                    running: refresh.spinning
+                    from: 0
+                    to: 360
+                    duration: 800
+                    easing.type: Easing.Linear
+                    loops: Animation.Infinite
+                    onStopped: glyph.rotation = 0
+                }
+            }
+        }
+    }
+
     component Heading: RowLayout {
+        id: heading
         property string text
         property string tool: ""
-        property string toolIcon: ""
+        property bool spinning: false
+        readonly property alias refreshButton: button
         signal triggered()
         x: 12
         width: parent.width - 24
         height: 27
         Label { text: parent.text; font.weight: Font.DemiBold; Layout.fillWidth: true; color: root.theme.muted ?? "transparent"; font.pixelSize: 11 }
-        Action {
-            text: ""
-            iconName: parent.toolIcon
-            Accessible.name: parent.tool
-            visible: parent.tool !== ""
-            Layout.preferredWidth: 28
-            onClicked: parent.triggered()
+        RefreshButton {
+            id: button
+            Accessible.name: heading.tool
+            visible: heading.tool !== ""
+            spinning: root.opened && visible && heading.spinning
+            onClicked: heading.triggered()
         }
     }
 
@@ -548,9 +577,10 @@ ShellRoot {
                                 }
                             }
                             Heading {
+                                id: wifiHeading
                                 text: "Available networks"
                                 tool: root.networkState?.wifi ? "Refresh Wi-Fi networks" : ""
-                                toolIcon: "refresh-cw"
+                                spinning: !!root.pending["network:scan"]
                                 onTriggered: root.action("scan", "", null)
                             }
                             ItemList {
@@ -609,10 +639,11 @@ ShellRoot {
                             Heading { text: "Paired devices" }
                             ItemList { entries: root.pairedDevices; emptyText: "No paired devices"; limit: 3 }
                             Heading {
+                                id: bluetoothHeading
                                 text: "Available devices"
                                 tool: root.bluetoothPowered ? (root.discovering ? "Stop discovery" : "Discover devices") : ""
-                                toolIcon: root.discovering ? "x" : "refresh-cw"
-                                onTriggered: root.send({action:"discover", enabled: !root.discovering})
+                                spinning: root.discovering || !!root.pending["bluetooth:discover"]
+                                onTriggered: root.action("discover", "", !root.discovering)
                             }
                             ItemList {
                                 entries: root.bluetoothPowered ? root.availableDevices : []

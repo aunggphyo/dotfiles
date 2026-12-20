@@ -27,10 +27,9 @@ const LABEL: i32 = 112;
 const LABEL_GAP: i32 = 4;
 const SLIDE_US: i64 = 260_000;
 const FADE_US: i64 = 140_000;
-const BACKGROUND_US: i64 = 180_000;
+const GROUP_GAP: i32 = 3;
 const GROUP: &CStr = c"running-applications";
 
-#[derive(Clone)]
 struct Window {
     address: String,
     class: String,
@@ -38,12 +37,6 @@ struct Window {
     title: String,
     recent: i64,
     order: window_order::WindowOrder,
-}
-
-#[derive(Default)]
-struct Snapshot {
-    windows: Vec<Window>,
-    active: String,
 }
 
 fn sockets() -> Option<(PathBuf, PathBuf)> {
@@ -160,112 +153,84 @@ fn read_windows(data: &str) -> Option<Vec<Window>> {
 struct Update {
     windows: Option<Vec<Window>>,
     active: String,
+    workspace: Option<i64>,
+    titles: HashMap<String, String>,
 }
 
 type Mailbox = Arc<Mutex<Option<Update>>>;
 
 fn watch(path: PathBuf, events: UnixStream, mut wake: UnixStream, latest: Mailbox) {
-    let mut snapshot = Snapshot::default();
-    let refresh = |state: &mut Snapshot| {
-        if let Ok(reply) = request(&path, "j/clients")
-            && let Some(mut windows) = read_windows(&reply)
-        {
-            windows.sort_by(|a, b| a.order.cmp(&b.order));
-            let order_changed = state
-                .windows
-                .iter()
-                .map(|w| &w.address)
-                .ne(windows.iter().map(|w| &w.address));
-            state.windows = windows;
-            return order_changed;
-        }
-        false
+    let clients = || {
+        let mut windows = read_windows(&request(&path, "j/clients").ok()?)?;
+        windows.sort_by(|a, b| a.order.cmp(&b.order));
+        Some(windows)
     };
-    let publish = |state: &Snapshot, windows: bool, wake: &mut UnixStream| {
-        let windows = windows.then(|| state.windows.clone());
+    let mut active = request(&path, "j/activewindow")
+        .ok()
+        .and_then(|reply| active_address(&reply))
+        .unwrap_or_default();
+    let mut workspace = None;
+    // Subscribe before taking the initial snapshot. Coalesce bursts without
+    // losing structural changes when a focus or title event follows them.
+    let publish = |active: &str,
+                   workspace,
+                   windows: Option<Vec<Window>>,
+                   title: Option<(String, String)>,
+                   wake: &mut UnixStream| {
         let mut latest = latest.lock().unwrap();
         let notify = latest.is_none();
         let update = latest.get_or_insert_with(Update::default);
-        update.active.clone_from(&state.active);
+        active.clone_into(&mut update.active);
+        update.workspace = workspace;
         if windows.is_some() {
             update.windows = windows;
+            update.titles.clear();
+        }
+        if let Some((address, title)) = title {
+            update.titles.insert(address, title);
         }
         drop(latest);
         !notify || wake.write_all(&[1]).is_ok()
     };
-    refresh(&mut snapshot);
-    if let Ok(reply) = request(&path, "j/activewindow") {
-        snapshot.active = active_address(&reply).unwrap_or_default();
-    }
-    if !publish(&snapshot, true, &mut wake) {
+    if !publish(&active, workspace, clients(), None, &mut wake) {
         return;
     }
-    let mut events = BufReader::new(events);
-    let mut line = String::new();
-    let mut last_geometry = std::time::Instant::now();
-    loop {
-        // Hyprland emits workspace moves on socket2, but same-workspace
-        // position changes are silent. Sample only where they can affect order.
-        let check_geometry = snapshot.windows.windows(2).any(|pair| {
-            pair[0].order.workspace == pair[1].order.workspace && pair[0].class != pair[1].class
-        });
-        let interval = Duration::from_millis(750);
-        if check_geometry && last_geometry.elapsed() >= interval {
-            last_geometry = std::time::Instant::now();
-            if refresh(&mut snapshot) {
-                if !publish(&snapshot, true, &mut wake) {
-                    break;
-                }
-                let _ = request(&path, "dispatch hl.dsp.event(\"arch-window-order\")");
-            }
-        }
-        let timeout = check_geometry.then(|| {
-            interval
-                .saturating_sub(last_geometry.elapsed())
-                .max(Duration::from_millis(1))
-        });
-        if events.get_ref().set_read_timeout(timeout).is_err() {
-            break;
-        }
-        match events.read_line(&mut line) {
-            Ok(0) => break,
-            Ok(_) => {}
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::WouldBlock
-                        | io::ErrorKind::TimedOut
-                        | io::ErrorKind::Interrupted
-                ) =>
-            {
-                continue;
-            }
-            Err(_) => break,
-        }
+    for line in BufReader::new(events).lines().map_while(Result::ok) {
         let Some((event, data)) = line.split_once(">>") else {
-            line.clear();
             continue;
         };
-        let windows = match event {
+        let mut windows = None;
+        let mut title = None;
+        match event {
             "activewindowv2" => {
-                snapshot.active = address(data.trim_end()).unwrap_or_default();
-                false
+                active = address(data).unwrap_or_default();
             }
-            // A workspace switch only changes focus. Window/workspace moves
-            // still refresh the shared ordering when client geometry changes.
-            "openwindow" | "closewindow" | "windowtitlev2" | "movewindowv2"
-            | "changefloatingmode" | "fullscreen" | "moveworkspacev2" | "configreloaded" => {
-                refresh(&mut snapshot);
-                last_geometry = std::time::Instant::now();
-                true
+            "workspacev2" | "focusedmonv2" | "focusedmon" => {
+                let Some((first, second)) = data.split_once(',') else {
+                    continue;
+                };
+                let id = if event == "workspacev2" {
+                    first
+                } else {
+                    second
+                };
+                // Legacy monitor events can contain a name instead of an ID.
+                let Ok(id) = id.parse() else { continue };
+                workspace = Some(id);
             }
-            _ => {
-                line.clear();
-                continue;
+            "windowtitlev2" => {
+                let Some((addr, text)) = data.split_once(',') else {
+                    continue;
+                };
+                let Some(addr) = address(addr) else { continue };
+                title = Some((addr, text.to_owned()));
             }
-        };
-        line.clear();
-        if !publish(&snapshot, windows, &mut wake) {
+            "openwindow" | "closewindow" | "movewindowv2" | "changefloatingmode" | "fullscreen"
+            | "moveworkspacev2" | "configreloaded" | "pin" | "togglegroup" | "moveintogroup"
+            | "moveoutofgroup" => windows = clients(),
+            _ => continue,
+        }
+        if !publish(&active, workspace, windows, title, &mut wake) {
             break;
         }
     }
@@ -410,27 +375,32 @@ impl Catalog {
 
 struct App {
     meta: std::rc::Rc<Metadata>,
-    windows: Vec<Window>,
+    window: Window,
 }
+
 struct Item {
     button: Ptr,
     label: Ptr,
-    frame: Visual,
-    from: Visual,
-    target: Visual,
-    background: *mut Background,
     tooltip: String,
     active: bool,
     visible: bool,
     position: usize,
+    frame: Visual,
+    from: Visual,
+    target: Visual,
 }
+
 struct Bar {
     row: Ptr,
+    groups: HashMap<i64, Ptr>,
+    group_order: Vec<i64>,
     items: HashMap<String, Item>,
     overflow: Ptr,
     hidden: Vec<String>,
     toplevel: Ptr,
     available: i32,
+    show_label: bool,
+    promoted: bool,
     idle: c_uint,
     timeline: Option<i64>,
     moving: Vec<String>,
@@ -442,15 +412,13 @@ struct Bar {
 struct Visual {
     width: i32,
     opacity: f64,
-    background: f64,
 }
 
 impl Visual {
-    fn target(active: bool, label: bool) -> Self {
+    fn target(label: bool) -> Self {
         Self {
             width: if label { LABEL + LABEL_GAP } else { 0 },
             opacity: if label { 1.0 } else { 0.0 },
-            background: if active { 1.0 } else { 0.0 },
         }
     }
 }
@@ -483,12 +451,13 @@ fn interpolate(from: f64, to: f64, progress: f64) -> f64 {
 }
 
 impl Item {
-    unsafe fn select(&mut self, active: bool, label: bool) {
+    unsafe fn select(&mut self, active: bool, label: bool) -> bool {
         if self.active != active {
             surface_class(self.button, c"selected", active);
             self.active = active;
         }
-        self.target = Visual::target(active, label);
+        let target = Visual::target(label);
+        std::mem::replace(&mut self.target, target) != target
     }
 
     unsafe fn render(&mut self, visual: Visual) {
@@ -503,16 +472,33 @@ impl Item {
         if self.frame.opacity != visual.opacity {
             gtk_widget_set_opacity(self.label, visual.opacity);
         }
-        if self.frame.background != visual.background {
-            (*self.background).alpha = visual.background;
-            gtk_widget_queue_draw(self.button);
-        }
         self.frame = visual;
     }
 }
 
 impl Bar {
-    unsafe fn retarget(&mut self) {
+    unsafe fn render_labels(&mut self, elapsed: i64) {
+        let slide = switch_ease(elapsed, SLIDE_US);
+        let fade = switch_ease(elapsed, FADE_US);
+        let mut edge: f64 = 0.0;
+        for key in &self.moving {
+            let item = self.items.get_mut(key).unwrap();
+            let left = edge.round() as i32;
+            edge += interpolate(
+                f64::from(item.from.width),
+                f64::from(item.target.width),
+                slide,
+            );
+            // Round cumulative edges so the total width stays fixed even when
+            // a rapid retarget leaves more than two labels partly expanded.
+            item.render(Visual {
+                width: edge.round() as i32 - left,
+                opacity: interpolate(item.from.opacity, item.target.opacity, fade),
+            });
+        }
+    }
+
+    unsafe fn retarget(&mut self, order: &[String]) {
         let mut animate = 0;
         g_object_get(
             gtk_widget_get_settings(self.row),
@@ -522,7 +508,8 @@ impl Bar {
         );
         let animate = animate != 0 && gtk_widget_get_mapped(self.row) != 0;
         self.moving.clear();
-        for (key, item) in &mut self.items {
+        for key in order {
+            let item = self.items.get_mut(key).unwrap();
             if item.frame == item.target {
                 continue;
             }
@@ -534,7 +521,6 @@ impl Bar {
                 item.render(item.target);
             }
         }
-        self.moving.sort_by_key(|key| self.items[key].position);
         if !self.moving.is_empty() {
             if self.timeline.is_none() {
                 gtk_widget_add_tick_callback(self.row, animate_labels, null_mut(), None);
@@ -552,28 +538,10 @@ unsafe extern "C" fn animate_labels(row: Ptr, clock: Ptr, _: Ptr) -> c_int {
         };
         let Some(start) = bar.timeline else { return 0 };
         let elapsed = gdk_frame_clock_get_frame_time(clock) - start;
-        let slide = switch_ease(elapsed, SLIDE_US);
-        let fade = switch_ease(elapsed, FADE_US);
-        let background = switch_ease(elapsed, BACKGROUND_US);
-        let mut edge: f64 = 0.0;
-        for key in &bar.moving {
-            let item = bar.items.get_mut(key).unwrap();
-            let left = edge.round() as i32;
-            edge += interpolate(
-                f64::from(item.from.width),
-                f64::from(item.target.width),
-                slide,
-            );
-            // Round cumulative edges so the total width stays fixed even when
-            // a rapid retarget leaves more than two labels partly expanded.
-            item.render(Visual {
-                width: edge.round() as i32 - left,
-                opacity: interpolate(item.from.opacity, item.target.opacity, fade),
-                background: interpolate(item.from.background, item.target.background, background),
-            });
-        }
+        bar.render_labels(elapsed);
         if elapsed >= SLIDE_US || bar.moving.is_empty() {
             bar.timeline = None;
+            bar.moving.clear();
             if bar.idle == 0 {
                 bar.idle = g_idle_add(layout, row);
             }
@@ -590,7 +558,7 @@ struct State {
     order: Vec<String>,
     apps: HashMap<String, App>,
     active: Option<String>,
-    addresses: HashMap<String, String>,
+    workspace: Option<i64>,
     watching: bool,
 }
 thread_local! { static STATE: RefCell<State> = RefCell::new(State::default()); }
@@ -834,59 +802,6 @@ unsafe fn button(id: &str, icon: Ptr) -> Ptr {
     button
 }
 
-#[repr(C)]
-#[derive(Default)]
-struct GtkBorder {
-    left: i16,
-    right: i16,
-    top: i16,
-    bottom: i16,
-}
-
-struct Background {
-    alpha: f64,
-    style: Ptr,
-}
-
-unsafe extern "C" fn drop_background(data: Ptr, _: Ptr) {
-    let paint = Box::from_raw(data.cast::<Background>());
-    if !paint.style.is_null() {
-        g_object_unref(paint.style);
-    }
-}
-
-unsafe extern "C" fn draw_background(widget: Ptr, cr: Ptr, data: Ptr) -> c_int {
-    let paint = &mut *data.cast::<Background>();
-    if paint.alpha <= 0.0 {
-        return 0;
-    }
-    if paint.style.is_null() {
-        paint.style = gtk_style_context_new();
-        gtk_style_context_set_screen(paint.style, gtk_widget_get_screen(widget));
-        gtk_style_context_set_path(paint.style, gtk_widget_get_path(widget));
-        gtk_style_context_add_class(paint.style, c"running-app-active-paint".as_ptr());
-    }
-    let mut margin = GtkBorder::default();
-    gtk_style_context_get_margin(paint.style, 0, &mut margin);
-    let x = f64::from(margin.left);
-    let y = f64::from(margin.top);
-    let width = f64::from(gtk_widget_get_allocated_width(widget)) - x - f64::from(margin.right);
-    let height = f64::from(gtk_widget_get_allocated_height(widget)) - y - f64::from(margin.bottom);
-    if paint.alpha < 1.0 {
-        cairo_save(cr);
-        cairo_rectangle(cr, x, y, width, height);
-        cairo_clip(cr);
-        cairo_push_group(cr);
-    }
-    gtk_render_background(paint.style, cr, x, y, width, height);
-    if paint.alpha < 1.0 {
-        cairo_pop_group_to_source(cr);
-        cairo_paint_with_alpha(cr, paint.alpha);
-        cairo_restore(cr);
-    }
-    0
-}
-
 unsafe extern "C" fn draw_label(widget: Ptr, cr: Ptr, layout: Ptr) -> c_int {
     let mut height = 0;
     pango_layout_get_pixel_size(layout, null_mut(), &mut height);
@@ -910,7 +825,7 @@ unsafe extern "C" fn drop_layout(data: Ptr, _: Ptr) {
     g_object_unref(data);
 }
 
-unsafe fn app_button(key: &str, meta: &std::rc::Rc<Metadata>) -> (Ptr, Ptr, *mut Background) {
+unsafe fn app_button(key: &str, meta: &std::rc::Rc<Metadata>) -> (Ptr, Ptr) {
     let content = gtk_box_new(0, 0);
     let label = gtk_drawing_area_new();
     gtk_widget_set_name(label, c"running-app-label".as_ptr());
@@ -920,9 +835,9 @@ unsafe fn app_button(key: &str, meta: &std::rc::Rc<Metadata>) -> (Ptr, Ptr, *mut
     gtk_box_pack_start(content, label, 0, 0, 0);
     let item = button(key, content);
     gtk_widget_hide(label);
+    gtk_widget_set_no_show_all(label, 1);
 
-    // The text is shaped at its final ellipsis width and clipped during the
-    // animation. Changing allocation never reshapes text or updates scrollbars.
+    // Shape once at the final ellipsis width. Clip the same layout throughout the slide.
     let layout = gtk_widget_create_pango_layout(label, cstring(&meta.name).as_ptr());
     pango_layout_set_width(layout, LABEL * 1024);
     pango_layout_set_ellipsize(layout, 3);
@@ -935,19 +850,15 @@ unsafe fn app_button(key: &str, meta: &std::rc::Rc<Metadata>) -> (Ptr, Ptr, *mut
         callback(drop_layout as *const ()),
         0,
     );
-    let paint = Box::into_raw(Box::new(Background {
-        alpha: 0.0,
-        style: null_mut(),
-    }));
     g_signal_connect_data(
         item,
-        c"draw".as_ptr(),
-        callback(draw_background as *const ()),
-        paint.cast(),
-        callback(drop_background as *const ()),
+        c"button-press-event".as_ptr(),
+        callback(context_menu as *const ()),
+        null_mut(),
+        None,
         0,
     );
-    (item, label, paint)
+    (item, label)
 }
 
 unsafe extern "C" fn drop_string(data: Ptr, _: Ptr) {
@@ -968,8 +879,9 @@ fn focus(addr: &str) {
     });
 }
 
-unsafe fn selector(menu: Ptr, app: &App) {
-    for window in &app.windows {
+unsafe fn selector(menu: Ptr, apps: &[&App]) {
+    for app in apps {
+        let window = &app.window;
         let row = gtk_menu_item_new_with_label(
             cstring(if window.title.is_empty() {
                 &app.meta.name
@@ -1011,34 +923,80 @@ unsafe extern "C" fn destroy_menu(menu: Ptr) -> c_int {
 }
 unsafe extern "C" fn clicked(button: Ptr, data: Ptr) {
     let id = &*data.cast::<String>();
+    if id.is_empty() {
+        show_menu(button, None);
+    } else if STATE.with(|state| state.borrow().active.as_ref() == Some(id)) {
+        // An already focused application retains its original window picker.
+        application_menu(button);
+    } else {
+        // Hyprland's address dispatcher switches workspace and focuses the
+        // exact client in one operation. activewindowv2 confirms the result.
+        focus(id);
+    }
+}
+
+// Keep the application's window picker accessible without intercepting
+// primary clicks on individual windows.
+unsafe extern "C" fn context_menu(button: Ptr, event: Ptr, _: Ptr) -> c_int {
+    if gdk_event_triggers_context_menu(event) == 0 {
+        return 0;
+    }
+    application_menu(button).into()
+}
+
+unsafe fn application_menu(button: Ptr) -> bool {
+    let key = STATE.with(|state| {
+        let state = state.borrow();
+        state
+            .bars
+            .iter()
+            .flat_map(|bar| &bar.items)
+            .find(|(_, item)| item.button == button)
+            .map(|(addr, _)| state.apps[addr].meta.key.clone())
+    });
+    key.is_some_and(|key| show_menu(button, Some(&key)))
+}
+
+unsafe fn show_menu(button: Ptr, key: Option<&str>) -> bool {
     let menu = STATE.with(|state| {
         let mut state = state.borrow_mut();
         let State {
             bars, apps, active, ..
         } = &mut *state;
         let Some(bar) = bars.iter_mut().find(|bar| {
-            bar.overflow == button || bar.items.get(id).is_some_and(|item| item.button == button)
+            bar.overflow == button || bar.items.values().any(|item| item.button == button)
         }) else {
             return null_mut();
         };
         if !bar.menu.is_null() {
             return null_mut();
         }
-        let app = apps.get(id);
-        if let Some(app) = app
-            && app.windows.len() == 1
-        {
-            if active.as_deref() != Some(id) {
-                focus(&app.windows[0].address);
+        let menu = if let Some(key) = key {
+            let mut matches: Vec<_> = apps.values().filter(|app| app.meta.key == key).collect();
+            if matches.len() < 2 {
+                return null_mut();
             }
-            return null_mut();
-        }
-        let menu = gtk_menu_new();
-        if let Some(app) = app {
-            selector(menu, app);
+            matches.sort_by_key(|app| {
+                (
+                    active.as_ref() != Some(&app.window.address),
+                    app.window.recent as u64,
+                )
+            });
+            let menu = gtk_menu_new();
+            selector(menu, &matches);
+            menu
         } else {
-            for key in &bar.hidden {
-                let app = &apps[key];
+            let menu = gtk_menu_new();
+            let mut by_app = HashMap::<&str, Vec<&App>>::new();
+            for addr in &bar.hidden {
+                let app = &apps[addr];
+                by_app.entry(&app.meta.key).or_default().push(app);
+            }
+            for addr in &bar.hidden {
+                let app = &apps[addr];
+                let Some(matches) = by_app.remove(app.meta.key.as_str()) else {
+                    continue;
+                };
                 let row = gtk_menu_item_new();
                 let content = gtk_box_new(0, 8);
                 let label = gtk_label_new(cstring(&app.meta.name).as_ptr());
@@ -1047,29 +1005,30 @@ unsafe extern "C" fn clicked(button: Ptr, data: Ptr) {
                 gtk_box_pack_start(content, image(&app.meta), 0, 0, 0);
                 gtk_box_pack_start(content, label, 0, 0, 0);
                 gtk_container_add(row, content);
-                if app.windows.len() == 1 {
+                if matches.len() == 1 {
                     g_signal_connect_data(
                         row,
                         c"activate".as_ptr(),
                         callback(activated as *const ()),
-                        Box::into_raw(Box::new(app.windows[0].address.clone())).cast(),
+                        Box::into_raw(Box::new(addr.clone())).cast(),
                         callback(drop_string as *const ()),
                         0,
                     );
                 } else {
                     let submenu = gtk_menu_new();
-                    selector(submenu, app);
+                    selector(submenu, &matches);
                     gtk_menu_item_set_submenu(row, submenu);
                     gtk_widget_show_all(submenu);
                 }
                 gtk_menu_shell_append(menu, row);
             }
-        }
+            menu
+        };
         bar.menu = menu;
         menu
     });
     if menu.is_null() {
-        return;
+        return false;
     }
     cancel_tooltip();
     gtk_widget_set_has_tooltip(button, 0);
@@ -1083,6 +1042,7 @@ unsafe extern "C" fn clicked(button: Ptr, data: Ptr) {
     );
     gtk_widget_show_all(menu);
     gtk_menu_popup_at_widget(menu, button, 7, 1, null_mut());
+    true
 }
 
 unsafe extern "C" fn find_section(child: Ptr, data: Ptr) {
@@ -1116,102 +1076,169 @@ unsafe fn available_width(bar: &Bar) -> i32 {
     ((width - center) / 2).min(width - center - right) - x - 12
 }
 
+// Keep the existing twelve-slot limit, reserving space for the focused
+// window, overflow button and gaps only between visible workspace boxes.
+fn visible_windows<'a>(
+    order: &'a [String],
+    apps: &HashMap<String, App>,
+    active: Option<&'a String>,
+    available: i32,
+) -> (Vec<&'a String>, bool) {
+    let minimum = if order.len() == 1 {
+        ITEM
+    } else {
+        2 * ITEM + GROUP_GAP
+    };
+    let label = active.is_some() && available >= minimum + LABEL + LABEL_GAP;
+    let budget = available - if label { LABEL + LABEL_GAP } else { 0 };
+    let mut visible = Vec::with_capacity(12);
+    for count in (1..=order.len().min(12)).rev() {
+        let overflow = usize::from(count < order.len());
+        if count + overflow > 12 {
+            continue;
+        }
+        visible.clear();
+        visible.extend(&order[..count]);
+        if let Some(addr) = active
+            && !visible.contains(&addr)
+        {
+            visible[count - 1] = addr;
+        }
+        let gaps = visible
+            .windows(2)
+            .filter(|pair| {
+                apps[pair[0]].window.order.workspace != apps[pair[1]].window.order.workspace
+            })
+            .count()
+            + overflow;
+        if (count + overflow) as i32 * ITEM + gaps as i32 * GROUP_GAP <= budget {
+            return (visible, label);
+        }
+    }
+    (Vec::new(), false)
+}
+
 unsafe fn refresh_bars(state: &mut State) {
     let State {
         bars,
         order,
         apps,
         active,
+        workspace,
         ..
     } = state;
     for bar in bars {
-        let stale: Vec<_> = bar
-            .items
-            .keys()
-            .filter(|key| !apps.contains_key(*key))
-            .cloned()
-            .collect();
-        for key in stale {
-            let item = bar.items.remove(&key).unwrap();
+        bar.items.retain(|addr, item| {
+            if apps.contains_key(addr) {
+                return true;
+            }
             gtk_widget_destroy(item.button);
-        }
-        let wrapper = gtk_widget_get_parent(bar.row);
-        let available = available_width(bar);
-        bar.available = available;
-        let label_space = LABEL + LABEL_GAP;
-        let with_label = active.is_some() && available >= ITEM * 2 + label_space;
-        let mut retarget = false;
-        let slots =
-            ((available - if with_label { label_space } else { 0 }) / ITEM).clamp(0, 12) as usize;
-        let visible_count = if order.len() > slots {
-            slots.saturating_sub(1)
-        } else {
-            slots
-        };
-        let mut visible = order
-            .iter()
-            .take(visible_count)
-            .cloned()
-            .collect::<HashSet<_>>();
-        if visible_count > 0
-            && let Some(key) = active
-            && !visible.contains(key)
-        {
-            visible.remove(&order[visible_count - 1]);
-            visible.insert(key.clone());
-        }
+            false
+        });
+        bar.available = available_width(bar);
+        let (visible, label) = visible_windows(order, apps, active.as_ref(), bar.available);
+        bar.show_label = label;
+        bar.promoted = visible
+            .last()
+            .is_some_and(|addr| **addr != order[visible.len() - 1]);
         bar.hidden = order
             .iter()
-            .filter(|key| !visible.contains(*key))
+            .filter(|addr| !visible.contains(addr))
             .cloned()
             .collect();
-        for (position, key) in order.iter().enumerate() {
-            let app = &apps[key];
-            let is_active = active.as_ref() == Some(key);
-            let show = visible.contains(key);
-            let item = bar.items.entry(key.clone()).or_insert_with(|| {
-                let (widget, label, background) = app_button(key, &app.meta);
-                gtk_box_pack_start(bar.row, widget, 0, 0, 0);
+
+        let mut retarget = false;
+        let mut groups = Vec::new();
+        let mut position = 0;
+        for addr in order.iter() {
+            let app = &apps[addr];
+            let id = app.window.order.workspace;
+            if groups.last() != Some(&id) {
+                groups.push(id);
+                position = 0;
+            }
+            let group = *bar.groups.entry(id).or_insert_with(|| {
+                let group = gtk_box_new(0, 0);
+                gtk_widget_set_name(group, c"running-app-workspace".as_ptr());
+                gtk_box_pack_start(bar.row, group, 0, 0, 0);
+                group
+            });
+            let item = bar.items.entry(addr.clone()).or_insert_with(|| {
+                let (button, label) = app_button(addr, &app.meta);
+                gtk_box_pack_start(group, button, 0, 0, 0);
                 Item {
-                    button: widget,
+                    button,
                     label,
                     frame: Visual::default(),
                     from: Visual::default(),
                     target: Visual::default(),
-                    background,
                     tooltip: String::new(),
                     active: false,
                     visible: false,
                     position: usize::MAX,
                 }
             });
+            let parent = gtk_widget_get_parent(item.button);
+            if parent != group {
+                // Hold a reference while transferring the existing button.
+                g_object_ref(item.button);
+                gtk_container_remove(parent, item.button);
+                gtk_box_pack_start(group, item.button, 0, 0, 0);
+                g_object_unref(item.button);
+                item.position = usize::MAX;
+            }
             if item.position != position {
-                gtk_box_reorder_child(bar.row, item.button, position as i32);
+                gtk_box_reorder_child(group, item.button, position as i32);
                 item.position = position;
             }
-            let show_label = is_active && with_label && show;
-            if item.target != Visual::target(is_active, show_label) {
-                item.select(is_active, show_label);
-                retarget = true;
-            }
+            position += 1;
+            let show = visible.contains(&addr);
+            let selected = active.as_ref() == Some(addr);
+            retarget |= item.select(selected, selected && label && show);
             if item.visible != show {
                 gtk_widget_set_visible(item.button, show.into());
                 item.visible = show;
-                retarget = true;
+                if !show {
+                    item.render(item.target);
+                }
             }
             update_tooltip(item, app, bar.menu);
         }
         if retarget {
-            bar.retarget();
+            bar.retarget(order);
         } else {
-            bar.moving.retain(|key| bar.items.contains_key(key));
-            bar.moving.sort_by_key(|key| bar.items[key].position);
+            // Preserve the clock through moves, closes and repeated snapshots.
+            bar.moving
+                .retain(|addr| bar.items.get(addr).is_some_and(|item| item.visible));
         }
-        let overflow = !bar.hidden.is_empty() && slots != 0;
+        if groups != bar.group_order {
+            bar.groups.retain(|id, group| {
+                if groups.contains(id) {
+                    return true;
+                }
+                gtk_widget_destroy(*group);
+                false
+            });
+            for (index, id) in groups.iter().enumerate() {
+                gtk_box_reorder_child(bar.row, bar.groups[id], index as i32);
+            }
+            bar.group_order = groups;
+        }
+        for (&id, &group) in &bar.groups {
+            let show = visible
+                .iter()
+                .any(|addr| apps[*addr].window.order.workspace == id);
+            if (gtk_widget_get_visible(group) != 0) != show {
+                gtk_widget_set_visible(group, show.into());
+            }
+            surface_class(group, c"current", *workspace == Some(id));
+        }
+        let overflow = !bar.hidden.is_empty() && bar.available >= ITEM;
         if (gtk_widget_get_visible(bar.overflow) != 0) != overflow {
             gtk_widget_set_visible(bar.overflow, overflow.into());
         }
         let show = overflow || !visible.is_empty();
+        let wrapper = gtk_widget_get_parent(bar.row);
         if !wrapper.is_null() {
             let eventbox = gtk_widget_get_parent(wrapper);
             if !eventbox.is_null() && (gtk_widget_get_visible(eventbox) != 0) != show {
@@ -1223,15 +1250,10 @@ unsafe fn refresh_bars(state: &mut State) {
 
 unsafe fn update_tooltip(item: &mut Item, app: &App, menu: Ptr) {
     let mut tooltip = app.meta.name.clone();
-    if let Some(window) = app.windows.first()
-        && !window.title.is_empty()
-        && window.title != tooltip
-    {
+    let window = &app.window;
+    if !window.title.is_empty() && window.title != tooltip {
         tooltip.push('\n');
         tooltip.extend(window.title.chars().take(160));
-    }
-    if app.windows.len() > 1 {
-        tooltip.push_str(&format!("\n{} windows", app.windows.len()));
     }
     if item.tooltip != tooltip {
         gtk_widget_set_tooltip_text(item.button, cstring(&tooltip).as_ptr());
@@ -1242,53 +1264,63 @@ unsafe fn update_tooltip(item: &mut Item, app: &App, menu: Ptr) {
     }
 }
 
-unsafe fn change_focus(state: &mut State, address: &str) {
-    let active = state.addresses.get(address).cloned();
-    if let Some(key) = &active {
-        let app = state.apps.get_mut(key).unwrap();
-        if let Some(position) = app
-            .windows
-            .iter()
-            .position(|window| window.address == address)
-            && position != 0
-        {
-            app.windows[..=position].rotate_right(1);
-            for bar in &mut state.bars {
-                if let Some(item) = bar.items.get_mut(key) {
-                    update_tooltip(item, app, bar.menu);
-                }
-            }
-        }
-    }
-    if state.active == active {
-        return;
-    }
+unsafe fn change_focus(
+    state: &mut State,
+    address: String,
+    workspace: Option<i64>,
+    structural: bool,
+) {
+    let active = state.apps.get(&address).map(|_| address);
+    let workspace = active
+        .as_ref()
+        .map(|addr| state.apps[addr].window.order.workspace)
+        .or(workspace);
+    let old_group = std::mem::replace(&mut state.workspace, workspace);
     let previous = std::mem::replace(&mut state.active, active);
-    let (Some(previous), Some(active)) = (previous, &state.active) else {
+    if structural {
         refresh_bars(state);
         return;
-    };
-    if state.bars.iter().any(|bar| {
-        !bar.hidden.is_empty()
-            && (bar.hidden.contains(active)
-                || bar
-                    .hidden
-                    .iter()
-                    .any(|key| bar.items[key].position < bar.items[&previous].position))
-    }) {
-        // The active item may need the reserved slot in the overflow layout.
+    }
+    if previous == state.active && old_group == workspace {
+        return;
+    }
+    if previous.is_some() != state.active.is_some()
+        || state.bars.iter().any(|bar| {
+            bar.promoted
+                || state
+                    .active
+                    .as_ref()
+                    .is_some_and(|addr| !bar.items[addr].visible)
+        })
+    {
         refresh_bars(state);
         return;
     }
     for bar in &mut state.bars {
-        let label = bar.available >= ITEM * 2 + LABEL + LABEL_GAP;
-        if let Some(item) = bar.items.get_mut(&previous) {
+        if old_group != workspace {
+            if let Some(group) = old_group.and_then(|id| bar.groups.get(&id)) {
+                surface_class(*group, c"current", false);
+            }
+            if let Some(group) = workspace.and_then(|id| bar.groups.get(&id)) {
+                surface_class(*group, c"current", true);
+            }
+        }
+        if previous == state.active {
+            continue;
+        }
+        if let Some(item) = previous.as_ref().and_then(|addr| bar.items.get_mut(addr)) {
             item.select(false, false);
         }
-        if let Some(item) = bar.items.get_mut(active) {
-            item.select(true, label && item.visible);
+        if let Some(item) = state
+            .active
+            .as_ref()
+            .and_then(|addr| bar.items.get_mut(addr))
+        {
+            item.select(true, bar.show_label);
         }
-        bar.retarget();
+        if bar.show_label {
+            bar.retarget(&state.order);
+        }
     }
 }
 
@@ -1314,8 +1346,6 @@ unsafe extern "C" fn layout(row: Ptr) -> c_int {
         let mut state = state.borrow_mut();
         if let Some(bar) = state.bars.iter_mut().find(|bar| bar.row == row) {
             bar.idle = 0;
-            // Animation frames can trigger allocation without changing the
-            // available space. Recalculate overflow only when that space moves.
             if available_width(bar) != bar.available {
                 refresh_bars(&mut state);
             }
@@ -1352,18 +1382,21 @@ unsafe extern "C" fn feed_ready(_: c_int, _: c_int, data: Ptr) -> c_int {
     }
     let snapshot = feed.latest.lock().unwrap().take();
     if let Some(snapshot) = snapshot {
-        let Some(windows) = snapshot.windows else {
-            STATE.with(|state| change_focus(&mut state.borrow_mut(), &snapshot.active));
-            return 1;
-        };
+        apply_update(snapshot);
+    }
+    1
+}
+
+unsafe fn apply_update(snapshot: Update) {
+    let structural = snapshot.windows.is_some();
+    if let Some(windows) = snapshot.windows {
         let menus = STATE.with(|state| {
             let state = state.borrow();
-            let present: HashSet<_> = windows.iter().map(|w| w.address.as_str()).collect();
-            let previous = state.apps.values().flat_map(|app| &app.windows);
-            let changed = previous.clone().count() != present.len()
-                || previous
-                    .clone()
-                    .any(|w| !present.contains(w.address.as_str()));
+            let changed = state
+                .order
+                .iter()
+                .map(String::as_str)
+                .ne(windows.iter().map(|w| w.address.as_str()));
             state
                 .bars
                 .iter()
@@ -1377,52 +1410,53 @@ unsafe extern "C" fn feed_ready(_: c_int, _: c_int, data: Ptr) -> c_int {
         }
         STATE.with(|state| {
             let mut state = state.borrow_mut();
-            let catalog = state.catalog.get_or_insert_with(|| Catalog::load());
-            catalog
-                .processes
-                .retain(|pid, _| windows.iter().any(|w| w.pid == *pid));
-            let mut apps = HashMap::new();
-            let mut seen = Vec::new();
-            let mut active = None;
-            let mut addresses = HashMap::new();
+            let State {
+                catalog,
+                apps,
+                order,
+                ..
+            } = &mut *state;
+            let catalog = catalog.get_or_insert_with(|| Catalog::load());
+            let pids: HashSet<_> = windows.iter().map(|window| window.pid).collect();
+            catalog.processes.retain(|pid, _| pids.contains(pid));
+            let present: HashSet<_> = windows.iter().map(|w| w.address.as_str()).collect();
+            apps.retain(|addr, _| present.contains(addr.as_str()));
+            order.clear();
             for window in windows {
-                let meta = catalog.resolve(&window);
-                if window.address == snapshot.active {
-                    active = Some(meta.key.clone());
+                order.push(window.address.clone());
+                if let Some(app) = apps.get_mut(&window.address)
+                    && app.window.pid == window.pid
+                    && app.window.class == window.class
+                {
+                    app.window = window;
+                } else {
+                    let meta = catalog.resolve(&window);
+                    apps.insert(window.address.clone(), App { meta, window });
                 }
-                addresses.insert(window.address.clone(), meta.key.clone());
-                apps.entry(meta.key.clone())
-                    .or_insert_with(|| {
-                        seen.push(meta.key.clone());
-                        App {
-                            meta,
-                            windows: Vec::new(),
-                        }
-                    })
-                    .windows
-                    .push(window);
             }
-            for app in apps.values_mut() {
-                app.windows.sort_by_key(|window| {
-                    (
-                        window.address != snapshot.active,
-                        if window.recent < 0 {
-                            i64::MAX
-                        } else {
-                            window.recent
-                        },
-                    )
-                });
-            }
-            state.order = seen;
-            state.apps = apps;
-            state.addresses = addresses;
-            state.active = active;
-            refresh_bars(&mut state);
         });
     }
-    1
+    STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        let State { apps, bars, .. } = &mut *state;
+        for (addr, title) in snapshot.titles {
+            if let Some(app) = apps.get_mut(&addr)
+                && app.window.title != title
+            {
+                app.window.title = title;
+                if !structural {
+                    for bar in bars.iter_mut() {
+                        if let Some(item) = bar.items.get_mut(&addr) {
+                            update_tooltip(item, app, bar.menu);
+                        }
+                    }
+                }
+            }
+        }
+        change_focus(&mut state, snapshot.active, snapshot.workspace, structural);
+    });
 }
+
 unsafe extern "C" fn drop_feed(data: Ptr) {
     drop(Box::from_raw(data.cast::<Feed>()));
 }
@@ -1449,7 +1483,7 @@ unsafe extern "C" fn attach(placeholder: Ptr) -> c_int {
         return 0;
     }
     let toplevel = gtk_widget_get_toplevel(group);
-    let row = gtk_box_new(0, 0);
+    let row = gtk_box_new(0, GROUP_GAP);
     gtk_widget_set_name(row, GROUP.as_ptr());
     let icon = gtk_image_new_from_icon_name(c"view-more-symbolic".as_ptr(), 1);
     gtk_image_set_pixel_size(icon, ICON);
@@ -1473,15 +1507,20 @@ unsafe extern "C" fn attach(placeholder: Ptr) -> c_int {
         let mut state = state.borrow_mut();
         state.bars.push(Bar {
             row,
+            groups: HashMap::new(),
+            group_order: Vec::new(),
             items: HashMap::new(),
             overflow,
             hidden: Vec::new(),
             toplevel,
             available: 0,
+            show_label: false,
+            promoted: false,
             idle: 0,
             timeline: None,
             moving: Vec::new(),
             allocation_width: gtk_widget_get_allocated_width(toplevel),
+
             menu: null_mut(),
         });
         start = !state.watching;
@@ -1549,17 +1588,9 @@ unsafe extern "C" {
     fn gtk_drawing_area_new() -> Ptr;
     fn gtk_widget_set_has_window(widget: Ptr, has_window: c_int);
     fn gtk_widget_hide(widget: Ptr);
-    fn gtk_widget_set_opacity(widget: Ptr, opacity: f64);
-    fn gtk_widget_queue_draw(widget: Ptr);
+    fn gtk_container_remove(container: Ptr, child: Ptr);
     fn gtk_widget_get_allocated_height(widget: Ptr) -> c_int;
     fn gtk_widget_create_pango_layout(widget: Ptr, text: *const c_char) -> Ptr;
-    fn gtk_widget_get_screen(widget: Ptr) -> Ptr;
-    fn gtk_widget_get_path(widget: Ptr) -> Ptr;
-    fn gtk_style_context_new() -> Ptr;
-    fn gtk_style_context_set_screen(style: Ptr, screen: Ptr);
-    fn gtk_style_context_set_path(style: Ptr, path: Ptr);
-    fn gtk_style_context_get_margin(style: Ptr, state: c_uint, margin: *mut GtkBorder);
-    fn gtk_render_background(style: Ptr, cr: Ptr, x: f64, y: f64, w: f64, h: f64);
     fn gtk_render_layout(style: Ptr, cr: Ptr, x: f64, y: f64, layout: Ptr);
     fn gtk_container_add(container: Ptr, child: Ptr);
     fn gtk_bin_get_child(container: Ptr) -> Ptr;
@@ -1577,6 +1608,7 @@ unsafe extern "C" {
         data: Ptr,
         destroy: Option<Callback>,
     ) -> c_uint;
+    fn gtk_widget_set_opacity(widget: Ptr, opacity: f64);
     fn gtk_widget_get_allocated_width(widget: Ptr) -> c_int;
     fn gtk_widget_get_preferred_width(widget: Ptr, minimum: *mut c_int, natural: *mut c_int);
     fn gtk_widget_get_toplevel(widget: Ptr) -> Ptr;
@@ -1630,6 +1662,7 @@ unsafe extern "C" {
 #[link(name = "gdk-3")]
 unsafe extern "C" {
     fn gdk_frame_clock_get_frame_time(clock: Ptr) -> i64;
+    fn gdk_event_triggers_context_menu(event: Ptr) -> c_int;
     fn gdk_cairo_surface_create_from_pixbuf(pixbuf: Ptr, scale: c_int, window: Ptr) -> Ptr;
 }
 #[link(name = "gobject-2.0")]
@@ -1654,8 +1687,8 @@ unsafe extern "C" {
 }
 #[link(name = "glib-2.0")]
 unsafe extern "C" {
-    fn g_get_monotonic_time() -> i64;
     fn g_list_free(list: Ptr);
+    fn g_get_monotonic_time() -> i64;
     fn g_idle_add(callback: unsafe extern "C" fn(Ptr) -> c_int, data: Ptr) -> c_uint;
     fn g_idle_add_full(
         priority: c_int,
@@ -1711,9 +1744,6 @@ unsafe extern "C" {
     fn cairo_restore(cr: Ptr);
     fn cairo_rectangle(cr: Ptr, x: f64, y: f64, width: f64, height: f64);
     fn cairo_clip(cr: Ptr);
-    fn cairo_push_group(cr: Ptr);
-    fn cairo_pop_group_to_source(cr: Ptr);
-    fn cairo_paint_with_alpha(cr: Ptr, alpha: f64);
 }
 
 #[link(name = "gdk_pixbuf-2.0")]
@@ -1738,3 +1768,7 @@ unsafe extern "C" {
         dest_y: c_int,
     );
 }
+
+#[cfg(test)]
+#[path = "../../../tests/waybar_running_apps.rs"]
+pub(super) mod tests;

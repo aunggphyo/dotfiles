@@ -13,7 +13,7 @@
 local dsp = hl.dsp or hl
 local function resolve_cmd(cmd)
   local defaults = rawget(_G, "KOOLDOTS_DEFAULTS") or {}
-  local resolved_term = defaults.term or os.getenv("TERMINAL") or "kitty"
+  local resolved_term = defaults.term or os.getenv("TERMINAL") or "ghostty"
   local resolved_files = defaults.files or "thunar"
   local resolved_edit = defaults.edit or os.getenv("EDITOR") or "nano"
   local resolved_visual = defaults.visual or os.getenv("VISUAL") or ""
@@ -453,6 +453,19 @@ local function popup_cmd(name, fallback)
   return exec_cmd("busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s " .. name .. " 2>/dev/null || exec " .. fallback)
 end
 
+-- Reuse Ghostty's running GTK application for the bare terminal shortcut.
+-- Let the regular launcher handle cold starts and custom terminal commands.
+local function terminal_cmd()
+  local fallback = "$HOME/.local/bin/arch launchterminal " .. shell_quote(resolve_cmd("$term"))
+  if resolve_cmd("$term") ~= "ghostty" then
+    return exec_cmd(fallback)
+  end
+  return exec_cmd(
+    "busctl --user --auto-start=no call com.mitchellh.ghostty /com/mitchellh/ghostty "
+      .. "org.gtk.Actions Activate 'sava{sv}' new-window 0 0 >/dev/null 2>&1 || exec " .. fallback
+  )
+end
+
 -- Converted from configs/Keybinds.conf
 bind(
   "SUPER",
@@ -466,7 +479,7 @@ bind("SUPER CTRL", "A", exec_cmd("$HOME/.local/bin/arch overviewtoggle"), { desc
 bind(
   "SUPER",
   "Return",
-  exec_cmd("$HOME/.local/bin/arch launchterminal " .. shell_quote(resolve_cmd("$term"))),
+  terminal_cmd(),
   { description = "Open terminal" }
 )
 bind(

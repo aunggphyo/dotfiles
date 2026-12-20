@@ -98,7 +98,7 @@ pub fn doctor() -> Result<()> {
         ("waybar", "panel"),
         ("quickshell", "launcher, search, overview and calendar"),
         ("rofi", "menus"),
-        ("kitty", "default terminal"),
+        ("ghostty", "default terminal"),
         ("xdg-terminal-exec", "terminal-mode desktop launchers"),
         ("xfce4-mime-helper", "XFCE preferred terminal"),
         ("pamixer", "volume"),

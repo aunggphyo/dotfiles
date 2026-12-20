@@ -22,11 +22,21 @@ ShellRoot {
     readonly property var results: searchApps(search.text)
     readonly property var appsById: new Map(apps.map(app => [app.id, app]))
     Motion.PopupRows { id: appRows }
-    property int selectedIndex: 0
+    property alias selectedIndex: panel.selectedIndex
     property string loadError: ""
     property bool refreshRequested: false
     readonly property string fallbackIcon: Quickshell.hasThemeIcon("application-x-executable")
         ? "application-x-executable" : "application-default-icon"
+
+    // Resolve icons lazily once per application snapshot, even when a
+    // recycled delegate returns to an app after scrolling or filtering.
+    function iconSource(app: var): string {
+        if (!app)
+            return "";
+        if (app.iconSource === undefined)
+            app.iconSource = app.icon.startsWith("/") ? "file://" + app.icon : Quickshell.iconPath(app.icon, fallbackIcon);
+        return app.iconSource;
+    }
 
     function searchApps(query: string): var {
         const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -61,10 +71,7 @@ ShellRoot {
     }
 
     function moveSelection(step: int) {
-        if (!results.length)
-            return;
-        selectedIndex = (selectedIndex + step + results.length) % results.length;
-        resultList.positionViewAtIndex(selectedIndex, ListView.Contain);
+        panel.moveSelection(resultList, results.length, step, 1);
     }
 
     function openApp(index: int) {
@@ -233,7 +240,8 @@ ShellRoot {
                         Layout.preferredHeight: logicalSize
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        source: !row.app ? "" : row.app.icon.startsWith("/") ? "file://" + row.app.icon : Quickshell.iconPath(row.app.icon, root.fallbackIcon)
+                        cache: true
+                        source: root.iconSource(row.app)
                         sourceSize: Qt.size(logicalSize, logicalSize)
                     }
 
@@ -252,7 +260,7 @@ ShellRoot {
 
                     HoverHandler {
                         cursorShape: Qt.PointingHandCursor
-                        onPointChanged: if (hovered && panel.pointerMoved(point.scenePosition)) root.selectedIndex = row.index
+                        onPointChanged: if (hovered) panel.hoverIndex(row.index, point.scenePosition)
                     }
                     TapHandler {
                         onTapped: root.openApp(row.index)

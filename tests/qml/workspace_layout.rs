@@ -63,6 +63,9 @@ const HARNESS: &str = r###"
                     root.activeLayout = "master";
                     root.selectedIndex = i;
                     root.check(row.selected && Qt.colorEqual(icon.color, root.theme.hoverText), "Spotlight keyboard selection");
+                    root.check(Qt.colorEqual(row.color, root.theme.hover) && Qt.colorEqual(name.color, root.theme.hoverText), "immediate selection colors");
+                    if (i > 0)
+                        root.check(Qt.colorEqual(resultList.itemAtIndex(i - 1).color, "transparent"), "previous highlight cleared immediately");
                     root.check(root.activeLayout === "master", "selection independent of active layout");
                     root.check(row.contains(Qt.point(1, 1)) && row.contains(Qt.point(row.width - 1, 45)), "full padded mouse area");
                 }
@@ -72,6 +75,22 @@ const HARNESS: &str = r###"
                     root.check(root.selectedIndex === count - 1, "keyboard wrap");
                     root.moveSelection(1);
                     root.check(root.selectedIndex === 0, "keyboard wrap back");
+                }
+                if (count === 4) {
+                    const first = resultList.itemAtIndex(0);
+                    const results = root.results;
+                    const height = card.height;
+                    const pointer = Qt.point(42, 80);
+                    panel.hoverIndex(2, pointer);
+                    root.check(root.selectedIndex === 2 && resultList.itemAtIndex(2).selected, "immediate hover");
+                    for (let step = 1; step <= 101; ++step) {
+                        root.moveSelection(1);
+                        panel.hoverIndex(2, pointer);
+                        root.check(root.selectedIndex === (2 + step) % count, "every key handled despite stationary pointer");
+                    }
+                    panel.hoverIndex(0, Qt.point(43, 80));
+                    root.check(first.selected && first === resultList.itemAtIndex(0) && root.results === results, "hover retained delegates and results");
+                    root.check(card.height === height && resultList.contentY === resultList.originY, "stable viewport during navigation");
                 }
                 root.check(openButton.enabled === (count > 0), "empty result apply disabled");
                 console.log("SELECTOR PASS query=" + search.text + " results=" + count + " card=" + card.width + "x" + card.height);

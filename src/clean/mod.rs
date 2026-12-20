@@ -2,6 +2,8 @@ mod cache;
 mod clipboard;
 mod dependency_dirs;
 mod manager;
+mod menu;
+pub(crate) use menu::print_sizes;
 mod package_caches;
 mod shell;
 mod storage;
@@ -15,10 +17,13 @@ use std::{
 
 const HELP: &str = "Usage: arch clean [CATEGORIES] [OPTIONS]
 
-With no arguments, show this help.
+Run arch clean in a terminal to choose cleanup targets.
+Space toggles, Tab selects all, Enter previews, Esc goes back.
+The menu removes duplicate shell commands only. Type yes to confirm cleanup.
+Without a terminal, arch clean prints this help.
 Categories: --clipboard --emoji --launcher --search --notifications
             --wallpaper --ssh --shell --cache --all
-Maintenance (explicit CLI scopes):
+Maintenance and package caches:
   --backups          Delete Arch-generated user backups
   --build            Run cargo clean in the Arch checkout
   --package-caches   Scan all supported package cache categories
@@ -42,7 +47,7 @@ Options:
   --help             Show this help
 
 A dry run without categories scans all desktop, cache, and project categories. Shell cleanup only affects the selected shell's history file.
-Select maintenance scopes separately from history and cache categories. --all selects desktop categories only.";
+When using flags, select --build and --backups separately from other categories. --all selects desktop categories only.";
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 enum Category {
@@ -86,7 +91,7 @@ const CATEGORIES: [Category; 9] = [
     Category::Cache,
 ];
 
-const MANAGER_CATEGORIES: &[Category] = &[
+const PACKAGE_CACHES: &[Category] = &[
     Category::BunCache,
     Category::NpmCache,
     Category::PnpmCache,
@@ -95,6 +100,9 @@ const MANAGER_CATEGORIES: &[Category] = &[
     Category::CargoOld,
     Category::PacmanOld,
     Category::AurCache,
+];
+
+const OTHER_CACHES: &[Category] = &[
     Category::GoTest,
     Category::GoBuild,
     Category::GoFuzz,
@@ -105,6 +113,10 @@ const MANAGER_CATEGORIES: &[Category] = &[
     Category::NodeModules,
     Category::Thumbnails,
 ];
+
+fn manager_categories() -> impl Iterator<Item = Category> {
+    PACKAGE_CACHES.iter().chain(OTHER_CACHES).copied()
+}
 
 impl Category {
     fn project(self) -> bool {
@@ -408,7 +420,7 @@ type Plans = std::collections::BTreeMap<Category, manager::Plan>;
 fn categories(options: &Options) -> impl Iterator<Item = Category> {
     CATEGORIES
         .into_iter()
-        .chain(MANAGER_CATEGORIES.iter().copied())
+        .chain(manager_categories())
         .filter(|category| options.categories.contains(category))
 }
 
@@ -424,7 +436,7 @@ fn scan(
         if cancelled() {
             break;
         }
-        let row = if MANAGER_CATEGORIES.contains(&id) {
+        let row = if !CATEGORIES.contains(&id) {
             match manager::discover(id, options, &mut projects, cancelled) {
                 Ok(Some(plan)) => {
                     let stats = plan.preview(&mut measurements, id, cancelled);
@@ -469,7 +481,7 @@ fn report(rows: Vec<Row>, measurements: &manager::Measurements, executed: bool) 
             }),
         )
     } else {
-        measurements.estimate(&rows)
+        measurements.estimate(&rows.iter().collect::<Vec<_>>())
     };
     Report {
         rows,
@@ -681,7 +693,7 @@ fn execute(
             if previous_row.status != Status::Ready {
                 return Ok(previous_row.clone());
             }
-            if !MANAGER_CATEGORIES.contains(&id) {
+            if CATEGORIES.contains(&id) {
                 let current = run_category(id, options, false);
                 if current.paths != previous_row.paths || current.status == Status::Failed {
                     return fail("History or cache targets changed after review");
@@ -743,16 +755,7 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--all" => all = true,
-            "--package-caches" => options.categories.extend([
-                Category::BunCache,
-                Category::NpmCache,
-                Category::PnpmCache,
-                Category::YarnCache,
-                Category::GoModules,
-                Category::CargoOld,
-                Category::PacmanOld,
-                Category::AurCache,
-            ]),
+            "--package-caches" => options.categories.extend(PACKAGE_CACHES),
             "--go-cache" => options.categories.extend([
                 Category::GoModules,
                 Category::GoTest,
@@ -788,7 +791,7 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
             flag => options.categories.push(
                 CATEGORIES
                     .into_iter()
-                    .chain(MANAGER_CATEGORIES.iter().copied())
+                    .chain(manager_categories())
                     .find(|c| c.flag() == flag)
                     .ok_or("Unknown cleanup option. Use arch clean --help")?,
             ),
@@ -797,7 +800,7 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
     if all || (options.categories.is_empty() && dry_run) {
         options.categories.extend(CATEGORIES);
         if !all {
-            options.categories.extend(MANAGER_CATEGORIES);
+            options.categories.extend(manager_categories());
         }
     }
     options.validate()?;
@@ -805,65 +808,84 @@ fn parse(args: &[String]) -> Result<(Options, bool, bool)> {
 }
 
 pub fn main(args: &[String]) -> Result<()> {
-    if args.is_empty() || args == ["--help"] || args == ["-h"] {
+    let interactive = args.is_empty()
+        && io::stdin().is_terminal()
+        && io::stdout().is_terminal()
+        && io::stderr().is_terminal();
+    let mut cached = None;
+    let selected;
+    let args = if interactive {
+        (selected, cached) = menu::select()?;
+        if selected.is_empty() {
+            return Ok(());
+        }
+        &selected[..]
+    } else if args.is_empty() || args == ["--help"] || args == ["-h"] {
         println!("{HELP}");
         return Ok(());
-    }
-    if args
+    } else {
+        args
+    };
+
+    let (maintenance, other_args): (Vec<_>, Vec<_>) = args
         .iter()
-        .any(|arg| matches!(arg.as_str(), "--backups" | "--build"))
-    {
-        if args.iter().any(|arg| {
-            !matches!(
-                arg.as_str(),
-                "--backups" | "--build" | "--dry-run" | "--yes"
-            )
-        }) {
+        .cloned()
+        .partition(|arg| matches!(arg.as_str(), "--backups" | "--build"));
+    let (mut options, dry, yes) = if maintenance.is_empty() {
+        parse(args)?
+    } else {
+        if !interactive
+            && other_args
+                .iter()
+                .any(|arg| !matches!(arg.as_str(), "--dry-run" | "--yes"))
+        {
             return fail(
                 "Select Arch checkout maintenance separately from other cleanup categories",
             );
         }
-        let scopes: Vec<_> = args
-            .iter()
-            .filter(|arg| arg.as_str() != "--yes")
-            .cloned()
-            .collect();
-        if args.iter().any(|arg| arg == "--dry-run") {
-            return crate::install::clean_user_artifacts(&scopes);
-        }
-        let mut preview = scopes.clone();
+        let mut preview = maintenance.clone();
         preview.push("--dry-run".into());
         crate::install::clean_user_artifacts(&preview)?;
-        if !args.iter().any(|arg| arg == "--yes") {
-            if !io::stdin().is_terminal() {
-                return fail(
-                    "Use --yes to explicitly authorize cleanup in a non-interactive session",
-                );
-            }
-            if !confirm("Run the maintenance shown above? Type yes to confirm.")? {
-                return Ok(());
-            }
+        if other_args.iter().any(|arg| arg == "--dry-run") {
+            return Ok(());
         }
-        let _lock = lock("history-cleanup")?;
-        return crate::install::clean_user_artifacts(&scopes);
+        if interactive && !other_args.is_empty() {
+            parse(&other_args)?
+        } else {
+            (
+                Options::default(),
+                false,
+                other_args.iter().any(|arg| arg == "--yes"),
+            )
+        }
+    };
+    if interactive && options.categories.contains(&Category::Shell) {
+        options.shell_mode = Some(shell::Mode::Duplicates);
     }
-    let (mut options, dry, yes) = parse(args)?;
-    let (rows, plans, measurements) = scan(&options, &|| false);
+    let (rows, plans, measurements) = if let Some((mut rows, plans, measurements)) = cached {
+        rows.retain(|row| options.categories.contains(&row.id));
+        for id in
+            categories(&options).filter(|id| CATEGORIES.contains(id) && *id != Category::Cache)
+        {
+            rows.push(run_category(id, &options, false));
+        }
+        (rows, plans, measurements)
+    } else {
+        scan(&options, &|| false)
+    };
     let preview = report(rows, &measurements, false);
-    print_report(&preview);
-    if dry {
-        return if preview.failed() {
-            fail("Some cleanup targets could not be inspected")
-        } else {
-            Ok(())
-        };
+    if interactive && !options.categories.is_empty() {
+        menu::preview(&preview);
+    } else if !options.categories.is_empty() {
+        print_report(&preview);
     }
-    if !preview.ready() {
-        return if preview.failed() {
-            fail("Some cleanup targets could not be inspected")
-        } else {
-            Ok(())
-        };
+    if dry || !preview.ready() {
+        if preview.failed() {
+            return fail("Some cleanup targets could not be inspected");
+        }
+        if dry || maintenance.is_empty() {
+            return Ok(());
+        }
     }
     if yes {
         if options.categories.contains(&Category::Shell) && !options.confirm_shell {
@@ -900,6 +922,13 @@ pub fn main(args: &[String]) -> Result<()> {
         if !options.confirm_projects {
             return Ok(());
         }
+    }
+    if !maintenance.is_empty() {
+        let _lock = lock("history-cleanup")?;
+        crate::install::clean_user_artifacts(&maintenance)?;
+    }
+    if !preview.ready() {
+        return Ok(());
     }
     let result = execute(&options, &plans, &preview.rows, &|| false)?;
     print_report(&result);

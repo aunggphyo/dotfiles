@@ -26,8 +26,8 @@ hl.env("QT_SCALE_FACTOR", "1")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
--- Use Kitty as the desktop's default terminal.
-hl.env("TERMINAL", "kitty")
+-- Use Ghostty as the desktop's default terminal.
+hl.env("TERMINAL", "ghostty")
 
 -- Cursor theme defaults
 hl.env("HYPRCURSOR_THEME", "Bibata-Modern-Ice")

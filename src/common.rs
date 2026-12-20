@@ -181,7 +181,11 @@ pub fn notification_file(config: &Path, name: &str) -> PathBuf {
 }
 
 // Only these application assets belong in a desktop snapshot. Never scan ~/.local.
-pub(crate) const SSH_DESKTOP_FILES: [(&str, &str); 2] = [
+pub(crate) const DESKTOP_FILES: [(&str, &str); 3] = [
+    (
+        "assets/desktop/ghostty.desktop",
+        ".local/share/xfce4/helpers/ghostty.desktop",
+    ),
     (
         "assets/desktop/io.github.arch.SshManager.desktop",
         ".local/share/applications/io.github.arch.SshManager.desktop",
@@ -193,7 +197,7 @@ pub(crate) const SSH_DESKTOP_FILES: [(&str, &str); 2] = [
 ];
 
 pub fn repository_path(home_relative: &Path) -> PathBuf {
-    for (source, destination) in SSH_DESKTOP_FILES {
+    for (source, destination) in DESKTOP_FILES {
         if home_relative == Path::new(destination) {
             return PathBuf::from(source);
         }
@@ -239,7 +243,7 @@ pub fn repository_path(home_relative: &Path) -> PathBuf {
 }
 
 pub fn installation_path(repo_relative: &Path) -> PathBuf {
-    for (source, destination) in SSH_DESKTOP_FILES {
+    for (source, destination) in DESKTOP_FILES {
         if repo_relative == Path::new(source) {
             return PathBuf::from(destination);
         }

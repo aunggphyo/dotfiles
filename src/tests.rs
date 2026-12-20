@@ -495,7 +495,7 @@ fn current_snapshot_deploys_to_temporary_home() {
         fs::read(captured.path().join("assets/icons/lucide/volume.svg")).unwrap(),
         fs::read(repo().join("assets/icons/lucide/volume.svg")).unwrap()
     );
-    for (path, _) in SSH_DESKTOP_FILES {
+    for (path, _) in DESKTOP_FILES {
         assert_eq!(
             fs::read(captured.path().join(path)).unwrap(),
             fs::read(repo().join(path)).unwrap()

@@ -145,6 +145,13 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| hardware::gamemode(args),
     },
     Workflow {
+        name: "ghosttythemeguard",
+        former_path: "hypr/scripts/ghosttythemeguard.sh",
+        usage: "[--notify]",
+        summary: "Repair a missing Ghostty theme",
+        handler: |args| session::ghostty_guard(args),
+    },
+    Workflow {
         name: "hypreventwatch",
         former_path: "hypr/scripts/hypreventwatch.sh",
         usage: "[--layout]",

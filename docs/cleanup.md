@@ -1,6 +1,12 @@
 # Cleanup CLI
 
-Run `arch clean` to list cleanup options. Use `arch clean --dry-run` to preview all desktop, cache, and project categories. Choose category flags to narrow the preview or run cleanup.
+Run `arch clean` in a terminal to open the cleanup menu. Use ↑↓ to move, Space to toggle a target, and Tab to select all targets. Esc closes the menu.
+
+Enter previews all marked targets, or the focused target if nothing is marked. Type `yes` to proceed. Shell history and project cleanup require additional confirmation. The menu only removes duplicate shell commands and keeps the newest copy.
+
+The background scan measures reclaimable space once per session. The footer counts overlapping targets once. A moving Braille spinner indicates a pending size estimate, `—` indicates a target without a menu estimate, and `≥` indicates a partial total. `Unknown` means the size cannot be determined in advance. `-` indicates a missing tool or insufficient write access. The preview reuses measured plans and cleanup rechecks the target scope before deleting anything.
+
+Use `arch clean --help` to list flags. Running `arch clean` without a terminal also prints help. Use `arch clean --dry-run` to preview all desktop, cache, and project categories. Choose category flags to narrow the preview or run cleanup.
 
 ## Project roots
 

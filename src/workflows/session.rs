@@ -9,10 +9,10 @@ use std::{
 };
 
 // In Auto preference order. Each entry has its executable and display name.
-pub(super) const DEFAULT_TERMINAL: &str = "kitty";
-const DROPDOWN_CLASS: &str = "kitty-dropterm";
+pub(super) const DEFAULT_TERMINAL: &str = "ghostty";
+const DROPDOWN_CLASS: &str = "com.mitchellh.ghostty.dropterm";
 pub(super) const TERMINALS: &[(&str, &str)] = &[
-    (DEFAULT_TERMINAL, "Kitty"),
+    (DEFAULT_TERMINAL, "Ghostty"),
     ("alacritty", "Alacritty"),
     ("wezterm", "WezTerm"),
     ("konsole", "Konsole"),
@@ -33,7 +33,7 @@ pub(super) fn terminal_args<'a>(
     if !payload.is_empty() {
         match Path::new(program).file_name().and_then(|s| s.to_str()) {
             Some("wezterm") => args.extend(["start", "--"]),
-            Some("kitty" | "gnome-terminal") => args.push("--"),
+            Some("gnome-terminal") => args.push("--"),
             Some("foot") => {}
             _ => args.push("-e"),
         }
@@ -757,6 +757,72 @@ pub fn dropdown(args: &[String]) -> Result<()> {
         "hl.dispatch(hl.dsp.focus({{ window = {window} }}))"
     ))
 }
+pub fn ghostty_guard(args: &[String]) -> Result<()> {
+    let notify_changes = action(args, "silent", &["silent", "notify"])? == "notify";
+    let config = config()?;
+    let listed = output("ghostty", &["+list-themes"]).unwrap_or_default();
+    let mut changed = false;
+    for path in [
+        config.join("hypr/user_configs/ghostty.conf"),
+        config.join("ghostty/config"),
+    ] {
+        if !path.is_file() {
+            continue;
+        }
+        let original = text(&path);
+        let theme = original.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix("theme")
+                .and_then(|s| s.trim().strip_prefix('='))
+                .map(|s| s.trim().trim_matches('"'))
+        });
+        if let Some(theme) = theme {
+            let valid = theme.split(',').all(|t| {
+                let t = t
+                    .trim()
+                    .trim_start_matches("light:")
+                    .trim_start_matches("dark:");
+                Path::new(t).is_absolute() && Path::new(t).is_file()
+                    || config.join("ghostty/themes").join(t).is_file()
+                    || env_path("GHOSTTY_RESOURCES_DIR")
+                        .is_some_and(|p| p.join("themes").join(t).is_file())
+                    || listed
+                        .lines()
+                        .any(|l| l.trim_end_matches(" (user)").trim_end_matches(" (builtin)") == t)
+            });
+            if !valid {
+                let rewritten = original
+                    .lines()
+                    .map(|l| {
+                        if l.trim_start().starts_with("theme") && l.contains('=')
+                            || l.trim_start().starts_with("config-file")
+                                && l.contains("wallust.conf")
+                        {
+                            format!("#{l}")
+                        } else {
+                            l.into()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    + "\n";
+                save(path, rewritten)?;
+                changed = true
+            }
+        }
+    }
+    if changed {
+        let _ = run("pkill", &["-SIGUSR2", "-x", "ghostty"]);
+        if notify_changes {
+            notify(
+                "Ghostty colors restored",
+                "Configured theme was not installed",
+            )
+        }
+    }
+    Ok(())
+}
+
 pub fn restart_bar_detached() -> Result<()> {
     let exe = env::current_exe()?;
     let unit = format!("arch-waybar-refresh-{}", std::process::id());

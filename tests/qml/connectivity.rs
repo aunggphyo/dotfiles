@@ -4,6 +4,23 @@ const HARNESS: &str = r###"
     property int wifiHeight: 0
     property int stableWidth: 0
     property bool sawLoading: false
+    property bool sawSpin: false
+    function checkButton(button, busy) {
+        const icon = button.contentItem.children[0];
+        const center = icon.mapToItem(button, icon.width / 2, icon.height / 2);
+        require(Math.abs(center.x - button.width / 2) < 0.01 && Math.abs(center.y - button.height / 2) < 0.01, "Centered refresh");
+        require(button.width === 28 && icon.width === 16 && icon.height === 16, "Refresh dimensions " + [root.kind, button.width, button.height, icon.width, icon.height]);
+        require(button.rotation === 0 && button.background.rotation === 0 && button.spinning === busy, "Only icon spins");
+        require(icon.text === "refresh-cw" && (busy || icon.rotation === 0), "Reset refresh orientation");
+        return icon.rotation !== 0;
+    }
+    function startRefresh(button) {
+        const before = requestId;
+        button.clicked();
+        button.clicked();
+        require(requestId === before + 1, "Single refresh request");
+        checkButton(button, true);
+    }
     function require(ok, reason) { if (!ok) throw new Error(reason); }
     Timer {
         interval: 24
@@ -26,9 +43,16 @@ const HARNESS: &str = r###"
                     root.step = 1;
                 } else if (root.step === 1 && !root.pending["network:wifi"]) {
                     root.require(root.state.wifi && root.error.includes("refused"), "Refused change restores backend state");
-                    root.action("scan", "", null);
+                    root.startRefresh(wifiHeading.refreshButton);
                     root.step = 2;
-                } else if (root.step === 2 && !root.pending["network:scan"] && cardItem.height === popup.naturalContentHeight) {
+                } else if (root.step === 2 && root.pending["network:scan"]) {
+                    if (!root.sawSpin && root.checkButton(wifiHeading.refreshButton, true)) {
+                        root.sawSpin = true;
+                        root.send({action: "finishFixtureScan"});
+                    }
+                } else if (root.step === 2 && cardItem.height === popup.naturalContentHeight) {
+                    root.require(root.sawSpin, "Wi-Fi rotation advanced");
+                    root.checkButton(wifiHeading.refreshButton, false);
                     root.require(root.state.available[1].signal === 21, "Signal metadata updated");
                     root.require(cardItem.height === root.wifiHeight && cardItem.width === root.stableWidth, "Metadata preserves geometry");
                     root.action("wifi", "", false);
@@ -48,11 +72,21 @@ const HARNESS: &str = r###"
                     root.require(cardItem.width === root.stableWidth, "Shared width");
                     const height = cardItem.height;
                     root.themeSource.values = Object.assign({}, root.theme, { surface: "#282830", muted: "#aaaaae" });
+                    const tint = cardItem.tone;
+                    const expected = Qt.tint("#282830", Qt.rgba(tint.r, tint.g, tint.b, 0.0125));
                     root.require(Qt.colorEqual(cardItem.baseSurface, "#282830")
-                        && Qt.colorEqual(cardItem.color, Qt.rgba(40 / 255, 40 / 255, 48 / 255, 0.95))
+                        && Qt.colorEqual(cardItem.color, Qt.rgba(expected.r, expected.g, expected.b, 0.95))
                         && cardItem.height === height, "Glass theme updates preserve dimensions");
-                    root.close();
+                    root.startRefresh(bluetoothHeading.refreshButton);
                     root.step = 6;
+                } else if (root.step === 6 && root.discovering && !root.pending["bluetooth:discover"]) {
+                    if (!root.checkButton(bluetoothHeading.refreshButton, true)) return;
+                    root.startRefresh(bluetoothHeading.refreshButton);
+                    root.step = 7;
+                } else if (root.step === 7 && !root.discovering && !root.pending["bluetooth:discover"]) {
+                    root.checkButton(bluetoothHeading.refreshButton, false);
+                    root.close();
+                    root.step = 8;
                     checkHidden.start();
                 }
             } catch (error) {

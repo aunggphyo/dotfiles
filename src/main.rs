@@ -83,7 +83,7 @@ arch
 ├── snapshot\tRebuild snapshot.json from repository files
 ├── capture\tCopy active desktop settings into this checkout
 ├── seal\tRefresh snapshot checksums after config edits
-├── clean\tManage desktop history and regenerable cache data
+├── clean\tChoose cleanup targets in an interactive terminal menu
 │   ├── --all\tSelect all desktop cleanup categories
 │   ├── --backups\tDelete Arch-generated user backups
 │   ├── --build\tRun cargo clean in the Arch checkout
@@ -136,6 +136,7 @@ fn dispatch(args: &[String]) -> common::Result<()> {
         Some("run") => toolkit::workflow(rest),
         Some("install" | "--install") => install::main(rest),
         Some("clean") => clean::main(rest),
+        Some("__clean-sizes") if rest.is_empty() => clean::print_sizes(),
         Some("clean-dev") => install::clean(rest),
         Some("update" | "--update") => update::run(rest),
         Some("snapshot") => snapshot::rebuild(rest),

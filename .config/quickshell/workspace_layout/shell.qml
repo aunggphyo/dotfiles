@@ -26,7 +26,7 @@ ShellRoot {
     ]
     property string activeLayout: ""
     readonly property var results: searchLayouts(search.text)
-    property int selectedIndex: 0
+    property alias selectedIndex: panel.selectedIndex
     property string loadError: ""
 
     // Keep the existing case-insensitive, name-only layout search and order.
@@ -36,10 +36,7 @@ ShellRoot {
     }
 
     function moveSelection(step: int) {
-        if (!results.length)
-            return;
-        selectedIndex = (selectedIndex + step + results.length) % results.length;
-        resultList.positionViewAtIndex(selectedIndex, ListView.Contain);
+        panel.moveSelection(resultList, results.length, step, 1);
     }
 
     function applyLayout(index: int) {
@@ -195,7 +192,7 @@ ShellRoot {
 
                     HoverHandler {
                         cursorShape: Qt.PointingHandCursor
-                        onPointChanged: if (hovered && panel.pointerMoved(point.scenePosition)) root.selectedIndex = row.index
+                        onPointChanged: if (hovered) panel.hoverIndex(row.index, point.scenePosition)
                     }
                     TapHandler {
                         onTapped: root.applyLayout(row.index)

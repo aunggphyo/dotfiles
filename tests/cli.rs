@@ -374,6 +374,21 @@ case "$*" in
 esac
 "#,
     );
+    let menu = success(run(home, &["__clean-sizes"]));
+    let amount = |label: &str| {
+        menu.lines()
+            .filter_map(|line| line.split_once('\t'))
+            .find(|(name, _)| name.trim_end() == label)
+            .unwrap()
+            .1
+            .trim()
+    };
+    assert_eq!(amount("pnpm unused store"), "Unknown");
+    assert_eq!(amount("Thumbnail cache"), "0 B");
+    assert!(amount("Package caches").starts_with("≥ "), "{menu}");
+    assert!(amount("npm cache").ends_with("KiB"), "{menu}");
+    assert!(!home.join("pnpm-command").exists());
+    assert!(!menu.contains("Scanning"));
     let preview = success(run(home, &["clean", "--package-caches", "--dry-run"]));
     for target in [
         "example-2.0.0.crate",
@@ -713,12 +728,89 @@ fn clean_manager_reports_permission_failures_and_continues_with_other_targets() 
 }
 
 #[test]
-fn bare_clean_displays_help_without_starting_a_popup() {
+fn noninteractive_clean_displays_help_without_starting_a_popup() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     let help = success(run(home, &["clean", "--help"]));
     assert_eq!(success(run(home, &["clean"])), help);
     assert!(!run(home, &["__cleanup-ui"]).status.success());
+}
+
+#[test]
+fn clean_menu_previews_mixed_scopes_and_cancels_without_deleting() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let run_menu = || {
+        // Give the CLI a controlling terminal but keep the picker deterministic.
+        let cli = command(home, &[]);
+        let mut terminal = Command::new("/usr/bin/script");
+        for (key, value) in cli.get_envs() {
+            if let Some(value) = value {
+                terminal.env(key, value);
+            } else {
+                terminal.env_remove(key);
+            }
+        }
+        terminal
+            .env("SHELL", "/bin/sh")
+            .env("ARCH_BIN", cli.get_program())
+            .args(["-qec", r#"exec "$ARCH_BIN" clean"#, "/dev/null"])
+            .output()
+            .unwrap()
+    };
+    script(home, "cargo", r#": > "$HOME/cleaned""#);
+    script(home, "fzf", "exit 130");
+    assert!(!success(run_menu()).contains("Would run"));
+    script(
+        home,
+        "fzf",
+        r#"
+        /usr/bin/cat > "$HOME/rows"
+        for scope in section:Build --build --package-caches; do
+            echo "80 24 toggle $scope" > "$ARCH_MENU/events"
+            IFS= read -r response < "$ARCH_MENU/replies"
+        done
+        printf '%s' "$response" > "$HOME/actions"
+        /usr/bin/cat "$ARCH_MENU/rows" >> "$HOME/actions"
+        echo --build
+        "#,
+    );
+    let preview = success(run_menu());
+    let rows = fs::read_to_string(home.join("rows")).unwrap();
+    let records: Vec<_> = rows.split_terminator('\0').collect();
+    assert!(records.iter().all(|record| !record.contains('\n')));
+    assert_eq!(
+        records.iter().filter(|row| row.starts_with("--")).count(),
+        25
+    );
+    let headings: Vec<_> = records
+        .iter()
+        .filter_map(|record| {
+            let (key, text) = record.split_once('\t')?;
+            let heading = key.strip_prefix("section:")?;
+            assert_eq!(text, format!("  \x1b[2m{heading}\x1b[22m"));
+            Some(heading)
+        })
+        .collect();
+    assert_eq!(headings, ["Packages", "Build", "System & History"]);
+    assert!(
+        rows.contains("  \x1b[38;2;119;119;119m\u{f0131}\x1b[39m Shell history · duplicates only")
+    );
+    let selected = fs::read_to_string(home.join("actions")).unwrap();
+    assert_eq!(
+        selected
+            .matches("  \x1b[38;2;189;189;189m\u{f0132}\x1b[39m ")
+            .count(),
+        2
+    );
+    assert!(selected.contains("Preview ↵"));
+    assert!(!selected.contains("Search"));
+    assert!(selected.contains("2 selected"));
+    assert!(preview.contains("Would run cargo clean"), "{preview}");
+    assert!(preview.contains("Bun cache"), "{preview}");
+    assert!(!home.join("cleaned").exists());
+    script(home, "fzf", "echo --yes");
+    assert!(!run_menu().status.success());
 }
 
 #[test]
@@ -1116,7 +1208,7 @@ fn complete_catalog_help_is_side_effect_free_even_without_desktop_tools() {
     let catalog: serde_json::Value =
         serde_json::from_str(&success(run(home, &["commands", "--json"]))).unwrap();
     let entries = catalog.as_array().unwrap();
-    assert_eq!(entries.len(), 86);
+    assert_eq!(entries.len(), 87);
     for entry in entries {
         let name = entry["name"].as_str().unwrap();
         let help = success(run(home, &[name, "--help"]));
@@ -1513,13 +1605,19 @@ fn ssh_manager_cli_keyhints_and_help_do_not_launch_ui() {
 fn ssh_shortcut_and_launcher_target_the_native_manager() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
-    assert!(read(".config/hypr/configs/system_keybinds.lua")
-        .contains(r#"bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch ssh manager")"#));
+    assert!(
+        read(".config/hypr/configs/system_keybinds.lua")
+            .contains(r#"bind("SUPER", "C", exec_cmd("$HOME/.local/bin/arch ssh manager")"#)
+    );
     let desktop = read("assets/desktop/io.github.arch.SshManager.desktop");
     assert!(desktop.contains(r#"Exec="@@DOTFILES_HOME@@/.local/bin/arch" ssh manager"#));
     assert!(desktop.contains("Icon=io.github.arch.SshManager"));
     assert!(!read(".config/hypr/lua/startup.lua").contains("ssh_manager"));
-    assert!(!root.join(".config/quickshell/ssh_manager/shell.qml").exists());
+    assert!(
+        !root
+            .join(".config/quickshell/ssh_manager/shell.qml")
+            .exists()
+    );
 }
 
 #[test]
@@ -1646,7 +1744,7 @@ fn ssh_ui_backend_manages_hosts_settings_and_master_rekey_securely() {
     assert!(!raw.contains("ssh-password-fixture"));
 
     script(home, "alacritty", "exit 0");
-    fs::write(home.join("tools/kitty"), "not executable").unwrap();
+    fs::write(home.join("tools/ghostty"), "not executable").unwrap();
     let options_request = serde_json::json!({"op": "terminal_options"});
     writeln!(stdin, "{options_request}").unwrap();
     let options = read_event();
@@ -2075,7 +2173,7 @@ while IFS= read -r row; do
 done
 exit 1"#,
     );
-    script(&home, "kitty", "exit 1");
+    script(&home, "ghostty", "exit 1");
     script(&home, "systemd-run", r#"printf '%s\n' "$@" > "$HOME/args""#);
     success(
         command(&home, &["settings"])
@@ -2086,7 +2184,7 @@ exit 1"#,
     assert_eq!(
         fs::read_to_string(home.join("args")).unwrap(),
         format!(
-            "--user\n--scope\n--collect\n--quiet\n--\nkitty\n--\n/usr/bin/bash\n{}\n--update-if-needed\n",
+            "--user\n--scope\n--collect\n--quiet\n--\nghostty\n-e\n/usr/bin/bash\n{}\n--update-if-needed\n",
             installer.display()
         )
     );

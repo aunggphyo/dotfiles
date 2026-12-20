@@ -27,14 +27,38 @@ PanelWindow {
     readonly property int widthLimit: Math.max(0, (screen?.width ?? 800) - 2 * horizontalInset)
     readonly property int maximumPopupHeight: Math.max(0, (screen?.height ?? 720) - 2 * verticalInset)
     default property alias content: surface.data
+    property int selectedIndex: 0
+
+    // Only scroll when the target leaves the viewport. Qt's Contain mode
+    // positions immediately, including for wrapped and variable-height rows.
+    function selectIndex(view: var, index: int) {
+        selectedIndex = index;
+        if (view.flicking)
+            view.cancelFlick();
+        const item = view.itemAtIndex(index);
+        if (!item || item.y < view.contentY || item.y + item.height > view.contentY + view.height)
+            view.positionViewAtIndex(index, ListView.Contain);
+    }
+
+    function moveSelection(view: var, count: int, step: int, columns: int) {
+        if (!view || !count)
+            return;
+        const rows = Math.ceil(count / columns);
+        if (rows < 2)
+            return;
+        const row = (Math.floor(selectedIndex / columns) + step + rows) % rows;
+        selectIndex(view, Math.min(row * columns + selectedIndex % columns, count - 1));
+    }
+
     // Scrolling and delegate reuse can synthesize hover events at the same
     // scene position. Only real movement may take selection back from keys.
     property point lastPointer: Qt.point(-1, -1)
-    function pointerMoved(position: point): bool {
+    function hoverIndex(index: int, position: point) {
         if (!opened || position === lastPointer)
-            return false;
+            return;
         lastPointer = position;
-        return true;
+        if (selectedIndex !== index)
+            selectedIndex = index;
     }
 
     signal dismissed()

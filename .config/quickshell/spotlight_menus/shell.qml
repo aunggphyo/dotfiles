@@ -55,7 +55,7 @@ ShellRoot {
     property string clipboardPath: ""
     property int clipboardReserve: -1
     property Socket transport: null
-    property int selectedIndex: 0
+    property alias selectedIndex: popup.selectedIndex
     readonly property var results: {
         if (!snapshot)
             return [];
@@ -107,22 +107,7 @@ ShellRoot {
     onCategoryChanged: resetSelection()
 
     function move(step: int, vertical: bool) {
-        if (!results.length)
-            return;
-        const view = activeView;
-        if (!view)
-            return;
-        if (emoji && vertical) {
-            const columns = view.columns;
-            const rowCount = Math.ceil(results.length / columns);
-            if (rowCount < 2)
-                return;
-            const newRow = (Math.floor(selectedIndex / columns) + step + rowCount) % rowCount;
-            selectedIndex = Math.min(newRow * columns + selectedIndex % columns, results.length - 1);
-        } else {
-            selectedIndex = (selectedIndex + step + results.length) % results.length;
-        }
-        view.positionViewAtIndex(selectedIndex, ListView.Contain);
+        popup.moveSelection(activeView, results.length, step, emoji && vertical ? (activeView?.columns ?? 1) : 1);
     }
 
     function request(action: string, item: var) {
@@ -440,10 +425,6 @@ ShellRoot {
         background: Rectangle {
             radius: root.metrics.itemRadius ?? 0
             color: button.active || button.hovered ? (root.theme.hover ?? "transparent") : "transparent"
-            Behavior on color {
-                enabled: !button.down
-                ColorAnimation { duration: Shared.PopupMotion.duration(button.active ? "active" : "hover") }
-            }
         }
         contentItem: MenuIcon {
             text: button.glyph
@@ -751,7 +732,7 @@ ShellRoot {
 
                         HoverHandler {
                             cursorShape: root.shortcuts ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onPointChanged: if (hovered && popup.pointerMoved(point.scenePosition)) root.selectedIndex = entry.index
+                            onPointChanged: if (hovered) popup.hoverIndex(entry.index, point.scenePosition)
                         }
                         TapHandler {
                             onTapped: point => {
@@ -829,7 +810,6 @@ ShellRoot {
                         height: width
                         radius: root.metrics.itemRadius ?? 0
                         color: cell.index === root.selectedIndex ? (root.theme.hover ?? "transparent") : "transparent"
-                        Behavior on color { ColorAnimation { duration: Shared.PopupMotion.duration("selection"); easing.type: Easing.OutCubic } }
                         Text {
                             anchors.centerIn: parent
                             font.family: "Noto Color Emoji"
@@ -841,7 +821,7 @@ ShellRoot {
                         }
                         HoverHandler {
                             cursorShape: Qt.PointingHandCursor
-                            onPointChanged: if (hovered && popup.pointerMoved(point.scenePosition)) root.selectedIndex = cell.index
+                            onPointChanged: if (hovered) popup.hoverIndex(cell.index, point.scenePosition)
                         }
                         TapHandler {
                             onTapped: {
