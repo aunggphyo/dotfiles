@@ -2977,7 +2977,7 @@
     },
     {
       "path": ".config/ghostty/config",
-      "sha256": "17fcc5398889452570f2d39d77c01abd818b3d0b911a4b3a7f59e87bfa40f7ca",
+      "sha256": "f8e59de6b2f2732d9138fbf9ee1d2f1de9ebf7b2ce871aa5150aa1352675dadf",
       "mode": 420
     },
     {
@@ -2992,7 +2992,7 @@
     },
     {
       "path": ".config/hypr/user_configs/ghostty.conf",
-      "sha256": "6c14877d68531142fddd69557ea9cfc098764cc6847ceed80f64239aeeba2f26",
+      "sha256": "9a2ce8958910f1979502553c2ca2fc26efeebab96d96980d8dbce4e5088006be",
       "mode": 420
     },
     {
