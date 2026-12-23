@@ -1,6 +1,6 @@
 //! Tabs own split trees. Closing a leaf collapses only its immediate divider.
 use super::{
-    terminal::{Pane, State},
+    terminal::{Pane, State, Target},
     window::Manager,
     *,
 };
@@ -51,8 +51,8 @@ enum Action {
 
 struct Tab {
     id: u64,
+    title: gtk::Box,
     root: gtk::Box,
-    dot: gtk::Label,
     selected: Cell<u64>,
     panes: RefCell<Vec<Rc<Pane>>>,
 }
@@ -67,15 +67,18 @@ impl Tab {
 }
 pub struct Sessions {
     pub root: gtk::Overlay,
-    pub badge: gtk::Label,
+    pub strip: gtk::Box,
+    titles: gtk::Box,
+    scroll: gtk::ScrolledWindow,
+    active_view: Cell<bool>,
     pub prefs: RefCell<TerminalSettings>,
     window: glib::WeakRef<gtk::ApplicationWindow>,
     book: gtk::Notebook,
-    empty: gtk::Box,
     tabs: RefCell<Vec<Rc<Tab>>>,
     next: Cell<u64>,
-    pub(super) picker: picker::Picker,
-    selector: gtk::MenuButton,
+    new_terminal_button: gtk::Button,
+    local_count: Cell<u64>,
+    external_item: glib::WeakRef<gtk::Button>,
     menu: gtk::MenuButton,
     close_item: glib::WeakRef<gtk::Button>,
     reconnect_item: glib::WeakRef<gtk::Button>,
@@ -94,7 +97,14 @@ pub struct Sessions {
     clipboard: glib::WeakRef<gtk::gdk::ContentProvider>,
 }
 
-fn disconnect_question(count: usize) -> String {
+fn disconnect_question(count: usize, includes_local: bool) -> String {
+    if includes_local {
+        return if count == 1 {
+            "Close the running local terminal?".into()
+        } else {
+            format!("Close {count} active terminal sessions?")
+        };
+    }
     if count == 1 {
         "Disconnect 1 active SSH session?".into()
     } else {
@@ -139,63 +149,40 @@ impl Sessions {
         root.set_child(Some(&body));
         let book = gtk::Notebook::builder()
             .show_border(false)
+            .show_tabs(false)
             .scrollable(true)
             .vexpand(true)
             .visible(false)
             .build();
         book.add_css_class("ssh-book");
         body.append(&book);
-        let tools = gtk::Box::new(gtk::Orientation::Horizontal, 1);
-        book.set_action_widget(&tools, gtk::PackType::End);
-        let selector = menu_button("plus", "New session");
-        // GtkNotebook pins its end actions to the far edge. Reserve a slot
-        // there for overflow, but place the picker beside the last visible tab.
-        let slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        let size = gtk::SizeGroup::new(gtk::SizeGroupMode::Both);
-        size.add_widget(&selector);
-        size.add_widget(&slot);
-        tools.append(&slot);
-        selector.set_visible(false);
-        root.add_overlay(&selector);
-        let trigger = selector.downgrade();
-        let tabs = book.downgrade();
-        root.connect_get_child_position(move |root, child| {
-            if child != trigger.upgrade()?.upcast_ref::<gtk::Widget>() {
-                return None;
-            }
-            let book = tabs.upgrade()?;
-            let bounds = slot.compute_bounds(root)?;
-            let last = book.nth_page(None)?;
-            let x = book
-                .tab_label(&last)
-                .filter(|label| {
-                    label.is_mapped()
-                        && book
-                            .nth_page(Some(0))
-                            .and_then(|p| book.tab_label(&p))
-                            .is_some_and(|first| first.is_mapped())
-                })
-                .and_then(|label| label.parent()?.compute_bounds(root))
-                .map(|tab| (tab.x() + tab.width()).min(bounds.x()))
-                .unwrap_or(bounds.x());
-            Some(gtk::gdk::Rectangle::new(
-                x as i32,
-                bounds.y() as i32,
-                bounds.width() as i32,
-                bounds.height() as i32,
-            ))
-        });
-        let menu = menu_button("ellipsis", "More actions");
-        let empty = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .spacing(12)
-            .halign(gtk::Align::Center)
-            .valign(gtk::Align::Center)
-            .vexpand(true)
+        // Keep the notebook and its VTE children mounted; only the tab strip
+        // lives in the shared title bar.
+        let tools = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let strip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        strip.set_hexpand(true);
+        let titles = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Automatic)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_width(true)
+            .child(&titles)
             .build();
-        empty.append(&muted("No open sessions"));
-        body.append(&empty);
-        let status = gtk::Box::new(gtk::Orientation::Horizontal, 7);
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        let adjustment = scroll.hadjustment();
+        wheel.connect_scroll(move |_, _, dy| {
+            adjustment.set_value(adjustment.value() + dy * 48.);
+            glib::Propagation::Stop
+        });
+        scroll.add_controller(wheel);
+        strip.append(&scroll);
+        let new_terminal_button = icon_button("plus", "New Terminal");
+        segments::leading(&strip, &new_terminal_button);
+        let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        spacer.set_hexpand(true);
+        strip.append(&spacer);
+        let menu = menu_button("ellipsis", "More actions");
+        let status = segments::footer();
         status.add_css_class("ssh-session-status");
         let dot = label("●");
         let state = label("");
@@ -207,19 +194,24 @@ impl Sessions {
         let reconnect = gtk::Button::new();
         set_action_caption(&reconnect, "refresh-cw", "Reconnect");
         reconnect.add_css_class("flat");
+        dot.set_margin_start(12);
+        state.set_margin_start(8);
+        dimensions.set_margin_end(12);
         status.append(&dot);
         status.append(&state);
         status.append(&dimensions);
-        status.append(&disconnect);
-        status.append(&reconnect);
+        segments::trailing(&status, &disconnect);
+        segments::trailing(&status, &reconnect);
+        status.append(&tools);
+        dimensions.set_ellipsize(gtk::pango::EllipsizeMode::End);
         status.set_visible(false);
         body.append(&status);
         let search = gtk::Box::builder()
-            .spacing(3)
+            .spacing(0)
             .halign(gtk::Align::End)
             .valign(gtk::Align::Start)
             .margin_top(40)
-            .margin_end(10)
+            .margin_end(12)
             .visible(false)
             .build();
         search.add_css_class("ssh-find");
@@ -233,24 +225,20 @@ impl Sessions {
             .tooltip_text("Match case")
             .build();
         search.append(&query);
-        search.append(&case);
+        segments::trailing(&search, &case);
         root.add_overlay(&search);
-        let badge = gtk::Label::builder()
-            .halign(gtk::Align::End)
-            .valign(gtk::Align::End)
-            .can_target(false)
-            .visible(false)
-            .build();
-        badge.add_css_class("ssh-count");
         Self {
             window: Default::default(),
             root,
             book,
-            badge,
-            empty,
+            strip,
+            titles,
+            scroll,
+            active_view: Cell::new(false),
             tools,
-            picker: Default::default(),
-            selector,
+            new_terminal_button,
+            local_count: Cell::new(0),
+            external_item: Default::default(),
             menu,
             close_item: Default::default(),
             reconnect_item: Default::default(),
@@ -274,22 +262,7 @@ impl Sessions {
 
     pub fn bind(&self, m: &Rc<Manager>) {
         self.window.set(Some(&m.window));
-        let new = menu_button("plus", "New session");
-        let caption = action_caption("plus", "New session");
-        new.add_css_class("ssh-empty-session");
-        new.set_child(Some(&caption));
-        self.empty.append(&new);
-        for b in [&new, &self.selector] {
-            let weak = Rc::downgrade(m);
-            b.set_create_popup_func(move |b| {
-                if b.popover().is_none()
-                    && let Some(m) = weak.upgrade()
-                    && m.unlocked.get()
-                {
-                    m.sessions.picker.attach(&m, b);
-                }
-            });
-        }
+        bind_button(&self.new_terminal_button, m, |m| m.sessions.new_terminal(m));
         for (glyph, title, action) in [
             ("columns-2", "Split vertical", Action::SplitVertical),
             ("rows-2", "Split horizontal", Action::SplitHorizontal),
@@ -297,9 +270,9 @@ impl Sessions {
         ] {
             let b = icon_button(glyph, title);
             bind_button(&b, m, move |m| m.sessions.action(m, action));
-            self.tools.append(&b);
+            segments::trailing(&self.tools, &b);
         }
-        self.tools.append(&self.menu);
+        segments::trailing(&self.tools, &self.menu);
         let actions = action_menu::ActionMenu::new(&self.menu);
         for (title, glyph, action) in [
             ("Reconnect", "refresh-cw", Action::Reconnect),
@@ -321,6 +294,9 @@ impl Sessions {
                 actions.separator();
             }
             let item = actions.item(title, glyph, m, move |m| m.sessions.action(m, action));
+            if matches!(action, Action::External) {
+                self.external_item.set(Some(&item));
+            }
             if matches!(action, Action::Reconnect) {
                 self.reconnect_item.set(Some(&item));
             }
@@ -347,7 +323,7 @@ impl Sessions {
                 "Close search" => m.sessions.hide_search(),
                 _ => m.sessions.find(title == "Previous match"),
             });
-            self.search.append(&b);
+            segments::trailing(&self.search, &b);
         }
         let weak = Rc::downgrade(m);
         self.query.connect_activate(move |_| {
@@ -372,6 +348,7 @@ impl Sessions {
             if let Some(m) = weak.upgrade().filter(|m| m.unlocked.get()) {
                 m.sessions.update();
                 m.sessions.hide_search();
+                m.sessions.reveal_tab();
             }
         });
         let keys = gtk::EventControllerKey::new();
@@ -384,7 +361,7 @@ impl Sessions {
             };
             let s = &m.sessions;
             let mods = mods & gtk::accelerator_get_default_mod_mask();
-            if s.selector.is_active() || s.menu.is_active() {
+            if s.menu.is_active() {
                 return glib::Propagation::Proceed;
             }
             if key == Key::Escape && s.search.is_visible() {
@@ -398,7 +375,7 @@ impl Sessions {
                 }
             } else if mods == Mod::CONTROL_MASK | Mod::SHIFT_MASK {
                 match key.to_lower() {
-                    Key::t => s.new_session(),
+                    Key::t => s.new_terminal(&m),
                     Key::w => {
                         if let Some(tab) = s.current() {
                             s.close(&m, tab, None);
@@ -425,15 +402,13 @@ impl Sessions {
         self.next.get()
     }
 
-    pub fn new_session(&self) {
-        if self.book.n_pages() == 0 {
-            if let Some(b) = self.empty.last_child().and_downcast::<gtk::MenuButton>() {
-                b.popup();
-            }
-        } else {
-            self.selector.popup();
-        }
+    pub fn new_terminal(&self, m: &Rc<Manager>) {
+        self.open_target(m, Target::Local, None);
     }
+    pub(super) fn has_tabs(&self) -> bool {
+        self.book.n_pages() != 0
+    }
+
     fn current(&self) -> Option<Rc<Tab>> {
         self.tabs
             .borrow()
@@ -462,13 +437,6 @@ impl Sessions {
     }
     pub fn lock(&self) {
         self.menu.popdown();
-        self.selector.popdown();
-        self.selector.set_popover(gtk::Popover::NONE);
-        if let Some(b) = self.empty.last_child().and_downcast::<gtk::MenuButton>() {
-            b.popdown();
-            b.set_popover(gtk::Popover::NONE);
-        }
-        self.picker.clear();
         self.search.set_visible(false);
         self.query.set_text("");
         for p in self.panes() {
@@ -499,31 +467,62 @@ impl Sessions {
     }
     pub fn dimensions(&self) {
         if let Some(p) = self.active() {
+            let kind = if p.is_local() { "Local" } else { "SSH" };
             let port = p
                 .port
                 .get()
                 .map(|n| format!("  ·  Port {n}"))
                 .unwrap_or_default();
             self.dimensions.set_label(&format!(
-                "SSH{port}  ·  {} × {}",
+                "{kind}{port}  ·  {} × {}",
                 p.terminal.column_count(),
                 p.terminal.row_count()
             ));
         }
     }
-    pub fn update(&self) {
-        let count = self.count();
-        self.badge.set_visible(count > 0);
-        self.badge.set_label(&count.to_string());
-        for t in self.tabs.borrow().iter() {
-            if let Some(p) = t.active() {
-                set_dot(&t.dot, p.state.get());
+    pub fn set_active_view(&self, active: bool) {
+        self.active_view.set(active);
+        self.highlight_tab();
+        if active {
+            self.reveal_tab();
+        }
+    }
+
+    fn highlight_tab(&self) {
+        let active = self.book.current_page().filter(|_| self.active_view.get());
+        for (i, t) in self.tabs.borrow().iter().enumerate() {
+            if Some(i as u32) == active {
+                t.title.add_css_class("current")
+            } else {
+                t.title.remove_css_class("current")
             }
         }
-        let visible = self.book.n_pages() > 0;
-        self.empty.set_visible(!visible);
+    }
+
+    fn reveal_tab(&self) {
+        let Some(tab) = self.current() else { return };
+        let list = self.titles.downgrade();
+        let scroll = self.scroll.downgrade();
+        tab.title.add_tick_callback(move |tab, _| {
+            if let (Some(list), Some(scroll)) = (list.upgrade(), scroll.upgrade()) {
+                if tab.width() == 0 {
+                    return glib::ControlFlow::Continue;
+                }
+                if let Some(rect) = tab.compute_bounds(&list) {
+                    scroll
+                        .hadjustment()
+                        .clamp_page(rect.x().into(), (rect.x() + rect.width()).into());
+                }
+            }
+            glib::ControlFlow::Break
+        });
+    }
+
+    pub fn update(&self) {
+        self.highlight_tab();
+        let visible = self.has_tabs();
         self.book.set_visible(visible);
-        self.selector.set_visible(visible);
+        self.scroll.set_visible(visible);
         self.status.set_visible(visible);
         if let Some(item) = self.close_item.upgrade() {
             item.set_sensitive(
@@ -534,7 +533,15 @@ impl Sessions {
         if let Some(p) = self.active() {
             let state = p.state.get();
             set_dot(&self.dot, state);
-            self.state.set_label(state.label());
+            self.state.set_label(match (p.is_local(), state) {
+                (true, State::Connected) => "Running",
+                (true, State::Connecting | State::Reconnecting) => "Starting",
+                (true, State::Disconnected) => "Exited",
+                _ => state.label(),
+            });
+            if let Some(item) = self.external_item.upgrade() {
+                item.set_visible(!p.is_local());
+            }
             if let Some(item) = self.reconnect_item.upgrade() {
                 item.set_sensitive(!state.live());
             }
@@ -544,15 +551,19 @@ impl Sessions {
         }
     }
     pub fn open(&self, m: &Rc<Manager>, name: String, split: Option<gtk::Orientation>) {
+        self.open_target(m, Target::Ssh(name), split);
+    }
+
+    fn open_target(&self, m: &Rc<Manager>, target: Target, split: Option<gtk::Orientation>) {
         if !m.unlocked.get() || self.closing.get() {
             return;
         }
-        let pane = self.insert(m, name, split);
+        let pane = self.insert(m, target, split);
         pane.start(m, None);
         self.focus();
     }
 
-    fn insert(&self, m: &Rc<Manager>, name: String, split: Option<gtk::Orientation>) -> Rc<Pane> {
+    fn insert(&self, m: &Rc<Manager>, target: Target, split: Option<gtk::Orientation>) -> Rc<Pane> {
         m.page("sessions");
         self.hide_search();
         let id = self.next.get() + 1;
@@ -561,7 +572,7 @@ impl Sessions {
             && let Some(tab) = self.current()
             && let Some(old) = tab.active()
         {
-            let p = Pane::new(m, id, tab.id, name);
+            let p = Pane::new(m, id, tab.id, target);
             let slot = old.frame.parent().and_downcast::<gtk::Box>().unwrap();
             let first = gtk::Box::new(gtk::Orientation::Vertical, 0);
             let second = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -586,28 +597,55 @@ impl Sessions {
             tab.selected.set(id);
             p
         } else {
-            let p = Pane::new(m, id, id, name.clone());
+            let name = match &target {
+                Target::Ssh(host) => host.clone(),
+                Target::Local => {
+                    let number = self.local_count.get() + 1;
+                    self.local_count.set(number);
+                    if number == 1 {
+                        "Terminal".to_string()
+                    } else {
+                        format!("Terminal {number}")
+                    }
+                }
+            };
+            let p = Pane::new(m, id, id, target);
             let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
             root.append(&p.frame);
-            let title = gtk::Box::new(gtk::Orientation::Horizontal, 5);
-            title.set_tooltip_text(Some(&name));
-            let dot = label("●");
-            title.append(&dot);
+            let title = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            title.add_css_class("ssh-tab");
+            let switch = gtk::Button::builder().tooltip_text(&name).build();
+            switch.add_css_class("ssh-tab-switch");
+            switch.update_property(&[gtk::accessible::Property::Label(&name)]);
+            let caption = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            switch.set_child(Some(&caption));
+            title.append(&switch);
+            bind_button(&switch, m, move |m| {
+                m.discard(move |m| {
+                    let index = m.sessions.tabs.borrow().iter().position(|t| t.id == id);
+                    if let Some(index) = index {
+                        m.sessions.book.set_current_page(Some(index as u32));
+                        m.page("sessions");
+                        m.sessions.focus();
+                    }
+                });
+            });
+            caption.append(&icon("terminal"));
             let text = ellipsized(&name);
             text.set_width_chars(name.chars().count().clamp(4, 16) as i32);
             text.set_max_width_chars(16);
-            title.append(&text);
+            caption.append(&text);
             let close = icon_button("x", "Close tab");
             close.add_css_class("ssh-close-tab");
             close.set_focus_on_click(false);
-            close.set_child(Some(&outline("x", 12)));
+            close.set_child(Some(&outline("x", 14)));
             title.append(&close);
             let tab = Rc::new(Tab {
                 id,
                 root,
+                title,
                 selected: Cell::new(id),
                 panes: RefCell::new(vec![p.clone()]),
-                dot,
             });
             let weak = Rc::downgrade(&tab);
             bind_button(&close, m, move |m| {
@@ -616,8 +654,10 @@ impl Sessions {
                 }
             });
             self.tabs.borrow_mut().push(tab.clone());
-            let i = self.book.append_page(&tab.root, Some(&title));
+            self.titles.append(&tab.title);
+            let i = self.book.append_page(&tab.root, gtk::Widget::NONE);
             self.book.set_current_page(Some(i));
+            self.reveal_tab();
             p
         }
     }
@@ -637,19 +677,20 @@ impl Sessions {
             .iter()
             .filter(|p| pane.is_none_or(|id| id == p.id) && p.state.get().live())
             .count();
-        let close = move |m: &Rc<Manager>| m.sessions.remove(tab, pane);
+        let local = tab.panes.borrow().iter().any(|p| p.is_local());
+        let close = move |m: &Rc<Manager>| m.sessions.remove(m, tab, pane);
         if live > 0 && self.prefs.borrow().confirm_close {
             let kind = if pane.is_some() {
                 Confirmation::ClosePane
             } else {
                 Confirmation::CloseTab
             };
-            m.confirm(&disconnect_question(live), kind, close);
+            m.confirm(&disconnect_question(live, local), kind, close);
         } else {
             close(m);
         }
     }
-    fn remove(&self, tab: Rc<Tab>, pane: Option<u64>) {
+    fn remove(&self, m: &Rc<Manager>, tab: Rc<Tab>, pane: Option<u64>) {
         let Some(index) = self.tabs.borrow().iter().position(|t| t.id == tab.id) else {
             return;
         };
@@ -703,16 +744,38 @@ impl Sessions {
                 tab.panes.borrow()[0].close.set_visible(false);
             }
             self.retire(p);
+            self.update();
+            self.hide_search();
         } else {
+            let count = self.book.n_pages();
+            let page = index as u32;
+            let current = self.book.current_page() == Some(page);
+            if count == 1 {
+                // Leave the notebook before GTK removes its last page, even
+                // if the user closes a background tab from the vault.
+                if m.has_draft() {
+                    m.discard(move |m| m.sessions.remove(m, tab, None));
+                    return;
+                }
+                m.hosts_home();
+            } else if current {
+                // Select the neighbor before GTK renumbers the pages.
+                let next = if page + 1 < count { page + 1 } else { page - 1 };
+                self.book.set_current_page(Some(next));
+            }
             self.release_focus(&tab.root);
             self.tabs.borrow_mut().remove(index);
-            self.book.remove_page(Some(index as u32));
+            self.titles.remove(&tab.title);
+            self.book.remove_page(Some(page));
             for p in tab.panes.take() {
                 self.retire(p);
             }
+            self.update();
+            if current && self.active_view.get() {
+                self.focus();
+                self.reveal_tab();
+            }
         }
-        self.update();
-        self.hide_search();
     }
     // VTE needs focus-out while its input method is still realized.
     fn release_focus(&self, subtree: &impl IsA<gtk::Widget>) {
@@ -755,13 +818,21 @@ impl Sessions {
             }
         };
         if count > 0 && self.prefs.borrow().confirm_close {
-            m.confirm(&disconnect_question(count), Confirmation::Exit, move |m| {
-                if m.sessions.count() == 0 && m.sessions.retiring.borrow().is_empty() {
-                    m.window.close();
-                } else {
-                    stop(m);
-                }
-            });
+            let local = self
+                .panes()
+                .iter()
+                .any(|p| p.is_local() && p.state.get().live());
+            m.confirm(
+                &disconnect_question(count, local),
+                Confirmation::Exit,
+                move |m| {
+                    if m.sessions.count() == 0 && m.sessions.retiring.borrow().is_empty() {
+                        m.window.close();
+                    } else {
+                        stop(m);
+                    }
+                },
+            );
         } else {
             stop(m);
         }
@@ -782,13 +853,17 @@ impl Sessions {
         let Some(p) = self.active() else { return };
         match action {
             Action::SplitVertical => {
-                self.open(m, p.name.clone(), Some(gtk::Orientation::Horizontal))
+                self.open_target(m, p.target.clone(), Some(gtk::Orientation::Horizontal))
             }
             Action::SplitHorizontal => {
-                self.open(m, p.name.clone(), Some(gtk::Orientation::Vertical))
+                self.open_target(m, p.target.clone(), Some(gtk::Orientation::Vertical))
             }
-            Action::Duplicate => self.open(m, p.name.clone(), None),
-            Action::External => m.connect_external(p.name.clone(), None),
+            Action::Duplicate => self.open_target(m, p.target.clone(), None),
+            Action::External => {
+                if let Target::Ssh(name) = &p.target {
+                    m.connect_external(name.clone(), None)
+                }
+            }
             Action::Reconnect => {
                 p.start(m, None);
                 self.focus();
@@ -881,6 +956,67 @@ impl Sessions {
 
 #[cfg(test)]
 #[test]
+#[ignore = "requires a GTK display and an isolated SSH Manager test home"]
+fn tab_close_navigation() {
+    assert_eq!(
+        std::env::var("HOME").unwrap(),
+        std::env::var("ARCH_SSH_GUI_FIXTURE").unwrap()
+    );
+    gtk::init().unwrap();
+    let app = gtk::Application::new(None::<&str>, gio::ApplicationFlags::NON_UNIQUE);
+    app.register(gio::Cancellable::NONE).unwrap();
+    glib::MainContext::default().block_on(async {
+        let m = Manager::new(&app, Route::Hosts);
+        while m.is_busy() {
+            glib::timeout_future(std::time::Duration::from_millis(20)).await;
+        }
+        m.unlocked.set(true);
+        m.workspace.set_child(Some(&m.content));
+        m.window.set_opacity(0.01);
+        m.window.present();
+        let s = &m.sessions;
+        let add = || {
+            s.insert(&m, Target::Local, None);
+            s.current().unwrap()
+        };
+        let close = |tab: &Tab| {
+            tab.title
+                .last_child()
+                .and_downcast::<gtk::Button>()
+                .unwrap()
+                .emit_clicked()
+        };
+        let a = add();
+        let b = add();
+        let c = add();
+        let d = add();
+        let e = add();
+        s.book.set_current_page(Some(2));
+        for (closing, active) in [(&a, &c), (&e, &c), (&c, &d), (&d, &b)] {
+            close(closing);
+            assert_eq!(s.current().unwrap().id, active.id);
+            assert!(active.title.has_css_class("current"));
+            assert_eq!(m.stack.visible_child_name().as_deref(), Some("sessions"));
+        }
+        close(&b);
+        assert!(!s.has_tabs());
+        assert!(m.chrome.vault.has_css_class("current"));
+        assert_eq!(m.stack.visible_child_name().as_deref(), Some("hosts"));
+        let last = add();
+        m.page("settings");
+        m.selected.replace(Some("fixture".into()));
+        close(&last);
+        assert_eq!(m.stack.visible_child_name().as_deref(), Some("hosts"));
+        assert!(m.selected.borrow().is_none());
+        assert!(!m.hosts.details.is_visible());
+        assert!(!s.scroll.is_visible());
+        assert!(s.new_terminal_button.is_mapped());
+        m.window.destroy();
+    });
+}
+
+#[cfg(test)]
+#[test]
 #[ignore = "requires a GTK display and isolated SSH Manager test home"]
 fn workspace_lifecycle() {
     use std::time::Duration;
@@ -902,7 +1038,7 @@ fn workspace_lifecycle() {
         assert!(!m.is_busy());
         m.unlocked.set(true);
         let s = &m.sessions;
-        m.window.set_child(Some(&m.content));
+        m.workspace.set_child(Some(&m.content));
         m.window.set_opacity(0.01);
         m.window.present();
         s.prefs.borrow_mut().confirm_close = false;
@@ -912,7 +1048,7 @@ fn workspace_lifecycle() {
             ("Staging", Some(gtk::Orientation::Horizontal)),
             ("Staging", Some(gtk::Orientation::Vertical)),
         ] {
-            let p = s.insert(&m, name.into(), axis);
+            let p = s.insert(&m, Target::Ssh(name.into()), axis);
             p.local_child();
             s.update();
             s.focus();
@@ -923,6 +1059,18 @@ fn workspace_lifecycle() {
         }
         glib::timeout_future(Duration::from_millis(350)).await;
         let capture = |path: &str| {
+            let snap = gtk::Snapshot::new();
+            m.chrome
+                .title
+                .parent()
+                .unwrap()
+                .snapshot_child(&m.chrome.title, &snap);
+            m.window
+                .renderer()
+                .unwrap()
+                .render_texture(&snap.to_node().unwrap(), None)
+                .save_to_png(format!("{path}.tabs.png"))
+                .unwrap();
             let snap = gtk::Snapshot::new();
             m.stack.snapshot_child(&s.root, &snap);
             let node = snap.to_node().unwrap();
@@ -937,11 +1085,36 @@ fn workspace_lifecycle() {
             capture(&path);
         }
         let tab = s.current().unwrap();
-        let title = s.book.tab_label(&tab.root).unwrap();
+        let title = &tab.title;
+        assert!(title.has_css_class("current"));
+        m.chrome.vault.emit_clicked();
+        assert_eq!(m.stack.visible_child_name().as_deref(), Some("hosts"));
+        assert!(m.chrome.vault.has_css_class("current"));
+        assert!(!title.has_css_class("current"));
+        assert_eq!(s.book.n_pages(), 2);
+        title
+            .first_child()
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
+        assert!(title.has_css_class("current"));
+        assert!(!m.chrome.vault.has_css_class("current"));
+        assert_eq!(s.current().unwrap().id, tab.id);
+        glib::timeout_future(Duration::from_millis(100)).await;
         let end = title.compute_bounds(&s.root).unwrap();
-        let plus = s.selector.compute_bounds(&s.root).unwrap();
-        assert!((0.0..20.0).contains(&(plus.x() - end.x() - end.width())));
-        let tab_widget = title.parent().unwrap();
+        let plus = s.new_terminal_button.compute_bounds(&s.root).unwrap();
+        assert!((plus.x() - end.x() - end.width()).abs() < 1.);
+        let first = s
+            .titles
+            .first_child()
+            .unwrap()
+            .compute_bounds(&s.root)
+            .unwrap();
+        let vault = m.chrome.vault.compute_bounds(&s.root).unwrap();
+        assert!((first.x() - vault.x() - vault.width()).abs() < 1.);
+        assert!((end.x() - first.x() - first.width()).abs() < 1.);
+        assert_eq!(vault.height(), end.height());
+        let tab_widget = title;
         tab_widget.set_state_flags(gtk::StateFlags::PRELIGHT, false);
         glib::timeout_future(Duration::from_millis(150)).await;
         assert_eq!(title.compute_bounds(&s.root).unwrap(), end);
@@ -949,8 +1122,11 @@ fn workspace_lifecycle() {
             capture(&format!("{path}.hover.png"));
         }
         tab_widget.unset_state_flags(gtk::StateFlags::PRELIGHT);
-        title.last_child().unwrap().grab_focus();
-        assert!(title.last_child().unwrap().has_focus());
+        // Check GTK's focus target even when the compositor keeps another
+        // application in the foreground during this test.
+        let close = title.last_child().unwrap();
+        assert!(close.grab_focus());
+        assert_eq!(gtk::prelude::GtkWindowExt::focus(&m.window), Some(close));
         s.focus();
         let panes = tab.panes.borrow().clone();
         let [left, upper, lower] = panes.as_slice() else {
@@ -971,7 +1147,7 @@ fn workspace_lifecycle() {
         };
         use gtk::gdk::{Key, ModifierType as Mod};
         shortcut(Key::Page_Up, Mod::CONTROL_MASK);
-        assert_eq!(s.active().unwrap().name, "Gateway");
+        assert!(matches!(&s.active().unwrap().target, Target::Ssh(host) if host=="Gateway"));
         shortcut(Key::Page_Down, Mod::CONTROL_MASK);
         glib::timeout_future(Duration::from_millis(70)).await;
         assert_eq!(s.active().unwrap().id, lower.id);
@@ -979,17 +1155,24 @@ fn workspace_lifecycle() {
         s.prefs.borrow_mut().confirm_close = true;
         lower.close.emit_clicked();
         glib::timeout_future(Duration::from_millis(80)).await;
-        let dialog = gtk::Window::list_toplevels()
-            .into_iter()
-            .filter_map(|w| w.downcast::<gtk::Window>().ok())
-            .find(|w| w.is_modal() && w.is_visible())
-            .expect("disconnect confirmation");
-        dialog.close();
+        let dialog = m.prompt.borrow().clone().unwrap();
+        dialog
+            .last_child()
+            .unwrap()
+            .first_child()
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
         glib::timeout_future(Duration::from_millis(80)).await;
         assert_eq!(tab.panes.borrow().len(), 3);
         s.prefs.borrow_mut().confirm_close = false;
         lower.close.emit_clicked();
-        glib::timeout_future(Duration::from_millis(100)).await;
+        for _ in 0..100 {
+            if upper.terminal.row_count() > height {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(20)).await;
+        }
         assert_eq!(s.active().unwrap().id, upper.id);
         assert!(upper.terminal.row_count() > height);
         left.stop();
@@ -1009,14 +1192,22 @@ fn workspace_lifecycle() {
                 .contains("deploy@staging")
         );
         assert_eq!(tab.root.first_child().unwrap(), upper.frame);
-        s.remove(tab.clone(), Some(upper.id));
+        s.remove(&m, tab.clone(), Some(upper.id));
         s.action(&m, Action::ClosePane);
         assert_eq!(s.book.n_pages(), 2);
         assert_eq!(s.count(), 2);
         s.prefs.borrow_mut().confirm_close = false;
         // Closing the outer leaf promotes a whole nested subtree.
-        let right = s.insert(&m, "Staging".into(), Some(gtk::Orientation::Horizontal));
-        let bottom = s.insert(&m, "Staging".into(), Some(gtk::Orientation::Vertical));
+        let right = s.insert(
+            &m,
+            Target::Ssh("Staging".into()),
+            Some(gtk::Orientation::Horizontal),
+        );
+        let bottom = s.insert(
+            &m,
+            Target::Ssh("Staging".into()),
+            Some(gtk::Orientation::Vertical),
+        );
         s.update();
         s.focus();
         glib::timeout_future(Duration::from_millis(80)).await;
@@ -1029,52 +1220,140 @@ fn workspace_lifecycle() {
         assert!(tab.root.first_child().unwrap().is::<gtk::Paned>());
         right.close.emit_clicked();
         for _ in 0..8 {
-            let p = s.insert(&m, "Staging".into(), Some(gtk::Orientation::Horizontal));
+            let p = s.insert(
+                &m,
+                Target::Ssh("Staging".into()),
+                Some(gtk::Orientation::Horizontal),
+            );
             p.local_child();
             p.close.emit_clicked();
         }
         for _ in 0..20 {
-            s.insert(&m, "Staging".into(), None);
+            s.insert(&m, Target::Ssh("Staging".into()), None);
         }
         glib::timeout_future(Duration::from_millis(90)).await;
-        assert!(s.selector.is_mapped());
+        assert!(s.new_terminal_button.is_mapped());
         let ctrl_shift = Mod::CONTROL_MASK | Mod::SHIFT_MASK;
         shortcut(Key::w, ctrl_shift);
         assert_eq!(s.book.n_pages(), 21);
-        // Synthetic presentation entry, deliberately absent from the vault.
-        m.entries
-            .borrow_mut()
-            .push(crate::workflows::ssh::ui::HostItem {
-                name: "Staging".into(),
-                alias: String::new(),
-                hostname: "example.test".into(),
-                user: String::new(),
-                display_user: "fixture".into(),
-                port: None,
-                auth: crate::workflows::ssh::Auth::Key,
-                has_credential: false,
-                identity_file: String::new(),
-                managed: false,
-            });
         shortcut(Key::t, ctrl_shift);
-        let pop = s.selector.popover().unwrap();
-        assert!(pop.is_mapped());
-        let entry = pop
-            .child()
-            .unwrap()
-            .first_child()
-            .unwrap()
-            .last_child()
-            .and_downcast::<gtk::Entry>()
-            .unwrap();
-        entry.emit_activate();
-        entry.emit_activate();
         assert_eq!(s.book.n_pages(), 22);
-        assert_eq!(s.active().unwrap().name, "Staging");
-        while let Some(t) = s.current() {
-            s.remove(t, None);
+        assert!(s.active().unwrap().is_local());
+        while s.book.n_pages() > 1 {
+            s.remove(&m, s.current().unwrap(), None);
         }
+        s.close(&m, s.current().unwrap(), None);
+        assert_eq!(m.stack.visible_child_name().as_deref(), Some("hosts"));
+        assert!(m.chrome.vault.has_css_class("current"));
+        assert_eq!(s.book.n_pages(), 0);
         for _ in 0..100 {
+            if s.retiring.borrow().is_empty() {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(20)).await;
+        }
+        assert!(s.retiring.borrow().is_empty());
+        m.window.destroy();
+    });
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a GTK display and an isolated SSH Manager test home"]
+fn local_terminals_are_independent() {
+    use std::time::Duration;
+    let home = std::env::var("ARCH_SSH_GUI_FIXTURE").unwrap();
+    assert_eq!(std::env::var("HOME").unwrap(), home);
+    // Prevent Zsh's first-run wizard in a fresh test home.
+    let _ = std::fs::File::create_new(std::path::Path::new(&home).join(".zshrc"));
+    gtk::init().unwrap();
+    let app = gtk::Application::new(None::<&str>, gio::ApplicationFlags::NON_UNIQUE);
+    app.register(gio::Cancellable::NONE).unwrap();
+    glib::MainContext::default().block_on(async {
+        let m = Manager::new(&app, Route::Hosts);
+        while m.is_busy() {
+            glib::timeout_future(Duration::from_millis(20)).await;
+        }
+        m.unlocked.set(true);
+        m.workspace.set_child(Some(&m.content));
+        m.window.set_opacity(0.01);
+        m.window.present();
+        let s = &m.sessions;
+        // A same-named SSH tab must stay independent of local shells.
+        let remote = s.insert(&m, Target::Ssh("Terminal".into()), None);
+        remote.local_child();
+        s.update();
+        for _ in 0..200 {
+            if remote.terminal.pty().is_some() {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(15)).await;
+        }
+        let remote_pty = remote.terminal.pty().unwrap();
+        m.chrome.vault.emit_clicked();
+        let mut shells = Vec::new();
+        for (i, name) in ["Terminal", "Terminal 2", "Terminal 3"].iter().enumerate() {
+            if i == 0 {
+                m.hosts.terminal.emit_clicked();
+            } else {
+                s.new_terminal_button.emit_clicked();
+            }
+            assert_eq!(s.book.n_pages(), 2 + i as u32);
+            let tab = s.current().unwrap();
+            let switch = tab.title.first_child().unwrap();
+            assert_eq!(switch.tooltip_text().as_deref(), Some(*name));
+            let shell = s.active().unwrap();
+            assert!(shell.is_local());
+            assert_eq!(tab.id, shell.id);
+            assert!(shell.terminal.is_focus());
+            assert!(shells.iter().all(|p: &Rc<Pane>| p.id != shell.id));
+            shells.push(shell);
+        }
+        for _ in 0..200 {
+            if shells.iter().all(|p| p.state.get() == State::Connected) {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(15)).await;
+        }
+        for (i, shell) in shells.iter().enumerate() {
+            assert!(shell.state.get() == State::Connected);
+            let pty = shell.terminal.pty().unwrap();
+            assert_ne!(pty, remote_pty);
+            assert!(
+                shells[..i]
+                    .iter()
+                    .all(|p| p.terminal.pty().as_ref() != Some(&pty))
+            );
+        }
+        // A successful spawn precedes the shell's interactive input setup.
+        for _ in 0..200 {
+            if shells[2]
+                .terminal
+                .text_format(vte4::Format::Text)
+                .is_some_and(|text| !text.trim().is_empty())
+            {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(15)).await;
+        }
+        shells[2].terminal.feed_child(b"exit\r");
+        for _ in 0..200 {
+            if !shells[2].state.get().live() {
+                break;
+            }
+            glib::timeout_future(Duration::from_millis(15)).await;
+        }
+        assert!(!shells[2].state.get().live());
+        assert!(
+            shells[..2]
+                .iter()
+                .all(|p| p.state.get() == State::Connected)
+        );
+        assert_eq!(remote.terminal.pty(), Some(remote_pty));
+        while let Some(tab) = s.current() {
+            s.remove(&m, tab, None);
+        }
+        for _ in 0..200 {
             if s.retiring.borrow().is_empty() {
                 break;
             }
@@ -1103,14 +1382,14 @@ fn hidden_pty_survives_lock_and_reports_transport_loss() {
             glib::timeout_future(Duration::from_millis(20)).await;
         }
         m.unlocked.set(true);
-        m.window.set_child(Some(&m.content));
+        m.workspace.set_child(Some(&m.content));
         let s = &m.sessions;
-        let first = s.insert(&m, "first".into(), None);
+        let first = s.insert(&m, Target::Ssh("first".into()), None);
         first.test_child(
             State::Connecting,
             &["/bin/sh", "-c", "echo background-output; exit 255"],
         );
-        let other = s.insert(&m, "other".into(), None);
+        let other = s.insert(&m, Target::Ssh("other".into()), None);
         other.local_child();
         let _published = first.publish_control();
         // No main-context iteration between publishing the socket and lock.

@@ -83,8 +83,6 @@ pub(super) enum Request {
         #[serde(rename = "autoLockSeconds")]
         auto_lock_seconds: u64,
         terminal: String,
-        #[serde(rename = "lockOnConnect")]
-        lock_on_connect: bool,
         #[serde(default)]
         embedded: Option<TerminalSettings>,
     },
@@ -259,7 +257,8 @@ fn build_state(
             default_username: index.settings.default_username.clone(),
             auto_lock_seconds: index.settings.auto_lock_seconds,
             terminal: index.settings.terminal.clone(),
-            lock_on_connect: index.settings.lock_on_connect,
+            // Legacy protocol clients still read this field. SSH never locks the vault.
+            lock_on_connect: false,
             embedded: index.settings.embedded.clone(),
         }),
         hosts,
@@ -426,7 +425,6 @@ pub(super) struct Backend {
 pub(super) struct Connection {
     host: super::Host,
     managed: bool,
-    lock_on_launch: Option<Box<dyn FnOnce() -> bool + Send>>,
     secret: Option<Secret>,
     terminal: String,
     passphrase: Option<Secret>,
@@ -434,26 +432,17 @@ pub(super) struct Connection {
 
 impl Connection {
     pub(super) fn prepare_embedded(self) -> Result<connection::Embedded> {
-        connection::Embedded::new(
-            &self.host,
-            self.managed,
-            self.secret,
-            self.passphrase,
-            self.lock_on_launch,
-        )
+        connection::Embedded::new(&self.host, self.managed, self.secret, self.passphrase)
     }
 
-    fn launch(self, on_launched: Box<dyn FnOnce(bool) + Send>) -> Result<()> {
-        let lock = self.lock_on_launch;
+    fn launch(self, on_launched: Box<dyn FnOnce() + Send>) -> Result<()> {
         connection::connect(
             &self.host,
             self.managed,
             self.secret,
             &self.terminal,
             self.passphrase,
-            Some(Box::new(move || {
-                on_launched(lock.is_some_and(|lock| lock()))
-            })),
+            Some(on_launched),
         )
     }
 }
@@ -478,10 +467,7 @@ enum LaunchStatus {
 const MAX_WIRE_SECRET: usize = 2 * 1024 * 1024;
 
 impl Connection {
-    pub(super) fn launch_independent(
-        self,
-        on_launched: Box<dyn FnOnce(bool) + Send>,
-    ) -> Result<()> {
+    pub(super) fn launch_independent(self, on_launched: Box<dyn FnOnce() + Send>) -> Result<()> {
         let Some(secret) = self.secret.as_ref() else {
             return self.launch(on_launched);
         };
@@ -518,7 +504,7 @@ impl Connection {
         io::BufReader::new(child.stdout.take().expect("SSH status pipe")).read_line(&mut line)?;
         let status = serde_json::from_str(&line).map_err(|_| "SSH connection helper stopped")?;
         if matches!(status, LaunchStatus::Ready) {
-            on_launched(self.lock_on_launch.is_some_and(|lock| lock()));
+            on_launched();
         }
         child.wait()?;
         match status {
@@ -561,12 +547,11 @@ pub(crate) fn serve_connection() -> Result<()> {
     let job = Connection {
         host: header.host,
         managed: header.managed,
-        lock_on_launch: None,
         terminal: header.terminal,
         secret: Some(secret),
         passphrase: (!passphrase.is_empty()).then_some(passphrase),
     };
-    if let Err(error) = job.launch(Box::new(|_| write_launch_status(LaunchStatus::Ready))) {
+    if let Err(error) = job.launch(Box::new(|| write_launch_status(LaunchStatus::Ready))) {
         write_launch_status(if error.is::<connection::NeedPassphrase>() {
             LaunchStatus::Passphrase
         } else {
@@ -653,7 +638,8 @@ impl Backend {
         Ok(())
     }
 
-    pub(super) fn prepare_connect(
+    // Only the standalone JSON protocol accepts a master password on connect.
+    fn prepare_cli_connect(
         &mut self,
         name: &str,
         master: Option<SecretText>,
@@ -673,6 +659,19 @@ impl Backend {
             };
             self.unlock(master, None)?;
         }
+        self.connection(name, passphrase)
+    }
+
+    pub(super) fn prepare_connect(
+        &mut self,
+        name: &str,
+        passphrase: Option<SecretText>,
+    ) -> Result<Connection> {
+        self.refresh()?;
+        self.connection(name, passphrase)
+    }
+
+    fn connection(&self, name: &str, passphrase: Option<SecretText>) -> Result<Connection> {
         let mut all = visible(self.index()?)?;
         let host = all.remove(name).ok_or("SSH host not found")?;
         let secret = host
@@ -683,11 +682,6 @@ impl Backend {
         Ok(Connection {
             host,
             managed: self.index.hosts.contains_key(name),
-            lock_on_launch: self
-                .index
-                .settings
-                .lock_on_connect
-                .then(|| Box::new(self.session.lock_on_launch()) as _),
             secret,
             terminal: self.index.settings.terminal.clone(),
             passphrase: passphrase.map(SecretText::into_secret),
@@ -776,7 +770,6 @@ impl Backend {
                 default_username,
                 auto_lock_seconds,
                 terminal,
-                lock_on_connect,
                 embedded,
             } => {
                 let port = parse_port(&default_port, true)?.unwrap_or(22);
@@ -795,7 +788,6 @@ impl Backend {
                     connection::preferred_terminal(&terminal, &connection::available_terminals())
                         .unwrap_or("auto")
                         .into();
-                next.settings.lock_on_connect = lock_on_connect;
                 if let Some(embedded) = embedded {
                     if !embedded.valid() {
                         return fail("Invalid embedded terminal settings");
@@ -874,14 +866,13 @@ pub(crate) fn serve() -> Result<()> {
                 passphrase,
             } => {
                 let child_out = out.clone();
-                let result =
-                    backend
-                        .prepare_connect(&name, master, passphrase)
-                        .and_then(|connection| {
-                            connection.launch(Box::new(move |_| {
-                                emit(&child_out, &Event::Connected);
-                            }))
-                        });
+                let result = backend
+                    .prepare_cli_connect(&name, master, passphrase)
+                    .and_then(|connection| {
+                        connection.launch(Box::new(move || {
+                            emit(&child_out, &Event::Connected);
+                        }))
+                    });
                 match result {
                     Ok(()) => break,
                     Err(e) if e.is::<connection::NeedPassphrase>() => {
@@ -924,4 +915,47 @@ pub(crate) fn serve() -> Result<()> {
     }
     backend.session.lock();
     Ok(())
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires an empty isolated SSH Manager test home"]
+fn connections_share_one_unlock_until_manual_lock() {
+    assert_eq!(
+        env::var("HOME").unwrap(),
+        env::var("ARCH_SSH_GUI_FIXTURE").unwrap()
+    );
+    let mut backend = Backend::new(Arc::new(|| {})).unwrap();
+    assert!(!backend.index.has_vault());
+    backend
+        .unlock(
+            SecretText::new("fixture-master"),
+            Some(SecretText::new("fixture-master")),
+        )
+        .unwrap();
+    let activity = backend.activity();
+    backend
+        .manage(
+            serde_json::from_value(serde_json::json!({
+                "op":"save_host", "name":"test", "hostname":"example.test",
+                "user":"fixture", "auth":"password", "password":"fixture-ssh"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let mut plan = backend
+            .prepare_connect("test", None)
+            .unwrap()
+            .prepare_embedded()
+            .unwrap();
+        assert!(plan.password_fd().is_some());
+        plan.authenticated();
+        assert!(plan.password_fd().is_none());
+        drop(plan);
+        assert!(activity.unlocked());
+    }
+    backend.manage(Request::Lock).unwrap();
+    assert!(!activity.unlocked());
+    assert!(matches!(backend.prepare_connect("test", None), Err(err) if err.is::<VaultLocked>()));
 }

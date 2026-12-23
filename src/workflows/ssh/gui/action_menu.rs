@@ -7,7 +7,7 @@ pub(super) struct ActionMenu {
 
 impl ActionMenu {
     pub fn new(trigger: &gtk::MenuButton) -> Self {
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 1);
+        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let popover = popup(trigger, "ssh-actions");
         popover.set_child(Some(&list));
         // GTK can suppress :focus-visible after a pointer-opened popover takes
@@ -60,8 +60,7 @@ impl ActionMenu {
     }
 
     pub fn separator(&self) {
-        self.list
-            .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        self.list.append(&section_separator());
     }
 
     pub fn item(

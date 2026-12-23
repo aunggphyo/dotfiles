@@ -342,7 +342,6 @@ pub(super) struct Embedded {
     channel: Channel,
     password: Option<Secret>,
     agent: Option<ChildGuard>,
-    on_authenticated: Option<Box<dyn FnOnce() -> bool + Send>>,
 }
 
 impl Embedded {
@@ -351,7 +350,6 @@ impl Embedded {
         managed: bool,
         secret: Option<Secret>,
         passphrase: Option<Secret>,
-        on_authenticated: Option<Box<dyn FnOnce() -> bool + Send>>,
     ) -> Result<Self> {
         let mut args = args(host, managed)?;
         let channel = Channel::new()?;
@@ -404,7 +402,6 @@ impl Embedded {
             channel,
             password,
             agent,
-            on_authenticated,
         })
     }
 
@@ -433,10 +430,9 @@ impl Embedded {
         Ok(false)
     }
 
-    pub fn authenticated(&mut self) -> bool {
+    pub fn authenticated(&mut self) {
         self.password.take();
         self.agent.take();
-        self.on_authenticated.take().is_some_and(|lock| lock())
     }
 }
 
@@ -548,7 +544,6 @@ mod tests {
                 &host,
                 true,
                 Some(Secret::new(b"fixture-secret".to_vec())),
-                None,
                 None,
             )
             .unwrap()

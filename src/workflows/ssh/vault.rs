@@ -79,7 +79,6 @@ pub struct Settings {
     pub default_username: String,
     pub auto_lock_seconds: u64,
     pub terminal: String,
-    pub lock_on_connect: bool,
     pub embedded: TerminalSettings,
 }
 
@@ -90,7 +89,6 @@ impl Default for Settings {
             default_username: String::new(),
             auto_lock_seconds: 300,
             terminal: "auto".into(),
-            lock_on_connect: true,
             embedded: TerminalSettings::default(),
         }
     }
@@ -234,15 +232,6 @@ impl Session {
     pub fn lock(&mut self) {
         self.key.lock().unwrap().take();
     }
-    // An SSH launch may outlive this caller or a subsequent unlock. Drop only
-    // the key from the session that authorized the connection.
-    pub fn lock_on_launch(&self) -> impl FnOnce() -> bool + Send + 'static {
-        let slot = Arc::downgrade(&self.key);
-        move || {
-            slot.upgrade()
-                .is_some_and(|slot| slot.lock().unwrap().take().is_some())
-        }
-    }
 
     pub fn unlock_with_password(
         &mut self,
@@ -385,7 +374,7 @@ impl Session {
                     }
                     remaining
                 };
-                // Manual lock and lock-on-connect drop the sender immediately.
+                // Manual lock drops the sender immediately.
                 match remaining {
                     Some(wait) => {
                         if matches!(
@@ -581,7 +570,7 @@ mod tests {
     }
 
     #[test]
-    fn obsolete_activity_and_launch_cannot_affect_reunlock() {
+    fn obsolete_activity_cannot_affect_reunlock() {
         let mut session = Session::default();
         let key = || Box::new(Zeroizing::new([1; 32]));
         for _ in 0..3 {
@@ -592,18 +581,16 @@ mod tests {
                 Some(Box::new(move || tx.send(()).unwrap())),
             );
             let previous = session.activity();
-            let on_launch = session.lock_on_launch();
             session.lock();
             session.cache(key(), None, None);
             previous.record();
             assert!(!previous.unlocked());
-            assert!(!on_launch());
             assert!(matches!(
                 rx.recv_timeout(Duration::from_secs(2)),
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
             ));
             assert!(session.unlocked());
-            assert!(session.lock_on_launch()());
+            session.lock();
             assert!(!session.unlocked());
         }
     }
@@ -711,12 +698,13 @@ mod tests {
 
     #[test]
     fn legacy_index_without_settings_defaults_to_port_22() {
+        let old: Settings = serde_json::from_str(r#"{"lockOnConnect":true}"#).unwrap();
+        assert_eq!(old, Settings::default());
         let legacy: Index =
             serde_json::from_str(r#"{"header":null,"hosts":{},"hidden":[]}"#).unwrap();
         assert_eq!(legacy.settings, Settings::default());
         assert_eq!(legacy.settings.default_port, 22);
         assert_eq!(legacy.settings.auto_lock_seconds, 300);
-        assert!(legacy.settings.lock_on_connect);
     }
 
     #[test]

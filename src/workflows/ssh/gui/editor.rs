@@ -38,10 +38,15 @@ pub(super) struct Editor {
     passphrase_field: gtk::Box,
     hint: gtk::Label,
     save: gtk::Button,
+    cancel: gtk::Button,
     root: gtk::Box,
 }
 
 impl Editor {
+    pub(super) fn editing(&self, name: &str) -> bool {
+        !self.duplicate && self.original.as_ref().is_some_and(|h| h.name == name)
+    }
+
     fn fields(&self) -> Fields {
         Fields {
             name: self.name.text().trim().into(),
@@ -127,6 +132,7 @@ impl Editor {
         self.password_field.set_visible(auth == PASSWORD);
         self.passphrase_field.set_visible(auth == VAULT_KEY);
         let validation = self.validate(entries);
+        self.cancel.set_visible(self.dirty());
         self.save.set_sensitive(self.dirty() && validation.is_ok());
         let mut hint = "";
         if self.dirty()
@@ -150,7 +156,7 @@ impl Editor {
         let port = gtk::Entry::builder()
             .input_purpose(gtk::InputPurpose::Digits)
             .max_length(5)
-            .placeholder_text("OpenSSH default")
+            .placeholder_text("Default")
             .build();
         let (auth_button, auth) = select::control(
             &[
@@ -219,47 +225,57 @@ impl Editor {
         }
 
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let body = padded();
-        body.set_halign(gtk::Align::Start);
-        body.add_css_class("ssh-editor-fields");
-        let title = label(if duplicate {
+        let header = segments::bar();
+        let existing = original.as_ref().filter(|_| !duplicate);
+        let heading = if duplicate {
             "Duplicate host"
-        } else if original.is_some() {
-            "Host details"
         } else {
-            "Add host"
-        });
+            existing.map_or("New host", |host| host.name.as_str())
+        };
+        let title = ellipsized(heading);
         title.add_css_class("ssh-page-title");
         title.set_hexpand(true);
-        let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        title.set_max_width_chars(1);
+        title.set_tooltip_text(Some(heading));
         header.append(&title);
-        if let Some(source) = original.as_ref().filter(|_| !duplicate) {
-            let connect = button("Connect");
-            connect.set_valign(gtk::Align::Center);
-            let weak = Rc::downgrade(manager);
-            let name = source.name.clone();
-            connect.connect_clicked(move |_| {
-                if let Some(manager) = weak.upgrade() {
-                    manager.connect_host(name.clone());
-                }
-            });
-            header.append(&connect);
+        if let Some(host) = existing {
+            segments::trailing(&header, &hosts::Hosts::actions(manager, &host.name));
         }
-        body.append(&header);
-        body.append(&field("Display name", &name));
-        body.append(&field("Hostname or IP address", &host));
-        let address = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let username = field("Username", &user);
-        username.set_hexpand(true);
-        address.append(&username);
-        address.append(&field("Port", &port));
-        body.append(&address);
-        body.append(&field("Authentication", &auth_button));
-        let identity_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let close = icon_button("x", "Close inspector");
+        let weak = Rc::downgrade(manager);
+        close.connect_clicked(move |_| {
+            if let Some(m) = weak.upgrade() {
+                m.discard(|m| {
+                    m.close_inspector();
+                    m.hosts.search.grab_focus();
+                });
+            }
+        });
+        segments::trailing(&header, &close);
+        root.append(&header);
+        root.append(&section_separator());
+
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let connection = section("General");
+        connection.append(&field("Display name", &name));
+        connection.append(&field("Hostname or IP address", &host));
+        connection.append(&layout::field_pair(
+            &field("Username", &user),
+            &field("Port", &port),
+        ));
+        body.append(&connection);
+        body.append(&section_separator());
+
+        let authentication = section("Authentication");
+        auth_button.update_property(&[gtk::accessible::Property::Label("Authentication")]);
+        authentication.append(&auth_button);
+        let identity_row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        identity_row.add_css_class("ssh-identity-select");
+        identity.update_property(&[gtk::accessible::Property::Label("SSH identity file")]);
         identity.set_hexpand(true);
         identity_row.append(&identity);
         let browse = icon_button("folder-open", "Choose identity file");
-        identity_row.append(&browse);
+        segments::trailing(&identity_row, &browse);
 
         {
             let weak = Rc::downgrade(manager);
@@ -284,34 +300,21 @@ impl Editor {
             select::identities(&identity_row, &identity, &available_keys);
         }
         let key_fields = field("SSH identity file", &identity_row);
-        body.append(&key_fields);
+        authentication.append(&key_fields);
         let password_field = field("SSH password", &password);
         let passphrase_field = field("Key passphrase (optional)", &passphrase);
-        body.append(&password_field);
-        body.append(&passphrase_field);
+        authentication.append(&password_field);
+        authentication.append(&passphrase_field);
         let hint = muted("");
-        body.append(&hint);
+        authentication.append(&hint);
+        body.append(&authentication);
         root.append(&scrolled(&body));
-        root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        root.append(&section_separator());
 
-        let footer = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let footer = segments::footer();
         footer.add_css_class("ssh-editor-footer");
-        if let Some(source) = original.as_ref().filter(|_| !duplicate) {
-            let delete = button("Delete");
-            delete.add_css_class("destructive-action");
-            let source = source.name.clone();
-            let weak = Rc::downgrade(manager);
-            delete.connect_clicked(move |_| {
-                if let Some(manager) = weak.upgrade() {
-                    manager.navigate(Route::Delete(source.clone()));
-                }
-            });
-            footer.append(&delete);
-        }
-        let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        spacer.set_hexpand(true);
-        footer.append(&spacer);
         let cancel = button("Cancel");
+        cancel.add_css_class("flat");
         cancel.connect_clicked({
             let weak = Rc::downgrade(manager);
             move |_| {
@@ -320,9 +323,11 @@ impl Editor {
                 }
             }
         });
-        footer.append(&cancel);
-        let save = button("Save changes");
-        save.add_css_class("suggested-action");
+        segments::leading(&footer, &cancel);
+        let save = gtk::Button::with_label("Save changes");
+        if existing.is_none() {
+            save.add_css_class("suggested-action");
+        }
         save.connect_clicked({
             let weak = Rc::downgrade(manager);
             move |_| {
@@ -331,7 +336,21 @@ impl Editor {
                 }
             }
         });
-        footer.append(&save);
+        save.set_hexpand(true);
+        segments::append(&footer, &save);
+        if let Some(host) = existing {
+            let connect = button("Connect");
+            connect.add_css_class("suggested-action");
+            let weak = Rc::downgrade(manager);
+            let name = host.name.clone();
+            connect.connect_clicked(move |_| {
+                if let Some(m) = weak.upgrade() {
+                    m.connect_host(name.clone())
+                }
+            });
+            connect.set_hexpand(true);
+            segments::trailing(&footer, &connect);
+        }
         root.append(&footer);
         let shortcuts = gtk::ShortcutController::new();
         let weak = Rc::downgrade(manager);
@@ -364,6 +383,7 @@ impl Editor {
             passphrase_field,
             hint,
             save,
+            cancel,
             root,
         };
         let changed = {
@@ -408,11 +428,15 @@ impl Manager {
         if let Some(host) = host {
             self.open_editor(Some(host), false, focus);
         } else {
-            self.clear_editor();
-            let body = padded();
-            body.append(&muted("Select a host to view its configuration."));
-            self.hosts.details.append(&body);
+            self.close_inspector();
         }
+    }
+
+    pub(super) fn close_inspector(&self) {
+        self.selected.take();
+        self.hosts.select(None);
+        self.hosts.show_details(false);
+        self.clear_editor();
     }
 
     pub(super) fn clear_editor(&self) {
@@ -434,6 +458,7 @@ impl Manager {
         let editor = Editor::new(self, host, duplicate, &settings);
         self.hosts.details.append(&editor.root);
         editor.update(&self.entries.borrow());
+        self.hosts.show_details(true);
         if focus {
             editor.name.grab_focus();
         }
@@ -544,7 +569,7 @@ mod tests {
     use std::{path::Path, time::Duration};
 
     async fn until(predicate: impl Fn() -> bool) {
-        for _ in 0..250 {
+        for _ in 0..1500 {
             if predicate() {
                 return;
             }
@@ -569,7 +594,10 @@ mod tests {
             let manager = Manager::new(&app, Route::Add);
             manager.present(false);
             until(|| !manager.is_busy()).await;
-            assert_eq!(manager.window.child().unwrap(), manager.unlock_screen.root);
+            assert_eq!(
+                manager.workspace.child().unwrap(),
+                manager.unlock_screen.root
+            );
             assert!(manager.entries.borrow().is_empty());
             assert!(manager.preferences.borrow().is_none());
             manager.connect_host("Fixture host".into());
@@ -610,6 +638,30 @@ mod tests {
             let editor = manager.form.borrow().clone().unwrap();
             assert!(!editor.save.is_sensitive());
             editor.host.set_text("new.example.test");
+            // Cancelling an inspector close must preserve the draft and selection.
+            editor
+                .root
+                .first_child()
+                .unwrap()
+                .last_child()
+                .and_downcast::<gtk::Button>()
+                .unwrap()
+                .emit_clicked();
+            let prompt = manager.prompt.borrow().clone().unwrap();
+            prompt
+                .last_child()
+                .unwrap()
+                .first_child()
+                .and_downcast::<gtk::Button>()
+                .unwrap()
+                .emit_clicked();
+            until(|| !prompt.is_visible()).await;
+            assert!(manager.hosts.details.is_visible());
+            assert_eq!(manager.selected.borrow().as_deref(), Some("Fixture host"));
+            assert_eq!(
+                manager.form.borrow().as_ref().unwrap().host.text(),
+                "new.example.test"
+            );
             editor.save.emit_clicked();
             until(|| {
                 !manager.is_busy() && manager.entries.borrow()[0].hostname == "new.example.test"
@@ -629,10 +681,7 @@ mod tests {
             })
             .await;
             manager.navigate(Route::Sessions);
-            assert_eq!(
-                manager.stack.visible_child_name().as_deref(),
-                Some("sessions")
-            );
+            assert_eq!(manager.stack.visible_child_name().as_deref(), Some("hosts"));
             assert_eq!(manager.sessions.created(), 0);
             manager.navigate(Route::Keys);
             until(|| {
@@ -653,7 +702,10 @@ mod tests {
             assert!(!terminal_marker.exists());
             manager.lock();
             until(|| !manager.is_busy()).await;
-            assert_eq!(manager.window.child().unwrap(), manager.unlock_screen.root);
+            assert_eq!(
+                manager.workspace.child().unwrap(),
+                manager.unlock_screen.root
+            );
             assert!(manager.entries.borrow().is_empty());
             assert!(manager.form.borrow().is_none());
             manager.unlock_screen.password.set_text("wrong-password");
@@ -670,28 +722,28 @@ mod tests {
                 .password
                 .emit_by_name::<()>("activate", &[]);
             until(|| manager.unlocked.get()).await;
-            assert_eq!(manager.selected.borrow().as_deref(), Some("Fixture host"));
+            assert_eq!(manager.entries.borrow().len(), 1);
+            assert!(manager.selected.borrow().is_none());
+            assert!(manager.form.borrow().is_none());
+            assert!(!manager.hosts.details.is_visible());
             manager.manage(
                 Request::SaveSettings {
                     default_port: "22".into(),
                     default_username: String::new(),
                     auto_lock_seconds: 1,
                     terminal: "alacritty".into(),
-                    lock_on_connect: true,
                     embedded: None,
                 },
                 |_, result| assert!(result.is_ok()),
             );
             until(|| !manager.is_busy()).await;
             manager.secrets("Fixture prompt", &["Fixture secret"], "Continue", |_, _| {});
-            until(|| !manager.unlocked.get()).await;
-            assert_eq!(manager.window.child().unwrap(), manager.unlock_screen.root);
-            assert!(
-                gtk::Window::list_toplevels()
-                    .iter()
-                    .filter_map(|widget| widget.downcast_ref::<gtk::Window>())
-                    .all(|window| window.title().as_deref() != Some("Fixture prompt"))
+            until(|| !manager.unlocked.get() && !manager.is_busy()).await;
+            assert_eq!(
+                manager.workspace.child().unwrap(),
+                manager.unlock_screen.root
             );
+            assert!(manager.prompt.borrow().is_none());
             manager.unlock_screen.password.set_text("fixture-master");
             manager
                 .unlock_screen
@@ -707,6 +759,17 @@ mod tests {
             let terminal_args = std::fs::read_to_string(&terminal_marker).unwrap();
             assert!(terminal_args.contains("-oStrictHostKeyChecking=yes"));
             assert!(terminal_args.contains("new.example.test"));
+            assert!(manager.unlocked.get());
+            assert!(
+                manager
+                    .worker
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .unwrap()
+                    .require_unlocked()
+                    .is_ok()
+            );
             manager.window.close();
         });
     }

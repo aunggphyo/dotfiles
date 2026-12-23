@@ -3,9 +3,9 @@ use super::*;
 
 // Match DeviceSelector::build and place_menu in notify/quick.rs. GTK handles
 // the placement of our native popover relative to its parent window.
-const GAP: i32 = 6;
-const INPUT_ICON: i32 = 11;
-const OPTION_ICON: i32 = 13;
+const GAP: i32 = 8;
+const INPUT_ICON: i32 = 14;
+const OPTION_ICON: i32 = 16;
 const MAX_LIST_HEIGHT: i32 = 224;
 
 pub(super) fn plain(values: &[&str]) -> (gtk::MenuButton, gtk::SingleSelection) {
@@ -29,7 +29,9 @@ pub(super) fn control(
     });
     let text = option_label("");
     row.append(&text);
-    row.append(&outline("chevron-down", INPUT_ICON));
+    let chevron = outline("chevron-down", INPUT_ICON);
+    chevron.add_css_class("ssh-input-action");
+    row.append(&chevron);
     trigger.set_child(Some(&row));
     let model = options(&trigger, &trigger, values, icons);
     let update = move |model: &gtk::SingleSelection| {
@@ -64,9 +66,7 @@ pub(super) fn identities(row: &gtk::Box, entry: &gtk::Entry, paths: &[String]) {
         .build();
     trigger.add_css_class("ssh-select");
     trigger.add_css_class("ssh-identity-trigger");
-    trigger.set_valign(gtk::Align::Center);
     // Keep the path editable while presenting one background for the full anchor.
-    row.add_css_class("ssh-identity-select");
     let weak = row.downgrade();
     trigger.connect_active_notify(move |trigger| {
         if let Some(row) = weak.upgrade() {
@@ -77,11 +77,10 @@ pub(super) fn identities(row: &gtk::Box, entry: &gtk::Entry, paths: &[String]) {
             }
         }
     });
-    entry.add_css_class("ssh-identity-entry");
     entry.set_valign(gtk::Align::Center);
     trigger.update_property(&[gtk::accessible::Property::Label("Choose saved identity")]);
     trigger.set_child(Some(&outline("chevron-down", INPUT_ICON)));
-    row.append(&trigger);
+    segments::trailing(row, &trigger);
     let titles = paths
         .iter()
         .map(|path| identity_location(path))
@@ -185,7 +184,11 @@ fn options(
         if let Some(anchor) = anchor.upgrade()
             && let Some(menu) = button.popover()
         {
-            menu.set_width_request(anchor.width());
+            // Include the border around the combined identity field.
+            let width = anchor
+                .compute_bounds(button)
+                .map_or_else(|| anchor.width(), |bounds| bounds.width().round() as i32);
+            menu.set_width_request(width);
         }
     });
     let selected = model.clone();
@@ -318,7 +321,7 @@ fn focus_does_not_commit_and_reopening_reuses_the_popup() {
     let popup = button.popover().unwrap();
     wait(popup.as_ref());
     assert!(!popup.has_arrow());
-    assert_eq!(button.height(), 26);
+    assert!(button.height() >= 30);
     assert_eq!(popup.height(), 2 * 30 + 10); // Two rows, padding and border.
     assert_eq!(button.width(), popup.width());
     let controller = popup

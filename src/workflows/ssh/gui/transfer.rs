@@ -36,6 +36,7 @@ impl Manager {
             select::plain(&["Auto Detect", "Plain Configuration", "Encrypted Backup"]);
         body.append(&field("Import mode", &control));
         self.prompt(
+            dialog::Kind::Form,
             "Import SSH data",
             "file-input",
             &body,
@@ -91,7 +92,7 @@ impl Manager {
         if plan.encrypted {
             body.append(&prefs)
         }
-        self.prompt("Import preview", "file-input", &body, "Import", move |m| {
+        self.prompt(dialog::Kind::Complex, "Import preview", "file-input", &body, "Import", move |m| {
             let policy = match model.selected() {
                 1 => Policy::Merge,
                 2 => Policy::Replace,
@@ -163,23 +164,19 @@ mod tests {
     async fn wait() {
         glib::timeout_future(Duration::from_millis(50)).await
     }
-    async fn dialog(title: &str) -> gtk::Window {
+    async fn dialog(m: &Manager, title: &str) -> gtk::Box {
         for _ in 0..200 {
             wait().await;
-            if let Some(w) = gtk::Window::list_toplevels()
-                .into_iter()
-                .filter_map(|w| w.downcast::<gtk::Window>().ok())
-                .find(|w| w.is_visible() && w.title().as_deref() == Some(title))
+            if let Some(w) = m.prompt.borrow().clone()
+                && super::super::dialog::test_title(&w) == title
             {
                 return w;
             }
         }
         panic!("Missing dialog {title}")
     }
-    fn accept(w: &gtk::Window) {
-        w.child()
-            .unwrap()
-            .last_child()
+    fn accept(w: &gtk::Box) {
+        w.last_child()
             .unwrap()
             .last_child()
             .unwrap()
@@ -212,12 +209,12 @@ mod tests {
                 wait().await;
             }
             m.generate_sample();
-            let save = dialog("Save demonstration backup (.json)").await;
+            let save = dialog(&m, "Save demonstration backup (.json)").await;
             for _ in 0..8 {
                 wait().await;
             }
             accept(&save);
-            let prompt = dialog("Demonstration backup").await;
+            let prompt = dialog(&m, "Demonstration backup").await;
             find::<gtk::PasswordEntry>(prompt.upcast_ref())
                 .unwrap()
                 .set_text("sample-pass");
@@ -228,10 +225,10 @@ mod tests {
             let file = home.join("arch-ssh-demonstration.json");
             assert!(file.exists());
             m.import_config();
-            let mode = dialog("Import SSH data").await;
+            let mode = dialog(&m, "Import SSH data").await;
             assert!(find::<gtk::PasswordEntry>(mode.upcast_ref()).is_none());
             accept(&mode);
-            let open = dialog("Choose SSH configuration or backup").await;
+            let open = dialog(&m, "Choose SSH configuration or backup").await;
             find::<gtk::FileChooserWidget>(open.upcast_ref())
                 .unwrap()
                 .set_file(&gio::File::for_path(file))
@@ -240,12 +237,12 @@ mod tests {
                 wait().await;
             }
             accept(&open);
-            let verify = dialog("Unlock backup").await;
+            let verify = dialog(&m, "Unlock backup").await;
             find::<gtk::PasswordEntry>(verify.upcast_ref())
                 .unwrap()
                 .set_text("sample-pass");
             accept(&verify);
-            let preview = dialog("Import preview").await;
+            let preview = dialog(&m, "Import preview").await;
             assert!(m.entries.borrow().is_empty());
             accept(&preview);
             while m.is_busy() {

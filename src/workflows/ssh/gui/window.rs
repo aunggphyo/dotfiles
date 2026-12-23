@@ -10,7 +10,7 @@ use crate::workflows::{
 };
 use std::{
     cell::{Cell, RefCell},
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     path::PathBuf,
     sync::{Arc, Mutex},
 };
@@ -59,13 +59,14 @@ pub(super) struct Manager {
     pub worker: Worker,
     pub sessions: sessions::Sessions,
     pub feedback: feedback::Feedback,
-    pub(super) content: gtk::Overlay,
-    backdrop: gtk::Revealer,
+    pub(super) content: gtk::Box,
+    pub(super) workspace: gtk::Overlay,
+    backdrop: gtk::Box,
     pub(super) unlock_screen: unlock::Unlock,
     auth_ready: Cell<bool>,
     lock_pending: Cell<bool>,
-    prompt_window: RefCell<Option<gtk::Window>>,
-    nav: BTreeMap<&'static str, gtk::ToggleButton>,
+    pub(super) prompt: RefCell<Option<gtk::Box>>,
+    pub(super) chrome: workspace::Chrome,
     monitors: RefCell<Vec<gio::FileMonitor>>,
     watched: RefCell<Vec<(PathBuf, bool)>>,
     activity: RefCell<super::super::vault::Activity>,
@@ -86,8 +87,6 @@ impl Manager {
             .application(app)
             .title("SSH Manager")
             .icon_name(APP_ID)
-            .default_width(900)
-            .default_height(560)
             .build();
         window.add_css_class("ssh-manager");
         let display = gtk::prelude::WidgetExt::display(&window);
@@ -115,17 +114,17 @@ impl Manager {
             );
         }
 
-        let header = gtk::HeaderBar::new();
-        window.set_titlebar(Some(&header));
+        let prefs = workspace::Preferences::load();
+        let sessions = sessions::Sessions::new();
+        let chrome = workspace::Chrome::new(&sessions);
+        window.set_titlebar(Some(&chrome.title));
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         content.set_vexpand(true);
         let feedback = feedback::Feedback::new(&window);
         let unlock_screen = unlock::Unlock::new();
-        window.set_child(Some(&unlock_screen.root));
 
-        let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        sidebar.add_css_class("ssh-sidebar");
-        content.append(&sidebar);
+        content.append(&chrome.sidebar);
+        content.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         let stack = gtk::Stack::builder()
             .hexpand(true)
             .vexpand(true)
@@ -133,8 +132,7 @@ impl Manager {
             .vhomogeneous(false)
             .build();
         content.append(&stack);
-        let sessions = sessions::Sessions::new();
-        let hosts = hosts::Hosts::new();
+        let hosts = hosts::Hosts::new(prefs.list);
         stack.add_named(&hosts.root, Some("hosts"));
         stack.add_named(&sessions.root, Some("sessions"));
         let settings_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -142,65 +140,13 @@ impl Manager {
         let keys_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         stack.add_named(&scrolled(&keys_page), Some("keys"));
 
-        let sidebar_icon = |name| {
-            let icon = outline(name, 18);
-            icon.set_size_request(24, 24);
-            icon.set_halign(gtk::Align::Center);
-            icon.set_valign(gtk::Align::Center);
-            icon
-        };
-        let mut nav: BTreeMap<&str, gtk::ToggleButton> = BTreeMap::new();
-        for (name, title, glyph) in [
-            ("hosts", "Hosts", "server"),
-            ("sessions", "Sessions", "sidebar-terminal"),
-            ("keys", "SSH Keys", "key-round"),
-            ("settings", "Settings", "settings"),
-            ("help", "Help", "circle-help"),
-        ] {
-            let button = gtk::ToggleButton::builder().tooltip_text(title).build();
-            let icon = sidebar_icon(glyph);
-            if name == "sessions" {
-                let overlay = gtk::Overlay::new();
-                overlay.set_child(Some(&icon));
-                overlay.add_overlay(&sessions.badge);
-                button.set_child(Some(&overlay));
-            } else {
-                button.set_child(Some(&icon));
-            }
-            button.update_property(&[gtk::accessible::Property::Label(title)]);
-            button.add_css_class("flat");
-            button.add_css_class("ssh-nav");
-            if let Some(group) = nav.get("hosts") {
-                button.set_group(Some(group));
-                sidebar.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-            }
-            sidebar.append(&button);
-            nav.insert(name, button);
-        }
-        let spacer = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        spacer.set_vexpand(true);
-        sidebar.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        sidebar.append(&spacer);
-        sidebar.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        let lock = gtk::Button::builder()
-            .child(&sidebar_icon("lock-keyhole"))
-            .tooltip_text("Lock vault")
-            .build();
-        lock.update_property(&[gtk::accessible::Property::Label("Lock vault")]);
-        lock.add_css_class("flat");
-        lock.add_css_class("ssh-nav");
-        sidebar.append(&lock);
-
         let workspace = gtk::Overlay::new();
-        workspace.set_child(Some(&content));
+        workspace.set_child(Some(&unlock_screen.root));
+        window.set_child(Some(&workspace));
         let shade = gtk::Box::new(gtk::Orientation::Vertical, 0);
         shade.add_css_class("ssh-dialog-backdrop");
-        let backdrop = gtk::Revealer::builder()
-            .child(&shade)
-            .can_target(false)
-            .transition_type(gtk::RevealerTransitionType::Crossfade)
-            .transition_duration(120)
-            .build();
+        let backdrop = shade;
+        backdrop.set_visible(false);
         workspace.add_overlay(&backdrop);
 
         let this = Rc::new(Self {
@@ -211,13 +157,14 @@ impl Manager {
             settings_page,
             keys_page,
             feedback,
-            content: workspace,
+            content,
+            workspace,
             backdrop,
             unlock_screen,
             auth_ready: Cell::new(false),
             lock_pending: Cell::new(false),
-            prompt_window: Default::default(),
-            nav,
+            prompt: Default::default(),
+            chrome,
             worker: Default::default(),
             form: Default::default(),
             entries: Default::default(),
@@ -248,12 +195,8 @@ impl Manager {
         this.bind();
         this.sessions.bind(&this);
         this.unlock_screen.bind(&this);
-        let weak = Rc::downgrade(&this);
-        lock.connect_clicked(move |_| {
-            if let Some(this) = weak.upgrade() {
-                this.lock();
-            }
-        });
+        this.chrome.bind(&this);
+
         this.refresh();
         this
     }
@@ -298,29 +241,6 @@ impl Manager {
 
     fn bind(self: &Rc<Self>) {
         self.track_input(&self.window);
-        for (name, button) in &self.nav {
-            let route = match *name {
-                "sessions" => Route::Sessions,
-                "keys" => Route::Keys,
-                "settings" => Route::Settings,
-                "help" => Route::Help,
-                _ => Route::Hosts,
-            };
-            button.connect_clicked({
-                let weak = Rc::downgrade(self);
-                move |_| {
-                    if let Some(this) = weak.upgrade() {
-                        this.nav[this
-                            .stack
-                            .visible_child_name()
-                            .as_deref()
-                            .unwrap_or("hosts")]
-                        .set_active(true);
-                        this.navigate(route.clone());
-                    }
-                }
-            });
-        }
         self.window.connect_close_request({
             let weak = Rc::downgrade(self);
             move |_| {
@@ -363,7 +283,10 @@ impl Manager {
         ] {
             let weak = Rc::downgrade(self);
             let action = gtk::CallbackAction::new(move |_, _| {
-                if weak.upgrade().is_some_and(|m| m.sessions.root.is_mapped()) {
+                if weak
+                    .upgrade()
+                    .is_some_and(|m| m.dialog_active.get() || m.sessions.root.is_mapped())
+                {
                     return glib::Propagation::Proceed;
                 }
                 if let Some(this) = weak.upgrade()
@@ -387,7 +310,10 @@ impl Manager {
         ] {
             let weak = Rc::downgrade(self);
             let action = gtk::CallbackAction::new(move |_, _| {
-                if weak.upgrade().is_some_and(|m| m.sessions.root.is_mapped()) {
+                if weak
+                    .upgrade()
+                    .is_some_and(|m| m.dialog_active.get() || m.sessions.root.is_mapped())
+                {
                     return glib::Propagation::Proceed;
                 }
                 if let Some(this) = weak.upgrade() {
@@ -417,10 +343,7 @@ impl Manager {
                     && !m.busy.get()
                     && !m.dialog_active.get()
                 {
-                    m.discard(|m| {
-                        m.page("sessions");
-                        m.sessions.new_session();
-                    });
+                    m.sessions.new_terminal(&m);
                     return glib::Propagation::Stop;
                 }
                 glib::Propagation::Proceed
@@ -484,10 +407,17 @@ impl Manager {
 
     pub fn page(&self, name: &str) {
         self.stack.set_visible_child_name(name);
-        self.nav[name].set_active(true);
+        self.chrome.select(name, self.unlocked.get());
+        self.sessions.set_active_view(name == "sessions");
     }
 
-    fn has_draft(&self) -> bool {
+    pub(super) fn hosts_home(&self) {
+        self.close_inspector();
+        self.page("hosts");
+        self.hosts.search.grab_focus();
+    }
+
+    pub(super) fn has_draft(&self) -> bool {
         self.form
             .borrow()
             .as_ref()
@@ -533,6 +463,7 @@ impl Manager {
                 }
                 self.page("help");
             }
+            Route::Sessions if !self.sessions.has_tabs() => self.hosts_home(),
             Route::Sessions => {
                 self.page("sessions");
                 self.sessions.focus();
@@ -776,13 +707,10 @@ impl Manager {
             self.pending.replace(Some(Route::Sessions));
         }
         self.sessions.lock();
-        self.window.set_child(Some(&self.unlock_screen.root));
-        self.backdrop.set_reveal_child(false);
-        if let Some(prompt) = self.prompt_window.take() {
-            prompt.destroy();
-        }
-        self.dialog_active.set(false);
+        self.workspace.set_child(Some(&self.unlock_screen.root));
+        self.dismiss_prompt();
         self.clear_editor();
+        self.hosts.show_details(false);
         self.entries.take();
         self.selected.take();
         self.hosts.search.set_text("");
@@ -852,21 +780,17 @@ impl Manager {
         if opening {
             self.unlock_screen.clear();
             self.unlock_screen.message("");
-            self.window.set_child(Some(&self.content));
+            self.resize_workspace(self.window.width());
+            self.workspace.set_child(Some(&self.content));
             self.page("hosts");
         }
         if opening || hosts_changed {
             let entries = self.entries.borrow();
-            self.sessions.picker.sync(&entries);
-            if self
-                .selected
-                .borrow()
-                .as_ref()
-                .is_none_or(|name| !entries.iter().any(|host| &host.name == name))
-            {
-                self.selected
-                    .replace(entries.first().map(|host| host.name.clone()));
-            }
+            // Refresh only an explicit selection. Never substitute the first
+            // host when unlocking or when the selected host disappears.
+            self.selected
+                .borrow_mut()
+                .take_if(|name| opening || !entries.iter().any(|host| &host.name == name));
             drop(entries);
             self.hosts.sync(self);
         }
@@ -935,15 +859,23 @@ impl Manager {
         text.set_max_width_chars(46);
         body.append(&text);
         let (title, glyph, submit) = kind.labels();
-        let dialog = dialog::Dialog::new(&self.window, &body, title, glyph, submit, true);
+        let dialog = dialog::Dialog::new(
+            &self.workspace,
+            &body,
+            title,
+            glyph,
+            submit,
+            dialog::Kind::Confirmation,
+        );
         dialog
-            .window
+            .panel
             .update_relation(&[gtk::accessible::Relation::DescribedBy(&[text.upcast_ref()])]);
         self.present_dialog(dialog, kind == Confirmation::Exit, after);
     }
 
     pub fn prompt(
         self: &Rc<Self>,
+        kind: dialog::Kind,
         title: &str,
         glyph: &'static str,
         body: &gtk::Box,
@@ -953,7 +885,7 @@ impl Manager {
         if !self.unlocked.get() || self.dialog_active.get() {
             return;
         }
-        let dialog = dialog::Dialog::new(&self.window, body, title, glyph, submit, false);
+        let dialog = dialog::Dialog::new(&self.workspace, body, title, glyph, submit, kind);
         self.present_dialog(dialog, false, after);
     }
 
@@ -964,48 +896,66 @@ impl Manager {
         after: impl FnOnce(&Rc<Self>) + 'static,
     ) {
         let origin = gtk::prelude::GtkWindowExt::focus(&self.window).map(|w| w.downgrade());
-        self.dialog_active.set(true);
-        self.backdrop.set_reveal_child(true);
-        self.prompt_window.replace(Some(dialog.window.clone()));
-        let accepted = Rc::new(Cell::new(false));
-        let answer = accepted.clone();
-        let weak_dialog = dialog.window.downgrade();
-        dialog.accept.connect_clicked(move |_| {
-            if let Some(window) = weak_dialog.upgrade() {
-                answer.set(true);
-                window.close();
-            }
-        });
-        let weak = Rc::downgrade(self);
-        let after = RefCell::new(Some(after));
-        dialog.window.connect_close_request(move |window| {
-            if let Some(this) = weak.upgrade()
-                && this.prompt_window.borrow().as_ref() == Some(window)
-            {
-                // Release the modal guard first: a file selection can immediately
-                // lead to a confirmation and then a password prompt.
-                window.set_visible(false);
-                this.prompt_window.take();
-                this.dialog_active.set(false);
-                this.backdrop.set_reveal_child(false);
+        self.prompt.replace(Some(dialog.panel.clone()));
+        gtk::prelude::GtkWindowExt::set_focus(&self.window, gtk::Widget::NONE);
+        self.set_modal(true);
+        self.workspace.add_overlay(&dialog.panel);
+        let after = Rc::new(RefCell::new(Some(after)));
+        for (button, accepted) in [(&dialog.cancel, false), (&dialog.accept, true)] {
+            let weak = Rc::downgrade(self);
+            let panel = dialog.panel.downgrade();
+            let origin = origin.clone();
+            let after = after.clone();
+            button.connect_clicked(move |_| {
+                let Some(this) = weak.upgrade() else { return };
+                let Some(panel) = panel.upgrade() else { return };
+                if this.prompt.borrow().as_ref() != Some(&panel) {
+                    return;
+                }
+                this.dismiss_prompt();
                 if let Some(widget) = origin.as_ref().and_then(|w| w.upgrade())
                     && widget.is_mapped()
                     && widget.is_sensitive()
                 {
                     widget.grab_focus();
                 }
-                if accepted.get()
+                if accepted
                     && (allow_locked || this.unlocked.get())
                     && let Some(after) = after.take()
                 {
                     after(&this);
                 }
                 this.handle_pending();
-            }
-            glib::Propagation::Proceed
-        });
-        self.track_input(&dialog.window);
-        dialog.window.present();
+            });
+        }
+        if dialog.confirmation {
+            dialog.cancel.grab_focus();
+        } else {
+            dialog.panel.child_focus(gtk::DirectionType::TabForward);
+        }
+    }
+
+    fn set_modal(&self, active: bool) {
+        // Keep the background palette intact. Only the overlay dims it.
+        self.dialog_active.set(active);
+        self.backdrop.set_visible(active);
+        for widget in [
+            self.content.upcast_ref::<gtk::Widget>(),
+            self.unlock_screen.root.upcast_ref(),
+            self.chrome.title.upcast_ref(),
+        ] {
+            widget.set_can_focus(!active);
+            widget.set_can_target(!active);
+        }
+    }
+
+    fn dismiss_prompt(&self) {
+        if let Some(panel) = self.prompt.take() {
+            gtk::prelude::GtkWindowExt::set_focus(&self.window, gtk::Widget::NONE);
+            panel.set_visible(false);
+            self.workspace.remove_overlay(&panel);
+            self.set_modal(false);
+        }
     }
 
     pub fn secrets(
@@ -1024,16 +974,23 @@ impl Manager {
                 input
             })
             .collect::<Vec<_>>();
-        self.prompt(title, "key-round", &body, submit, move |this| {
-            let values = inputs
-                .iter()
-                .map(|input| SecretText::new(&input.text()))
-                .collect();
-            for input in &inputs {
-                input.set_text("");
-            }
-            after(this, values);
-        });
+        self.prompt(
+            dialog::Kind::Form,
+            title,
+            "key-round",
+            &body,
+            submit,
+            move |this| {
+                let values = inputs
+                    .iter()
+                    .map(|input| SecretText::new(&input.text()))
+                    .collect();
+                for input in &inputs {
+                    input.set_text("");
+                }
+                after(this, values);
+            },
+        );
     }
 
     pub fn submit_unlock(self: &Rc<Self>) {
@@ -1077,7 +1034,7 @@ impl Manager {
         } else {
             gtk::FileChooserAction::Open
         });
-        chooser.set_size_request(550, 360);
+
         if let Ok(home) = crate::common::home() {
             let _ = chooser.set_current_folder(Some(&gio::File::for_path(home)));
         }
@@ -1087,6 +1044,7 @@ impl Manager {
         let body = padded();
         body.append(&chooser);
         self.prompt(
+            dialog::Kind::Chooser,
             title,
             if save { "file-output" } else { "folder-open" },
             &body,
@@ -1142,12 +1100,12 @@ impl Manager {
                 .expect("SSH worker")
                 .as_mut()
                 .ok_or_else(|| Problem::Error("SSH Manager is loading".into()))?
-                .prepare_connect(&connect_name, None, passphrase)?;
+                .prepare_connect(&connect_name, passphrase)?;
             let mut writer = writer;
             connection
-                .launch_independent(Box::new(move |locked| {
+                .launch_independent(Box::new(move || {
                     use std::io::Write;
-                    let _ = writer.write_all(&[if locked { 2 } else { 1 }]);
+                    let _ = writer.write_all(&[1]);
                 }))
                 .map_err(Problem::from)
         });
@@ -1157,11 +1115,8 @@ impl Manager {
                 .await
                 .ok()
                 .and_then(|bytes| bytes.as_ref().first().copied());
-            if let Some(status) = launched {
+            if launched.is_some() {
                 this.connecting.set(false);
-                if !this.closed.get() && status == 2 && this.view_generation.get() == generation {
-                    this.lock();
-                }
                 return;
             }
             let result = task
@@ -1194,7 +1149,7 @@ impl Manager {
 pub(super) fn apply_palette(provider: &gtk::CssProvider, dark: bool) {
     let fallback = if dark {
         [
-            "#1c1c1e", "#d1d1d6", "#98989d", "#38383a", "#252527", "#f0f0f2", "#e49ca9", "#38383a",
+            "#1c1c1e", "#e4e4e7", "#929295", "#373739", "#242426", "#f0f0f2", "#d59a9e", "#38383a",
             "#f0f0f2",
         ]
     } else {
@@ -1214,12 +1169,46 @@ pub(super) fn apply_palette(provider: &gtk::CssProvider, dark: bool) {
         "hoverBorder",
         "accent",
     ];
-    let load = |colors: [&str; ROLES.len()], provider: &gtk::CssProvider| {
+    let load = move |colors: [&str; ROLES.len()], provider: &gtk::CssProvider| {
         let mut css = String::new();
         for (role, color) in ROLES.into_iter().zip(colors) {
             css.push_str(&format!("@define-color ssh_{role} {color};\n"));
         }
-        css.push_str(include_str!("style.css"));
+        let states = if dark {
+            [
+                "#2c2c2e", "#323234", "#38383a", "#606063", "#292224", "#39292c",
+            ]
+        } else {
+            [
+                "#e5e5e7", "#dcdcdf", "#d4d4d7", "#87878b", "#f5eaeb", "#eedbdd",
+            ]
+        };
+        for (name, color) in [
+            "over",
+            "selected",
+            "pressed",
+            "disabled",
+            "danger",
+            "dangerHover",
+        ]
+        .into_iter()
+        .zip(states)
+        {
+            css.push_str(&format!("@define-color ssh_{name} {color};\n"));
+        }
+        // GTK 4.12 does not support CSS custom properties.
+        css.push_str(
+            &include_str!("style.css")
+                .replace("var(--rail)", &format!("{}px", segments::RAIL))
+                .replace("var(--divider)", &format!("{}px", segments::DIVIDER))
+                .replace("var(--motion)", "120ms ease-out")
+                .replace("var(--bar)", "38px")
+                .replace("var(--input-action)", "30px")
+                .replace("var(--radius-segment)", "0px")
+                .replace("var(--radius-control)", "4px")
+                .replace("var(--radius-popover)", "6px")
+                .replace("var(--radius-window)", "8px"),
+        );
         provider.load_from_string(&css);
     };
     load(fallback, provider);
@@ -1281,15 +1270,15 @@ fn dialog_lifecycle() {
         assert!(!m.is_busy());
         m.unlocked.set(true);
         m.pending.take();
-        m.window.set_child(Some(&m.content));
+        m.workspace.set_child(Some(&m.content));
         m.window.present();
         m.page("hosts");
         m.hosts.search.grab_focus();
         glib::timeout_future(Duration::from_millis(150)).await;
         let origin = gtk::prelude::GtkWindowExt::focus(&m.window);
-        let active = || m.prompt_window.borrow().clone().unwrap();
-        let footer = |w: &gtk::Window| w.child().unwrap().last_child().unwrap();
-        let accept = |w: &gtk::Window| {
+        let active = || m.prompt.borrow().clone().unwrap();
+        let footer = |w: &gtk::Box| w.last_child().unwrap();
+        let accept = |w: &gtk::Box| {
             footer(w)
                 .last_child()
                 .and_downcast::<gtk::Button>()
@@ -1304,7 +1293,8 @@ fn dialog_lifecycle() {
                 let snap = gtk::Snapshot::new();
                 paint.snapshot(&snap, w.width() as f64, w.height() as f64);
                 let node = snap.to_node().unwrap();
-                w.renderer()
+                m.window
+                    .renderer()
                     .unwrap()
                     .render_texture(&node, None)
                     .save_to_png(format!("{path}-{name}.png"))
@@ -1327,14 +1317,19 @@ fn dialog_lifecycle() {
             let w = active();
             m.confirm("Duplicate", Confirmation::Exit, |_| panic!("duplicate"));
             assert_eq!(active(), w);
-            assert!(w.is_modal() && w.has_css_class("ssh-dialog"));
-            assert_eq!(w.transient_for().as_ref(), Some(m.window.upcast_ref()));
+            assert!(w.has_css_class("ssh-dialog"));
+            assert_eq!(w.parent().as_ref(), Some(m.workspace.upcast_ref()));
+            assert!(!m.content.can_focus() && !m.content.can_target());
             assert_eq!(
-                gtk::prelude::GtkWindowExt::focus(&w),
+                gtk::prelude::GtkWindowExt::focus(&m.window),
                 footer(&w).first_child()
             );
             capture(if dark { "dark" } else { "light" }).await;
-            gtk::prelude::WidgetExt::activate_action(&w, "window.close", None).unwrap();
+            footer(&w)
+                .first_child()
+                .and_downcast::<gtk::Button>()
+                .unwrap()
+                .emit_clicked();
             assert!(!m.dialog_active.get());
             assert_eq!(gtk::prelude::GtkWindowExt::focus(&m.window), origin);
         }
@@ -1355,7 +1350,7 @@ fn dialog_lifecycle() {
                 count.set(count.get() + 1)
             });
             let w = active();
-            assert_eq!(w.title().as_deref(), Some(kind.labels().0));
+            assert_eq!(dialog::test_title(&w), kind.labels().0);
             accept(&w);
             assert_eq!(calls.get(), 1);
             assert!(!m.dialog_active.get());
@@ -1374,7 +1369,7 @@ fn dialog_lifecycle() {
         );
         capture("restore").await;
         accept(&active());
-        assert_eq!(active().title().as_deref(), Some("Verify SSH backup"));
+        assert_eq!(dialog::test_title(&active()), "Verify SSH backup");
         capture("password").await;
         footer(&active())
             .first_child()
@@ -1384,7 +1379,11 @@ fn dialog_lifecycle() {
         for save in [false, true] {
             m.choose_file("Encrypted SSH backup", save, |_, _| panic!("cancelled"));
             capture(if save { "export" } else { "import" }).await;
-            active().close();
+            footer(&active())
+                .first_child()
+                .and_downcast::<gtk::Button>()
+                .unwrap()
+                .emit_clicked();
         }
         let submitted = Rc::new(Cell::new(false));
         let submitted_once = submitted.clone();
@@ -1403,7 +1402,7 @@ fn dialog_lifecycle() {
             panic!("locked")
         });
         m.show_lock();
-        assert!(m.prompt_window.borrow().is_none());
+        assert!(m.prompt.borrow().is_none());
         assert!(!m.dialog_active.get());
         m.confirm("Locked", Confirmation::DeleteHost, |_| panic!("locked"));
         assert!(!m.dialog_active.get());
@@ -1412,7 +1411,11 @@ fn dialog_lifecycle() {
             Confirmation::Exit,
             |_| panic!("cancelled"),
         );
-        active().close();
+        footer(&active())
+            .first_child()
+            .and_downcast::<gtk::Button>()
+            .unwrap()
+            .emit_clicked();
         m.window.destroy();
     });
 }

@@ -12,7 +12,7 @@ pub(super) struct Unlock {
 
 impl Unlock {
     pub fn new() -> Self {
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 8);
         root.set_halign(gtk::Align::Center);
         root.set_valign(gtk::Align::Center);
         root.set_width_request(304);
@@ -25,7 +25,7 @@ impl Unlock {
         heading.add_css_class("ssh-unlock-title");
         root.append(&heading);
 
-        let fields = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);
         let password = gtk::PasswordEntry::builder().show_peek_icon(true).build();
         fields.append(&field("Master password", &password));
         let confirmation = gtk::PasswordEntry::builder().show_peek_icon(true).build();

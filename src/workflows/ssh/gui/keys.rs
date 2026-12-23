@@ -60,19 +60,23 @@ impl Manager {
                 }
             }
         });
-        let header = padded();
-        header.append(&toolbar("SSH Keys", &[&import, &generate]));
+        self.keys_page
+            .append(&toolbar("Keychain", &[&import, &generate]));
         if keys.is_empty() {
-            header.append(&muted("No SSH identity files found."));
+            self.keys_page.append(&section_separator());
+            let empty = muted("No SSH identity files found.");
+            empty.add_css_class("ssh-pad");
+            self.keys_page.append(&empty);
         }
-        self.keys_page.append(&header);
         for key in keys {
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             row.add_css_class("ssh-key-row");
-            let glyph = outline("key-round", 20);
+            let glyph = icon("key-round");
+            glyph.set_margin_start(12);
             glyph.set_valign(gtk::Align::Center);
             row.append(&glyph);
             let info = gtk::Box::new(gtk::Orientation::Vertical, 2);
+            info.add_css_class("ssh-key-content");
             info.set_hexpand(true);
             let path = std::path::Path::new(&key.path);
             let name = path
@@ -99,7 +103,6 @@ impl Manager {
             info.append(&location);
             row.append(&info);
             let copy = icon_button("copy", "Copy public key");
-            copy.set_valign(gtk::Align::Center);
             copy.set_sensitive(key.public.is_some());
             let weak = Rc::downgrade(self);
             copy.connect_clicked(move |button| {
@@ -111,11 +114,10 @@ impl Manager {
                         .set_text(public);
                 }
             });
-            row.append(&copy);
+            segments::trailing(&row, &copy);
             if managed {
                 let remove = icon_button("trash-2", "Remove key reference");
                 remove.add_css_class("destructive-action");
-                remove.set_valign(gtk::Align::Center);
                 let weak = Rc::downgrade(self);
                 remove.connect_clicked(move |_| {
                     if let Some(this) = weak.upgrade() {
@@ -142,13 +144,10 @@ impl Manager {
                         );
                     }
                 });
-                row.append(&remove);
+                segments::trailing(&row, &remove);
             }
-            let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            content.add_css_class("ssh-key-content");
-            content.append(&row);
             self.keys_page.append(&section_separator());
-            self.keys_page.append(&content);
+            self.keys_page.append(&row);
         }
     }
 
@@ -191,6 +190,7 @@ impl Manager {
         body.append(&field("Passphrase", &pass));
         body.append(&field("Confirm passphrase", &confirm));
         self.prompt(
+            dialog::Kind::Form,
             "Generate Ed25519 key",
             "key-round",
             &body,

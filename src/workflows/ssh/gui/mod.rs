@@ -8,13 +8,15 @@ mod hosts;
 mod transfer;
 use feedback::Notice;
 mod keys;
-mod picker;
+mod layout;
+mod segments;
 mod select;
 mod sessions;
 mod settings;
 mod terminal;
 mod unlock;
 mod window;
+mod workspace;
 
 use super::{Result, fail, harden};
 use dialog::Confirmation;
@@ -127,7 +129,6 @@ fn activate_running(args: &[String]) -> bool {
 
 pub(super) fn run(route: Route) -> Result<()> {
     harden()?;
-    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
     let route_args = route.args();
     if activate_running(&route_args) {
         return Ok(());
@@ -172,6 +173,15 @@ pub(super) fn run(route: Route) -> Result<()> {
                     manager.navigate(route);
                 }
             } else {
+                // GTK registers with the desktop portal during startup. The portal
+                // needs /proc/<pid>/root then. Protect the process before creating
+                // any vault worker or password widget and keep it protected.
+                if let Err(error) = rustix::process::set_dumpable_behavior(
+                    rustix::process::DumpableBehavior::NotDumpable,
+                ) {
+                    eprintln!("Cannot protect SSH Manager memory: {error}");
+                    return glib::ExitCode::FAILURE;
+                }
                 let manager = window::Manager::new(app, route);
                 manager.window.connect_destroy({
                     let active = active.clone();
@@ -209,15 +219,21 @@ fn outline(name: &'static str, size: i32) -> gtk::DrawingArea {
     image.set_draw_func(move |widget, context, width, height| {
         let size = size.min(width).min(height);
         if size <= 0 { return; }
-        let pixels = size * widget.scale_factor();
+        let scale = widget.native().and_then(|native| native.surface())
+            .map_or_else(|| f64::from(widget.scale_factor()), |surface| surface.scale());
+        let pixels = (f64::from(size) * scale).ceil() as i32;
         let pixbuf = ICONS.with(|cache| {
             let mut cache = cache.borrow_mut();
             if let Some(pixbuf) = cache.get(&(name, pixels)) { return Some(pixbuf.clone()); }
             let svg = match name {
+                "layout-grid" => include_str!("layout-grid.svg"),
+                "list" => include_str!("list.svg"),
+                "arrow-down-up" => include_str!("arrow-down-up.svg"),
+                "vault" => include_str!("vault.svg"),
                 "circle-help" => include_str!("circle-help.svg"),
                 "lock-keyhole-open" => include_str!("lock-keyhole-open.svg"),
                 "key-round" => include_str!("../../../../assets/icons/hicolor/scalable/actions/arch-lucide-key-round-symbolic.svg"),
-                "terminal" | "sidebar-terminal" => include_str!("../../../../assets/icons/lucide/terminal.svg"),
+                "terminal" => include_str!("../../../../assets/icons/lucide/terminal.svg"),
                 "columns-2" => include_str!("columns-2.svg"),
                 "rows-2" => include_str!("rows-2.svg"),
                 "search" => include_str!("../../../../assets/icons/lucide/search.svg"),
@@ -251,16 +267,6 @@ fn outline(name: &'static str, size: i32) -> gtk::DrawingArea {
             };
             let loader = gdk_pixbuf::PixbufLoader::with_type("svg").ok()?;
             loader.set_size(pixels, pixels);
-            // The prompt occupies only 16 of Lucide's 24 units. Crop its
-            // viewBox symmetrically and retain a 1.5px stroke at 18px.
-            let adjusted;
-            let svg = if name == "sidebar-terminal" {
-                adjusted = svg.replace("0 0 24 24", "2 2 20 20")
-                    .replace("stroke-width=\"2\"", "stroke-width=\"1.667\"");
-                adjusted.as_str()
-            } else {
-                svg
-            };
             loader.write(svg.as_bytes()).ok()?;
             loader.close().ok()?;
             let pixbuf = loader.pixbuf()?;
@@ -282,13 +288,13 @@ fn outline(name: &'static str, size: i32) -> gtk::DrawingArea {
 }
 
 fn toolbar(title: &str, actions: &[&gtk::Button]) -> gtk::Box {
-    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let title = label(title);
+    let bar = segments::bar();
+    let title = ellipsized(title);
     title.add_css_class("ssh-page-title");
     title.set_hexpand(true);
     bar.append(&title);
     for action in actions {
-        bar.append(*action);
+        segments::trailing(&bar, *action);
     }
     bar
 }
@@ -332,8 +338,10 @@ fn muted(text: &str) -> gtk::Label {
 }
 
 fn field(label_text: &str, input: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let field = gtk::Box::new(gtk::Orientation::Vertical, 3);
+    let field = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    field.add_css_class("ssh-field");
     let label = label(label_text);
+    label.add_css_class("ssh-field-label");
     label.set_mnemonic_widget(Some(input));
     input
         .as_ref()
@@ -344,15 +352,21 @@ fn field(label_text: &str, input: &impl IsA<gtk::Widget>) -> gtk::Box {
 }
 
 fn padded() -> gtk::Box {
-    let panel = gtk::Box::new(gtk::Orientation::Vertical, 9);
+    let panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
     panel.add_css_class("ssh-pad");
     panel
 }
 
+fn section(title: &str) -> gtk::Box {
+    let content = padded();
+    let heading = label(&title.to_uppercase());
+    heading.add_css_class("ssh-section-heading");
+    content.append(&heading);
+    content
+}
+
 fn section_separator() -> gtk::Separator {
-    let separator = gtk::Separator::new(gtk::Orientation::Horizontal);
-    separator.add_css_class("ssh-section-separator");
-    separator
+    gtk::Separator::new(gtk::Orientation::Horizontal)
 }
 
 fn scrolled(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
@@ -371,13 +385,13 @@ fn clear(container: &gtk::Box) {
 }
 
 fn action_caption(glyph: &'static str, title: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.add_css_class("ssh-action-caption");
     row.set_valign(gtk::Align::Center);
     let text = label(title);
     text.set_single_line_mode(true);
     text.set_valign(gtk::Align::Center);
-    let icon = outline(glyph, 14);
+    let icon = outline(glyph, 16);
     icon.set_valign(gtk::Align::Center);
     row.append(&icon);
     row.append(&text);

@@ -1,4 +1,4 @@
-//! One VTE-owned PTY and OpenSSH child per pane. GTK objects stay on the main context.
+//! One VTE-owned PTY and shell or OpenSSH child per pane. GTK objects stay on the main context.
 use super::{
     window::{Manager, Problem},
     *,
@@ -147,10 +147,32 @@ impl Theme {
     }
 }
 
+#[derive(Clone)]
+pub(super) enum Target {
+    Ssh(String),
+    Local,
+}
+
+fn local_shell() -> String {
+    if let Ok(shell) = std::env::var("SHELL")
+        && std::path::Path::new(&shell).is_absolute()
+        && glib::find_program_in_path(&shell).is_some()
+    {
+        return shell;
+    }
+    // SAFETY: VTE returns a newly allocated string (or null) for the
+    // current user's login shell. Transfer ownership to GLib.
+    let login: Option<glib::GString> =
+        unsafe { glib::translate::from_glib_full(vte4::ffi::vte_get_user_shell()) };
+    login
+        .filter(|s| !s.is_empty())
+        .map_or_else(|| "/bin/sh".into(), |s| s.to_string())
+}
+
 pub struct Pane {
     pub id: u64,
     pub tab: u64,
-    pub name: String,
+    pub(super) target: Target,
     pub terminal: vte4::Terminal,
     pub frame: gtk::Box,
     pub close: gtk::Button,
@@ -168,7 +190,7 @@ pub struct Pane {
     askpass: RefCell<Option<glib::SourceId>>,
 }
 impl Pane {
-    pub fn new(m: &Rc<Manager>, id: u64, tab: u64, name: String) -> Rc<Self> {
+    pub(super) fn new(m: &Rc<Manager>, id: u64, tab: u64, target: Target) -> Rc<Self> {
         let terminal = vte4::Terminal::new();
         terminal.set_hexpand(true);
         terminal.set_vexpand(true);
@@ -206,7 +228,7 @@ impl Pane {
         let p = Rc::new(Self {
             id,
             tab,
-            name,
+            target,
             terminal,
             frame,
             close,
@@ -302,6 +324,10 @@ impl Pane {
         }
     }
 
+    pub(super) fn is_local(&self) -> bool {
+        matches!(self.target, Target::Local)
+    }
+
     pub fn start(self: &Rc<Self>, m: &Rc<Manager>, pass: Option<SecretText>) {
         if !m.unlocked.get() || self.state.get().live() || self.stopping.get() {
             return;
@@ -317,8 +343,22 @@ impl Pane {
         self.port.set(None);
         self.terminal.set_input_enabled(true);
         m.sessions.update();
+        let Target::Ssh(host) = &self.target else {
+            self.theme.replace(Theme::load());
+            self.configure(&m.sessions.prefs.borrow());
+            if retry {
+                self.terminal.reset(true, false);
+            }
+            let shell = local_shell();
+            self.spawn_child(
+                glib::home_dir().to_str(),
+                &[&shell],
+                &["COLORTERM=truecolor"],
+            );
+            return;
+        };
         let worker = m.worker.clone();
-        let host = self.name.clone();
+        let host = host.clone();
         let weak = Rc::downgrade(self);
         let generation = self.generation.get();
         let view = m.view_generation.get();
@@ -329,7 +369,7 @@ impl Pane {
                     .expect("SSH worker")
                     .as_mut()
                     .ok_or(Problem::Locked)?
-                    .prepare_connect(&host, None, pass)?;
+                    .prepare_connect(&host, pass)?;
                 Ok::<_, Problem>((connection.prepare_embedded()?, Theme::load()))
             })
             .await;
@@ -388,11 +428,7 @@ impl Pane {
         });
         self.monitor.replace(Some(monitor));
         self.port.set(plan.port);
-        let cancel = gio::Cancellable::new();
-        self.launch.replace(Some(cancel.clone()));
-        let p = self.clone();
-        self.terminal.spawn_async(
-            vte4::PtyFlags::DEFAULT,
+        self.spawn_child(
             None,
             &plan.argv.iter().map(String::as_str).collect::<Vec<_>>(),
             &plan
@@ -400,6 +436,19 @@ impl Pane {
                 .iter()
                 .map(String::as_str)
                 .collect::<Vec<_>>(),
+        );
+        self.plan.replace(Some(plan));
+    }
+
+    fn spawn_child(self: &Rc<Self>, cwd: Option<&str>, argv: &[&str], environment: &[&str]) {
+        let cancel = gio::Cancellable::new();
+        self.launch.replace(Some(cancel.clone()));
+        let p = self.clone();
+        self.terminal.spawn_async(
+            vte4::PtyFlags::DEFAULT,
+            cwd,
+            argv,
+            environment,
             glib::SpawnFlags::empty(),
             || {},
             -1,
@@ -423,6 +472,13 @@ impl Pane {
                     p.signal();
                     return;
                 }
+                if p.is_local() {
+                    p.state.set(State::Connected);
+                    if let Some(m) = p.owner.upgrade() {
+                        m.sessions.update();
+                    }
+                    return;
+                }
                 let ask_fd = p.plan.borrow().as_ref().and_then(Embedded::password_fd);
                 if let Some(fd) = ask_fd {
                     let weak = Rc::downgrade(&p);
@@ -444,7 +500,6 @@ impl Pane {
                 p.authenticated();
             },
         );
-        self.plan.replace(Some(plan));
     }
     fn authenticated(&self) {
         if self.stopping.get()
@@ -459,15 +514,10 @@ impl Pane {
         }
         self.state.set(State::Connected);
         self.clear_sources();
-        let lock = self
-            .plan
-            .borrow_mut()
-            .as_mut()
-            .is_some_and(Embedded::authenticated);
+        if let Some(plan) = self.plan.borrow_mut().as_mut() {
+            plan.authenticated();
+        }
         if let Some(m) = self.owner.upgrade() {
-            if lock {
-                m.lock();
-            }
             m.sessions.update();
         }
     }
@@ -488,15 +538,20 @@ impl Pane {
         self.plan.take();
         self.child.take();
         self.exit.set(exit);
-        self.state.set(
-            self.state
-                .get()
-                .after_exit(exit, self.stopping.replace(false)),
-        );
+        let stopped = self.stopping.replace(false);
+        self.state
+            .set(if self.is_local() && (exit.is_some() || stopped) {
+                State::Disconnected
+            } else {
+                self.state.get().after_exit(exit, stopped)
+            });
         self.terminal.set_input_enabled(false);
         if let Some(m) = self.owner.upgrade() {
             if report && !m.closed.get() {
                 match self.state.get() {
+                    State::Failed if self.is_local() => {
+                        m.message("Could not launch the local shell.")
+                    }
                     State::Failed => m.feedback.connection_failed(),
                     State::Lost => m.feedback.send(
                         "Connection lost",
@@ -512,7 +567,14 @@ impl Pane {
     }
     fn signal(&self) {
         if let Some(fd) = self.child.borrow().as_ref() {
-            let _ = pidfd_send_signal(fd, Signal::TERM);
+            // Interactive shells may ignore SIGTERM. Closing the terminal
+            // should deliver the same hangup as closing a controlling PTY.
+            let signal = if self.is_local() {
+                Signal::HUP
+            } else {
+                Signal::TERM
+            };
+            let _ = pidfd_send_signal(fd, signal);
             if let Ok(fd) = fd.try_clone() {
                 glib::timeout_add_seconds_local_once(2, move || {
                     let _ = pidfd_send_signal(fd, Signal::KILL);
@@ -551,7 +613,7 @@ impl Pane {
             port: Some(2222),
             ..Default::default()
         };
-        let mut plan = Embedded::new(&host, true, None, None, None).unwrap();
+        let mut plan = Embedded::new(&host, true, None, None).unwrap();
         plan.argv = argv.iter().map(|s| s.to_string()).collect();
         self.state.set(state);
         self.configure(&TerminalSettings::default());

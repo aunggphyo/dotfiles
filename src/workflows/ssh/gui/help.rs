@@ -53,7 +53,7 @@ const TOPICS: &[Topic] = &[
             ),
             (
                 "2   Add a host",
-                "In Hosts, choose +. Give the host a unique name and enter its hostname or IP address. Set the port (usually 22) and remote username. Check Connection Defaults in Settings if these are prefilled.",
+                "In Hosts, choose New Host. Give the host a unique name and enter its hostname or IP address. Set the port (usually 22) and remote username. Check Connection Defaults in Settings if these are prefilled.",
             ),
             (
                 "3   Choose authentication",
@@ -65,7 +65,7 @@ const TOPICS: &[Topic] = &[
             ),
             (
                 "5   Work in a session",
-                "Choose In-app or External under Settings → Default connection mode. In-app sessions appear in Sessions. Select a tab or pane to see its status. If Lock after connecting is enabled, unlock the vault again to access the session.",
+                "Choose In-app or External under Settings → Default connection mode. In-app sessions appear as tabs next to Local Vault. Select a tab or pane to see its status.",
             ),
         ],
     },
@@ -91,7 +91,7 @@ const TOPICS: &[Topic] = &[
                 "Choose a private key file and enter its passphrase if needed. The vault stores an encrypted copy of the key and any supplied passphrase. OpenSSH uses a temporary local agent for this key. A missing passphrase may be requested when connecting.",
             ),
             (
-                "SSH Keys",
+                "Keychain",
                 "Import registers a local private key path. It does not copy the key into the vault. Choose a regular private key file up to 1 MiB, not a .pub file. Generate creates an Ed25519 key pair under ~/.ssh and requires a matching passphrase of at least five characters. Removing a reference leaves the files on disk.",
             ),
         ],
@@ -103,7 +103,7 @@ const TOPICS: &[Topic] = &[
         sections: &[
             (
                 "Tabs and panes",
-                "Click + after the tabs and choose a saved host. You can open the same host more than once. Each in-app pane runs its own OpenSSH process in a VTE pseudo-terminal (PTY) with independent shell state, dimensions and scrollback.",
+                "Choose New Terminal or + to open your local shell in a new tab. Double-click a saved host to open an SSH tab. Each pane has its own shell state, dimensions and scrollback.",
             ),
             (
                 "Split and resize",
@@ -146,7 +146,7 @@ const TOPICS: &[Topic] = &[
             ),
             (
                 "When the vault locks",
-                "Settings → Auto-lock measures inactivity using keyboard, pointer and scroll interactions in SSH Manager. Terminal output and keepalives do not reset it. On close disables the inactivity timer. The bottom lock button locks immediately. Lock after connecting is independent.",
+                "Settings → Auto-lock measures inactivity using keyboard, pointer and scroll interactions in SSH Manager. Terminal output and keepalives do not reset it. On close disables the inactivity timer. The bottom lock button locks immediately.",
             ),
             (
                 "While locked",
@@ -258,7 +258,7 @@ const TOPICS: &[Topic] = &[
             ),
             (
                 "Unexpected vault lock",
-                "Check both Auto-lock and Lock after connecting. Unlock to return to established sessions. Background output does not count as user input.",
+                "Check the Auto-lock interval. Unlock to return to established sessions. Background output does not count as user input.",
             ),
             (
                 "Invalid import file",
@@ -309,7 +309,10 @@ fn example(
     let save_button = button("Save Example");
     set_action_caption(&save_button, "save", "Save Example");
     panel.append(&toolbar(filename, &[&copy, &save_button]));
-    panel.append(&muted(description));
+    panel.append(&section_separator());
+    let description = muted(description);
+    description.add_css_class("ssh-pad");
+    panel.append(&description);
     let code = label(text.trim_end());
     code.set_selectable(true);
     code.add_css_class("ssh-help-code");
@@ -350,10 +353,10 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
         .build();
     let index = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let heading = toolbar("Help & Documentation", &[]);
-    heading.add_css_class("ssh-pad");
     let search = gtk::SearchEntry::builder()
         .placeholder_text("Search help")
         .build();
+    search.set_margin_end(12);
     heading.append(&search);
     index.append(&heading);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -362,12 +365,12 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
     let mut rows = vec![];
     for topic in TOPICS {
         let row = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        row.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        row.append(&section_separator());
         let open = gtk::Button::new();
         open.add_css_class("ssh-help-row");
         let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        line.append(&outline(topic.icon, 18));
-        let captions = gtk::Box::new(gtk::Orientation::Vertical, 3);
+        line.append(&icon(topic.icon));
+        let captions = gtk::Box::new(gtk::Orientation::Vertical, 4);
         captions.set_hexpand(true);
         let title = label(topic.title);
         title.add_css_class("ssh-section-title");
@@ -381,10 +384,9 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
         row.append(&open);
         list.append(&row);
         let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        let header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        header.add_css_class("ssh-pad");
+        let header = segments::bar();
         let back = icon_button("chevron-left", "Back to Help");
-        header.append(&back);
+        segments::leading(&header, &back);
         header.append(&toolbar(topic.title, &[]));
         body.append(&header);
         let article = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -392,7 +394,7 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
         let mut keywords = format!("{} {}", topic.title, topic.summary);
         for (title, text) in topic.sections {
             keywords.push_str(&format!(" {title} {text}"));
-            article.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            article.append(&section_separator());
             let section = padded();
             paragraph(&section, title, text);
             article.append(&section);
@@ -410,12 +412,12 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
                     backup_example(),
                 ),
             ] {
-                article.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-                let panel = padded();
+                article.append(&section_separator());
+                let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
                 example(&panel, m, filename, description, text);
                 article.append(&panel);
             }
-            article.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+            article.append(&section_separator());
             let panel = padded();
             paragraph(
                 &panel,
@@ -423,15 +425,19 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
                 "Choose a new file and set a sample password. Restore with that password to import one fictional host. Never use a real login password for this example.",
             );
             let generate = button("Generate Sample Backup");
-            generate.set_halign(gtk::Align::Start);
+
             let weak = Rc::downgrade(m);
             generate.connect_clicked(move |_| {
                 if let Some(m) = weak.upgrade() {
                     m.generate_sample()
                 }
             });
-            panel.append(&generate);
             article.append(&panel);
+            article.append(&section_separator());
+            let actions = segments::bar();
+            generate.set_hexpand(true);
+            segments::append(&actions, &generate);
+            article.append(&actions);
         } else if topic.title == "Keyboard shortcuts" {
             for (key, action) in KEYHINTS_TREE
                 .lines()
@@ -446,7 +452,7 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
                 left.set_hexpand(true);
                 row.append(&left);
                 row.append(&label(&key));
-                article.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+                article.append(&section_separator());
                 article.append(&row);
                 keywords.push_str(&format!(" {key} {action}"));
             }
@@ -454,7 +460,7 @@ pub(super) fn page(m: &Rc<Manager>) -> gtk::Stack {
             paragraph(
                 &note,
                 "Shortcut scope",
-                "Host and settings shortcuts yield to terminal input in Sessions. Use the bottom lock button to lock immediately. Use the toolbar for a horizontal split.",
+                "Host and settings shortcuts yield to terminal input in an active tab. Use the bottom lock button to lock immediately. Use the toolbar for a horizontal split.",
             );
             article.append(&note);
         }
@@ -650,7 +656,7 @@ mod tests {
             assert!(m.unlocked.get());
             tooltip(m.window.upcast_ref(), "Help")
                 .unwrap()
-                .downcast::<gtk::ToggleButton>()
+                .downcast::<gtk::Button>()
                 .unwrap()
                 .emit_clicked();
             wait(450).await;
@@ -700,11 +706,7 @@ mod tests {
             wait(2100).await;
             click(&example, "Save Example");
             wait(500).await;
-            let dialog = gtk::Window::list_toplevels()
-                .into_iter()
-                .filter_map(|w| w.downcast::<gtk::Window>().ok())
-                .find(|w| w.title().as_deref() == Some("Save import example"))
-                .unwrap();
+            let dialog = m.prompt.borrow().clone().unwrap();
             click(dialog.upcast_ref(), "Export");
             wait(550).await;
             assert_eq!(
