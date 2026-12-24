@@ -18,6 +18,8 @@ arch install --apply
 
 Deployment backs up your configuration, installs packages, and enables NetworkManager and Bluetooth. For configuration only, use `arch install --config --apply`.
 
+On the live system, `arch install --apply` also installs the USB audio module workaround at `/etc/modprobe.d/usb-audio.conf`. An existing file is preserved unless `--overwrite` is used. Reboot after applying it so the module loads with the option.
+
 Run `arch install --config --dry-run` to list changes and retained local files. Apply skips identical files and preserves local settings. It uses the Git revision recorded in `~/.local/state/arch/install-base` to merge upstream edits, keeping local values on conflicts. Without a known base, differing settings stay local.
 
 Use `arch install --config --apply --overwrite` to replace existing managed configuration files with the repository versions. Replaced files are backed up under `~/.local/state/arch/backups`. Use `--dry-run --overwrite` to preview the replacements. The existing `--force` flag is an alias for `--overwrite`. Use `--portable-monitor` to override just the monitor configuration.

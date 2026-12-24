@@ -38,6 +38,8 @@ const RETIRED_TERMINAL_CONFIGS: &[(&str, &str)] = &[
 ];
 
 const STATE_DIR: &str = ".local/state/arch";
+const USB_AUDIO_CONFIG: &str = ".config/modprobe/usb-audio.conf";
+const USB_AUDIO_DEST: &str = "/etc/modprobe.d/usb-audio.conf";
 
 // Route early session messages to the same daemon Hyprland starts, even
 // when another provider (e.g. Dunst) ships a system-wide activation file.
@@ -755,6 +757,52 @@ impl System for RealSystem {
     }
 }
 
+fn install_usb_audio_config(
+    repo: &Path,
+    apply: bool,
+    force: bool,
+    system: &mut impl System,
+) -> Result<()> {
+    let source = repo.join(USB_AUDIO_CONFIG);
+    if !source.is_file() {
+        return fail(format!("Missing system config: {}", source.display()));
+    }
+    let destination = Path::new(USB_AUDIO_DEST);
+    let source_data = fs::read(&source)?;
+    match fs::read(destination) {
+        Ok(existing) if existing == source_data => {
+            println!("USB audio module config: already installed");
+            return Ok(());
+        }
+        Ok(_) if !force => {
+            println!(
+                "USB audio module config: keep existing {} (use --overwrite to replace)",
+                destination.display()
+            );
+            return Ok(());
+        }
+        Ok(_) => println!("USB audio module config: update {}", destination.display()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            println!("USB audio module config: add {}", destination.display());
+        }
+        Err(error) => return Err(error.into()),
+    }
+    if !apply {
+        println!("USB audio module config: preview only; apply with --apply");
+        return Ok(());
+    }
+    system.run(
+        "sudo",
+        &strings(&[
+            "install",
+            "-Dm644",
+            source.to_str().ok_or("Non-UTF8 USB audio config path")?,
+            USB_AUDIO_DEST,
+        ]),
+        None,
+    )
+}
+
 pub(crate) fn is_arch_release(release: &str) -> bool {
     let fields: std::collections::HashMap<_, _> = release
         .lines()
@@ -1175,13 +1223,13 @@ install
     ├── --dry-run           Preview packages and configuration
     ├── --apply             Apply installation with backups
     ├── --config            Deploy configuration and CLI only
-    ├── --overwrite         Replace existing files managed by the config installer
+    ├── --overwrite         Replace existing files and the USB audio module config
     ├── --force             Alias for --overwrite
     ├── --packages          Install packages only
     ├── --skip-mirrors      Skip the Reflector mirror refresh
     ├── --aur-helper NAME   yay or paru
     ├── --target-home DIR   Deploy into another home
-    └── --portable-monitor Use automatic monitor settings
+    └── --portable-monitor  Use automatic monitor settings
 
 Examples:
   arch install --sddm
@@ -1278,6 +1326,9 @@ Examples:
             update,
             opt.force,
         )?;
+        if current_home {
+            install_usb_audio_config(&repo, apply, opt.force, &mut RealSystem)?;
+        }
         // Apply the desktop immediately; optional integrations below may fail.
         activate_desktop(
             apply,
