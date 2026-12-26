@@ -319,11 +319,7 @@ impl Daemon {
                 }
             }
             UiAction::Invoke { id, action } => self.invoke(id, action),
-            UiAction::ToggleDnd(dnd) => {
-                self.store.borrow_mut().dnd = dnd;
-                self.sounds.dnd.set(dnd);
-                self.emit_subscribe();
-            }
+            UiAction::ToggleDnd(dnd) => self.set_dnd(dnd),
             UiAction::ClearAll => {
                 self.cancel_activation();
                 let ids = self.store.borrow_mut().close_all();
@@ -523,16 +519,36 @@ impl Daemon {
         self.activation.replace(Some((id, task)));
     }
 
+    fn dismiss_transients(&self) {
+        for id in self.store.borrow_mut().dismiss_transient_popups() {
+            self.revisions.borrow_mut().remove(&id);
+            self.emit_closed(id, REASON_DISMISSED);
+        }
+    }
+
+    fn set_dnd(&self, dnd: bool) {
+        self.store.borrow_mut().dnd = dnd;
+        self.sounds.dnd.set(dnd);
+        if dnd {
+            let ids = self.store.borrow().dnd_suppressed_ids();
+            for id in ids {
+                self.ui.hide_popup(id);
+                if self.store.borrow_mut().expire_popup(id).is_some() {
+                    self.revisions.borrow_mut().remove(&id);
+                    self.emit_closed(id, REASON_DISMISSED);
+                }
+            }
+        }
+        self.emit_subscribe();
+    }
+
     fn set_panel_open(&self, open: bool) {
         self.set_panel_open_at(open, None);
     }
 
     fn set_panel_open_at(&self, open: bool, anchor: Option<(String, i32, bool)>) {
         if open {
-            for id in self.store.borrow_mut().dismiss_transient_popups() {
-                self.revisions.borrow_mut().remove(&id);
-                self.emit_closed(id, REASON_DISMISSED);
-            }
+            self.dismiss_transients();
         }
         if self.ui.set_panel_open(open, anchor) {
             self.store.borrow_mut().panel_open = open;
@@ -788,14 +804,9 @@ impl Daemon {
                 invocation.return_value(None);
             }
             "ToggleDnd" => {
-                let dnd = {
-                    let mut s = self.store.borrow_mut();
-                    s.dnd = !s.dnd;
-                    s.dnd
-                };
-                self.sounds.dnd.set(dnd);
+                let dnd = !self.store.borrow().dnd;
+                self.set_dnd(dnd);
                 self.ui.set_dnd(dnd);
-                self.emit_subscribe();
                 invocation.return_value(Some(&(dnd,).to_variant()));
             }
             "GetDnd" => {
@@ -925,11 +936,32 @@ mod protocol_tests {
                 submit(vec![],HashMap::from([("x-canonical-private-synchronous",tag.to_variant()),("value",40i32.to_variant())])).await;
             }
             assert_eq!(daemon.store.borrow().count(),before,"OSDs never enter persistent history");
-            daemon.store.borrow_mut().dnd=true;
-            let dnd=submit(vec![],HashMap::new()).await;assert!(daemon.store.borrow().get(dnd).is_some());
-            let mut p=daemon.store.borrow().get(dnd).unwrap().clone();p.id=0;
-            assert!(!daemon.store.borrow_mut().upsert(p).show_popup,"DND suppresses popup rendering");
-            daemon.store.borrow_mut().dnd=false;
+            let active=submit(vec![],HashMap::new()).await;
+            assert!(daemon.ui.visible_toast(active));
+            daemon.handle_ui_action(UiAction::ToggleDnd(true));
+            assert!(!daemon.ui.visible_toast(active));
+            let requests=daemon.sounds.requests.get();
+            for hints in [
+                HashMap::new(),
+                HashMap::from([("nox-bypass-dnd",true.to_variant())]),
+                HashMap::from([("SWAYNC_BYPASS_DND",true.to_variant())]),
+            ] {
+                let id=submit(vec![],hints).await;
+                assert!(daemon.store.borrow().get(id).is_some());
+                assert!(!daemon.ui.visible_toast(id));
+            }
+            for tag in ["volume_notif","brightness_notif"] {
+                let id=submit(vec![],HashMap::from([("x-canonical-private-synchronous",tag.to_variant()),("value",40i32.to_variant()),("nox-bypass-dnd",true.to_variant())])).await;
+                assert!(daemon.store.borrow().get(id).is_some());
+            }
+            assert_eq!(daemon.sounds.requests.get(),requests);
+            let critical=submit(vec![],HashMap::from([("urgency",2u8.to_variant())])).await;
+            assert!(daemon.ui.visible_toast(critical));
+            assert_eq!(daemon.sounds.requests.get(),requests+1);
+            daemon.handle_ui_action(UiAction::ToggleDnd(false));
+            daemon.handle_ui_action(UiAction::ToggleDnd(true));
+            assert!(daemon.ui.visible_toast(critical));
+            daemon.handle_ui_action(UiAction::ToggleDnd(false));
             let root=std::path::PathBuf::from(std::env::var("ARCH_NOTIFICATION_FIXTURE_ROOT").unwrap());
             // A slow restore must never dismiss a newer replacement of the card.
             daemon.conn.call_future(Some("org.arch.NotificationTest"),"/test","org.arch.NotificationTest","Configure",Some(&("rapid",).to_variant()),None,gio::DBusCallFlags::NONE,1000).await.unwrap();

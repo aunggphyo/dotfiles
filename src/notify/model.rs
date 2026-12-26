@@ -407,6 +407,10 @@ impl NotificationParam {
         })
     }
 
+    fn visible_during_dnd(&self) -> bool {
+        self.urgency == Urgency::Critical || self.is_hardware_osd()
+    }
+
     pub fn is_hardware_osd(&self) -> bool {
         matches!(
             self.sync_tag.as_deref(),
@@ -682,8 +686,10 @@ impl NotificationStore {
         };
         let replaced = self.get(id).is_some();
         param.id = id;
-        let inhibited = self.dnd || !self.inhibitors.is_empty();
-        let show_popup = !self.panel_open && (!inhibited || param.bypass_dnd);
+        // App bypass hints alone cannot override explicit DND.
+        let show_popup = !self.panel_open
+            && (!self.dnd || param.visible_during_dnd())
+            && (self.inhibitors.is_empty() || param.bypass_dnd);
         let transient = param.transient;
         self.sync_ids
             .retain(|tag, old| *old != id || Some(tag) == param.sync_tag.as_ref());
@@ -762,6 +768,15 @@ impl NotificationStore {
 
     pub fn close(&mut self, id: u32) -> bool {
         self.remove(id)
+    }
+
+    pub fn dnd_suppressed_ids(&self) -> Vec<u32> {
+        self.history
+            .iter()
+            .chain(self.transient_popups.values())
+            .filter(|p| !p.visible_during_dnd())
+            .map(|p| p.id)
+            .collect()
     }
 
     pub fn dismiss_transient_popups(&mut self) -> Vec<u32> {
@@ -1077,7 +1092,7 @@ mod tests {
     }
 
     #[test]
-    fn critical_bypasses_dnd_and_never_auto_expires() {
+    fn dnd_allows_critical_alerts_and_hardware_osds() {
         let mut store = NotificationStore::new(NotifyConfig::default());
         store.dnd = true;
 
@@ -1088,6 +1103,28 @@ mod tests {
         let mut crit = sample("Critical");
         crit.urgency = Urgency::Critical;
         crit.bypass_dnd = true;
+        let res = store.upsert(crit.clone());
+        assert!(res.show_popup);
+        assert_eq!(res.timeout_secs, None);
+        assert!(store.get(res.id).is_some());
+
+        for tag in [
+            "volume_notif",
+            "brightness_notif",
+            "microphone_notif",
+            "keyboard_brightness_notif",
+        ] {
+            let mut level = sample("Level");
+            level.sync_tag = Some(tag.into());
+            level.bypass_dnd = true;
+            let osd = store.upsert(level);
+            assert!(osd.show_popup);
+            assert!(store.get(osd.id).is_some());
+        }
+        assert_eq!(store.dnd_suppressed_ids(), vec![normal.id]);
+        assert_eq!(store.count(), 2);
+
+        store.dnd = false;
         let res = store.upsert(crit);
         assert!(res.show_popup);
         assert_eq!(res.timeout_secs, None);
