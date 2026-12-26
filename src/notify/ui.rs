@@ -5,6 +5,7 @@ use super::model::{
     recognized_action_icon, safe_pango_markup,
 };
 use super::motion::{MotionBin, TOKENS, backdrop_input, motion_enabled};
+use super::popup::Anchor;
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use super::toasts::ToastStack;
 use crate::{brightness, bus};
@@ -1053,7 +1054,6 @@ impl ControlCenterWidgets {
             SurfaceLayer::Top => Layer::Top,
         });
         window.set_anchor(Edge::Top, true);
-        window.set_margin(Edge::Top, cfg.control_center_margin_top);
         window.set_keyboard_mode(KeyboardMode::Exclusive);
 
         let keys = EventControllerKey::new();
@@ -1902,13 +1902,6 @@ impl NotifyUi {
             SurfaceLayer::Overlay => Layer::Overlay,
             SurfaceLayer::Top => Layer::Top,
         });
-        cc.set_margin(
-            Edge::Top,
-            cfg.control_center_margin_top - TOKENS.popup_enter_offset,
-        );
-        cc.set_margin(Edge::Bottom, cfg.control_center_margin_bottom);
-        cc.set_margin(Edge::Left, cfg.control_center_margin_left);
-        cc.set_margin(Edge::Right, cfg.control_center_margin_right);
     }
 
     fn setup_mpris_watchers(self: &Rc<Self>) {
@@ -2024,17 +2017,9 @@ impl NotifyUi {
         self.control_center.window.set_visible(false);
     }
 
-    pub fn toggle_quick_settings(
-        self: &Rc<Self>,
-        monitor: &str,
-        distance: i32,
-        left: i32,
-        bottom: bool,
-    ) {
+    pub(super) fn toggle_quick_settings(self: &Rc<Self>, anchor: Anchor) {
         self.collapse_stacks();
-        self.control_center
-            .quick
-            .toggle_at(monitor, distance, left, bottom);
+        self.control_center.quick.toggle_at(anchor);
         if self.control_center.quick.is_open() {
             (self.on_action)(UiAction::SetPanelOpen(false));
             self.control_center.watch_audio();
@@ -2042,11 +2027,7 @@ impl NotifyUi {
         }
     }
 
-    pub fn set_panel_open(
-        self: &Rc<Self>,
-        open: bool,
-        anchor: Option<(String, i32, bool)>,
-    ) -> bool {
+    pub(super) fn set_panel_open(self: &Rc<Self>, open: bool, anchor: Option<Anchor>) -> bool {
         let panel = &self.control_center.window;
         let motion = &self.control_center.motion;
         if open == motion.opened() {
@@ -2076,27 +2057,18 @@ impl NotifyUi {
                 .iter::<gdk::Monitor>()
                 .flatten()
                 .collect();
-            // Layer shell already reserves Waybar's height. Keep the configured
-            // gap and restore centered placement for keyboard opens.
-            let cfg = self.config.borrow();
-            let (output, left, bottom) = anchor
-                .and_then(|(name, left, bottom)| {
-                    monitors
-                        .iter()
-                        .find(|m| m.connector().as_deref() == Some(&name))
-                        .map(|monitor| (Some(monitor), left, bottom))
-                })
-                .unwrap_or((None, cfg.control_center_margin_left, false));
+            let anchor = anchor.unwrap_or_else(|| Anchor {
+                screen: String::new(),
+                distance: None,
+                left: None,
+                bottom: false,
+            });
+            let output = monitors
+                .iter()
+                .find(|m| m.connector().as_deref() == Some(&anchor.screen));
             panel.set_monitor(output);
-            panel.set_anchor(Edge::Left, output.is_some());
-            panel.set_anchor(Edge::Top, !bottom);
-            panel.set_anchor(Edge::Bottom, bottom);
-            panel.set_margin(Edge::Left, left);
-            let gap = cfg.control_center_margin_top - TOKENS.popup_enter_offset;
-            let other = cfg.control_center_margin_bottom;
-            panel.set_margin(Edge::Top, if bottom { other } else { gap });
-            panel.set_margin(Edge::Bottom, if bottom { gap } else { other });
-            drop(cfg);
+            anchor.apply(panel);
+            let bottom = anchor.bottom;
             self.control_center
                 .work_areas
                 .borrow_mut()

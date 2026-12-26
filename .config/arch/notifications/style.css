@@ -405,7 +405,6 @@ switch.arch-soft-switch image {
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   box-shadow: none;
   color: @popup_text;
-  border-radius: 12px;
   padding: 0;
   border: none;
 }

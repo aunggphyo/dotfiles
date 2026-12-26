@@ -3,6 +3,7 @@ mod sounds;
 mod system;
 
 use super::motion::{MotionBin, TOKENS, backdrop_input};
+use super::popup::Anchor;
 use crate::common::{Result, fail};
 use gtk4::{gdk, gio, glib, prelude::*};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -608,11 +609,7 @@ impl QuickSettings {
         window.init_layer_shell();
         window.set_namespace(Some("nox-quick-settings"));
         window.set_layer(Layer::Overlay);
-        // Margins are relative to the physical output, including Waybar's zone.
-        window.set_exclusive_zone(-1);
         window.set_keyboard_mode(KeyboardMode::Exclusive);
-        window.set_anchor(Edge::Top, true);
-        window.set_anchor(Edge::Left, true);
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         root.set_width_request(350);
         root.add_css_class("quick-settings");
@@ -854,10 +851,16 @@ impl QuickSettings {
 
     #[cfg(test)]
     pub fn toggle(self: &Rc<Self>, name: &str, top: i32, left: i32) {
-        self.toggle_at(name, top, left, false);
+        self.toggle_at(Anchor {
+            screen: name.into(),
+            distance: Some(top),
+            left: Some(left),
+            bottom: false,
+        });
     }
 
-    pub fn toggle_at(self: &Rc<Self>, name: &str, distance: i32, left: i32, bottom: bool) {
+    pub fn toggle_at(self: &Rc<Self>, anchor: Anchor) {
+        let name = anchor.screen.as_str();
         if self.is_open() {
             self.close();
             return;
@@ -878,7 +881,7 @@ impl QuickSettings {
         self.open_revision.set(revision);
         let monitor = monitor.clone();
         self.system.select_monitor(name);
-        self.present(&monitor, monitors, distance, left, bottom);
+        self.present(&monitor, monitors, anchor);
         let q = self.clone();
         glib::spawn_future_local(async move {
             match crate::waybar::tooltips::Guard::acquire_async("custom-quick_settings").await {
@@ -895,10 +898,10 @@ impl QuickSettings {
         self: &Rc<Self>,
         monitor: &gdk::Monitor,
         monitors: Vec<gdk::Monitor>,
-        distance: i32,
-        left: i32,
-        bottom: bool,
+        anchor: Anchor,
     ) {
+        let bottom = anchor.bottom;
+        let left = anchor.left;
         self.window.set_monitor(Some(monitor));
         // GDK and layer-shell use logical coordinates at every compositor scale.
         // Clamp the original anchor again if the output's logical width changes.
@@ -909,20 +912,17 @@ impl QuickSettings {
         let weak = Rc::downgrade(self);
         let signal = monitor.connect_geometry_notify(move |monitor| {
             if let Some(q) = weak.upgrade() {
-                let left = left.min((monitor.geometry().width() - 350 - 8).max(0));
-                q.window.set_margin(Edge::Left, left);
+                if let Some(left) = left {
+                    let max =
+                        monitor.geometry().width() - q.window.width() - crate::waybar::popup::INSET;
+                    q.window.set_margin(Edge::Left, left.min(max.max(0)));
+                }
                 q.system.refresh_displays(false);
             }
         });
         self.monitor_geometry
             .replace(Some((monitor.clone(), signal)));
-        self.window.set_anchor(Edge::Top, !bottom);
-        self.window.set_anchor(Edge::Bottom, bottom);
-        self.window.set_margin(
-            if bottom { Edge::Bottom } else { Edge::Top },
-            distance - TOKENS.popup_enter_offset,
-        );
-        self.window.set_margin(Edge::Left, left);
+        anchor.apply(&self.window);
         // Keep GTK widgets between opens; discard only disconnected outputs.
         self.backdrops.borrow_mut().retain(|backdrop| {
             let keep = backdrop.monitor().is_some_and(|m| monitors.contains(&m));

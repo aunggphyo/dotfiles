@@ -57,9 +57,15 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     let [monitors, cursor, layers] = runtime::popup_geometry()?;
     crate::waybar::battery::dismiss_competing_panels(&layers);
-    let (output, distance, left, bottom) =
-        crate::waybar::battery::placement_with_size(&monitors, &cursor, &layers, 330., 8.)?;
-    let request = json!([kind, output, distance, left, bottom]);
+    use crate::waybar::popup;
+    let anchor = popup::placement(&monitors, &cursor, &layers)?;
+    let request = json!([
+        kind,
+        anchor.screen,
+        anchor.distance,
+        anchor.left(popup::CONNECTIVITY_WIDTH),
+        anchor.bottom
+    ]);
     let _lock = runtime::lock("connectivity-popup")?;
     if runtime::popup_command("connectivity", request.clone())?.is_some() {
         return Ok(());

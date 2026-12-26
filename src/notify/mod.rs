@@ -92,39 +92,8 @@ Control the native notification daemon or stream Waybar status.
     for arg in args {
         match arg.as_str() {
             "-sw" | "--skip-wait" => {}
-            "--quick-settings" => {
-                let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-                let (monitor, top, left, bottom) = crate::waybar::battery::placement_with_size(
-                    &monitors, &cursor, &layers, 350.0, 6.0,
-                )?;
-                methods.push((
-                    if bottom {
-                        "ToggleQuickSettingsAt"
-                    } else {
-                        "ToggleQuickSettings"
-                    },
-                    Some(if bottom {
-                        (monitor, top as i32, left as i32, bottom).to_variant()
-                    } else {
-                        (monitor, top as i32, left as i32).to_variant()
-                    }),
-                ));
-            }
-            "--waybar-panel" => {
-                let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
-                let width = model::NotifyConfig::load().control_center_width;
-                let (monitor, _, left, bottom) = crate::waybar::battery::placement_with_size(
-                    &monitors,
-                    &cursor,
-                    &layers,
-                    width.into(),
-                    0.,
-                )?;
-                methods.push((
-                    "ToggleVisibilityAt",
-                    Some((monitor, left as i32, bottom).to_variant()),
-                ));
-            }
+            "--quick-settings" => methods.push(("TogglePopup", Some(("quick",).to_variant()))),
+            "--waybar-panel" => methods.push(("TogglePopup", Some(("center",).to_variant()))),
             "-t" | "--toggle-panel" => methods.push(("ToggleVisibility", None)),
             "-op" | "--open-panel" => methods.push(("SetVisibility", Some((true,).to_variant()))),
             "-cp" | "--close-panel" => methods.push(("SetVisibility", Some((false,).to_variant()))),

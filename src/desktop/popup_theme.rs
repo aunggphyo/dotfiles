@@ -70,7 +70,7 @@ fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
          @define-color popup_glass_top alpha(mix(@popup_surface, @popup_hoverText, 0.025), {GLASS_ALPHA});\n"
     ));
     gtk.push_str(&format!(
-        "menu, .menu, .context-menu, window.popup decoration, .control-center, .notification-background .notification {{ border-radius: {PANEL}px; }}\n\
+        "menu, .menu, .context-menu, window.popup decoration, .control-center, .quick-settings, .notification-background .notification {{ border-radius: {PANEL}px; }}\n\
 tooltip {{ border-radius: {CONTROL}px; }}\n\
          menu menuitem, .menu menuitem, .context-menu menuitem, .card-icon, .artwork {{ border-radius: {ROW}px; }}\n\
          .control-center button, .notification .card-action, .notification-background .close-button, .notification .notification-content .image {{ border-radius: {CONTROL}px; }}\n\
@@ -171,7 +171,11 @@ tooltip {{ border-radius: {CONTROL}px; }}\n\
     fields.remove("sources");
     let defaults = serde_json::to_string_pretty(&defaults)? + "\n";
     let logout = format!(
-        "@import url(\"../waybar/popup.css\");\nwindow {{ opacity: {opacity}; }}\nbutton {{ border-radius: {ROW}px; }}\n"
+        "@import url(\"../waybar/popup.css\");\nwindow {{ opacity: {opacity}; }}\nbutton {{ border-radius: {ROW}px; }}\n\
+         #lock {{ border-top-left-radius: {PANEL}px; }}\n\
+         #shutdown {{ border-top-right-radius: {PANEL}px; }}\n\
+         #logout {{ border-bottom-left-radius: {PANEL}px; }}\n\
+         #hibernate {{ border-bottom-right-radius: {PANEL}px; }}\n"
     );
     // GTK 3 has no numeric CSS variables. Generate radius-only selectors instead.
     let waybar = format!(

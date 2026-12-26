@@ -5,3 +5,7 @@ window {
 button {
   border-radius: 8px;
 }
+#lock { border-top-left-radius: 12px; }
+#shutdown { border-top-right-radius: 12px; }
+#logout { border-bottom-left-radius: 12px; }
+#hibernate { border-bottom-right-radius: 12px; }

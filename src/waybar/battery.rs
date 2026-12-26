@@ -14,67 +14,6 @@ fn config() -> Result<PathBuf> {
         .map(PathBuf::from)
         .unwrap_or(home()?.join(".config")))
 }
-fn number(v: &Value, key: &str) -> Result<f64> {
-    v[key]
-        .as_f64()
-        .ok_or_else(|| format!("Missing numeric {key}").into())
-}
-pub(crate) fn placement_with_size(
-    monitors: &Value,
-    cursor: &Value,
-    layers: &Value,
-    popup_w: f64,
-    gap: f64,
-) -> Result<(String, i64, i64, bool)> {
-    let (cx, cy) = (number(cursor, "x")?, number(cursor, "y")?);
-    for m in monitors.as_array().ok_or("Invalid monitor list")? {
-        let (x, y, scale) = (number(m, "x")?, number(m, "y")?, number(m, "scale")?);
-        if scale <= 0.0 {
-            return fail("Invalid monitor scale");
-        }
-        let (mut w, mut h) = (number(m, "width")?, number(m, "height")?);
-        if m["transform"].as_i64().unwrap_or(0) % 2 != 0 {
-            std::mem::swap(&mut w, &mut h);
-        }
-        if cx < x || cx >= x + w / scale || cy < y || cy >= y + h / scale {
-            continue;
-        }
-        let name = m["name"].as_str().ok_or("Missing monitor name")?;
-        let monitor_h = h / scale;
-        let bar = layers[name]["levels"]
-            .as_object()
-            .into_iter()
-            .flat_map(|o| o.values())
-            .filter_map(Value::as_array)
-            .flatten()
-            .filter(|b| {
-                b["namespace"] == "waybar"
-                    && b["w"].as_f64().unwrap_or(0.) > b["h"].as_f64().unwrap_or(0.)
-            })
-            .filter_map(|b| Some((b["y"].as_f64()?, b["h"].as_f64()?)))
-            .min_by(|(a, ah), (b, bh)| {
-                (a + ah / 2. - cy)
-                    .abs()
-                    .total_cmp(&(b + bh / 2. - cy).abs())
-            })
-            .ok_or("No horizontal Waybar found on the clicked monitor")?;
-        let bottom = bar.0 + bar.1 / 2. >= y + monitor_h / 2.;
-        let distance = if bottom {
-            y + monitor_h - bar.0
-        } else {
-            bar.0 - y + bar.1
-        };
-        let monitor_w = w / scale;
-        let left = ((cx - x) - popup_w / 2.0).clamp(8.0, (monitor_w - popup_w - 8.0).max(8.0));
-        return Ok((
-            name.into(),
-            (distance + gap).round() as i64,
-            left.round() as i64,
-            bottom,
-        ));
-    }
-    fail("No monitor under the pointer")
-}
 pub(crate) fn dismiss_competing_panels(layers: &Value) {
     let competing = layers
         .as_object()
@@ -114,7 +53,9 @@ pub fn main(args: &[String]) -> Result<()> {
     }
     let [monitors, cursor, layers] = crate::workflows::runtime::popup_geometry()?;
     dismiss_competing_panels(&layers);
-    let (screen, top, left, bottom) = placement_with_size(&monitors, &cursor, &layers, 290., 8.)?;
+    let anchor = super::popup::placement(&monitors, &cursor, &layers)?;
+    let left = anchor.left(super::popup::BATTERY_WIDTH);
+    let (screen, top, bottom) = (anchor.screen, anchor.distance, anchor.bottom);
     if crate::workflows::runtime::popup_command(
         "batteryMenu",
         serde_json::json!([screen, top, left, bottom]),
@@ -176,32 +117,4 @@ pub fn main(args: &[String]) -> Result<()> {
         .env("QT_QPA_PLATFORM", "wayland")
         .exec()
         .into())
-}
-
-#[cfg(test)]
-mod placement_tests {
-    use super::*;
-    use serde_json::json;
-    #[test]
-    fn quick_settings_placement_respects_monitor_origin_rotation_scale_and_gap() {
-        let monitors = json!([
-            {"name":"left", "x":-1920, "y":100, "width":1920, "height":1080, "scale":1.0},
-            {"name":"rotated", "x":0, "y":-200, "width":1200, "height":1920, "scale":1.5, "transform":1}
-        ]);
-        let layers = json!({
-            "left":{"levels":{"2":[{"namespace":"waybar", "x":-1914, "y":103,"w":1908,"h":35}]}},
-            "rotated":{"levels":{"2":[{"namespace":"waybar", "x":6, "y":-197,"w":1268,"h":35}]}}
-        });
-        assert_eq!(
-            placement_with_size(&monitors, &json!({"x":-1900,"y":110}), &layers, 350., 6.).unwrap(),
-            ("left".into(), 44, 8, false)
-        );
-        assert_eq!(
-            placement_with_size(&monitors, &json!({"x":1270,"y":-180}), &layers, 350., 6.).unwrap(),
-            ("rotated".into(), 44, 922, false)
-        );
-        assert!(
-            placement_with_size(&monitors, &json!({"x":2000,"y":2000}), &layers, 350., 6.).is_err()
-        );
-    }
 }

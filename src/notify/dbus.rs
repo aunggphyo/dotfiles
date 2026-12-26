@@ -1,4 +1,5 @@
 //! D-Bus server for `org.freedesktop.Notifications` and `org.arch.Notify` control API.
+use super::popup::Anchor;
 use super::{
     model::{
         NotificationParam, NotificationStore, NotifyConfig, REASON_CLOSED_BY_CALL,
@@ -546,7 +547,7 @@ impl Daemon {
         self.set_panel_open_at(open, None);
     }
 
-    fn set_panel_open_at(&self, open: bool, anchor: Option<(String, i32, bool)>) {
+    fn set_panel_open_at(&self, open: bool, anchor: Option<Anchor>) {
         if open {
             self.dismiss_transients();
         }
@@ -682,18 +683,15 @@ impl Daemon {
                 let Some((name, reply)) = daemon.popups.borrow().front().cloned() else {
                     break;
                 };
-                let width = daemon.store.borrow().config().control_center_width;
-                let request = gio::spawn_blocking(move || prepare(&name, width.into()).ok()).await;
+                let request = gio::spawn_blocking(move || prepare(&name).ok()).await;
                 let delivered = match request {
-                    Ok(Some(Quick(screen, distance, left, bottom))) => {
-                        daemon
-                            .ui
-                            .toggle_quick_settings(&screen, distance, left, bottom);
+                    Ok(Some(Quick(anchor))) => {
+                        daemon.ui.toggle_quick_settings(anchor.into());
                         true
                     }
-                    Ok(Some(Center(screen, left, bottom))) => {
+                    Ok(Some(Center(anchor))) => {
                         let next = !daemon.store.borrow().panel_open;
-                        daemon.set_panel_open_at(next, Some((screen, left, bottom)));
+                        daemon.set_panel_open_at(next, Some(anchor.into()));
                         true
                     }
                     Ok(Some(Shell(target, args, dismiss))) => {
@@ -774,7 +772,12 @@ impl Daemon {
             "TogglePopup" => self.queue_popup(params.child_get(0), invocation),
             "ToggleQuickSettings" => {
                 if let Some((monitor, top, left)) = params.get::<(String, i32, i32)>() {
-                    self.ui.toggle_quick_settings(&monitor, top, left, false);
+                    self.ui.toggle_quick_settings(Anchor {
+                        screen: monitor,
+                        distance: Some(top),
+                        left: Some(left),
+                        bottom: false,
+                    });
                 }
                 invocation.return_value(None);
             }
@@ -782,8 +785,12 @@ impl Daemon {
                 if let Some((monitor, distance, left, bottom)) =
                     params.get::<(String, i32, i32, bool)>()
                 {
-                    self.ui
-                        .toggle_quick_settings(&monitor, distance, left, bottom);
+                    self.ui.toggle_quick_settings(Anchor {
+                        screen: monitor,
+                        distance: Some(distance),
+                        left: Some(left),
+                        bottom,
+                    });
                 }
                 invocation.return_value(None);
             }
@@ -795,7 +802,15 @@ impl Daemon {
             }
             "ToggleVisibility" | "ToggleVisibilityAt" => {
                 let next = !self.store.borrow().panel_open;
-                self.set_panel_open_at(next, params.get());
+                let anchor = params
+                    .get::<(String, i32, bool)>()
+                    .map(|(screen, left, bottom)| Anchor {
+                        screen,
+                        distance: None,
+                        left: Some(left),
+                        bottom,
+                    });
+                self.set_panel_open_at(next, anchor);
                 invocation.return_value(None);
             }
             "SetVisibility" => {

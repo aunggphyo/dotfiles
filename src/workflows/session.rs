@@ -381,7 +381,7 @@ pub fn power_menu() -> Result<()> {
         Err(fs::TryLockError::WouldBlock) => true,
         Err(fs::TryLockError::Error(err)) => return Err(err.into()),
     };
-    let [monitors, _, layers] = popup_geometry()?;
+    let [monitors, cursor, layers] = popup_geometry()?;
     if let Some(pid) = power_layer_pid(&layers) {
         // Target only the mapped wlogout in this compositor session.
         if text(format!("/proc/{pid}/comm")).trim() == "wlogout" {
@@ -392,16 +392,29 @@ pub fn power_menu() -> Result<()> {
     if starting {
         return Ok(());
     }
-    let (index, m) = array(&monitors)
-        .iter()
-        .enumerate()
-        .find(|(_, m)| m["focused"] == true)
-        .ok_or("No focused monitor")?;
-    let scale = m["scale"].as_f64().filter(|v| *v > 0.).unwrap_or(1.);
-    let w = (m["width"].as_f64().unwrap_or(1280.) / scale) as i64;
-    let h = (m["height"].as_f64().unwrap_or(720.) / scale) as i64;
-    let x = ((w - 640) / 2).max(16).to_string();
-    let y = ((h - 360) / 2).max(16).to_string();
+    // wlogout keeps a full-output backdrop. Position its existing 640x360
+    // button grid by converting the shared anchor to four logical margins.
+    let (index, [left, right, top, bottom]) =
+        if let Ok(anchor) = crate::waybar::popup::placement(&monitors, &cursor, &layers) {
+            let index = array(&monitors)
+                .iter()
+                .position(|m| m["name"] == anchor.screen)
+                .ok_or("Missing power menu output")?;
+            (index, anchor.grid_margins(640, 360))
+        } else {
+            // Preserve the keyboard-only, barless desktop fallback.
+            let (index, m) = array(&monitors)
+                .iter()
+                .enumerate()
+                .find(|(_, m)| m["focused"] == true)
+                .ok_or("No focused monitor")?;
+            let scale = m["scale"].as_f64().filter(|v| *v > 0.).unwrap_or(1.);
+            let w = (m["width"].as_f64().unwrap_or(1280.) / scale) as i32;
+            let h = (m["height"].as_f64().unwrap_or(720.) / scale) as i32;
+            let x = ((w - 640) / 2).max(16);
+            let y = ((h - 360) / 2).max(16);
+            (index, [x, x, y, y])
+        };
     let config = config()?.join("wlogout");
     let mut command = Command::new("wlogout");
     let style = super::power_assets::configure(&mut command, &config);
@@ -419,13 +432,13 @@ pub fn power_menu() -> Result<()> {
             "-r",
             "10",
             "-L",
-            &x,
+            &left.to_string(),
             "-R",
-            &x,
+            &right.to_string(),
             "-T",
-            &y,
+            &top.to_string(),
             "-B",
-            &y,
+            &bottom.to_string(),
             "-l",
             &config.join("layout").to_string_lossy(),
             "-C",

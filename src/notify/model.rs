@@ -63,10 +63,6 @@ pub struct NotifyConfig {
     pub position_y: PositionY,
     pub layer: SurfaceLayer,
     pub control_center_layer: SurfaceLayer,
-    pub control_center_margin_top: i32,
-    pub control_center_margin_bottom: i32,
-    pub control_center_margin_left: i32,
-    pub control_center_margin_right: i32,
     pub control_center_width: i32,
     pub control_center_height: i32,
     pub notification_window_width: i32,
@@ -94,10 +90,6 @@ impl Default for NotifyConfig {
             position_y: PositionY::Top,
             layer: SurfaceLayer::Overlay,
             control_center_layer: SurfaceLayer::Top,
-            control_center_margin_top: 5,
-            control_center_margin_bottom: 0,
-            control_center_margin_left: 0,
-            control_center_margin_right: 0,
             control_center_width: 350,
             control_center_height: i32::MAX,
             notification_window_width: 340,
@@ -173,18 +165,6 @@ impl NotifyConfig {
         let uint = |k: &str, d: u32| v.get(k).and_then(Value::as_u64).map_or(d, |n| n as u32);
         let flag = |k: &str, d: bool| v.get(k).and_then(Value::as_bool).unwrap_or(d);
 
-        cfg.control_center_margin_top =
-            int("control-center-margin-top", cfg.control_center_margin_top);
-        cfg.control_center_margin_bottom = int(
-            "control-center-margin-bottom",
-            cfg.control_center_margin_bottom,
-        );
-        cfg.control_center_margin_left =
-            int("control-center-margin-left", cfg.control_center_margin_left);
-        cfg.control_center_margin_right = int(
-            "control-center-margin-right",
-            cfg.control_center_margin_right,
-        );
         cfg.control_center_width = int("control-center-width", cfg.control_center_width).max(280);
         cfg.control_center_height =
             int("control-center-height", cfg.control_center_height).max(240);

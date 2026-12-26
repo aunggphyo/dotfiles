@@ -560,7 +560,7 @@
     },
     {
       "path": ".config/waybar/popup.css",
-      "sha256": "72fb5ae851314de2aca212c981f9be1d8de8454304b895bf16388e493f811044",
+      "sha256": "aac07a55e49491696c1dd4b525ef425e9e6c4ab53472b5381b0e30f34ec32bfe",
       "mode": 420
     },
     {
@@ -630,7 +630,7 @@
     },
     {
       "path": ".config/arch/notifications/config.json",
-      "sha256": "a019148eeb7c25b19144ede2ff2fb4e94c08568ebc1415794441b72abf055dde",
+      "sha256": "d8f12d086856a359c6e989e618e90612c3ade099a5df7dcdb49021d1690c42a5",
       "mode": 493
     },
     {
@@ -740,7 +740,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "a73d6e496bcabc54301dfbae8e3b167246376d4cfc36e25aa7af5085cd81bb78",
+      "sha256": "32b823d9b8c1b84c87bde20f9342b96fc083c02295e0a0ff793d322bee4a0f47",
       "mode": 420
     },
     {
@@ -1424,7 +1424,7 @@
     },
     {
       "path": ".config/wlogout/popup.css",
-      "sha256": "1dbffa871491875ec75e83cc1178a5d6093d5ff0b7b57bfdb1fe9b96884115c4",
+      "sha256": "4a3e2817858c086292258a45f95861a5125e43233f130be15e434e7804d13741",
       "mode": 420
     },
     {

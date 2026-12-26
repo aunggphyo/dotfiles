@@ -889,3 +889,19 @@ fn wlogout_uses_focused_scale_and_ignores_an_inflight_open() {
         expected.repeat(2)
     );
 }
+
+#[test]
+fn wlogout_uses_the_waybar_output_and_preserves_grid_size() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(
+        home,
+        "hyprctl",
+        r#"printf '%s\n' '[{"name":"A","focused":true,"x":0,"y":0,"width":1920,"height":1080,"scale":1},{"name":"B","x":-1600,"y":100,"width":1920,"height":1200,"scale":1.2}]' '{"x":-255,"y":120}' '{"B":{"levels":{"2":[{"namespace":"waybar","y":103,"w":1588,"h":37}]}}}'"#,
+    );
+    tool(home, "wlogout", r#"printf '%s\n' "$*" > "$HOME/opened""#);
+    success(run(home, &["wlogout"]));
+    let args = fs::read_to_string(home.join("opened")).unwrap();
+    assert!(args.contains("--primary-monitor 1"));
+    assert!(args.contains("-L 952 -R 8 -T 48 -B 592"), "{args}");
+}

@@ -71,9 +71,8 @@ pub(crate) fn placement(
     cursor: &Value,
     layers: &Value,
 ) -> Result<(String, i64, bool)> {
-    let (monitor, distance, _, bottom) =
-        super::battery::placement_with_size(monitors, cursor, layers, 484., 8.)?;
-    Ok((monitor, distance, bottom))
+    let anchor = super::popup::placement(monitors, cursor, layers)?;
+    Ok((anchor.screen, anchor.distance.into(), anchor.bottom))
 }
 pub fn main(args: &[String]) -> Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
