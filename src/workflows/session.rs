@@ -392,29 +392,34 @@ pub fn power_menu() -> Result<()> {
     if starting {
         return Ok(());
     }
-    // wlogout keeps a full-output backdrop. Position its existing 640x360
-    // button grid by converting the shared anchor to four logical margins.
-    let (index, [left, right, top, bottom]) =
-        if let Ok(anchor) = crate::waybar::popup::placement(&monitors, &cursor, &layers) {
-            let index = array(&monitors)
-                .iter()
-                .position(|m| m["name"] == anchor.screen)
-                .ok_or("Missing power menu output")?;
-            (index, anchor.grid_margins(640, 360))
-        } else {
-            // Preserve the keyboard-only, barless desktop fallback.
-            let (index, m) = array(&monitors)
-                .iter()
-                .enumerate()
-                .find(|(_, m)| m["focused"] == true)
-                .ok_or("No focused monitor")?;
-            let scale = m["scale"].as_f64().filter(|v| *v > 0.).unwrap_or(1.);
-            let w = (m["width"].as_f64().unwrap_or(1280.) / scale) as i32;
-            let h = (m["height"].as_f64().unwrap_or(720.) / scale) as i32;
-            let x = ((w - 640) / 2).max(16);
-            let y = ((h - 360) / 2).max(16);
-            (index, [x, x, y, y])
-        };
+    // Waybar selects the output only. Center the grid inside wlogout's
+    // full-output layer, independent of the bar's position and size.
+    let (index, width, height) = if let Ok(anchor) =
+        crate::waybar::popup::placement(&monitors, &cursor, &layers)
+    {
+        let index = array(&monitors)
+            .iter()
+            .position(|m| m["name"] == anchor.screen)
+            .ok_or("Missing power menu output")?;
+        (index, anchor.width, anchor.height)
+    } else {
+        let (index, m) = array(&monitors)
+            .iter()
+            .enumerate()
+            .find(|(_, m)| m["focused"] == true)
+            .ok_or("No focused monitor")?;
+        let scale = m["scale"].as_f64().filter(|v| *v > 0.).unwrap_or(1.);
+        let mut w = (m["width"].as_f64().ok_or("Missing monitor width")? / scale).round() as i32;
+        let mut h = (m["height"].as_f64().ok_or("Missing monitor height")? / scale).round() as i32;
+        if m["transform"].as_i64().unwrap_or(0) % 2 != 0 {
+            std::mem::swap(&mut w, &mut h);
+        }
+        (index, w, h)
+    };
+    let horizontal = (width - 640).max(0);
+    let vertical = (height - 360).max(0);
+    let (left, top) = (horizontal / 2, vertical / 2);
+    let (right, bottom) = (horizontal - left, vertical - top);
     let config = config()?.join("wlogout");
     let mut command = Command::new("wlogout");
     let style = super::power_assets::configure(&mut command, &config);

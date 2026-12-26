@@ -891,7 +891,7 @@ fn wlogout_uses_focused_scale_and_ignores_an_inflight_open() {
 }
 
 #[test]
-fn wlogout_uses_the_waybar_output_and_preserves_grid_size() {
+fn wlogout_centers_the_grid_on_the_waybar_output() {
     let temp = tempfile::tempdir().unwrap();
     let home = temp.path();
     tool(
@@ -903,5 +903,20 @@ fn wlogout_uses_the_waybar_output_and_preserves_grid_size() {
     success(run(home, &["wlogout"]));
     let args = fs::read_to_string(home.join("opened")).unwrap();
     assert!(args.contains("--primary-monitor 1"));
-    assert!(args.contains("-L 952 -R 8 -T 48 -B 592"), "{args}");
+    assert!(args.contains("-L 480 -R 480 -T 320 -B 320"), "{args}");
+}
+
+#[test]
+fn wlogout_centers_on_a_rotated_barless_output_with_odd_dimensions() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    tool(
+        home,
+        "hyprctl",
+        r#"printf '%s\n' '[{"focused":true,"width":1922,"height":1202,"scale":1.5,"transform":1}]' '{}' '{}'"#,
+    );
+    tool(home, "wlogout", r#"printf '%s\n' "$*" > "$HOME/opened""#);
+    success(run(home, &["wlogout"]));
+    let args = fs::read_to_string(home.join("opened")).unwrap();
+    assert!(args.contains("-L 80 -R 81 -T 460 -B 461"), "{args}");
 }

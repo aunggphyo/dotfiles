@@ -17,16 +17,6 @@ pub(crate) struct Placement {
 }
 
 impl Placement {
-    pub fn grid_margins(&self, width: i32, height: i32) -> [i32; 4] {
-        let opposite = (self.height - height - self.distance).max(INSET);
-        let (top, bottom) = if self.bottom {
-            (opposite, self.distance)
-        } else {
-            (self.distance, opposite)
-        };
-        [self.left(width), INSET, top, bottom]
-    }
-
     // Quickshell's existing IPC takes a left coordinate.
     pub fn left(&self, width: i32) -> i32 {
         (self.width - width - INSET).max(INSET)
@@ -125,7 +115,6 @@ mod placement_tests {
         let layers =
             json!({"panel":{"levels":{"2":[{"namespace":"waybar","y":960,"w":1588,"h":37}]}}});
         let p = placement(&monitors, &json!({"x":1210,"y":970}), &layers).unwrap();
-        assert_eq!(p.grid_margins(640, 360), [952, 8, 592, 48]);
         assert_eq!(
             (p.width, p.height, p.distance, p.bottom),
             (1600, 1000, 48, true)
