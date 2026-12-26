@@ -191,7 +191,7 @@ impl Sounds {
     pub fn notification(&self, p: &NotificationParam, replacement: bool, dnd: bool) {
         if p.suppress_sound
             || (replacement && !p.is_hardware_osd())
-            || (dnd && p.urgency != Urgency::Critical)
+            || (dnd && !p.critical_during_dnd())
         {
             return;
         }

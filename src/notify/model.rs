@@ -387,8 +387,58 @@ impl NotificationParam {
         })
     }
 
+    pub(super) fn is_browser(&self) -> bool {
+        [&self.desktop_entry, &self.app_id, &self.app_name]
+            .into_iter()
+            .filter(|id| !id.is_empty())
+            .any(|id| {
+                let id = id.to_ascii_lowercase();
+                let id = id.strip_suffix(".desktop").unwrap_or(&id);
+                matches!(
+                    id,
+                    "google chrome"
+                        | "chrome"
+                        | "google-chrome"
+                        | "google-chrome-stable"
+                        | "google-chrome-beta"
+                        | "google-chrome-unstable"
+                        | "com.google.chrome"
+                        | "chromium"
+                        | "chromium-browser"
+                        | "org.chromium.chromium"
+                        | "firefox"
+                        | "firefox-esr"
+                        | "org.mozilla.firefox"
+                        | "mozilla firefox"
+                        | "brave"
+                        | "brave browser"
+                        | "brave-browser"
+                        | "com.brave.browser"
+                        | "microsoft edge"
+                        | "microsoft-edge"
+                        | "com.microsoft.edge"
+                        | "vivaldi"
+                        | "vivaldi-stable"
+                        | "com.vivaldi.vivaldi"
+                        | "opera"
+                        | "com.opera.opera"
+                        | "zen"
+                        | "zen browser"
+                        | "zen-browser"
+                        | "app.zen_browser.zen"
+                        | "librewolf"
+                        | "io.gitlab.librewolf-community"
+                )
+            })
+    }
+
+    // Browsers can mark persistent web notifications critical just to prevent expiry.
+    pub(super) fn critical_during_dnd(&self) -> bool {
+        self.urgency == Urgency::Critical && !self.is_browser()
+    }
+
     fn visible_during_dnd(&self) -> bool {
-        self.urgency == Urgency::Critical || self.is_hardware_osd()
+        self.is_hardware_osd() || self.critical_during_dnd()
     }
 
     pub fn is_hardware_osd(&self) -> bool {
@@ -1068,6 +1118,30 @@ mod tests {
             );
             p.expire_timeout = 0;
             assert_eq!(store.upsert(p).timeout_secs, None);
+        }
+    }
+
+    #[test]
+    fn dnd_silences_critical_browser_alerts_and_hides_existing_popups() {
+        for (name, entry, app_id) in [
+            ("Google Chrome", "", ""),
+            ("YouTube", "google-chrome.desktop", ""),
+            ("Website", "", "org.mozilla.firefox"),
+        ] {
+            let mut store = NotificationStore::new(NotifyConfig::default());
+            let mut alert = sample("Web notification");
+            alert.app_name = name.into();
+            alert.desktop_entry = entry.into();
+            alert.app_id = app_id.into();
+            alert.urgency = Urgency::Critical;
+            alert.bypass_dnd = true;
+            let first = store.upsert(alert.clone());
+            assert!(first.show_popup);
+            store.dnd = true;
+            assert_eq!(store.dnd_suppressed_ids(), vec![first.id]);
+            alert.id = first.id;
+            assert!(!store.upsert(alert).show_popup);
+            assert_eq!(store.count(), 1);
         }
     }
 

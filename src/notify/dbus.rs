@@ -579,6 +579,10 @@ impl Daemon {
                     return;
                 }
                 let count = self.store.borrow().count();
+                if self.store.borrow().dnd && param.transient && param.is_browser() {
+                    // Keep suppressed web notifications accessible in the center.
+                    param.transient = false;
+                }
                 param.transient |= param.is_hardware_osd();
                 let transient = param.transient;
                 let res = self.store.borrow_mut().upsert(param.clone());
@@ -970,6 +974,17 @@ mod protocol_tests {
                 assert!(daemon.store.borrow().get(id).is_some());
             }
             assert_eq!(daemon.sounds.requests.get(),requests);
+            for transient in [false, true] {
+                let web=submit(vec![],HashMap::from([
+                    ("desktop-entry","google-chrome".to_variant()),
+                    ("urgency",2u8.to_variant()),
+                    ("transient",transient.to_variant()),
+                    ("nox-bypass-dnd",true.to_variant()),
+                ])).await;
+                assert!(!daemon.ui.visible_toast(web));
+                assert!(!daemon.store.borrow().get(web).unwrap().transient);
+                assert_eq!(daemon.sounds.requests.get(),requests);
+            }
             let critical=submit(vec![],HashMap::from([("urgency",2u8.to_variant())])).await;
             assert!(daemon.ui.visible_toast(critical));
             assert_eq!(daemon.sounds.requests.get(),requests+1);
