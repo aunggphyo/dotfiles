@@ -228,7 +228,7 @@
     },
     {
       "path": ".config/hypr/lua/window_rules.lua",
-      "sha256": "7aca38908597a39674f2c7287f78bd6698c5e12c581c0d6f7c53ed80c66b1b7b",
+      "sha256": "35b1822715f4be2c4e75f97ce1b44680fab5dbdbda485883f82d486ead14fb8b",
       "mode": 420
     },
     {
@@ -580,7 +580,7 @@
     },
     {
       "path": ".config/hyprland-mimeapps.list",
-      "sha256": "9d473c0f4716c7562b2276c9ab21c55294ec69c4cac17eb0038b55da2a54cda7",
+      "sha256": "240f5f67a8befbb75cbe7d4202f3e4cb218c2fc74c623724e7a1ea23624db2b0",
       "mode": 420
     },
     {

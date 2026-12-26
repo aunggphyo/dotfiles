@@ -20,7 +20,6 @@ fn tool(name: &str, path: &Path, args: &[&str]) -> Result<()> {
 
 pub fn check(repo: &Path) -> Result<()> {
     let files = entries(repo)?;
-    crate::install::zen::validate(repo)?;
     let mut checked = 0usize;
     for entry in files {
         if entry.link.is_some() {

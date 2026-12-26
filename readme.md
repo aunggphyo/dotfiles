@@ -24,7 +24,7 @@ Run `arch install --config --dry-run` to list changes and retained local files. 
 
 Use `arch install --config --apply --overwrite` to replace existing managed configuration files with the repository versions. Replaced files are backed up under `~/.local/state/arch/backups`. Use `--dry-run --overwrite` to preview the replacements. The existing `--force` flag is an alias for `--overwrite`. Use `--portable-monitor` to override just the monitor configuration.
 
-If Zen Browser has an initialized profile, configuration apply links the bundled `userChrome.css` into that profile and merges the stylesheet preference into `user.js`. Restart Zen Browser to load the changes.
+Google Chrome is the default browser for web links and HTML files on Hyprland.
 
 Use `arch install --apply --skip-mirrors` to skip the Reflector refresh, or choose the skip option in the full installation menu. Package setup still seeds an unconfigured mirror list.
 

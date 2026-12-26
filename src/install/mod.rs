@@ -4,7 +4,6 @@ mod merge;
 mod packages;
 mod sddm;
 pub(crate) mod thunar;
-pub(crate) mod zen;
 
 use crate::common::*;
 use serde::{Deserialize, Serialize};
@@ -423,7 +422,6 @@ fn install_snapshot(
     }
     // Older snapshots already supply their own activation file.
     let revision = deploy::revision(repo);
-    let zen_changes = zen::changes(repo, target)?;
     // Only the live home can rely on this machine's system activation files.
     let live = target == home()?;
     let dunst_routes_to_arch = live
@@ -446,7 +444,6 @@ fn install_snapshot(
         if apply { "Install" } else { "Preview" },
         files.len()
             + 3 * usize::from(desktop_binary.is_some())
-            + zen_changes.len()
             + usize::from(generate_secrets)
             + usize::from(generate_notifications)
             + usize::from(revision.is_some()),
@@ -496,7 +493,6 @@ fn install_snapshot(
             RemoveRetiredFile,
             Activation(&'static str),
             Revision(&'a str),
-            Zen(Change),
         }
         // Old SSH popups linked shared Quickshell components into this directory.
         // Journal the links themselves and leave their targets and custom files alone.
@@ -564,11 +560,6 @@ fn install_snapshot(
                     .filter(|path| exists(&target.join(path)))
                     .map(|path| (PathBuf::from(path), Source::RemoveRetiredFile)),
             )
-            .chain(
-                zen_changes
-                    .into_iter()
-                    .map(|(path, change)| (path, Source::Zen(change))),
-            )
             .chain(retired_links)
             .chain(retired_terminal_configs)
             .chain(generate_secrets.then(|| {
@@ -618,7 +609,6 @@ fn install_snapshot(
                     }
                 }
                 Source::Activation(service) => Change::file(&dest, service.as_bytes(), 0o644)?,
-                Source::Zen(change) => change,
                 Source::Revision(id) => Change::file(&dest, id.as_bytes(), 0o600)?,
             };
             let action = match change {

@@ -216,7 +216,6 @@ pub const OFFICIAL: &[&str] = &[
 pub const AUR: &[&str] = &[
     /*** Browsing, messaging, and remote access ***/
     "google-chrome",   // Google Chrome stable web browser
-    "zen-browser-bin", // Zen desktop web browser
     "viber",           // Viber desktop messaging and calls
     "anydesk-bin",     // AnyDesk remote desktop access client
 

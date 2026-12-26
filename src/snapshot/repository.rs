@@ -30,7 +30,7 @@ pub fn rebuild(args: &[String]) -> Result<()> {
 }
 
 fn excluded(path: &Path) -> bool {
-    // Zen assets are deployed into the detected profile by the installer.
+    // Keep local browser profiles out of the install manifest.
     let name = path
         .file_name()
         .and_then(|name| name.to_str())

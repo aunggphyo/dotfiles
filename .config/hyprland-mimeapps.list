@@ -1,4 +1,8 @@
 [Default Applications]
+text/html=google-chrome.desktop
+application/xhtml+xml=google-chrome.desktop
+x-scheme-handler/http=google-chrome.desktop
+x-scheme-handler/https=google-chrome.desktop
 application/mxf=mpv.desktop
 application/ogg=mpv.desktop
 application/sdp=mpv.desktop
