@@ -16,11 +16,21 @@ local wallust = (ok and helper and helper.load_wallust_colors)
   and helper.load_wallust_colors(home .. "/.config/hypr/wallust/wallust-hyprland.conf")
   or {}
 
--- Reuse Waybar's active (#48484A), hover (#38383A), and base (#2C2C2E) border colors.
-local active_col = "rgba(48484ae6)"
-local inactive_col = "rgba(2c2c2ea6)"
-local active_edge = { colors = { active_col, "rgba(38383ad9)" }, angle = 90 }
-local inactive_edge = { colors = { "rgba(38383aa6)", inactive_col }, angle = 90 }
+-- Follow Waybar's border palette, including the current appearance override.
+local borders = { waybar_border = "2C2C2E", waybar_hover_border = "38383A" }
+for _, css in ipairs({ "style.css", "appearance.css" }) do
+  local file = io.open(config_home .. "/waybar/" .. css, "r")
+  if file then
+    for line in file:lines() do
+      local name, hex = line:match("^%s*@define%-color%s+([%w_]+)%s+#(%x%x%x%x%x%x)%s*;")
+      if borders[name] then borders[name] = hex end
+    end
+    file:close()
+  end
+end
+
+local active_edge = "rgb(" .. borders.waybar_hover_border .. ")"
+local inactive_edge = "rgb(" .. borders.waybar_border .. ")"
 
 hl.config({
   general = {
