@@ -128,17 +128,17 @@
     },
     {
       "path": ".config/hypr/hyprlock-1080p.conf",
-      "sha256": "8842c0f299c8ff5630ba744191158e9991690b1f225ead0653ab014e6e88bb8e",
+      "sha256": "36c80984d766a8d1529fa0c486133035a0a3e208cc4011f4c2c3b133343aa6a8",
       "mode": 420
     },
     {
       "path": ".config/hypr/hyprlock-2k.conf",
-      "sha256": "8842c0f299c8ff5630ba744191158e9991690b1f225ead0653ab014e6e88bb8e",
+      "sha256": "36c80984d766a8d1529fa0c486133035a0a3e208cc4011f4c2c3b133343aa6a8",
       "mode": 420
     },
     {
       "path": ".config/hypr/hyprlock.conf",
-      "sha256": "db461d5b8c3544cb261035bb994a5b00ff4f6651e33f60710bfbdbbc6118d8b9",
+      "sha256": "8ced1320ea20ec19250c9e037d9b7f51db889d8767a4df3c2d028f6f2441091f",
       "mode": 420
     },
     {
@@ -1276,7 +1276,7 @@
     },
     {
       "path": ".config/sddm/theme/Main.qml",
-      "sha256": "5ee7bdaed2a641b686ee44f548ceb7962d9ab2e81101fd0e142a35025271407a",
+      "sha256": "54c5856ef6c0147f208492a1d384bc28f7729c14b42e614555dcdab364baac9a",
       "mode": 420
     },
     {
