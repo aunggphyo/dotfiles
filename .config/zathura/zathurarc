@@ -1,0 +1,4 @@
+# Follow the desktop on launch. Ctrl+R toggles the current window.
+set recolor-keephue true
+include arch-appearance
+map <C-r> recolor

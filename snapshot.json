@@ -178,7 +178,7 @@
     },
     {
       "path": ".config/hypr/lua/startup.lua",
-      "sha256": "a829afe4f479f9e592ea68b142a3bbb14759df00da6a1593562c30a2ca41be48",
+      "sha256": "1aefe7da94f6155803c5d23edf8fcce6ec310fec4310cfdb3be592daad906836",
       "mode": 420
     },
     {
@@ -234,6 +234,11 @@
     {
       "path": ".config/hypr/lua/workspaces.lua",
       "sha256": "6bee09205f693c3d02d3f893a2c83a6ecd9eb66921554e20948d62a73f8399ae",
+      "mode": 420
+    },
+    {
+      "path": ".config/hypr/lua/zathura_theme.lua",
+      "sha256": "51093c70c23b7d3dacfff0d6b1373b53f9532b66e5516f88899253cd37e88af7",
       "mode": 420
     },
     {
@@ -1440,6 +1445,11 @@
     {
       "path": ".config/zed/keymap.json",
       "sha256": "9f0c4b613402f4ce71254d91ec67839587c5d5bc1f94badba34ab2e577cf67c5",
+      "mode": 420
+    },
+    {
+      "path": ".config/zathura/zathurarc",
+      "sha256": "674989264664c25e850850dcc45aa6edca33447551300d1c92f2da06c58e326e",
       "mode": 420
     },
     {

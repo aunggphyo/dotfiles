@@ -25,6 +25,9 @@ local startup_commands = {
   { "gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", "appmenu:" },
   -- Fix an unresolvable Ghostty theme before the terminal is ever opened.
   { "$HOME/.local/bin/arch", "ghosttythemeguard" },
+  { "systemd-run", "--user", "--collect", "--unit=arch-zathura-theme",
+    "--property=PartOf=graphical-session.target", "--property=Restart=on-failure",
+    "/usr/bin/lua", configHome .. "/hypr/lua/zathura_theme.lua" },
   { "$HOME/.local/bin/arch", "wallpaperdaemon" },
   { "$HOME/.local/bin/arch", "waybarstartup" },
   -- XDG autostart already starts Fcitx5 for this session.
