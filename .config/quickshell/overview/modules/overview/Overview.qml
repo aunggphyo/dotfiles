@@ -20,6 +20,7 @@ Scope {
             readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.screen)
             property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
             screen: modelData
+            exclusionMode: ExclusionMode.Ignore
             visible: GlobalStates.overviewOpen
 
             WlrLayershell.namespace: "quickshell:overview"
@@ -120,11 +121,7 @@ Scope {
             ColumnLayout {
                 id: columnLayout
                 visible: GlobalStates.overviewOpen
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    top: parent.top
-                    topMargin: 100
-                }
+                anchors.centerIn: parent
 
                 Loader {
                     id: overviewLoader
