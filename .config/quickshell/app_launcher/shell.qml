@@ -19,7 +19,13 @@ ShellRoot {
     property bool opened: Quickshell.env("ARCH_LAUNCHER_PRELOAD") !== "1"
     property var apps: []
     property string appsJson: ""
-    readonly property var results: searchApps(search.text)
+    readonly property string query: search.text
+    property var matches: null
+    readonly property var results: matches ?? apps
+    property bool searching: false
+    property bool launchRequested: false
+    property int queuedSteps: 0
+    property string retainId: ""
     readonly property var appsById: new Map(apps.map(app => [app.id, app]))
     Motion.PopupRows { id: appRows }
     property alias selectedIndex: panel.selectedIndex
@@ -38,43 +44,53 @@ ShellRoot {
         return app.iconSource;
     }
 
-    function searchApps(query: string): var {
-        const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-        if (!words.length)
-            return apps;
+    onQueryChanged: {
+        launchRequested = false;
+        queuedSteps = 0;
+        retainId = "";
+        requestSearch();
+    }
 
-        const matches = [];
-        for (const app of apps) {
-            const { searchName: name, nameWords, searchCategories: categories } = app;
-            let rank = 0;
-            for (const word of words) {
-                if (name.startsWith(word))
-                    continue;
-                if (nameWords.some(part => part.startsWith(word)))
-                    rank += 1;
-                else if (name.includes(word))
-                    rank += 2;
-                else if (categories.includes(word))
-                    rank += 3;
-                else {
-                    rank = -1;
-                    break;
-                }
-            }
-            if (rank >= 0)
-                matches.push({
-                    app,
-                    rank
-                });
+    function requestSearch() {
+        searching = !!query.trim();
+        if (!searching) {
+            matches = null;
+        } else if (appsJson && appProcess.running && !refreshRequested) {
+            appProcess.write(JSON.stringify(query) + "\n");
         }
-        return matches.sort((a, b) => a.rank - b.rank).map(match => match.app);
+    }
+
+    function acceptSearch(reply: var) {
+        if (!searching || reply.query !== query || refreshRequested)
+            return;
+        matches = reply.indices.map(index => apps[index]);
+        searching = false;
+        const retained = retainId ? results.findIndex(app => app.id === retainId) : -1;
+        retainId = "";
+        selectedIndex = retained >= 0 ? retained : 0;
+        synchronizeApps();
+        if (queuedSteps && results.length)
+            moveSelection(queuedSteps % results.length);
+        queuedSteps = 0;
+        if (launchRequested && opened) {
+            launchRequested = false;
+            openApp(selectedIndex);
+        }
     }
 
     function moveSelection(step: int) {
+        if (searching) {
+            queuedSteps += step;
+            return;
+        }
         panel.moveSelection(resultList, results.length, step, 1);
     }
 
     function openApp(index: int) {
+        if (searching) {
+            launchRequested = true;
+            return;
+        }
         const app = results[index];
         if (app) {
             Quickshell.execDetached([desktopHelper, "desktop", "launch-app", app.id]);
@@ -95,6 +111,10 @@ ShellRoot {
             resultList.positionViewAtBeginning();
             if (!appProcess.running)
                 appProcess.running = true;
+        }
+        if (!value) {
+            launchRequested = false;
+            queuedSteps = 0;
         }
         opened = value;
         if (value)
@@ -129,24 +149,32 @@ ShellRoot {
     Process {
         id: appProcess
         running: true
-        command: [root.desktopHelper, "desktop", "launcher-apps", "--watch"]
+        stdinEnabled: true
+        command: [root.desktopHelper, "desktop", "launcher-apps", "--watch", "--search"]
         stdout: SplitParser {
             onRead: line => {
-                if (line.trim() && root.appsJson !== line) {
-                    const selected = root.results[root.selectedIndex]?.id;
-                    root.apps = JSON.parse(line).map(app => {
-                        app.searchName = app.name.toLowerCase();
-                        app.nameWords = app.searchName.split(/[\s()._+\-/]+/);
-                        app.searchCategories = app.categories.toLowerCase();
-                        return app;
-                    });
+                if (!line.trim() || root.refreshRequested)
+                    return;
+                const data = JSON.parse(line);
+                if (!Array.isArray(data)) {
+                    root.acceptSearch(data);
+                    return;
+                }
+                const selected = root.searching ? "" : root.results[root.selectedIndex]?.id ?? "";
+                if (root.appsJson !== line) {
+                    root.apps = data;
+                    root.appsJson = line;
+                }
+                root.loadError = "";
+                root.requestSearch();
+                if (root.searching) {
+                    root.retainId = selected;
+                } else {
                     const retained = root.results.findIndex(app => app.id === selected);
                     if (retained >= 0)
                         root.selectedIndex = retained;
-                    Motion.PopupMotion.trace("spotlight", "model-ready");
-                    root.appsJson = line
-                    root.loadError = ""
                 }
+                Motion.PopupMotion.trace("spotlight", "model-ready");
             }
         }
         onExited: (code, status) => {

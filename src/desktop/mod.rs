@@ -60,7 +60,12 @@ pub fn main(args: &[String]) -> Result<()> {
         [command] if command == "rofi-apps" => apps::rofi(),
         [command] if command == "launcher-apps" => apps::launcher_list(),
         [command, flag] if command == "launcher-apps" && flag == "--watch" => {
-            apps::watch_launcher()
+            apps::watch_launcher(false)
+        }
+        [command, watch, search]
+            if command == "launcher-apps" && watch == "--watch" && search == "--search" =>
+        {
+            apps::watch_launcher(true)
         }
         [command, id] if command == "launch-app" => apps::launch(id),
         [command, category, terminal] if command == "desktop-apps" => {

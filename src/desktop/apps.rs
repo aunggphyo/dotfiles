@@ -42,11 +42,13 @@ unsafe extern "C" {
     fn g_utf8_casefold(text: *const c_char, len: isize) -> *mut c_char;
 }
 
+#[derive(serde::Serialize)]
 struct Application {
     id: String,
     name: String,
     icon: String,
     categories: String,
+    #[serde(skip)]
     filename: Option<PathBuf>,
 }
 
@@ -151,38 +153,106 @@ pub fn launch(id: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn launcher_list() -> Result<()> {
-    write_launcher_list(io::stdout().lock())
+fn launcher_apps() -> Vec<Application> {
+    let mut apps = sorted_applications();
+    apps.retain(|app| app.filename.is_some());
+    apps
 }
 
-fn write_launcher_list(mut out: impl Write) -> Result<()> {
-    let rows: Vec<_> = sorted_applications()
-        .into_iter()
-        .filter(|app| app.filename.is_some())
-        .map(|app| {
-            serde_json::json!({
-                "id": app.id,
-                "name": app.name,
-                "icon": app.icon,
-                "categories": app.categories,
-            })
-        })
-        .collect();
-    serde_json::to_writer(&mut out, &rows)?;
+pub fn launcher_list() -> Result<()> {
+    serde_json::to_writer(io::stdout().lock(), &launcher_apps())?;
     Ok(())
 }
 
-pub fn watch_launcher() -> Result<()> {
-    let monitor = gio::AppInfoMonitor::get();
-    let event_loop = gio::glib::MainLoop::new(None, false);
-    let pending = std::rc::Rc::new(std::cell::Cell::new(false));
-    let publish = || -> Result<()> {
-        let mut out = io::BufWriter::new(io::stdout().lock());
-        write_launcher_list(&mut out)?;
-        writeln!(out)?;
-        out.flush()?;
-        Ok(())
+struct SearchEntry {
+    name: String,
+    words: Vec<String>,
+    categories: String,
+}
+
+impl SearchEntry {
+    fn new(name: &str, categories: &str) -> Self {
+        let name = name.to_lowercase();
+        let words = name
+            .split(|c: char| c.is_whitespace() || "()._+-/".contains(c))
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect();
+        Self {
+            name,
+            words,
+            categories: categories.to_lowercase(),
+        }
+    }
+
+    fn rank(&self, term: &str) -> Option<usize> {
+        if self.name.starts_with(term) {
+            Some(0)
+        } else if self.words.iter().any(|word| word.starts_with(term)) {
+            Some(1)
+        } else if self.name.contains(term) {
+            Some(2)
+        } else if self.categories.contains(term) {
+            Some(3)
+        } else {
+            None
+        }
+    }
+}
+
+fn search_apps(index: &[SearchEntry], query: &str) -> Vec<usize> {
+    let query = query.to_lowercase();
+    let terms: Vec<_> = query.split_whitespace().collect();
+    let mut matches: Vec<_> = index
+        .iter()
+        .enumerate()
+        .filter_map(|(i, app)| {
+            let score = terms
+                .iter()
+                .map(|word| app.rank(word))
+                .sum::<Option<usize>>()?;
+            Some((score, i))
+        })
+        .collect();
+    // The original catalog order breaks ties, including localized display names.
+    matches.sort_unstable();
+    matches.into_iter().map(|(_, i)| i).collect()
+}
+
+fn publish(value: &impl serde::Serialize) -> Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    serde_json::to_writer(&mut out, value)?;
+    writeln!(out)?;
+    out.flush()?;
+    Ok(())
+}
+
+pub fn watch_launcher(search: bool) -> Result<()> {
+    use gio::{glib, prelude::DataInputStreamExtManual};
+    use std::{
+        cell::{Cell, RefCell},
+        os::fd::AsFd,
+        rc::Rc,
     };
+
+    let monitor = gio::AppInfoMonitor::get();
+    let event_loop = glib::MainLoop::new(None, false);
+    let pending = Rc::new(Cell::new(false));
+    let index = Rc::new(RefCell::new(Vec::new()));
+    let reload = {
+        let index = index.clone();
+        Rc::new(move || {
+            let apps = launcher_apps();
+            if search {
+                *index.borrow_mut() = apps
+                    .iter()
+                    .map(|app| SearchEntry::new(&app.name, &app.categories))
+                    .collect();
+            }
+            publish(&apps)
+        })
+    };
+    reload()?;
     monitor.connect_changed({
         let event_loop = event_loop.clone();
         move |_| {
@@ -191,17 +261,60 @@ pub fn watch_launcher() -> Result<()> {
             }
             let pending = pending.clone();
             let event_loop = event_loop.clone();
-            gio::glib::idle_add_local_once(move || {
+            let reload = reload.clone();
+            glib::idle_add_local_once(move || {
                 pending.set(false);
-                if publish().is_err() {
+                if reload().is_err() {
                     event_loop.quit();
                 }
             });
         }
     });
-    publish()?;
-    event_loop.run();
-    Ok(())
+    if search {
+        let input = gio::DataInputStream::new(&gio::UnixInputStream::take_fd(
+            io::stdin().as_fd().try_clone_to_owned()?,
+        ));
+        glib::MainContext::default().block_on(async {
+            while let Some(line) = input.read_line_future(glib::Priority::DEFAULT).await? {
+                let query: String = serde_json::from_slice(&line)?;
+                let indices = search_apps(&index.borrow(), &query);
+                publish(&serde_json::json!({ "query": query, "indices": indices }))?;
+            }
+            Ok(())
+        })
+    } else {
+        event_loop.run();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod launcher_tests {
+    use super::*;
+
+    #[test]
+    fn ranking_preserves_catalog_order_for_ties() {
+        let apps = [
+            SearchEntry::new("Alpha", "Editor;"),
+            SearchEntry::new("Credit", ""),
+            SearchEntry::new("My.Editor", ""),
+            SearchEntry::new("Edit tools", ""),
+            SearchEntry::new("Editor", ""),
+        ];
+        assert_eq!(search_apps(&apps, "EDIT"), [3, 4, 2, 1, 0]);
+        assert_eq!(search_apps(&apps, "  "), [0, 1, 2, 3, 4]);
+        assert_eq!(search_apps(&apps, "edit alpha"), [0]);
+        assert!(search_apps(&apps, "edit unknown").is_empty());
+    }
+
+    #[test]
+    fn launcher_word_boundaries_and_unicode() {
+        for separator in [" ", "(", ")", ".", "_", "+", "-", "/"] {
+            let app = SearchEntry::new(&format!("My{separator}CAFÉ"), "Office;");
+            assert_eq!(app.rank("café"), Some(1));
+            assert_eq!(search_apps(&[app], "CAFÉ  off"), [0]);
+        }
+    }
 }
 
 pub fn rofi() -> Result<()> {
