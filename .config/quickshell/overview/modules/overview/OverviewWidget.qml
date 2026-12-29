@@ -13,26 +13,12 @@ Item {
     id: root
     required property var panelWindow
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
-    readonly property var toplevels: ToplevelManager.toplevels
-    readonly property var occupiedWorkspaceIds: [...new Set(windows
-        .filter(win => win.workspace?.id > 0 && win.mapped !== false && !win.hidden)
-        .map(win => win.workspace.id))].sort((a, b) => a - b)
+    readonly property var occupiedWorkspaceIds: HyprlandData.snapshot.occupied
     readonly property int workspaceRows: Math.max(Config.options.overview.rows,
         Math.ceil((occupiedWorkspaceIds.length + 1) / Config.options.overview.columns))
-    // Compact occupied workspaces, followed by exactly one usable empty workspace.
-    // The remaining grid cells are disabled placeholders, outside this ID list.
-    readonly property var visibleWorkspaceIds: {
-        const ids = occupiedWorkspaceIds.slice()
-        const activeId = monitor.activeWorkspace?.id ?? -1
-        const nextId = occupiedWorkspaceIds.length > 0
-            ? occupiedWorkspaceIds[occupiedWorkspaceIds.length - 1] + 1 : 1
-        ids.push(activeId > 0 && ids.indexOf(activeId) === -1 ? activeId : nextId)
-        return ids
-    }
+    readonly property var visibleWorkspaceIds: HyprlandData.snapshot.visible[monitor?.id] ?? [monitor?.activeWorkspace?.id ?? 1]
     property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
-    property var windows: HyprlandData.windowList
-    property var windowByAddress: HyprlandData.windowByAddress
-    property var windowAddresses: HyprlandData.addresses
+    readonly property var windowByAddress: HyprlandData.snapshot.byAddress
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     // Keep additional rows inside the screen while preserving five columns.
     property real scale: Math.min(Config.options.overview.scale,
@@ -158,22 +144,14 @@ Item {
                 const byAddress = new Map(ToplevelManager.toplevels.values.map(toplevel => [
                     `0x${toplevel.HyprlandToplevel.address}`, toplevel
                 ]));
-                return root.windows.filter(win => win.mapped !== false && !win.hidden
-                    && root.visibleWorkspaceIds.indexOf(win.workspace?.id) !== -1)
-                    .map(win => byAddress.get(win.address)).filter(Boolean);
+                return HyprlandData.snapshot.addresses.map(address => byAddress.get(address)).filter(Boolean);
             }
             readonly property var stackRanks: {
+                const priority = HyprlandData.snapshot.stack;
                 const stack = ToplevelManager.toplevels.values.filter(toplevel =>
-                    orderedToplevels.includes(toplevel));
-                stack.sort((a, b) => {
-                    const winA = root.windowByAddress[`0x${a.HyprlandToplevel.address}`];
-                    const winB = root.windowByAddress[`0x${b.HyprlandToplevel.address}`];
-                    if (winA?.pinned !== winB?.pinned)
-                        return winA?.pinned ? 1 : -1;
-                    if (winA?.floating !== winB?.floating)
-                        return winA?.floating ? 1 : -1;
-                    return (winB?.focusHistoryID ?? 0) - (winA?.focusHistoryID ?? 0);
-                });
+                    priority[`0x${toplevel.HyprlandToplevel.address}`] !== undefined);
+                stack.sort((a, b) => priority[`0x${a.HyprlandToplevel.address}`]
+                    - priority[`0x${b.HyprlandToplevel.address}`]);
                 return new Map(stack.map((toplevel, index) => [
                     `0x${toplevel.HyprlandToplevel.address}`, index
                 ]));

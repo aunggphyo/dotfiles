@@ -931,7 +931,7 @@
     },
     {
       "path": ".config/quickshell/overview/modules/overview/OverviewWidget.qml",
-      "sha256": "c9863113b7c6e8ce54daeb0dcddbbe454e5c37e2900919526162eb9c9f83eedd",
+      "sha256": "6ea61da33c225e0114bdad71404b3d6924c3f0f8e1938f7455d57e23d0b7178c",
       "mode": 420
     },
     {
@@ -956,7 +956,7 @@
     },
     {
       "path": ".config/quickshell/overview/services/HyprlandData.qml",
-      "sha256": "255d15a5f9f3d54e1e3aa041ed3cf5e09b8e7dd8e8e731befa4dcf9a784adbc6",
+      "sha256": "68664d1fe8b68b4457126d4a351dea1aeb18a8c07033a1f92015d9c7bdc29b6c",
       "mode": 420
     },
     {

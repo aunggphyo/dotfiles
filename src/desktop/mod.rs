@@ -1,4 +1,5 @@
 mod apps;
+mod overview;
 mod popup_theme;
 pub(crate) use popup_theme::{rofi_theme, sync_appearance, theme as popup_palette};
 mod window_order;
@@ -19,7 +20,7 @@ pub const HELP_TREE: &str = "├── launcher-apps\tList launcher apps as JSON
 ├── launch-app ID\tLaunch an app by its desktop ID
 ├── desktop-apps CATEGORY TERMINAL\tList launch commands for a category
 ├── workspace-layout PATH WORKSPACE MONITOR LAYOUT\tSave a workspace layout
-├── overview-snapshot\tPrint open windows and monitors as JSON
+├── overview-snapshot [--watch]\tPrint windows and monitors or stream the overview model
 ├── popup-theme\tPrint the current popup theme
 ├── wallpaper-list DIR MAP\tList wallpapers and map labels to paths
 ├── render-background SOURCE DEST RADIUS THEME OVERLAY\tRender a PNG
@@ -38,25 +39,8 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         [flag] if flag == "--help" || flag == "-h" => main(&[]),
         [command, rest @ ..] if command == "popup-theme" => popup_theme::main(rest),
-        [command] if command == "overview-snapshot" => {
-            let mut clients = crate::workflows::hypr(&["clients"])?;
-            if let Some(clients) = clients.as_array_mut() {
-                clients.sort_by_cached_key(|client| {
-                    window_order::WindowOrder::new(
-                        client["workspace"]["id"].as_i64().unwrap_or(0),
-                        client["at"][0].as_i64().unwrap_or(0),
-                        client["at"][1].as_i64().unwrap_or(0),
-                        client["stableId"].as_str().unwrap_or(""),
-                        client["address"].as_str().unwrap_or(""),
-                    )
-                });
-            }
-            println!(
-                "{}",
-                serde_json::json!({"clients": clients, "monitors": crate::workflows::hypr(&["monitors"])?})
-            );
-            Ok(())
-        }
+        [command] if command == "overview-snapshot" => overview::snapshot(),
+        [command, flag] if command == "overview-snapshot" && flag == "--watch" => overview::watch(),
         [command] if command == "rofi-apps" => apps::rofi(),
         [command] if command == "launcher-apps" => apps::launcher_list(),
         [command, flag] if command == "launcher-apps" && flag == "--watch" => {
