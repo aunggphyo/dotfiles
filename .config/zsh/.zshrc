@@ -27,6 +27,8 @@ alias lla='ls -la'
 alias lt='ls --tree'
 alias cl='clear'
 
+alias dk='docker'
+
 # fzf: load fuzzy completions and key bindings, including Ctrl+R for history.
 source <(fzf --zsh)
 

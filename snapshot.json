@@ -1459,7 +1459,7 @@
     },
     {
       "path": ".config/zsh/.zshrc",
-      "sha256": "d7b1e55edf8043a30c4e191030343129d2690afa2bf9e8974d0eaa0cec99e0f9",
+      "sha256": "8ed2a31d87d39b3e3655f1d74bd1ba92414d086825c258d360ece9d49f7c2f53",
       "mode": 420
     },
     {
@@ -3013,6 +3013,11 @@
     {
       "path": "assets/desktop/ghostty.desktop",
       "sha256": "3df9dbe7bcbbc7cdb5dd0e03d3c1b2eef26db8552b6384d487c14add172bc482",
+      "mode": 420
+    },
+    {
+      "path": ".config/modprobe/usb-audio.conf",
+      "sha256": "1bf9a4cfe1e3e64dca3842251f7d93f7fe4a3f7b239a4190d11790c8b7cadd76",
       "mode": 420
     }
   ]
