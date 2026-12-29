@@ -127,6 +127,7 @@ const CTRL_XML: &str = r#"
 pub struct Daemon {
     conn: DBusConnection,
     store: RefCell<NotificationStore>,
+    dnd_path: std::path::PathBuf,
     ui: Rc<NotifyUi>,
     activator: super::activation::Activator,
     activation: RefCell<Option<(u32, glib::JoinHandle<()>)>>,
@@ -153,9 +154,21 @@ fn activation_token() -> Option<String> {
 
 impl Daemon {
     pub fn start(app: &gtk4::Application) -> crate::common::Result<Rc<Self>> {
+        Self::start_with_state(
+            app,
+            crate::workflows::runtime::state()?.join("notifications/dnd"),
+        )
+    }
+
+    fn start_with_state(
+        app: &gtk4::Application,
+        dnd_path: std::path::PathBuf,
+    ) -> crate::common::Result<Rc<Self>> {
         let conn = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE)?;
         let cfg = NotifyConfig::load();
-        let store = RefCell::new(NotificationStore::new(cfg.clone()));
+        let mut store = NotificationStore::new(cfg.clone());
+        let dnd = std::fs::read_to_string(&dnd_path).is_ok_and(|value| value.trim() == "true");
+        store.dnd = dnd;
 
         let slot: Rc<RefCell<Option<Rc<Self>>>> = Rc::new(RefCell::new(None));
         let slot_ui = slot.clone();
@@ -232,10 +245,13 @@ impl Daemon {
         );
 
         let sounds = ui.sounds();
+        ui.set_dnd(dnd);
+        sounds.dnd.set(dnd);
         sounds.watch_power();
         let daemon = Rc::new(Self {
             conn,
-            store,
+            store: RefCell::new(store),
+            dnd_path,
             ui,
             activator: super::activation::Activator::default(),
             activation: RefCell::default(),
@@ -530,6 +546,10 @@ impl Daemon {
     fn set_dnd(&self, dnd: bool) {
         self.store.borrow_mut().dnd = dnd;
         self.sounds.dnd.set(dnd);
+        let value: &[u8] = if dnd { b"true" } else { b"false" };
+        if let Err(err) = crate::common::write_atomic(&self.dnd_path, value) {
+            eprintln!("Could not save Do Not Disturb state: {err}");
+        }
         if dnd {
             let ids = self.store.borrow().dnd_suppressed_ids();
             for id in ids {
@@ -900,7 +920,9 @@ mod protocol_tests {
             .build();
         app.register(gio::Cancellable::NONE).unwrap();
         context.block_on(async {
-            let daemon=Daemon::start(&app).unwrap();
+            let state = tempfile::tempdir().unwrap();
+            let dnd_path = state.path().join("dnd");
+            let daemon = Daemon::start_with_state(&app, dnd_path.clone()).unwrap();
             pause().await;
             let signals=Rc::new(RefCell::new(Vec::new()));let received=signals.clone();
             let _subscription=daemon.conn.subscribe_to_signal(None,Some(NOTIF_IFACE),None,Some(NOTIF_PATH),None,gio::DBusSignalFlags::NONE,move |signal|{
@@ -958,6 +980,7 @@ mod protocol_tests {
             let active=submit(vec![],HashMap::new()).await;
             assert!(daemon.ui.visible_toast(active));
             daemon.handle_ui_action(UiAction::ToggleDnd(true));
+            assert_eq!(std::fs::read_to_string(&dnd_path).unwrap(), "true");
             assert!(!daemon.ui.visible_toast(active));
             let requests=daemon.sounds.requests.get();
             for hints in [
@@ -989,6 +1012,7 @@ mod protocol_tests {
             assert!(daemon.ui.visible_toast(critical));
             assert_eq!(daemon.sounds.requests.get(),requests+1);
             daemon.handle_ui_action(UiAction::ToggleDnd(false));
+            assert_eq!(std::fs::read_to_string(&dnd_path).unwrap(), "false");
             daemon.handle_ui_action(UiAction::ToggleDnd(true));
             assert!(daemon.ui.visible_toast(critical));
             daemon.handle_ui_action(UiAction::ToggleDnd(false));
