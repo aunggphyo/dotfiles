@@ -1,6 +1,6 @@
 //! Waybar-only GTK 3 module. GTK acknowledges popup leases after cancelling tips.
 //! All GTK pointers and callbacks stay on GTK's main thread. Rust owns the state.
-#[path = "../../font_weight.rs"]
+#[path = "../../common/font_weight.rs"]
 mod font_weight;
 mod gtk3;
 mod running_apps;

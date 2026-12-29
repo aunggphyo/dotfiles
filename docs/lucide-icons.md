@@ -33,7 +33,7 @@ Generated formats have no runtime conversion or network dependency.
 
 ## Regeneration and deployment
 
-The development-only generator is implemented in [Rust](../src/icons/generate.rs).
+The development-only generator is implemented in [Rust](../src/icons/generate/mod.rs).
 From the repository root:
 
 ```sh

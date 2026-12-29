@@ -15,13 +15,13 @@
 @import url("appearance.css");
 
 /* Bar-only glass. Use the current theme's foreground for contrast in either mode. */
-@define-color bar_glass alpha(@waybar_surface, 0.94);
+@define-color bar_glass @popup_glass;
 @define-color bar_item alpha(@waybar_hover_text, 0.05);
 @define-color bar_hover alpha(@waybar_hover_text, 0.09);
 @define-color bar_active alpha(@waybar_hover_text, 0.11);
 @define-color bar_focus alpha(@waybar_hover_text, 0.12);
-@define-color bar_glass_hover alpha(mix(@waybar_surface, @waybar_hover_text, 0.09), 0.94);
-@define-color bar_glass_active alpha(mix(@waybar_surface, @waybar_hover_text, 0.11), 0.94);
+@define-color bar_glass_hover mix(@popup_glass, @popup_glass_tone, 0.09);
+@define-color bar_glass_active mix(@popup_glass, @popup_glass_tone, 0.11);
 
 * {
   font-family: "JetBrainsMono Nerd Font";
@@ -310,7 +310,7 @@ box:not(:hover)
 #status.standalone.item-focus,
 #controls.standalone:focus,
 #status.standalone:focus {
-  background-color: alpha(mix(@waybar_surface, @waybar_hover_text, 0.12), 0.94);
+  background-color: mix(@popup_glass, @popup_glass_tone, 0.12);
 }
 
 /* Keep icon and label feedback separate from the one item-sized highlight. */

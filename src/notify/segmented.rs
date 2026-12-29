@@ -242,7 +242,7 @@ fn arrow_value(a: &gtk4::Adjustment, increase: bool, custom: bool) -> f64 {
     if custom {
         a.value() + a.step_increment() * if increase { 1.0 } else { -1.0 }
     } else {
-        f64::from(crate::controls::stepped_level(
+        f64::from(crate::devices::controls::stepped_level(
             a.value() as u32,
             increase,
             a.upper() as u32,

@@ -7,8 +7,9 @@
 @define-color popup_hoverText rgba(240,240,242,1);
 @define-color popup_hoverBorder rgba(56,56,58,1);
 @define-color popup_accent rgba(240,240,242,1);
-@define-color popup_glass alpha(@popup_surface, 0.95);
-@define-color popup_glass_top alpha(mix(@popup_surface, @popup_hoverText, 0.025), 0.95);
+@define-color popup_glass alpha(@popup_surface, 0.75);
+@define-color popup_glass_tone alpha(@popup_hoverText, 0.75);
+@define-color popup_glass_top alpha(mix(@popup_surface, @popup_hoverText, 0.025), 0.75);
 menu,
 .menu,
 .context-menu,

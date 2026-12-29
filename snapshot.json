@@ -208,7 +208,7 @@
     },
     {
       "path": ".config/hypr/lua/user_overrides.lua",
-      "sha256": "2d762ca3bca10ac55e3a4accb9c7d08609017ca3a052eddf49d6a2f7d7f3d5fe",
+      "sha256": "6b4bd5a3b92bcd62b7bdc649993a746d399867fcb4421e7b5e03b6fb5ad644ed",
       "mode": 420
     },
     {
@@ -248,15 +248,15 @@
     },
     {
       "path": ".config/hypr/rofi/.current_wallpaper",
-      "link": "../../../assets/wallpapers/graphite-blue-alpine-lake.png"
+      "link": "../../../assets/wallpapers/moonrise-over-bagan.png"
     },
     {
       "path": ".config/hypr/rofi/.current_wallpaper_eDP-1",
-      "link": "../../../assets/wallpapers/graphite-blue-alpine-lake.png"
+      "link": "../../../assets/wallpapers/moonrise-over-bagan.png"
     },
     {
       "path": ".config/hypr/rofi/.current_wallpaper_focused",
-      "link": "../../../assets/wallpapers/graphite-blue-alpine-lake.png"
+      "link": "../../../assets/wallpapers/moonrise-over-bagan.png"
     },
     {
       "path": ".config/hypr/rofi/0-shared-fonts.rasi",
@@ -395,7 +395,7 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "8d7be6635d6bec38c0bef37facdb9829c4c247c225164a9eece31dcb4404361e",
+      "sha256": "3956dd2d7b81125baa76b00954bba0127493c7d987d58aae315493e54d042120",
       "mode": 420
     },
     {
@@ -475,7 +475,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_window_rules.lua",
-      "sha256": "7664ba106bde5b30ac13886086e2e9ea638df52c23728c01df5f98442b38721b",
+      "sha256": "c37ceb497d69c964d61090df4dd4b4c454ac79a156cb3cc79442bfe61cbafd62",
       "mode": 420
     },
     {
@@ -485,12 +485,12 @@
     },
     {
       "path": ".config/hypr/wallpaper_effects/.wallpaper_current",
-      "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
+      "sha256": "da6c1d4af2d6ae8c7dc16a86bb0c97f681fd9b5c073b69f8e9af8614b350c988",
       "mode": 420
     },
     {
       "path": ".config/hypr/wallpaper_effects/.wallpaper_modified",
-      "sha256": "b3409c81148dac4f3a22f82dcc579e422a5ce28edbd3898c6f5f3ed541d58cae",
+      "sha256": "da6c1d4af2d6ae8c7dc16a86bb0c97f681fd9b5c073b69f8e9af8614b350c988",
       "mode": 420
     },
     {
@@ -545,7 +545,7 @@
     },
     {
       "path": ".config/waybar/config",
-      "sha256": "7109f7423d93e7084ea932a13b885814f2cf78957abc2ceded4e3f8ac89f7a86",
+      "sha256": "ec0dc266ccf3f1e3ebd596abca6a91543a3922fcae33500c8e67706a196e53fa",
       "mode": 420
     },
     {
@@ -565,7 +565,7 @@
     },
     {
       "path": ".config/waybar/popup.css",
-      "sha256": "aac07a55e49491696c1dd4b525ef425e9e6c4ab53472b5381b0e30f34ec32bfe",
+      "sha256": "eeee7b867de8f55c58843a029a8fc50f6608067ea94c92a2afb0f1622710e7b1",
       "mode": 420
     },
     {
@@ -575,7 +575,7 @@
     },
     {
       "path": ".config/waybar/style.css",
-      "sha256": "9a70a8e93eea990f586a3b3e9806155e75d8aa5154731abbcdd32d1c6709d57e",
+      "sha256": "7a8bc33aaba048039fe59bf607d35ac6b106fd5354277d8c47950fe6746500e6",
       "mode": 420
     },
     {
@@ -745,7 +745,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "32b823d9b8c1b84c87bde20f9342b96fc083c02295e0a0ff793d322bee4a0f47",
+      "sha256": "64c9e2973c513fbf09c940efef79d35fd8411aea01926c61ce9dd24fcb9a4ab9",
       "mode": 420
     },
     {
@@ -853,7 +853,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "b5434b29dc2f2f5b427a6ca5f35bf24f96c5d0ba1341700f4f26fc2fe7224016",
+      "sha256": "94aef2d94cf239477fe77740f2a76ccc143be75e70e317e4d3fd4b392f53d316",
       "mode": 420
     },
     {
@@ -916,7 +916,7 @@
     },
     {
       "path": ".config/quickshell/overview/common/widgets/StyledToolTipContent.qml",
-      "sha256": "dd1a63be7ee34fb47e3076c1eab52ff01a0a5d80752d4355f13efa301c31c7f3",
+      "sha256": "5f82c3df1a63423abb9863b6d0ff5dcbfee0486b9efee14060063a9aed1ae39a",
       "mode": 420
     },
     {
@@ -1070,12 +1070,12 @@
     },
     {
       "path": ".config/quickshell/shared/PopupTheme.qml",
-      "sha256": "7aee8413494b5b02ae581d37de2ecfc9a13997c1d9af7771a935cd4abfc70ec4",
+      "sha256": "84fdc853c24da15fbc5da6b052618814047cc8006c094aadab0a789109c8828e",
       "mode": 420
     },
     {
       "path": ".config/quickshell/shared/popup_defaults.json",
-      "sha256": "4c7f471e005c888694e0806163e64c29faee58fa8a6fc7f26c179269793b3f49",
+      "sha256": "5c023f66b125239cd1a716808c8a6efefed2847fa5fb57dc78ea7e8aa9006782",
       "mode": 420
     },
     {
@@ -1097,7 +1097,7 @@
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "724ca6d16d5dfc8f221fd70695b72ff9fb84827fe06fc797ce332e11d03b9681",
+      "sha256": "c9d3d531e114f738e1b3edfb1acf99891118a3e0a4b30e66476e7e5b1fd624af",
       "mode": 420
     },
     {
@@ -2413,6 +2413,11 @@
       "mode": 420
     },
     {
+      "path": "assets/wallpapers/moonrise-over-bagan.png",
+      "sha256": "da6c1d4af2d6ae8c7dc16a86bb0c97f681fd9b5c073b69f8e9af8614b350c988",
+      "mode": 420
+    },
+    {
       "path": ".config/systemd/user/waybar.service.d/tooltips.conf",
       "sha256": "d10f1e41bb892bcefc69a08a55d6b4d706db1a6bb01855924b1b2c528bb28dbb",
       "mode": 420
@@ -2574,7 +2579,7 @@
     },
     {
       "path": ".config/quickshell/shared/SpotlightPopup.qml",
-      "sha256": "fa3eb3232eaae5b1c0e844d37ee2716dd7de93d98c573a13ec4bfab38de8a1e3",
+      "sha256": "b4bee817b6ee52b0d1c3da6656f2d5e82a04a7325fe71873c0f97ff6762d9c85",
       "mode": 420
     },
     {
@@ -2748,7 +2753,7 @@
     },
     {
       "path": ".config/quickshell/shared/Connectivity.qml",
-      "sha256": "e87169cf144a3af1b03f202d85329fabd3c9eb5c8b279918eb50db9dec3d565d",
+      "sha256": "ec633d77481b80acb2314c42797d8127cc06f44af65b91347eaf65f036e0394d",
       "mode": 420
     },
     {

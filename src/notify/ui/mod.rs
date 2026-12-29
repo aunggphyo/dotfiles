@@ -8,7 +8,7 @@ use super::motion::{MotionBin, TOKENS, backdrop_input, motion_enabled};
 use super::popup::Anchor;
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use super::toasts::ToastStack;
-use crate::{brightness, bus};
+use crate::{bus, common::font_weight, devices::brightness};
 use gio::glib::{self, ControlFlow, VariantDict};
 use gtk4::{
     Align, Application, Box as GtkBox, Button, CssProvider, EventControllerKey, IconTheme, Image,
@@ -36,9 +36,6 @@ pub enum UiAction {
 }
 
 type ActionCallback = Rc<dyn Fn(UiAction)>;
-
-#[path = "../font_weight.rs"]
-mod font_weight;
 
 fn heading_weight(label: &Label) {
     if font_weight::needs_medium(&label.text()) {
@@ -368,7 +365,7 @@ impl CardHandle {
         let level = param.progress.unwrap_or(0).max(0) as u32;
         self.percentage.set_text(&format!("{level}%"));
         self.segmented.set_upper(if volume {
-            f64::from(crate::controls::OUTPUT_VOLUME_MAX)
+            f64::from(crate::devices::controls::OUTPUT_VOLUME_MAX)
         } else {
             100.
         });
@@ -771,7 +768,7 @@ enum Hardware {
 impl Hardware {
     fn maximum(self) -> u32 {
         match self {
-            Self::Volume => crate::controls::OUTPUT_VOLUME_MAX,
+            Self::Volume => crate::devices::controls::OUTPUT_VOLUME_MAX,
             Self::Microphone | Self::Brightness => 100,
         }
     }
@@ -779,7 +776,7 @@ impl Hardware {
     fn read(self) -> Option<(u32, bool)> {
         match self {
             Self::Brightness => brightness::read_percent().ok().map(|n| (n, false)),
-            _ => crate::controls::volume_state(matches!(self, Self::Microphone))
+            _ => crate::devices::controls::volume_state(matches!(self, Self::Microphone))
                 .ok()
                 .map(|(n, muted, _)| (n, muted)),
         }
@@ -794,7 +791,7 @@ impl Hardware {
             Self::Volume => cmd.args([
                 "--allow-boost",
                 "--set-limit",
-                &crate::controls::OUTPUT_VOLUME_MAX.to_string(),
+                &crate::devices::controls::OUTPUT_VOLUME_MAX.to_string(),
             ]),
             _ => cmd.arg("--default-source"),
         };
@@ -952,7 +949,8 @@ impl HardwareRow {
             loop {
                 let revision = row.mute_revision.get();
                 let state =
-                    gio::spawn_blocking(move || crate::controls::volume_state(mic).ok()).await;
+                    gio::spawn_blocking(move || crate::devices::controls::volume_state(mic).ok())
+                        .await;
                 if revision == row.mute_revision.get() {
                     if !row.writing.get() {
                         row.root.set_sensitive(matches!(state, Ok(Some(_))));
@@ -1985,9 +1983,9 @@ impl NotifyUi {
             self.user_provider.load_from_path(&path);
         } else {
             self.user_provider.load_from_string(
-                &include_str!("../../.config/arch/notifications/style.css").replace(
+                &include_str!("../../../.config/arch/notifications/style.css").replace(
                     r#"@import url("../../waybar/popup.css");"#,
-                    include_str!("../../.config/waybar/popup.css"),
+                    include_str!("../../../.config/waybar/popup.css"),
                 ),
             );
         }
@@ -2757,11 +2755,14 @@ mod quick_settings_tests {
             .downcast::<gdk::Monitor>()
             .unwrap();
         let connector = monitor.connector().unwrap();
+        // Let the asynchronous hardware probes populate the retained rows
+        // before measuring page changes during the first presentation.
+        settle();
         cc.quick.toggle(&connector, 44, 50);
         cc.refresh_hardware();
         settle();
         let quick = &cc.quick;
-        assert_eq!(quick.window.width(), 350);
+        assert_eq!(quick.window.width(), 700);
         assert_eq!(
             quick.window.margin(Edge::Top)
                 + quick
@@ -2798,29 +2799,65 @@ mod quick_settings_tests {
             (quick.window.width(), quick.window.height()),
             (width, height)
         );
-        let root = quick
-            .window
-            .child()
-            .unwrap()
-            .first_child()
-            .and_downcast::<gtk4::Overlay>()
-            .unwrap()
-            .child()
-            .and_downcast::<gtk4::Stack>()
-            .unwrap()
-            .visible_child()
-            .unwrap();
+        let audio = quick.content.parent().unwrap().parent().unwrap();
+        let display_column = quick.backlights.parent().unwrap().parent().unwrap();
+        let columns = audio.parent().unwrap();
+        let root = columns.parent().unwrap().parent().unwrap();
+        assert!(root.has_css_class("quick-settings"));
+        let bounds = |widget: &gtk4::Widget| widget.compute_bounds(&root).unwrap();
+        assert_eq!(bounds(&audio).width(), 350.);
+        assert_eq!(bounds(&display_column).width(), 350.);
+        assert_eq!(bounds(&audio).y(), bounds(&display_column).y());
+        assert_eq!(bounds(&display_column).x(), 350.);
+        let mut edge = 0.;
+        let mut center = None;
+        let mut dividers = Vec::new();
         let mut child = root.first_child();
-        let mut separators = 0;
         while let Some(widget) = child {
             child = widget.next_sibling();
-            if widget.is::<Separator>() {
-                let bounds = widget.compute_bounds(&root).unwrap();
-                assert_eq!((bounds.x(), bounds.width()), (0.0, 350.0));
-                separators += 1;
-            }
+            let line = if widget.is::<Separator>() {
+                let line = bounds(&widget);
+                assert_eq!((line.x(), line.width(), line.height()), (0., 700., 1.));
+                line
+            } else {
+                let divider = widget.last_child().and_downcast::<Separator>().unwrap();
+                let line = bounds(divider.upcast_ref());
+                assert_eq!(line.width(), 1.);
+                assert_eq!(line.x(), *center.get_or_insert(line.x()));
+                assert!((line.x() - 350.).abs() <= 1.);
+                dividers.push(divider);
+                line
+            };
+            assert_eq!(line.y(), edge);
+            edge += line.height();
         }
-        assert_eq!(separators, 4);
+        assert_eq!(edge, root.height() as f32);
+        let sliders = root.last_child().unwrap().first_child().unwrap();
+        let strength = sliders.first_child().unwrap();
+        let opacity = sliders.last_child().unwrap();
+        assert_eq!(bounds(&strength).width(), 350.);
+        assert_eq!(bounds(&opacity).x(), 350.);
+        let slider_width = cc.volume.scale.widget.width();
+        assert_eq!(cc.backlight.scale.widget.width(), slider_width);
+        quick.fit_width(715, Some(50));
+        settle();
+        assert_eq!(quick.window.width(), 350);
+        assert!(dividers.iter().all(|line| !line.is_visible()));
+        assert!(bounds(&audio).y() < bounds(&display_column).y());
+        assert!(bounds(&strength).y() < bounds(&opacity).y());
+        assert_eq!(cc.volume.scale.widget.width(), slider_width);
+        assert_eq!(cc.backlight.scale.widget.width(), slider_width);
+        quick.fit_width(320, None);
+        settle();
+        assert!(quick.window.width() <= 304);
+        assert_eq!(cc.volume.scale.widget.width(), slider_width);
+        quick.fit_width(716, Some(50));
+        settle();
+        assert_eq!(quick.window.margin(Edge::Left), 8);
+        assert_eq!(quick.window.width(), width);
+        assert_eq!(quick.window.height(), height);
+        quick.fit_width(monitor.geometry().width(), Some(50));
+        settle();
         assert_eq!(
             quick
                 .output
@@ -2912,6 +2949,21 @@ mod quick_settings_tests {
                 assert!(!quick.is_open());
             }
         }
+        // Simulate a shorter logical work area without changing display scale.
+        let available = height - 100;
+        quick.toggle(&connector, monitor.geometry().height() - available, 50);
+        settle();
+        let scroll = root
+            .ancestor(gtk4::ScrolledWindow::static_type())
+            .and_downcast::<gtk4::ScrolledWindow>()
+            .unwrap();
+        let adjustment = scroll.vadjustment();
+        assert!(quick.window.height() <= available);
+        assert!(adjustment.upper() > adjustment.page_size());
+        adjustment.set_value(adjustment.upper());
+        settle();
+        assert!(adjustment.value() > 0.);
+        quick.close();
         quick.window.close();
         cc.window.close();
         gtk4::style_context_remove_provider_for_display(&display, &provider);

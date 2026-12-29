@@ -16,6 +16,8 @@ Scope {
         path: loader.active ? loader.defaultsPath : ""
         preload: loader.active
         blockLoading: false
+        watchChanges: loader.active
+        onFileChanged: { reload(); refresh.restart() }
         onLoaded: {
             if (!loader.ready)
                 try { loader.values = JSON.parse(text()) } catch (e) {}

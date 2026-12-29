@@ -531,6 +531,8 @@ pub(super) struct QuickSettings {
     pub output: Rc<DeviceSelector>,
     pub input: Rc<DeviceSelector>,
     system: Rc<system::SystemControls>,
+    main_scroll: gtk4::ScrolledWindow,
+    rows: [(gtk4::Box, gtk4::Separator); 4],
     languages: gtk4::Box,
     language_busy: Cell<bool>,
     language_revision: Cell<u64>,
@@ -553,6 +555,10 @@ pub(super) fn quick_symbol(name: &str, size: i32) -> gtk4::Image {
             css.with_file_name("icons")
                 .join(format!("lucide-{name}-symbolic.svg")),
         );
+        if !file.query_exists(gio::Cancellable::NONE) {
+            image.set_icon_name(Some(crate::icons::symbolic(name)));
+            return image;
+        }
         // Load this exact SVG so GTK cannot substitute a themed system icon.
         let load = move |image: &gtk4::Image| {
             let paintable = gtk4::IconPaintable::for_file(&file, size, image.scale_factor());
@@ -593,7 +599,52 @@ pub(super) fn hardware_section(
     (section, percent)
 }
 
+// Each grid cell keeps the original panel width, including quick-content padding.
+const COLUMN_WIDTH: i32 = 350;
+
+fn column(title: &str, controls: &gtk4::Box) -> gtk4::Box {
+    let column = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    column.set_valign(gtk4::Align::Start);
+    let heading = gtk4::Label::new(Some(title));
+    heading.set_xalign(0.);
+    heading.add_css_class("quick-system-row");
+    column.append(&heading);
+    column.append(controls);
+    column
+}
+
 impl QuickSettings {
+    pub(super) fn fit_width(&self, screen: i32, left: Option<i32>) {
+        let inset = crate::waybar::popup::INSET;
+        let available = (screen - 2 * inset).max(1);
+        let wide = available >= 2 * COLUMN_WIDTH;
+        let width = if wide {
+            2 * COLUMN_WIDTH
+        } else {
+            available.min(COLUMN_WIDTH)
+        };
+        // A menu is positioned relative to its anchor in the previous layout.
+        if self.main_scroll.min_content_width() != width {
+            for selector in self.selectors() {
+                selector.close();
+            }
+        }
+        for (row, divider) in &self.rows {
+            divider.set_visible(wide);
+            row.set_orientation(if wide {
+                gtk4::Orientation::Horizontal
+            } else {
+                gtk4::Orientation::Vertical
+            });
+            row.set_homogeneous(wide);
+        }
+        self.main_scroll.set_min_content_width(width);
+        if let Some(left) = left {
+            self.window
+                .set_margin(Edge::Left, left.clamp(0, (screen - width - inset).max(0)));
+        }
+    }
+
     pub fn new(app: &gtk4::Application) -> Rc<Self> {
         let window = gtk4::Window::builder()
             .application(app)
@@ -611,7 +662,7 @@ impl QuickSettings {
         window.set_layer(Layer::Overlay);
         window.set_keyboard_mode(KeyboardMode::Exclusive);
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        root.set_width_request(350);
+        root.set_width_request(COLUMN_WIDTH);
         root.add_css_class("quick-settings");
         let header = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
         header.add_css_class("quick-header");
@@ -625,7 +676,8 @@ impl QuickSettings {
         update.update_property(&[gtk4::accessible::Property::Label("Update Dotfiles")]);
         header.append(&title);
         header.append(&update);
-        root.append(&header);
+        let header_row = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        header_row.append(&header);
         let language_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
         language_row.add_css_class("quick-language-row");
         language_row.append(&quick_symbol("languages", 18));
@@ -639,26 +691,55 @@ impl QuickSettings {
         languages.add_css_class("quick-languages");
         languages.set_valign(gtk4::Align::Center);
         language_row.append(&languages);
-        root.append(&language_row);
-        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-        let content = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
-        content.add_css_class("quick-content");
-        root.append(&content);
-        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        header_row.append(&language_row);
         let stack = gtk4::Stack::new();
         stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
         stack.set_hhomogeneous(true);
         stack.set_vhomogeneous(true);
-        stack.add_named(&root, Some("main"));
+        let main_scroll = gtk4::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::Automatic)
+            .propagate_natural_height(true)
+            .child(&root)
+            .build();
+        stack.add_named(&main_scroll, Some("main"));
         let sounds = sounds::Controls::new(&stack, &window);
-        root.append(&sounds.section);
-        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let system = system::SystemControls::new();
+        let columns = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+
+        let audio = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
+        audio.add_css_class("quick-content");
+        let content = gtk4::Box::new(gtk4::Orientation::Vertical, audio.spacing());
+        audio.append(&content);
+        audio.append(&sounds.section);
+        columns.append(&column("Audio", &audio));
+
         let backlights = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
         backlights.add_css_class("quick-content");
-        root.append(&backlights);
+        system.display.prepend(&backlights);
+        columns.append(&column("Display", &system.display));
+
+        // Keep the center line out of the column measurements. Each segment
+        // fills its row, leaving the junction pixel to the horizontal separator.
+        let grid_row = |row: gtk4::Box| {
+            let layer = gtk4::Overlay::new();
+            layer.set_child(Some(&row));
+            let divider = gtk4::Separator::new(gtk4::Orientation::Vertical);
+            divider.set_halign(gtk4::Align::Center);
+            divider.set_can_target(false);
+            layer.add_overlay(&divider);
+            root.append(&layer);
+            (row, divider)
+        };
+        let header = grid_row(header_row);
         root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-        let system = system::SystemControls::new();
-        root.append(system.widget());
+        let main = grid_row(columns);
+        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+        let rows = [
+            header,
+            main,
+            grid_row(system.appearance_controls.clone()),
+            grid_row(system.appearance_sliders.clone()),
+        ];
         let overlay = gtk4::Overlay::new();
         overlay.set_child(Some(&stack));
         let motion = MotionBin::new(&overlay);
@@ -682,6 +763,8 @@ impl QuickSettings {
             output,
             input,
             system,
+            main_scroll,
+            rows,
             languages,
             language_busy: Cell::new(false),
             language_revision: Cell::new(0),
@@ -761,7 +844,7 @@ impl QuickSettings {
             if let Some(q) = weak.upgrade() {
                 q.close();
                 gio::spawn_blocking(|| {
-                    let _ = crate::update::launch();
+                    let _ = crate::install::update::launch();
                 });
             }
         });
@@ -903,6 +986,12 @@ impl QuickSettings {
         let bottom = anchor.bottom;
         let left = anchor.left;
         self.window.set_monitor(Some(monitor));
+        // Only scroll when the controls exceed the available logical height.
+        let reserved =
+            anchor.distance.unwrap_or(crate::waybar::popup::GAP) + crate::waybar::popup::INSET;
+        self.main_scroll
+            .set_max_content_height((monitor.geometry().height() - reserved).max(1));
+        self.main_scroll.vadjustment().set_value(0.);
         // GDK and layer-shell use logical coordinates at every compositor scale.
         // Clamp the original anchor again if the output's logical width changes.
         let previous = self.monitor_geometry.borrow_mut().take();
@@ -912,17 +1001,16 @@ impl QuickSettings {
         let weak = Rc::downgrade(self);
         let signal = monitor.connect_geometry_notify(move |monitor| {
             if let Some(q) = weak.upgrade() {
-                if let Some(left) = left {
-                    let max =
-                        monitor.geometry().width() - q.window.width() - crate::waybar::popup::INSET;
-                    q.window.set_margin(Edge::Left, left.min(max.max(0)));
-                }
+                q.main_scroll
+                    .set_max_content_height((monitor.geometry().height() - reserved).max(1));
+                q.fit_width(monitor.geometry().width(), left);
                 q.system.refresh_displays(false);
             }
         });
         self.monitor_geometry
             .replace(Some((monitor.clone(), signal)));
         anchor.apply(&self.window);
+        self.fit_width(monitor.geometry().width(), left);
         // Keep GTK widgets between opens; discard only disconnected outputs.
         self.backdrops.borrow_mut().retain(|backdrop| {
             let keep = backdrop.monitor().is_some_and(|m| monitors.contains(&m));
@@ -1154,6 +1242,7 @@ impl QuickSettings {
                     q.refresh_languages();
                 }
                 if line.starts_with("configreloaded>>") {
+                    q.system.refresh_blur();
                     q.system.refresh_displays(true);
                     super::motion::refresh_preference().await;
                 }
@@ -1530,6 +1619,18 @@ mod tests {
             }
         };
         settle(Duration::from_millis(400));
+        let scale = &q.system.scale;
+        if scale.button.is_mapped() && scale.button.is_sensitive() {
+            scale.button.set_active(true);
+            settle(Duration::from_millis(250));
+            let anchor = scale.button.compute_bounds(&q.window).unwrap();
+            let menu = scale.menu.compute_bounds(&q.window).unwrap();
+            assert!(scale.menu.is_visible());
+            assert_eq!(menu.x().round(), anchor.x().round());
+            assert!(menu.x() + menu.width() <= q.window.width() as f32);
+            scale.close();
+        }
+
         for selector in [&q.output, &q.input] {
             let row = selector.list.first_child().expect("audio devices loaded");
             let revision = selector.revision.get();

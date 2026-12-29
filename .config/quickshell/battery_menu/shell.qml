@@ -166,7 +166,7 @@ ShellRoot {
             // ClippingRectangle accepts a single fill. Use the gradient midpoint.
             readonly property color tone: root.theme.hoverText ?? baseSurface
             readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
-            color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * 0.95)
+            color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * (root.theme.glassAlpha ?? 0.95))
             radius: (root.theme.panelRadius ?? 0)
             border.width: 1
             border.color: "transparent"

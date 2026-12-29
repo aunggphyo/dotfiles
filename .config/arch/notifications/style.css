@@ -414,7 +414,9 @@ switch.arch-soft-switch image {
 .quick-content {
   padding: 12px;
 }
-.quick-settings > separator {
+.quick-settings > separator,
+.quick-settings > overlay > separator.vertical {
+  min-width: 1px;
   min-height: 1px;
   margin: 0;
   padding: 0;

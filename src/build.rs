@@ -1,7 +1,7 @@
 use std::{env, path::PathBuf, process::Command};
 
 fn main() {
-    println!("cargo:rerun-if-changed=src/font_weight.rs");
+    println!("cargo:rerun-if-changed=src/common/font_weight.rs");
     println!("cargo:rerun-if-changed=src/waybar/native/gtk3.rs");
     println!("cargo:rerun-if-changed=src/waybar/native/tray.rs");
     println!("cargo:rerun-if-changed=src/waybar/native/running_apps.rs");

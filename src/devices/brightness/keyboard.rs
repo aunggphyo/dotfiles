@@ -143,7 +143,7 @@ pub fn control(action: &str) -> Result<()> {
     if action == "get" {
         println!("{value}%");
     } else {
-        crate::controls::notify_level(
+        crate::devices::controls::notify_level(
             "Keyboard brightness",
             "",
             &crate::icons::path("sun-dim"),

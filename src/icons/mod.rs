@@ -5,7 +5,7 @@ use std::{collections::HashMap, path::PathBuf, sync::OnceLock};
 fn manifest() -> &'static Value {
     static REGISTRY: OnceLock<Value> = OnceLock::new();
     REGISTRY.get_or_init(|| {
-        serde_json::from_str(include_str!("../assets/icons/lucide/manifest.json"))
+        serde_json::from_str(include_str!("../../assets/icons/lucide/manifest.json"))
             .expect("valid Lucide manifest")
     })
 }

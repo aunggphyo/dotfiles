@@ -9,14 +9,14 @@ pub const COMMANDS: &[Workflow] = &[
         former_path: "",
         usage: "[--list | --register | --verify | --delete | --fingers] [--finger NAME | --all] [--user NAME]",
         summary: "Register, list, verify or delete fingerprints through fprintd",
-        handler: crate::fingerprint::main,
+        handler: crate::devices::fingerprint::main,
     },
     Workflow {
         name: "airplanemode",
         former_path: "hypr/scripts/airplanemode.sh",
         usage: "[--toggle | --on | --off | --status]",
         summary: "Block or unblock Wi-Fi radios (airplane on means Wi-Fi off)",
-        handler: |args| crate::controls::airplanemode(args),
+        handler: |args| crate::devices::controls::airplanemode(args),
     },
     Workflow {
         name: "apply-whitesur",
@@ -37,7 +37,7 @@ pub const COMMANDS: &[Workflow] = &[
         former_path: "hypr/scripts/brightness.sh",
         usage: "[--get | --set PERCENT | --inc [STEP] | --dec [STEP] | --list | --json]",
         summary: "Read or adjust display brightness",
-        handler: crate::brightness::main,
+        handler: crate::devices::brightness::main,
     },
     Workflow {
         name: "brightnesskbd",
@@ -49,7 +49,7 @@ pub const COMMANDS: &[Workflow] = &[
     Workflow {
         name: "changeblur",
         former_path: "hypr/scripts/changeblur.sh",
-        usage: "[--toggle | --inc | --dec | --off | --low | --medium | --high | --ultra]",
+        usage: "[--toggle | --inc | --dec | --off | --low | --medium | --high | --ultra | --strength 0..40 | --opacity 20..100 | --status]",
         summary: "Adjust Hyprland blur presets",
         handler: |args| hardware::blur(args),
     },
@@ -527,7 +527,7 @@ pub const COMMANDS: &[Workflow] = &[
         former_path: "hypr/scripts/volume.sh",
         usage: "[--get | --get-icon | --inc | --dec | --inc-precise | --dec-precise | --toggle | --toggle-mic | --get-mic | --get-mic-icon | --mic-inc | --mic-dec]",
         summary: "Control speaker and microphone volume and mute",
-        handler: |args| crate::controls::volume(args),
+        handler: |args| crate::devices::controls::volume(args),
     },
     Workflow {
         name: "wallpaperdaemon",

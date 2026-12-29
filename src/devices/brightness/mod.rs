@@ -261,7 +261,7 @@ pub fn main(args: &[String]) -> Result<()> {
     let changed = matches!(action, Action::Set(_) | Action::Inc(_) | Action::Dec(_));
     let output = execute(Path::new(ROOT), action)?;
     if changed {
-        crate::controls::notify_level(
+        crate::devices::controls::notify_level(
             "Brightness",
             "",
             &crate::icons::path("sun"),

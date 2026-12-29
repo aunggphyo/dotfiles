@@ -1,3 +1,6 @@
+pub(crate) mod bus;
+pub(crate) mod font_weight;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{

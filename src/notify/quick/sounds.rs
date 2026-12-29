@@ -56,7 +56,6 @@ impl Controls {
     pub fn new(stack: &gtk4::Stack, window: &gtk4::Window) -> Rc<Self> {
         let engine = Rc::new(Sounds::default());
         let section = Row::new(Vertical, 6);
-        section.add_css_class("quick-content");
         let head = Row::new(Horizontal, 6);
         head.append(&title("Notification Sound"));
         let switch = system::switch("Notification Sound");

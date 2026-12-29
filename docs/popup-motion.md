@@ -76,10 +76,10 @@ Physical refresh-rate coverage was limited to 60 Hz. A temporary 2× headless ou
 - `snapshot.json`
 - `src/desktop/apps.rs`
 - `src/desktop/mod.rs`
-- `src/main.rs`
+- `src/cli/mod.rs`
 - `src/notify/motion.rs`
-- `src/notify/quick.rs`
-- `src/notify/ui.rs`
+- `src/notify/quick/mod.rs`
+- `src/notify/ui/mod.rs`
 - `src/waybar/battery.rs`
 - `src/waybar/calendar.rs`
 - `src/workflows/menus.rs`

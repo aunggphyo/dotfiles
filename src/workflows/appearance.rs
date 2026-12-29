@@ -160,6 +160,11 @@ fn refresh() -> Result<()> {
         )?;
     }
     super::wallpaper::colors(None)?;
+    reload_css();
+    Ok(())
+}
+
+pub(super) fn reload_css() {
     if let Ok(bus) = crate::bus::connect(gio::BusType::Session) {
         let _ = bus.call_sync(
             Some("org.arch.Notify"),
@@ -173,7 +178,6 @@ fn refresh() -> Result<()> {
             gio::Cancellable::NONE,
         );
     }
-    Ok(())
 }
 
 pub(super) fn palette() -> Option<&'static str> {

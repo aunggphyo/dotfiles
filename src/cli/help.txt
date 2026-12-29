@@ -1,0 +1,83 @@
+Arch — Minimal. Native. Fast.
+
+Usage: arch <command> [options]
+
+arch
+├── settings	Open desktop settings
+├── display	Open display settings
+│   ├── --get	Show focused monitor scale
+│   └── --scale FACTOR	Set and save focused monitor scale (1.2 = 120%)
+├── brightness	Control display brightness
+│   ├── --get	Show current brightness
+│   ├── --set PERCENT	Set brightness percentage
+│   ├── --inc [STEP]	Increase brightness
+│   ├── --dec [STEP]	Decrease brightness
+│   ├── --list	List backlight devices
+│   └── --json	Output brightness as JSON
+├── volume	Control audio
+{volume_tree}
+├── audio	Audio tools
+│   └── --visualizer	Render Cava input as Waybar JSON
+├── airplanemode	Control Wi-Fi radio blocking
+│   ├── --toggle	Toggle Wi-Fi radio blocking
+│   ├── --on	Block Wi-Fi radios
+│   ├── --off	Unblock Wi-Fi radios
+│   └── --status	Show Wi-Fi radio blocking status
+├── fingerprint	Register, verify and remove fingerprints
+│   ├── --register	Register a finger; --finger NAME selects it
+│   ├── --list	List registered fingerprints
+│   ├── --verify	Test a fingerprint
+│   ├── --delete	Delete --finger NAME or --all
+│   └── --fingers	List finger names
+├── calendar	Toggle the calendar
+│   └── grid YEAR ZERO_BASED_MONTH	Print the calendar grid for a month
+├── sound	Manage notification sounds and previews
+├── notifyd	Run the native Rust notification daemon
+├── notify-client	Control notifications and stream Waybar status
+├── weather	Print cached weather as Waybar JSON
+├── ssh	Open or focus SSH Manager (Super+C)
+│   └── manager [--add | --edit HOST | --sessions | --keys | --settings]	Open a manager view
+├── desktop	App discovery, themes and workspace helpers
+{desktop_tree}
+├── commands	List registered workflows
+│   └── --json	Print the catalog as JSON
+├── run NAME	Run a registered native workflow
+├── install	Install desktop components
+│   ├── --sddm	Install and select the SDDM theme
+│   ├── --binary	Preview CLI installation; --apply installs it
+│   ├── --calendar	Install calendar integration
+│   ├── --config	Deploy desktop configuration and CLI
+│   ├── --overwrite	Replace existing managed configuration files
+│   ├── --packages	Install desktop packages only
+│   ├── --skip-mirrors	Skip the Reflector mirror refresh
+│   ├── --dry-run	Preview desktop installation
+│   └── --apply	Apply desktop installation with backups
+├── mirrors	Manage the Pacman mirror list (requires root)
+│   ├── --update	Refresh mirrors with Reflector
+│   └── --install	Seed mirror list and set ParallelDownloads
+├── doctor	Check dependencies and session status
+├── icons	Generate icon assets with the development feature
+├── check	Validate snapshot and configuration syntax
+├── update	Apply the current checkout and preserve local edits
+│   └── --refresh-mirrors	Run Reflector during this update (skipped by default)
+├── snapshot	Rebuild snapshot.json from repository files
+├── capture	Copy active desktop settings into this checkout
+├── seal	Refresh snapshot checksums after config edits
+├── clean	Choose cleanup targets in an interactive terminal menu
+│   ├── --all	Select all desktop cleanup categories
+│   ├── --backups	Delete Arch-generated user backups
+│   ├── --build	Run cargo clean in the Arch checkout
+│   ├── --package-caches	Clean Go, Cargo, Bun, npm, pnpm, and Yarn caches
+│   ├── --node-modules	Remove project node_modules under user-owned scan roots
+│   └── --dry-run	Preview without modifying anything
+└── clean-dev	Manage development backups and build artifacts
+
+Examples:
+  arch display --scale 1.2
+  arch install --sddm
+  arch install --binary --apply
+  arch airplanemode --toggle
+
+Use arch install --help for the full installation tree.
+Use arch commands and arch COMMAND --help for other workflows.
+The installed CLI prefers ~/dotfiles. ARCH_REPO overrides the repository path.

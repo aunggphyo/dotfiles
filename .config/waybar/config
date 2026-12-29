@@ -13,6 +13,7 @@
 "spacing": 3,
 "fixed-center": true,
 "ipc": true,
+"reload_style_on_change": true,
 "margin-top": 3,
 "margin-left": 6,
 "margin-right": 6,

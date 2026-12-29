@@ -760,7 +760,7 @@ pub fn quick_settings(args: &[String]) -> Result<()> {
         return edit(&config()?.join("hypr/configs").join(system[i].1));
     }
     match actions[i - system.len()].1 {
-        "update-dotfiles" => crate::update::launch(),
+        "update-dotfiles" => crate::install::update::launch(),
         "arrange-monitors" => super::displays::arrange(),
         "nwg-look" | "qt6ct" | "qt5ct" => launch(actions[i - system.len()].1, &[]),
         "rainbow-menu" => rainbow_menu(),

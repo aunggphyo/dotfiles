@@ -1,6 +1,6 @@
 //! Run as a child of the connectivity UI with a synthetic device model.
 use super::*;
-#[path = "../../src/connectivity/popup.rs"]
+#[path = "../../src/devices/connectivity/popup.rs"]
 mod popup;
 #[test]
 #[ignore = "invoked by the connectivity fixture"]

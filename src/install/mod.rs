@@ -4,6 +4,7 @@ mod merge;
 mod packages;
 mod sddm;
 pub(crate) mod thunar;
+pub(crate) mod update;
 
 use crate::common::*;
 use serde::{Deserialize, Serialize};
@@ -1199,7 +1200,7 @@ fn run_install(args: &[String], update: Option<&merge::Previous>) -> Result<()> 
     }
     match component {
         Some("--sddm") => return sddm::main(&options),
-        Some("--binary") => return crate::toolkit::install_binary(&options),
+        Some("--binary") => return crate::cli::toolkit::install_binary(&options),
         Some("--calendar") => return crate::waybar::calendar::install(&options),
         Some("--docker-bridge") => return docker_bridge::main(&options),
         _ => (),
@@ -1330,6 +1331,11 @@ Examples:
         )?;
         if current_home {
             install_usb_audio_config(&repo, apply, opt.force, &mut RealSystem)?;
+        }
+        if current_home && apply {
+            // The palette can be locally generated and kept by the merge.
+            // Refresh its background tokens before the new Waybar CSS loads.
+            crate::desktop::sync_glass(&target.join(".config"))?;
         }
         // Apply the desktop immediately; optional integrations below may fail.
         activate_desktop(

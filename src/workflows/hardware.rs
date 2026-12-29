@@ -53,7 +53,7 @@ pub fn touchpad(args: &[String]) -> Result<()> {
 
 pub fn keyboard_light(args: &[String]) -> Result<()> {
     let action = action(args, "get", &["get", "inc", "dec", "cycle", "toggle"])?;
-    crate::brightness::keyboard::control(action)
+    crate::devices::brightness::keyboard::control(action)
 }
 
 const POWER: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -335,6 +335,28 @@ pub fn nightlight(args: &[String]) -> Result<()> {
 }
 
 pub fn blur(args: &[String]) -> Result<()> {
+    use super::blur::{self, Blur};
+    match args {
+        [flag] if flag == "--status" => {
+            println!(
+                "{}",
+                json!({"blur": Blur::current()?, "opacity": blur::opacity()})
+            );
+            return Ok(());
+        }
+        [flag, value] if flag == "--opacity" => {
+            return blur::set_opacity(value.trim_end_matches('%').parse()?);
+        }
+        [flag, value] if flag == "--strength" => {
+            let size = value.parse::<u8>()?;
+            if size > 40 {
+                return fail("Blur strength must be 0–40 px");
+            }
+            Blur::change(|b| b.size = size)?;
+            return Ok(());
+        }
+        _ => {}
+    }
     let action = action(
         args,
         "toggle",
@@ -343,30 +365,29 @@ pub fn blur(args: &[String]) -> Result<()> {
             "max", "0", "1", "2", "3", "4",
         ],
     )?;
-    let _lock = lock("blur")?;
-    let enabled = hypr(&["getoption", "decoration:blur:enabled"])?["bool"]
-        .as_bool()
-        .unwrap_or(false);
-    let passes = hypr(&["getoption", "decoration:blur:passes"])?["int"]
-        .as_u64()
-        .unwrap_or(0)
-        .min(4) as usize;
-    let current = if enabled { passes } else { 0 };
-    let level = match action {
-        "inc" => (current + 1).min(4),
-        "dec" => current.saturating_sub(1),
-        "on" | "medium" | "med" | "normal" | "2" => 2,
-        "off" | "0" => 0,
-        "low" | "1" => 1,
-        "high" | "3" => 3,
-        "ultra" | "max" | "4" => 4,
-        _ => (current + 1) % 5,
-    };
-    eval(&format!(
-        "hl.config({{ decoration = {{ blur = {{ enabled = {}, size = {}, passes = {level}, ignore_opacity = true, xray = false, new_optimizations = true }} }} }})",
-        level > 0,
-        [0, 3, 6, 8, 10][level]
-    ))?;
+    let mut level = 0;
+    Blur::change(|blur| {
+        let current = if blur.enabled {
+            usize::from(blur.passes.min(4))
+        } else {
+            0
+        };
+        level = match action {
+            "inc" => (current + 1).min(4),
+            "dec" => current.saturating_sub(1),
+            "on" | "medium" | "med" | "normal" | "2" => 2,
+            "off" | "0" => 0,
+            "low" | "1" => 1,
+            "high" | "3" => 3,
+            "ultra" | "max" | "4" => 4,
+            _ => (current + 1) % 5,
+        };
+        blur.enabled = level > 0;
+        if blur.enabled {
+            blur.size = [0, 3, 6, 8, 10][level];
+            blur.passes = level as u8;
+        }
+    })?;
     notify("Blur", ["Off", "Low", "Medium", "High", "Ultra"][level]);
     Ok(())
 }
