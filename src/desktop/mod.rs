@@ -1,4 +1,5 @@
 mod apps;
+mod hyprview;
 mod overview;
 mod popup_theme;
 pub(crate) use popup_theme::{rofi_theme, sync_appearance, theme as popup_palette};
@@ -39,6 +40,7 @@ pub fn main(args: &[String]) -> Result<()> {
         }
         [flag] if flag == "--help" || flag == "-h" => main(&[]),
         [command, rest @ ..] if command == "popup-theme" => popup_theme::main(rest),
+        [command] if command == "hyprview-layout" => hyprview::worker(),
         [command] if command == "overview-snapshot" => overview::snapshot(),
         [command, flag] if command == "overview-snapshot" && flag == "--watch" => overview::watch(),
         [command] if command == "rofi-apps" => apps::rofi(),

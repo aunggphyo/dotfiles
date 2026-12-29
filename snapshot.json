@@ -984,73 +984,13 @@
       "mode": 420
     },
     {
-      "path": ".config/quickshell/qs_hyprview/layouts/BandsLayout.qml",
-      "sha256": "eacfb493c790b9fd6a543323792da8a728d3ca7f483ef5fa549dc835e71e94e8",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/ColumnarLayout.qml",
-      "sha256": "a0b21e790d605ab25db4c24878e83589f3734c0d0da0782fa303d55156dffb11",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/HeroLayout.qml",
-      "sha256": "c47be8c9e93393867cb054613d997daabf2e4787fceb8163d222f6a2fc75ad61",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/JustifiedLayout.qml",
-      "sha256": "7842771c8c44aa90bb03d8da545768a51fe499e8773c64124821bf28367b848c",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/LayoutsManager.qml",
-      "sha256": "f8ca0f489e490c2e370c558ea194f02fec4b0c733dc99cc03f1d55b232e32d31",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/MasonryLayout.qml",
-      "sha256": "5781dc687ff9401abf60455329abd90e31c77134d374a4c02ea11c2ea5af2170",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/SatelliteLayout.qml",
-      "sha256": "9334c3fd9b0d58d3f9e1689606ef13335c964a1fb29a384ab654ec708b3bcb1c",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/SmartGridLayout.qml",
-      "sha256": "79680b32f0ad478fb9ba9c8ead432e6716c22eb3c04636d49b1f92e77e4dd2a1",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/SpiralLayout.qml",
-      "sha256": "709a248ca8aeaf29774cfc1a2294d4bb57c307649d28b6bd4fe3e4a40f13d7e6",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/StarggeredLayout.qml",
-      "sha256": "d489ecb73513d93a13dfaed0a9a32c272df7f3847625f0c6ddbe617bc1dbd71a",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/VortexLayout.qml",
-      "sha256": "0854e9962471a026a5e406eb2f04d106fa90c919fe454f8e393430d3a9105fce",
-      "mode": 420
-    },
-    {
-      "path": ".config/quickshell/qs_hyprview/layouts/qmldir",
-      "sha256": "86e021de5df93e3937b87093ec6fa1bcffe0c92f6507827296ef1ca6e4efbb2c",
-      "mode": 420
-    },
-    {
       "path": ".config/quickshell/qs_hyprview/license",
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "mode": 420
     },
     {
       "path": ".config/quickshell/qs_hyprview/modules/Hyprview.qml",
-      "sha256": "2413cfd65622107bf9a8b0a9e5af0999ae85c1dcb7e61c5e04dcfb7b800f2996",
+      "sha256": "5145e8a864838808c1b5189ed9d889f6225a450a6556e024482a736f71106af2",
       "mode": 420
     },
     {

@@ -24,6 +24,18 @@ pub(crate) const RETIRED_LAUNCHERS: &[&str] = &[
     ".local/share/applications/io.github.arch.CleanupManager.desktop",
 ];
 const RETIRED_POPUPS: &[&str] = &[
+    ".config/quickshell/qs_hyprview/layouts/BandsLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/ColumnarLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/HeroLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/JustifiedLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/LayoutsManager.qml",
+    ".config/quickshell/qs_hyprview/layouts/MasonryLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/SatelliteLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/SmartGridLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/SpiralLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/StarggeredLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/VortexLayout.qml",
+    ".config/quickshell/qs_hyprview/layouts/qmldir",
     ".config/quickshell/spotlight_menus/Cleanup.qml",
     ".config/quickshell/ssh_manager/shell.qml",
     ".config/hypr/rofi/config-ssh.rasi",

@@ -6,7 +6,6 @@ import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Qt5Compat.GraphicalEffects
-import "../layouts"
 import "."
 
 PanelWindow {
@@ -135,6 +134,32 @@ PanelWindow {
         }
     }
 
+    // A worker belongs to one open switcher. Keep Wayland handles in Qt.
+    Timer {
+        id: restartDelay
+        interval: 500
+    }
+
+    Process {
+        id: layoutWorker
+        command: [Quickshell.env("HOME") + "/.local/bin/arch", "desktop", "hyprview-layout"]
+        stdinEnabled: true
+        running: root.isActive && !restartDelay.running
+        property bool ready: false
+        onStarted: {
+            ready = true
+            windowLayoutModel.submitted = -1
+            Qt.callLater(windowLayoutModel.submit)
+        }
+        onExited: {
+            ready = false
+            if (root.isActive) restartDelay.restart()
+        }
+        stdout: SplitParser {
+            onRead: line => windowLayoutModel.accept(JSON.parse(line))
+        }
+    }
+
     // --- USER INTERFACE ---
     FocusScope {
         id: mainScope
@@ -149,7 +174,20 @@ PanelWindow {
             z: -2
         }
 
-        Keys.onPressed: (event) => {
+        Keys.onPressed: event => {
+            const navigation = event.modifiers & Qt.ControlModifier
+                ? [Qt.Key_H, Qt.Key_J, Qt.Key_K, Qt.Key_L]
+                : [Qt.Key_Right, Qt.Key_Left, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Up, Qt.Key_Down,
+                   Qt.Key_Return, Qt.Key_Enter]
+            if (windowLayoutModel.pending && navigation.includes(event.key)) {
+                windowLayoutModel.queuedKeys.push({ key: event.key, modifiers: event.modifiers })
+                event.accepted = true
+                return
+            }
+            handleKey(event)
+        }
+
+        function handleKey(event) {
             if (!root.isActive) return
 
             if (event.key === Qt.Key_Escape) {
@@ -287,9 +325,9 @@ PanelWindow {
                     property int currentIndex: 0
                     property string searchText: ""
 
-                    // Reset active thumb on searchText change
                     onSearchTextChanged: {
-                        currentIndex = (windowLayoutModel.count > 0) ? 0 : -1
+                        currentIndex = 0
+                        windowLayoutModel.queuedKeys = []
                     }
 
                     ScriptModel {
@@ -297,65 +335,56 @@ PanelWindow {
 
                         property int areaW: exposeArea.width
                         property int areaH: exposeArea.height
-                        property string query: exposeArea.searchText
-                        property string algo: root.lastLayoutAlgorithm
-                        property var rawToplevels: Hyprland.toplevels.values
-
-                        values: {
-                            // Bailout on wrong screen size
-                            if (areaW <= 0 || areaH <= 0) return []
-
-                            var q = (query || "").toLowerCase()
-                            var windowList = []
-                            var idx = 0
-
-                            if (!rawToplevels) return []
-
-                            for (var it of rawToplevels) {
-                                var w = it
-                                var clientInfo = w && w.lastIpcObject ? w.lastIpcObject : {}
-                                var workspace = clientInfo && clientInfo.workspace ? clientInfo.workspace : null
-                                var workspaceId = workspace && workspace.id !== undefined ? workspace.id : undefined
-
-                                // Filter invalid workspace or offscreen windows
-                                if (workspaceId === undefined || workspaceId === null) continue
-                                var size = clientInfo && clientInfo.size ? clientInfo.size : [0, 0]
-                                var at = clientInfo && clientInfo.at ? clientInfo.at : [-1000, -1000]
-                                if (at[1] + size[1] <= 0) continue
-
-                                // Text filtering
-                                var title = (w.title || clientInfo.title || "").toLowerCase()
-                                var clazz = (clientInfo["class"] || "").toLowerCase()
-                                var ic = (clientInfo.initialClass || "").toLowerCase()
-                                var app = (w.appId || clientInfo.initialClass || "").toLowerCase()
-
-                                if (q.length > 0) {
-                                    var match = title.indexOf(q) !== -1 || clazz.indexOf(q) !== -1 ||
-                                    ic.indexOf(q) !== -1 || app.indexOf(q) !== -1
-                                    if (!match) continue
+                        property int revision: 0
+                        property int submitted: -1
+                        property bool pending: false
+                        property var queuedKeys: []
+                        property var handles: Hyprland.toplevels.values
+                        readonly property var request: {
+                            if (!root.isActive || areaW <= 0 || areaH <= 0) return null
+                            const layout = root.lastLayoutAlgorithm
+                            const active = ["hero", "spiral", "satellite"].includes(layout)
+                                ? Hyprland.activeToplevel?.lastIpcObject?.address : null
+                            const windows = handles.map((win, index) => {
+                                const info = win.lastIpcObject ?? {}
+                                return {
+                                    index, workspace: info.workspace?.id ?? null,
+                                    y: info.at?.[1] ?? -1000,
+                                    width: info.size?.[0] ?? 0,
+                                    height: info.size?.[1] ?? 0,
+                                    active: !!active && info.address === active,
+                                    fields: [win.title || info.title || "", info["class"] || "",
+                                             info.initialClass || "", win.appId || ""]
                                 }
-
-                                windowList.push({
-                                    win: w,
-                                    clientInfo: clientInfo,
-                                    workspaceId: workspaceId,
-                                    width: size[0],
-                                    height: size[1],
-                                    originalIndex: idx++,
-                                    lastIpcObject: w.lastIpcObject
-                                })
-                            }
-
-                            // Sort by workspaceId, then originalIndex
-                            windowList.sort(function(a, b) {
-                                if (a.workspaceId < b.workspaceId) return -1
-                                if (a.workspaceId > b.workspaceId) return 1
-                                if (a.originalIndex < b.originalIndex) return -1
-                                if (a.originalIndex > b.originalIndex) return 1
-                                return 0
                             })
+                            return { layout, width: areaW, height: areaH, query: exposeArea.searchText, windows }
+                        }
 
-                            return LayoutsManager.doLayout(algo, windowList, areaW, areaH)
+                        onRequestChanged: {
+                            ++revision
+                            pending = !!request
+                            if (pending) {
+                                Qt.callLater(submit)
+                            } else {
+                                queuedKeys = []
+                                // Activation still uses the delegate after closing the panel.
+                                Qt.callLater(() => { if (!request) values = [] })
+                            }
+                        }
+
+                        function submit() {
+                            if (!layoutWorker.ready || !request || submitted === revision) return
+                            submitted = revision
+                            layoutWorker.write(JSON.stringify(Object.assign({ revision }, request)) + "\n")
+                        }
+
+                        function accept(reply) {
+                            if (!request || reply.revision !== revision) return
+                            values = reply.tiles.map(tile => Object.assign(tile, { win: handles[tile.index] }))
+                            pending = false
+                            const keys = queuedKeys
+                            queuedKeys = []
+                            for (const key of keys) mainScope.handleKey(key)
                         }
                     }
 
@@ -375,7 +404,7 @@ PanelWindow {
                             // Layout-generated coordinates
                             targetX: modelData.x
                             targetY: modelData.y
-                            targetZ: (visible && (exposeArea.currentIndex === index)) ? 1000: modelData.zIndex || 0
+                            targetZ: (visible && (exposeArea.currentIndex === index)) ? 1000: modelData?.zIndex || 0
                             targetRotation: modelData.rotation || 0
 
                             hovered: visible && (exposeArea.currentIndex === index)
