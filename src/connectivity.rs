@@ -1,4 +1,5 @@
 //! NetworkManager and BlueZ models for the resident connectivity popup.
+mod popup;
 use crate::{
     bus,
     common::{Result, fail},
@@ -12,7 +13,7 @@ use gio::{
     },
     prelude::*,
 };
-use serde::Deserialize;
+use popup::{Request, Ticket};
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
@@ -313,7 +314,7 @@ fn action_error(error: Box<dyn std::error::Error>) -> String {
 }
 
 struct WifiScan {
-    id: u32,
+    ticket: Ticket,
     waiting: HashSet<String>,
     error: Option<String>,
 }
@@ -325,7 +326,7 @@ struct Service {
     visible: Cell<bool>,
     network_visible: Cell<bool>,
     scan: RefCell<Option<WifiScan>>,
-    discovery_request: Cell<Option<u32>>,
+    discovery_request: Cell<Option<Ticket>>,
     discovery: Cell<bool>,
     busy_discovery: Cell<bool>,
     owned_discovery: RefCell<Vec<String>>,
@@ -360,6 +361,7 @@ impl Service {
                         bluetooth_snapshot(&conn)
                     }
                     .ok()
+                    .map(|data| popup::prepare(kind, data))
                 })
                 .await
                 .ok()
@@ -379,7 +381,8 @@ impl Service {
 
     // RequestScan only acknowledges the request. LastScan changes separately
     // on each radio, and may arrive before its method reply.
-    fn scan(self: &Rc<Self>, id: u32) {
+    fn scan(self: &Rc<Self>, ticket: Ticket) {
+        let id = ticket.id;
         if self.scan.borrow().is_some() {
             return;
         }
@@ -391,11 +394,11 @@ impl Service {
             .map(str::to_owned)
             .collect();
         if adapters.is_empty() {
-            emit(&json!({"completed":[{"id":id,"error":"No Wi-Fi adapter available."}]}));
+            emit(&json!({"completed":[ticket.finish(Some("No Wi-Fi adapter available.".into()))]}));
             return;
         }
         self.scan.replace(Some(WifiScan {
-            id,
+            ticket,
             waiting: adapters.iter().cloned().collect(),
             error: None,
         }));
@@ -409,7 +412,7 @@ impl Service {
                         .scan
                         .borrow()
                         .as_ref()
-                        .is_some_and(|scan| scan.id == id)
+                        .is_some_and(|scan| scan.ticket.id == id)
                 {
                     service.finish_scan(Some(&adapter), Some(action_error(error)));
                 }
@@ -433,8 +436,9 @@ impl Service {
                 return;
             }
         }
-        emit(&json!({"completed":[{"id":scan.id,"error":scan.error}]}));
-        *current = None;
+        if let Some(scan) = current.take() {
+            emit(&json!({"completed":[scan.ticket.finish(scan.error)]}));
+        }
     }
 
     fn discovery_ended(&self, adapter: &str) {
@@ -454,6 +458,7 @@ impl Service {
         }
         let service = self.clone();
         glib::MainContext::default().spawn_local(async move {
+            let mut error = None;
             loop {
                 let desired = service.discovery.get() && service.visible.get();
                 if desired == !service.owned_discovery.borrow().is_empty() {
@@ -484,7 +489,7 @@ impl Service {
                     }
                     if service.owned_discovery.borrow().is_empty() {
                         service.discovery.set(false);
-                        emit(&json!({"error":"Bluetooth discovery could not start."}));
+                        error = Some("Bluetooth discovery could not start.".into());
                     }
                 } else {
                     let adapters = service.owned_discovery.take();
@@ -501,7 +506,7 @@ impl Service {
                     }
                 }
             }
-            let completed = service.discovery_request.take().map(|id| json!([{"id":id}]));
+            let completed = service.discovery_request.take().map(|ticket| [ticket.finish(error)]);
             emit(&json!({"discovering":!service.owned_discovery.borrow().is_empty(),"completed":completed}));
             service.busy_discovery.set(false);
         });
@@ -527,11 +532,12 @@ impl Service {
                 return;
             }
             "scan" if req.kind == "network" => {
-                self.scan(req.id);
+                self.scan(req.ticket(&self.network.value.borrow()));
                 return;
             }
             "discover" => {
-                self.discovery_request.set(Some(req.id));
+                self.discovery_request
+                    .set(Some(req.ticket(&self.bluetooth.value.borrow())));
                 self.discovery.set(req.enabled);
                 self.discovery();
                 return;
@@ -552,30 +558,19 @@ impl Service {
                 &service.bluetooth
             };
             let state = model.value.borrow().clone();
+            let ticket = req.ticket(&state);
             let result = perform(&service.conn, &state, &req).await;
             if result.is_ok() && req.action == "power" && !req.enabled {
                 service.discovery.set(false);
                 service.discovery();
             }
             let error = result.err().map(action_error);
-            model
-                .completed
-                .borrow_mut()
-                .push(json!({"id":req.id,"error":error}));
+            model.completed.borrow_mut().push(ticket.finish(error));
             service.update(network);
         });
     }
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Request {
-    kind: String,
-    action: String,
-    key: String,
-    enabled: bool,
-    id: u32,
-}
 async fn invoke(
     conn: &DBusConnection,
     name: &str,

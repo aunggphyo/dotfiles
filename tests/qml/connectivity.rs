@@ -63,9 +63,12 @@ const HARNESS: &str = r###"
                     root.step = 4;
                 } else if (root.step === 4 && !root.pending["network:wifi"]) {
                     root.require(root.state.wifi && root.state.available.length === 40, "Authoritative Wi-Fi on");
+                    root.action("hidden", "", null);
+                    root.require(root.handingOffFocus, "Release focus before a network dialog");
                     root.toggle("bluetooth", root.monitor, root.distance, root.left, root.bottom);
+                    root.require(!root.handingOffFocus, "A previous dialog cannot take Bluetooth focus");
                     root.step = 5;
-                } else if (root.step === 5 && cardItem.height === popup.naturalContentHeight) {
+                } else if (root.step === 5 && !root.pending["network:hidden"] && cardItem.height === popup.naturalContentHeight) {
                     root.require(root.connectedDevices.length === 2 && root.pairedDevices.length === 4
                                  && root.availableDevices.length === 24, "Bluetooth groups");
                     root.require(root.connectedDevices[0].battery === 73 && root.connectedDevices[1].battery === null, "Optional battery metadata");

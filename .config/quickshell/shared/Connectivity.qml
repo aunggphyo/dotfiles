@@ -24,10 +24,10 @@ ShellRoot {
     property bool networkReady: false
     property bool bluetoothReady: false
     readonly property var state: network ? networkState : bluetoothState
-    readonly property var connectedDevices: bluetoothState?.devices.filter(item => item.connected) ?? []
-    readonly property var pairedDevices: bluetoothState?.devices.filter(item => item.paired && !item.connected) ?? []
-    readonly property var availableDevices: bluetoothState?.devices.filter(item => !item.paired && !item.connected) ?? []
-    readonly property bool bluetoothPowered: bluetoothState?.adapters.some(adapter => adapter.powered) ?? false
+    readonly property var connectedDevices: bluetoothState?.groups.connected.map(i => bluetoothState.devices[i]) ?? []
+    readonly property var pairedDevices: bluetoothState?.groups.paired.map(i => bluetoothState.devices[i]) ?? []
+    readonly property var availableDevices: bluetoothState?.groups.available.map(i => bluetoothState.devices[i]) ?? []
+    readonly property bool bluetoothPowered: bluetoothState?.powered ?? false
     property bool opened: false
     property string monitor: ""
     property int distance: 46
@@ -87,34 +87,29 @@ ShellRoot {
         if (pending[slot] || !backendStarted)
             return;
         const id = ++requestId;
-        const nativeDialog = ["hidden", "create", "information"].includes(operation)
-            || (network && operation === "connect" && !!state?.available.find(row => row.key === key)?.secure);
+        // Show immediate toggle feedback and release focus before a dialog opens.
         error = "";
         pending = Object.assign({}, pending, { [slot]: {
-            id, value, revision, nativeDialog, yieldFocus: nativeDialog || operation === "pair"
+            id, value, revision, yieldFocus: !!state?.dialogs[key || operation]
         } });
-        send({ kind, action: operation, key, enabled: value === true, id });
+        send({ kind, action: operation, key, enabled: value === true, id, revision });
     }
 
     function finish(completed) {
         if (!completed?.length)
             return;
         const jobs = Object.assign({}, pending);
-        let handoffComplete = false;
-        for (const job of completed)
-            for (const slot of Object.keys(jobs))
-                if (jobs[slot].id === job.id) {
-                    if (jobs[slot].revision === revision) {
-                        if (job.error)
-                            error = job.error;
-                        else if (jobs[slot].nativeDialog)
-                            handoffComplete = true;
-                    }
-                    delete jobs[slot];
-                    break;
-                }
-        if (handoffComplete && opened)
-            close();
+        for (const job of completed) {
+            if (jobs[job.slot]?.id !== job.id)
+                continue;
+            delete jobs[job.slot];
+            if (job.revision !== revision)
+                continue;
+            if (job.error)
+                error = job.error;
+            else if (job.close && opened)
+                close();
+        }
         pending = jobs;
     }
 
@@ -178,8 +173,6 @@ ShellRoot {
                 if (message.discovering !== undefined)
                     root.discovering = message.discovering;
                 root.finish(message.completed);
-                if (!message.kind && message.error && !root.network && root.opened)
-                    root.error = message.error;
             }
         }
     }
@@ -292,21 +285,6 @@ ShellRoot {
         }
     }
 
-    function deviceIcon(value) {
-        switch (value) {
-        case "audio-headset":
-        case "audio-headphones": return "headphones";
-        case "audio-speakers":
-        case "audio-card": return "speaker";
-        case "input-keyboard": return "keyboard";
-        case "input-mouse":
-        case "input-tablet": return "monitor";
-        case "phone": return "monitor";
-        case "computer": return "monitor";
-        default: return "bluetooth";
-        }
-    }
-
     component SignalStrength: Canvas {
         id: signalIcon
         property int strength: 0
@@ -400,9 +378,7 @@ ShellRoot {
             readonly property bool working: !!root.pending[root.kind + ":" + entryKey]
             enabled: !!entry && !working
             text: entry?.name ?? ""
-            status: working ? "Working…" : list.vpnList ? (entry?.active ? "Disconnect" : "Connect") : list.wireless
-                ? (list.activeNetwork ? "Connected" : entry?.profile ? "Saved" : (entry ? entry.signal + "%" : ""))
-                : (entry?.connected ? "Connected" : entry?.paired ? "Paired" : "")
+            status: working ? "Working…" : (entry?.status ?? "")
             statusColor: list.activeNetwork || entry?.connected ? (root.theme.success ?? "#8fa88b") : (root.theme.muted ?? "transparent")
             Accessible.name: row.text + (row.status ? ", " + row.status : "") + (entry?.secure ? ", secured" : "")
             onClicked: {
@@ -433,7 +409,7 @@ ShellRoot {
                     readonly property string deviceType: row.entry?.icon ?? ""
                     readonly property string systemIcon: ["input-mouse", "input-tablet", "phone"].includes(deviceType)
                         && Quickshell.hasThemeIcon(deviceType) ? deviceType : ""
-                    Icon { anchors.centerIn: parent; visible: !parent.systemIcon; text: list.vpnList ? "shield-check" : root.deviceIcon(parent.deviceType) }
+                    Icon { anchors.centerIn: parent; visible: !parent.systemIcon; text: list.vpnList ? "shield-check" : (row.entry?.glyph ?? "bluetooth") }
                     Image {
                         anchors.fill: parent
                         visible: !!parent.systemIcon
@@ -565,7 +541,7 @@ ShellRoot {
                             }
                             Column {
                                 width: parent.width
-                                visible: !!root.detailKey && (root.networkState?.connected.some(row => row.key === root.detailKey) ?? false)
+                                visible: !!root.networkState?.connectedKeys[root.detailKey]
                                 Action {
                                     x: 8; width: parent.width - 16; text: "Connection Information"; iconName: "info"
                                     onClicked: root.action("information", "", null)
@@ -602,8 +578,7 @@ ShellRoot {
                             Rule {}
                             Action {
                                 x: 8; width: parent.width - 16; text: "Ethernet"; iconName: "plug"
-                                status: root.networkState?.ethernet.some(iface => iface.connected) ? "Connected"
-                                    : root.networkState?.ethernet.length ? "Disconnected" : "Unavailable"
+                                status: root.networkState?.ethernetStatus ?? "Unavailable"
                                 enabled: false
                             }
                             Action {
@@ -651,7 +626,7 @@ ShellRoot {
                             }
                             Column {
                                 width: parent.width
-                                readonly property var device: root.bluetoothState?.devices.find(item => item.key === root.detailKey)
+                                readonly property var device: root.bluetoothState?.devices[root.bluetoothState.indices[root.detailKey]]
                                 visible: root.bluetoothPowered && !!device
                                 Label {
                                     x: 12; width: parent.width - 24; height: 24
@@ -661,11 +636,10 @@ ShellRoot {
                                 }
                                 Action {
                                     x: 8; width: parent.width - 16
-                                    text: parent.device?.connected ? "Disconnect" : parent.device?.paired ? "Connect" : "Pair"
+                                    text: parent.device?.actionLabel ?? "Pair"
                                     iconName: "bluetooth"
                                     enabled: !root.pending["bluetooth:" + root.detailKey]
-                                    onClicked: root.action(parent.device?.connected ? "disconnect" : parent.device?.paired ? "connect" : "pair",
-                                                           root.detailKey, null)
+                                    onClicked: root.action(parent.device.operation, root.detailKey, null)
                                 }
                                 Action {
                                     x: 8; width: parent.width - 16
@@ -685,8 +659,7 @@ ShellRoot {
                                 Label {
                                     x: 12; width: parent.width - 24; height: 28
                                     visible: root.infoKey === root.detailKey && !!parent.device
-                                    text: [parent.device?.address, parent.device?.connected ? "Connected"
-                                        : parent.device?.paired ? "Paired" : "Unpaired"].filter(Boolean).join(" · ")
+                                    text: parent.device?.info ?? ""
                                     color: root.theme.muted ?? "transparent"
                                     font.pixelSize: 11
                                 }
