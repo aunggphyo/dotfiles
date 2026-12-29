@@ -48,7 +48,7 @@ ShellRoot {
     property var snapshots: ({})
     readonly property var snapshot: snapshots[kind]
     readonly property bool loaded: !!snapshot
-    readonly property var rows: snapshot?.rows ?? []
+    readonly property var rows: snapshot?.entries ?? []
     property bool backendReady: false
     property bool pending: false
     property var queuedAction: null
@@ -56,25 +56,18 @@ ShellRoot {
     property int clipboardReserve: -1
     property Socket transport: null
     property alias selectedIndex: popup.selectedIndex
+    property var matches: null
+    property bool searching: false
+    property bool applyAfterSearch: false
     readonly property var results: {
         if (!snapshot)
             return [];
-        if (emoji && !query)
-            return snapshot.groups[category] ?? [];
-        if (!query)
-            return snapshot.entries;
-        const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-        const output = [];
-        for (let index = 0; index < rows.length; index++) {
-            const row = rows[index];
-            if (words.length) {
-                const searchable = row.searchable;
-                if (!words.every(word => searchable.includes(word)))
-                    continue;
-            }
-            output.push(snapshot.entries[index]);
-        }
-        return output;
+        // Keep the current view sized while the socket reply is in flight.
+        if (query && matches !== null)
+            return matches;
+        if (emoji)
+            return (snapshot.groups[category] ?? []).map(index => rows[index]);
+        return rows;
     }
     readonly property var selection: results[selectedIndex]
     readonly property bool canApply: !shortcuts && loaded && !pending && (!!selection || (emoji && query.length > 0))
@@ -103,7 +96,22 @@ ShellRoot {
         viewRows.reconcile(results.map(entry => entry.key));
         selectedIndex = Math.max(0, Math.min(selectedIndex, results.length - 1));
     }
-    onQueryChanged: resetSelection()
+    onQueryChanged: {
+        resetSelection();
+        applyAfterSearch = false;
+        searchModel();
+    }
+
+    function searchModel() {
+        searching = !!query;
+        if (!query) {
+            matches = null;
+        } else if (backendReady && !pending && transport?.connected) {
+            transport.write(JSON.stringify({ action: "search", text: query }) + "\n");
+            transport.flush();
+        }
+    }
+
     onCategoryChanged: resetSelection()
 
     function move(step: int, vertical: bool) {
@@ -111,7 +119,7 @@ ShellRoot {
     }
 
     function request(action: string, item: var) {
-        if (pending || !transport)
+        if (pending || !transport || (searching && action !== "refresh" && action !== "clear"))
             return;
         if (!backendReady || !transport.connected) {
             if (action === "apply" || action === "copy-text")
@@ -132,75 +140,29 @@ ShellRoot {
     }
 
     function apply() {
+        if (searching && !shortcuts) {
+            applyAfterSearch = true;
+            return;
+        }
         if (canApply)
             request(selection ? "apply" : "copy-text", selection);
     }
 
-    function buildSnapshot(rows, serial, previous, isEmoji: bool) {
-        const entries = [];
-        const groups = Object.create(null);
-        const occurrences = new Map();
-        const previousByKey = previous?.byKey;
-        for (let index = 0; index < rows.length; index++) {
-            let row = rows[index];
-            const base = row.key || JSON.stringify([row.label, row.detail, row.group, row.keys]);
-            const ordinal = occurrences.get(base) ?? 0;
-            occurrences.set(base, ordinal + 1);
-            const key = JSON.stringify([base, ordinal]);
-            const old = previousByKey?.get(key);
-            if (old && old.row.active === row.active && old.row.detail === row.detail &&
-                    old.row.label === row.label && old.row.icon === row.icon &&
-                    old.row.group === row.group && old.row.management === row.management &&
-                    JSON.stringify(old.row.keys) === JSON.stringify(row.keys) &&
-                    JSON.stringify(old.row.screens) === JSON.stringify(row.screens)) {
-                row = rows[index] = old.row;
-            } else {
-                row.searchable = [row.label, row.detail, row.group, row.keys.join("+"), row.keys.join(" ")]
-                    .join(" ").toLowerCase();
-            }
-            const entry = old && old.row === row && old.index === index ? old : { row, index, key };
-            entries.push(entry);
-            if (isEmoji) {
-                if (!groups[row.group])
-                    groups[row.group] = [];
-                groups[row.group].push(entry);
-                if (row.active) {
-                    if (!groups.Recent)
-                        groups.Recent = [];
-                    groups.Recent.push(entry);
-                }
-            }
-        }
-        return { rows, serial, entries, groups, byKey: new Map(entries.map(entry => [entry.key, entry])) };
+    function viewModel(data, serial) {
+        const entries = data.rows.map((row, index) => ({ row, index, key: data.keys[index] }));
+        return { serial, entries, groups: data.groups, watchPath: data.watchPath,
+            byKey: new Map(entries.map(entry => [entry.key, entry])) };
     }
 
     property bool refreshQueued: false
-    function updateRecent(text: string) {
-        const cached = snapshots.emoji;
-        if (!cached)
-            return;
-        const counts = new Map();
-        for (const line of text.split("\n")) {
-            const [glyph, count] = line.split("\t");
-            if (glyph && Number(count) > 0)
-                counts.set(glyph, Number(count));
-        }
-        const recent = cached.entries.filter(entry => counts.has(entry.row.label));
-        recent.sort((a, b) => counts.get(b.row.label) - counts.get(a.row.label));
-        const previous = cached.groups.Recent ?? [];
-        if (recent.length === previous.length && recent.every((entry, i) => entry === previous[i]))
-            return;
-        const groups = Object.assign({}, cached.groups, { Recent: recent });
-        snapshots = Object.assign({}, snapshots, { emoji: Object.assign({}, cached, { groups, serial: "" }) });
-    }
-
     function invalidateHistory(menu: string) {
         const old = snapshots[menu];
         if (old && menu === "emoji") {
             // Keep the catalog but hide recent records as soon as storage changes.
             const groups = Object.assign({}, old.groups, { Recent: [] });
             snapshots = Object.assign({}, snapshots, { emoji: Object.assign({}, old, { groups, serial: "" }) });
-            emojiUsage.reload();
+            if (!opened || !emoji)
+                reloadCatalog.restart();
         } else if (old && menu === "clipboard") {
             clipboardReserve = opened && clipboard
                 ? Math.min(results.length, metrics.maxListRows ?? 1) : -1;
@@ -208,8 +170,12 @@ ShellRoot {
             delete remaining.clipboard;
             snapshots = remaining;
         }
-        if (!opened || kind !== menu)
+        if (kind !== menu)
             return;
+        matches = null;
+        if (!opened)
+            return;
+        searching = !!query;
         if (!backendReady || pending) {
             refreshQueued = true;
         } else {
@@ -220,6 +186,8 @@ ShellRoot {
     function close() {
         opened = false;
         queuedAction = null;
+        applyAfterSearch = false;
+        matches = null;
         const previous = transport;
         transport = null;
         if (previous) {
@@ -269,13 +237,11 @@ ShellRoot {
     }
 
     FileView {
-        id: emojiUsage
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/rofi-emoji/usage"
         preload: false
         printErrors: false
         watchChanges: true
         onFileChanged: root.invalidateHistory("emoji")
-        onLoaded: root.updateRecent(text())
     }
 
     Component.onCompleted: {
@@ -310,17 +276,37 @@ ShellRoot {
         }
     }
 
+    Timer {
+        id: reloadCatalog
+        interval: 0
+        onTriggered: {
+            if (root.emoji && root.opened)
+                return;
+            if (catalog.running)
+                catalog.reloadQueued = true;
+            else
+                catalog.running = true;
+        }
+    }
+
     Process {
+        id: catalog
+        property bool reloadQueued: false
         running: root.sessionHost
-        command: [Quickshell.env("HOME") + "/.local/bin/arch", "__emoji-catalog"]
+        command: [Quickshell.env("HOME") + "/.local/bin/arch", "__emoji-catalog", "--model"]
+        onExited: {
+            if (reloadQueued) {
+                reloadQueued = false;
+                reloadCatalog.restart();
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!text || root.snapshots.emoji || (root.emoji && root.opened))
+                if (!text || catalog.reloadQueued || (root.emoji && root.opened))
                     return;
-                const snapshot = root.buildSnapshot(JSON.parse(text), text, null, true);
+                const snapshot = root.viewModel(JSON.parse(text), text);
                 root.snapshots = Object.assign({}, root.snapshots, { emoji: snapshot });
                 root.emojiPrepared = true;
-                emojiUsage.reload();
             }
         }
     }
@@ -358,28 +344,33 @@ ShellRoot {
                 onRead: line => {
                     if (root.transport !== connection)
                         return;
-                    root.backendReady = true;
-                    root.pending = false;
-                    if (root.snapshot?.serial === line && !root.refreshQueued && !root.queuedAction) {
-                        Shared.PopupMotion.trace(root.kind, "model-ready");
+                    const old = root.snapshot;
+                    const data = old?.serial === line ? old : JSON.parse(line);
+                    if (data.indices) {
+                        if (root.pending || data.query !== root.query || !old)
+                            return;
+                        root.matches = data.indices.map(index => old.entries[index]);
+                        root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.matches.length - 1));
+                        root.searching = false;
+                        if (root.applyAfterSearch) {
+                            root.applyAfterSearch = false;
+                            root.apply();
+                        }
                         return;
                     }
+                    root.backendReady = true;
+                    root.pending = false;
                     if (root.refreshQueued) {
                         root.refreshQueued = false;
                         root.request("refresh", null);
                         return;
                     }
-                    const old = root.snapshot;
                     const wasLoaded = !!old;
                     const focusedKey = root.selection?.key;
-                    let data = JSON.parse(line);
-                    if (!Array.isArray(data)) {
-                        if (root.clipboard)
-                            root.clipboardPath = data.watchPath ?? "";
-                        data = data.rows;
-                    }
-                    if (old?.serial !== line) {
-                        const next = root.buildSnapshot(data, line, old, root.emoji);
+                    if (root.clipboard)
+                        root.clipboardPath = data.watchPath ?? "";
+                    if (old !== data) {
+                        const next = root.viewModel(data, line);
                         root.snapshots = Object.assign({}, root.snapshots, { [root.kind]: next });
                         if (!wasLoaded && root.emoji && !root.categoryChosen && !root.query &&
                                 next.groups.Recent?.length)
@@ -388,6 +379,7 @@ ShellRoot {
                         if (retained >= 0)
                             root.selectedIndex = retained;
                     }
+                    root.searchModel();
                     Shared.PopupMotion.trace(root.kind, "model-ready");
                     if (root.queuedAction) {
                         const queued = root.queuedAction;

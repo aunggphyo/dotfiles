@@ -201,7 +201,7 @@ fn emoji_rows(usage: &BTreeMap<String, u64>) -> Vec<Row> {
                 label: glyph.into(),
                 detail: keywords.into(),
                 group: group.into(),
-                active: usage.contains_key(glyph),
+                active: usage.get(glyph).is_some_and(|count| *count > 0),
                 ..Row::default()
             });
         }
@@ -210,9 +210,15 @@ fn emoji_rows(usage: &BTreeMap<String, u64>) -> Vec<Row> {
     rows
 }
 
-pub(crate) fn emoji_catalog() -> Result<()> {
+pub(crate) fn emoji_catalog(model: bool) -> Result<()> {
     let rows = emoji_rows(&emoji_counts(&emoji_usage_path()?));
-    serde_json::to_writer(std::io::stdout().lock(), &rows)?;
+    let out = std::io::stdout().lock();
+    if model {
+        serde_json::to_writer(out, &spotlight::snapshot("emoji", &rows, None)?)?;
+    } else {
+        // Existing Quickshell hosts still expect the plain catalog.
+        serde_json::to_writer(out, &rows)?;
+    }
     Ok(())
 }
 

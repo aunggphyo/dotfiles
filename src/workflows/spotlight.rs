@@ -4,6 +4,7 @@ use super::runtime::*;
 use crate::common::{Result, fail};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{BTreeMap, HashMap},
     io::{BufRead, BufReader, Write},
     os::unix::net::{UnixListener, UnixStream},
     path::{Path, PathBuf},
@@ -36,6 +37,94 @@ impl Row {
     }
 }
 
+// Row indexes always refer to the original action list, even in a filtered view.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Snapshot<'a> {
+    rows: &'a [Row],
+    keys: Vec<String>,
+    groups: BTreeMap<&'a str, Vec<usize>>,
+    watch_path: Option<&'a Path>,
+}
+
+pub(super) fn snapshot<'a>(
+    kind: &str,
+    rows: &'a [Row],
+    watch_path: Option<&'a Path>,
+) -> Result<Snapshot<'a>> {
+    let mut occurrences = HashMap::new();
+    let mut keys = Vec::with_capacity(rows.len());
+    let mut groups = BTreeMap::<&str, Vec<usize>>::new();
+    for (index, row) in rows.iter().enumerate() {
+        let base = if kind == "emoji" {
+            row.label.clone()
+        } else if row.key.is_empty() {
+            serde_json::to_string(&(&row.label, &row.detail, &row.group, &row.keys))?
+        } else {
+            row.key.clone()
+        };
+        let ordinal = occurrences.entry(base.clone()).or_insert(0usize);
+        let key = serde_json::to_string(&(base, *ordinal))?;
+        *ordinal += 1;
+        keys.push(key);
+        if kind == "emoji" {
+            groups.entry(&row.group).or_default().push(index);
+            if row.active {
+                groups.entry("Recent").or_default().push(index);
+            }
+        }
+    }
+    Ok(Snapshot {
+        rows,
+        keys,
+        groups,
+        watch_path,
+    })
+}
+
+struct SearchIndex(Vec<String>);
+
+impl SearchIndex {
+    fn new(rows: &[Row]) -> Self {
+        Self(
+            rows.iter()
+                .map(|row| {
+                    format!(
+                        "{} {} {} {} {}",
+                        row.label,
+                        row.detail,
+                        row.group,
+                        row.keys.join("+"),
+                        row.keys.join(" ")
+                    )
+                    .to_lowercase()
+                })
+                .collect(),
+        )
+    }
+
+    fn matches(&self, query: &str) -> Vec<usize> {
+        let query = query.to_lowercase();
+        let words: Vec<_> = query.split_whitespace().collect();
+        self.0
+            .iter()
+            .enumerate()
+            .filter_map(|(index, text)| {
+                words
+                    .iter()
+                    .all(|word| text.contains(word))
+                    .then_some(index)
+            })
+            .collect()
+    }
+}
+
+#[derive(Serialize)]
+struct Matches<'a> {
+    query: &'a str,
+    indices: Vec<usize>,
+}
+
 #[derive(Deserialize)]
 struct Request {
     action: String,
@@ -59,7 +148,6 @@ pub fn open(
     mut edit: impl FnMut(&str, Option<&Row>) -> Result<()>,
 ) -> Result<Option<Row>> {
     let shell = config()?.join("quickshell/spotlight_menus/shell.qml");
-    let supports_watch_metadata = shell.with_file_name("motion/PopupRows.qml").is_file();
     let startup = lock("spotlight-menus")?;
     let directory = tempfile::tempdir_in(runtime()?)?;
     let path = directory.path().join("menu");
@@ -107,15 +195,31 @@ pub fn open(
         drop(startup);
         crate::notify::trace::mark("spotlight-component-connected", 0);
         let mut input = BufReader::new(socket);
-        let watch_path = supports_watch_metadata.then(watch_path).flatten();
+        let watch_path = watch_path();
         let mut rows = load()?;
         crate::notify::trace::mark("spotlight-model-ready", 0);
-        send(&rows, watch_path.as_deref(), input.get_mut())?;
+        send(
+            &snapshot(kind, &rows, watch_path.as_deref())?,
+            input.get_mut(),
+        )?;
+        let mut search = SearchIndex::new(&rows);
         let mut message = String::new();
         while input.read_line(&mut message)? != 0 {
             let request: Request = serde_json::from_str(&message)?;
+            message.clear();
             let index = request.index.filter(|&index| index < rows.len());
             match request.action.as_str() {
+                "search" => {
+                    let query = request.text.as_deref().unwrap_or_default();
+                    send(
+                        &Matches {
+                            query,
+                            indices: search.matches(query),
+                        },
+                        input.get_mut(),
+                    )?;
+                    continue;
+                }
                 "apply" if kind != "shortcuts" => {
                     return Ok(index.map(|index| rows.swap_remove(index)));
                 }
@@ -135,8 +239,11 @@ pub fn open(
                 _ => return fail("Invalid Spotlight menu request"),
             }
             rows = load()?;
-            send(&rows, watch_path.as_deref(), input.get_mut())?;
-            message.clear();
+            search = SearchIndex::new(&rows);
+            send(
+                &snapshot(kind, &rows, watch_path.as_deref())?,
+                input.get_mut(),
+            )?;
         }
         Ok(None)
     })();
@@ -184,17 +291,8 @@ pub(super) fn connect(
     }
 }
 
-fn send(rows: &[Row], watch_path: Option<&Path>, socket: &mut UnixStream) -> Result<()> {
-    #[derive(Serialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Snapshot<'a> {
-        rows: &'a [Row],
-        watch_path: &'a Path,
-    }
-    let mut data = match watch_path {
-        Some(watch_path) => serde_json::to_vec(&Snapshot { rows, watch_path })?,
-        None => serde_json::to_vec(rows)?,
-    };
+fn send(model: &impl Serialize, socket: &mut UnixStream) -> Result<()> {
+    let mut data = serde_json::to_vec(model)?;
     data.push(b'\n');
     // Dismissing while the backend builds the model is a normal cancellation.
     match socket.write_all(&data) {
@@ -207,5 +305,50 @@ fn send(rows: &[Row], watch_path: Option<&Path>, socket: &mut UnixStream) -> Res
             Ok(())
         }
         result => Ok(result?),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spotlight_search_preserves_action_indices_and_matches_all_terms() {
+        let rows = [
+            Row::new("Other"),
+            Row {
+                label: "Café".into(),
+                detail: "Launch".into(),
+                group: "Apps".into(),
+                keys: vec!["Super".into(), "A".into()],
+                value: "hidden".into(),
+                ..Row::default()
+            },
+            Row::new("Café"),
+        ];
+        let search = SearchIndex::new(&rows);
+        assert_eq!(search.matches("CAFÉ"), [1, 2]);
+        assert_eq!(search.matches(" apps  Super+A launch "), [1]);
+        assert_eq!(search.matches("Super A"), [1]);
+        assert!(search.matches("hidden").is_empty());
+        assert!(search.matches("other café").is_empty());
+    }
+
+    #[test]
+    fn spotlight_groups_and_duplicate_keys_keep_original_order() {
+        let rows = [
+            Row {
+                group: "Flags".into(),
+                active: true,
+                ..Row::new("🏁")
+            },
+            Row::new("🙂"),
+            Row::new("🙂"),
+        ];
+        let model = snapshot("emoji", &rows, None).unwrap();
+        assert_eq!(model.groups["Recent"], [0]);
+        assert_eq!(model.groups["Flags"], [0]);
+        assert_ne!(model.keys[1], model.keys[2]);
+        assert_eq!(model.groups[""], [1, 2]);
     }
 }
