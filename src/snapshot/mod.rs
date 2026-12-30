@@ -606,6 +606,33 @@ pub fn snapshot(home: &Path, output: &Path) -> Result<()> {
         }
         files.push(Entry::from_file(output, &target)?);
     }
+    // These bundled files need not be active in the captured desktop. Prefer
+    // the repository copy and only recover an exact match from a prior install.
+    for entry in &old.files {
+        let path = Path::new(&entry.path);
+        if mapped_paths.contains(path)
+            || !(path.starts_with("assets/wallpapers")
+                || entry.path == ".config/modprobe/usb-audio.conf")
+        {
+            continue;
+        }
+        let Some(expected) = &entry.sha256 else {
+            continue;
+        };
+        let target = output.join(path);
+        if !exists(&target) {
+            let source = home.join(installation_path(path));
+            check_parents(home, &source)?;
+            if is_link(&source) || !source.is_file() || hash(&source)? != *expected {
+                continue;
+            }
+            mkdir(target.parent().unwrap())?;
+            fs::copy(&source, &target)?;
+        }
+        if !is_link(&target) && target.is_file() {
+            files.push(Entry::from_file(output, &target)?);
+        }
+    }
     // Keep repository order across local path mappings. Append new entries stably.
     let order: HashMap<_, _> = old
         .files

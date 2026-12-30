@@ -33,7 +33,7 @@
     },
     {
       "path": ".config/cava/config",
-      "sha256": "98a3db97c3b4f17d153e425b5d7e0fb0e3246256f61056e663d7555a828a5c7e",
+      "sha256": "4b3c53d2afb73995935ec9e40b8c0e018b8153036851fb1c2bdb2f77c1c10ba8",
       "mode": 420
     },
     {
@@ -410,7 +410,7 @@
     },
     {
       "path": ".config/hypr/rofi/wallust/colors-rofi.rasi",
-      "sha256": "47abb79ca3e8719491fb854cb3b79b75c5b57e06a6c9c6c051a6b5e9af8cec5c",
+      "sha256": "b460669219f731f1cadf1ce52346f53119a238a58e00e812fe02929949e89cc6",
       "mode": 420
     },
     {
@@ -525,7 +525,7 @@
     },
     {
       "path": ".config/hypr/wallust/wallust-hyprland.conf",
-      "sha256": "f3e8f04fc2cb92d7b085c7ec886f27652ffa27b064ba5f9ab183973a9867ebaf",
+      "sha256": "6c8338052b4cd6b1554b3a60a6ffbde30102ba9c6948adbc35d3f074759b95a5",
       "mode": 420
     },
     {
@@ -580,7 +580,7 @@
     },
     {
       "path": ".config/waybar/wallust/colors-waybar.css",
-      "sha256": "ca3637d6f9656f5989bb73b63fb62f2af00ec7c18e29094af75b10926632d62d",
+      "sha256": "96a3d50f6f9e2265c5c734a1a770dc52f28cef52249cd64a24b087ea934422b3",
       "mode": 420
     },
     {
@@ -971,7 +971,7 @@
     },
     {
       "path": ".config/quickshell/qml_color.json",
-      "sha256": "a5a07df2ba9c7257d409f257b9e55e0276ae02d7cff7e1ee2b32939f2eae6266",
+      "sha256": "e51567fb3232366eea8cfb8096991e61331ac94266b70f9b14ecb8c8f31b4dc9",
       "mode": 420
     },
     {
@@ -2937,7 +2937,7 @@
     },
     {
       "path": ".config/ghostty/wallust.conf",
-      "sha256": "8875e64421e8ff2ad9424cbfba9c663576e9ad7d6af9aab73a79a26870c0317c",
+      "sha256": "c1408e97db9cdf34c43188528dac21df3ae3d4a9c1ad19a596aafae60e139fd2",
       "mode": 420
     },
     {

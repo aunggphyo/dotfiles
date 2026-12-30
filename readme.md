@@ -30,6 +30,24 @@ Use `arch install --apply --skip-mirrors` to skip the Reflector refresh, or choo
 
 Run `arch --help` to see available commands and options.
 
+## Apply changes from the checkout
+
+Edit the files in this checkout first. Keep wallpaper images in `assets/wallpapers/`
+and use relative links from `.config/hypr/rofi/`. The installer deploys separate
+copies to `~/Pictures/wallpapers/`. Avoid hard links between the checkout and
+your live desktop.
+
+```sh
+cargo build --release --locked
+target/release/arch snapshot
+target/release/arch check
+target/release/arch install --config --dry-run
+target/release/arch install --config --apply
+```
+
+`arch snapshot` builds the manifest from the checkout. Use `arch capture` only
+when you intend to import settings from a desktop.
+
 ## Update
 
 Choose **Update Dotfiles** in Desktop settings or click the download icon in Quick Settings. A terminal opens for prompts. Desktop notifications report progress, completion, or why the update stopped. If the checkout is current and no update is pending, the button skips the build.

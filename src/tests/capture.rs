@@ -20,6 +20,8 @@ fn capture_preserves_repository_snapshot_after_install() {
     let manifest = fs::read(repo().join("snapshot.json")).unwrap();
     fs::write(output.join("snapshot.json"), &manifest).unwrap();
 
+    // A prior manifest must retain bundled images without collecting private ones.
+    fs::write(home.join("Pictures/wallpapers/private.png"), b"local only").unwrap();
     let qs = home.join(".config/quickshell");
     fs::write(qs.join("shared/PopupDefaults.js"), "old defaults").unwrap();
     fs::write(qs.join("shared/PopupMotion.qml"), "old motion").unwrap();
