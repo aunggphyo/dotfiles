@@ -71,15 +71,5 @@ apply_layer_rule({
   name = "waybar-calendar",
   match = { namespace = "waybar-calendar" },
   no_anim = true,
-  blur = true,
-  ignore_alpha = 0.1,
   dim_around = false,
 })
-
--- Example:
--- apply_layer_rule({
---   name = "user-rofi-blur",
---   match = { namespace = "rofi" },
---   blur = true,
---   ignore_alpha = 0,
--- })

@@ -12,7 +12,7 @@
   "radiusLg": 12,
   "radiusXl": 16,
   "outline": 1,
-  "glassAlpha": 0.75,
+  "glassAlpha": 1.0,
   "fontFamily": "JetBrainsMono Nerd Font",
   "fontBold": false,
   "radius": 12,

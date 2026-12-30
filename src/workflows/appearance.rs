@@ -164,7 +164,7 @@ fn refresh() -> Result<()> {
     Ok(())
 }
 
-pub(super) fn reload_css() {
+fn reload_css() {
     if let Ok(bus) = crate::bus::connect(gio::BusType::Session) {
         let _ = bus.call_sync(
             Some("org.arch.Notify"),

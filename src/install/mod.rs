@@ -1332,11 +1332,6 @@ Examples:
         if current_home {
             install_usb_audio_config(&repo, apply, opt.force, &mut RealSystem)?;
         }
-        if current_home && apply {
-            // The palette can be locally generated and kept by the merge.
-            // Refresh its background tokens before the new Waybar CSS loads.
-            crate::desktop::sync_glass(&target.join(".config"))?;
-        }
         // Apply the desktop immediately; optional integrations below may fail.
         activate_desktop(
             apply,

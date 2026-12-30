@@ -32,7 +32,7 @@ ShellRoot {
     // Retain this small initialized surface briefly, then release its resources.
     property bool wanted: !sessionTheme
     property string popupScreen: Quickshell.env("CALENDAR_SCREEN")
-    property int popupTop: Math.max(8, Number(Quickshell.env("CALENDAR_TOP")) || 46)
+    property int popupTop: Math.max(3, Number(Quickshell.env("CALENDAR_TOP")) || 43)
     property bool popupBottom: Quickshell.env("CALENDAR_BOTTOM") === "1"
     Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     function toggle(screen: string, distance: int, bottom: bool) {

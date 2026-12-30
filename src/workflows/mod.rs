@@ -1,5 +1,4 @@
 //! Native desktop workflows. Shell files and shell dispatch are not used.
-pub(crate) mod blur;
 mod capture;
 pub(crate) use capture::screenshot_notification;
 mod catalog;

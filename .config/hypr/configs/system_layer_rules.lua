@@ -7,12 +7,6 @@
 
 -- System defaults migrated from configs/LayerRules.conf (auto-generated).
 -- Add additional rules with apply_layer_rule({...}).
--- Example:
--- apply_layer_rule({
---   name = "My Layer Rule",
---   match = { namespace = "rofi" },
---   blur = true,
--- })
 
 local function apply_layer_rule(rule)
   if hl.layer_rule then
@@ -26,8 +20,6 @@ apply_layer_rule({
   match = {
     namespace = "rofi",
   },
-  blur = true,
-  ignore_alpha = 0.1,
   animation = "fade",
 })
 
@@ -36,17 +28,7 @@ apply_layer_rule({
   match = {
     namespace = "notifications",
   },
-  blur = false,
   animation = "slide",
-})
-
-apply_layer_rule({
-  name = "system-layer-layerrule-003",
-  match = {
-    namespace = "quickshell:overview",
-  },
-  blur = true,
-  ignore_alpha = 0.5,
 })
 
 apply_layer_rule({
@@ -58,58 +40,11 @@ apply_layer_rule({
 })
 
 apply_layer_rule({
-  name = "system-layer-layerrule-005",
-  match = {
-    namespace = "quickshell:expose",
-  },
-  blur = true,
-  ignore_alpha = 0.1,
-  xray = true,
-})
-
-apply_layer_rule({
-  name = "system-layer-layerrule-006",
-  match = {
-    namespace = "wallpaper",
-  },
-  blur = false,
-})
-
-apply_layer_rule({
-  name = "system-layer-layerrule-007",
-  match = {
-    namespace = "nox-notification-popup",
-  },
-  blur = true,
-  ignore_alpha = 0.1,
-})
-
-apply_layer_rule({
-  name = "system-layer-layerrule-008",
-  match = {
-    namespace = "com.aurora.keybinds_help",
-  },
-  blur = false,
-})
-
-apply_layer_rule({
   name = "system-layer-layerrule-009",
   match = {
     namespace = "logout_dialog",
   },
-  blur = true,
-  ignore_alpha = 0.1,
   animation = "fade",
-})
-
--- Exclude transparent input backdrops and the faint outer shadow.
-apply_layer_rule({
-  name = "arch-glass",
-  match = {
-    namespace = "^(waybar|spotlight|arch-spotlight-menus|wallpaper-picker|workspace-layout|web-search|waybar-battery-menu|arch-connectivity|nox-quick-settings|nox-notification-center|arch-system-osd)$",
-  },
-  blur = true,
-  ignore_alpha = 0.1,
 })
 
 -- These surfaces animate their own contents and release input before fading out.

@@ -47,13 +47,6 @@ pub const COMMANDS: &[Workflow] = &[
         handler: |args| hardware::keyboard_light(args),
     },
     Workflow {
-        name: "changeblur",
-        former_path: "hypr/scripts/changeblur.sh",
-        usage: "[--toggle | --inc | --dec | --off | --low | --medium | --high | --ultra | --strength 0..40 | --opacity 20..100 | --status]",
-        summary: "Adjust Hyprland blur presets",
-        handler: |args| hardware::blur(args),
-    },
-    Workflow {
         name: "changelayout",
         former_path: "hypr/scripts/changelayout.sh",
         usage: "[--quiet | --no-notify] [--toggle | --next | --init | --current | --master | --dwindle | --scrolling | --monocle]",

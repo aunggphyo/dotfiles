@@ -431,11 +431,11 @@ mod tests {
         let layers = json!({"left":{"levels":{"2":[{"namespace":"waybar","y":-397,"h":35,"w":700}]}},"rotated":{"levels":{"2":[{"namespace":"waybar","y":3,"h":35,"w":700}]}}});
         assert_eq!(
             placement(&monitors, &json!({"x":-800,"y":-390}), &layers).unwrap(),
-            ("left".into(), 46, false)
+            ("left".into(), 41, false)
         );
         assert_eq!(
             placement(&monitors, &json!({"x":600,"y":1200}), &layers).unwrap(),
-            ("rotated".into(), 46, false)
+            ("rotated".into(), 41, false)
         );
         assert!(placement(&monitors, &json!({"x":800,"y":500}), &layers).is_err());
         assert!(placement(&monitors, &json!({"x":-800,"y":-390}), &json!({})).is_err());

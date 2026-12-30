@@ -36,7 +36,7 @@ hl.config({
   general = {
     border_size = 1,
     gaps_in = 4,
-    gaps_out = 6,
+    gaps_out = { top = 3, right = 6, bottom = 6, left = 6 },
     col = {
       active_border = active_edge,
       inactive_border = inactive_edge,
@@ -62,16 +62,7 @@ hl.config({
       -- color = active_col,
       -- color_inactive = inactive_col,
     },
-    blur = {
-      enabled = true,
-      size = 4,
-      passes = 2,
-      new_optimizations = true,
-      xray = false,
-      ignore_opacity = true,
-      special = false,
-      popups = false,
-    },
+    blur = { enabled = false },
   },
 })
 

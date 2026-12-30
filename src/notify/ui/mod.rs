@@ -2762,7 +2762,7 @@ mod quick_settings_tests {
         cc.refresh_hardware();
         settle();
         let quick = &cc.quick;
-        assert_eq!(quick.window.width(), 700);
+        assert_eq!(quick.window.width(), 350);
         assert_eq!(
             quick.window.margin(Edge::Top)
                 + quick
@@ -2777,6 +2777,7 @@ mod quick_settings_tests {
             44
         );
         assert_eq!(quick.window.monitor().as_ref(), Some(&monitor));
+        settle();
         let height = quick.window.height();
         let width = quick.window.width();
         quick
@@ -2799,61 +2800,43 @@ mod quick_settings_tests {
             (quick.window.width(), quick.window.height()),
             (width, height)
         );
-        let audio = quick.content.parent().unwrap().parent().unwrap();
-        let display_column = quick.backlights.parent().unwrap().parent().unwrap();
-        let columns = audio.parent().unwrap();
-        let root = columns.parent().unwrap().parent().unwrap();
+        let root = quick.content.parent().unwrap();
         assert!(root.has_css_class("quick-settings"));
-        let bounds = |widget: &gtk4::Widget| widget.compute_bounds(&root).unwrap();
-        assert_eq!(bounds(&audio).width(), 350.);
-        assert_eq!(bounds(&display_column).width(), 350.);
-        assert_eq!(bounds(&audio).y(), bounds(&display_column).y());
-        assert_eq!(bounds(&display_column).x(), 350.);
-        let mut edge = 0.;
-        let mut center = None;
-        let mut dividers = Vec::new();
-        let mut child = root.first_child();
-        while let Some(widget) = child {
-            child = widget.next_sibling();
-            let line = if widget.is::<Separator>() {
-                let line = bounds(&widget);
-                assert_eq!((line.x(), line.width(), line.height()), (0., 700., 1.));
-                line
-            } else {
-                let divider = widget.last_child().and_downcast::<Separator>().unwrap();
-                let line = bounds(divider.upcast_ref());
-                assert_eq!(line.width(), 1.);
-                assert_eq!(line.x(), *center.get_or_insert(line.x()));
-                assert!((line.x() - 350.).abs() <= 1.);
-                dividers.push(divider);
-                line
-            };
-            assert_eq!(line.y(), edge);
-            edge += line.height();
+        let display_rows = root.last_child().unwrap();
+        let mut previous = None;
+        for section in [
+            &quick.content,
+            &quick.sounds.section,
+            &quick.backlights,
+            display_rows.downcast_ref::<gtk4::Box>().unwrap(),
+        ] {
+            let separator = section.prev_sibling().and_downcast::<Separator>().unwrap();
+            assert_eq!(separator.orientation(), gtk4::Orientation::Horizontal);
+            assert_eq!(separator.width(), 350);
+            if let Some(previous) = previous {
+                assert_eq!(separator.prev_sibling().as_ref(), Some(previous));
+            }
+            previous = Some(section.upcast_ref::<gtk4::Widget>());
         }
-        assert_eq!(edge, root.height() as f32);
-        let sliders = root.last_child().unwrap().first_child().unwrap();
-        let strength = sliders.first_child().unwrap();
-        let opacity = sliders.last_child().unwrap();
-        assert_eq!(bounds(&strength).width(), 350.);
-        assert_eq!(bounds(&opacity).x(), 350.);
+        let labels: Vec<_> =
+            std::iter::successors(display_rows.first_child(), |row| row.next_sibling())
+                .filter_map(|row| row.first_child()?.next_sibling()?.downcast::<Label>().ok())
+                .map(|label| label.text().to_string())
+                .collect();
+        assert!(
+            labels
+                .windows(2)
+                .any(|pair| pair == ["Display Scale", "Appearance"])
+        );
         let slider_width = cc.volume.scale.widget.width();
-        assert_eq!(cc.backlight.scale.widget.width(), slider_width);
-        quick.fit_width(715, Some(50));
-        settle();
-        assert_eq!(quick.window.width(), 350);
-        assert!(dividers.iter().all(|line| !line.is_visible()));
-        assert!(bounds(&audio).y() < bounds(&display_column).y());
-        assert!(bounds(&strength).y() < bounds(&opacity).y());
-        assert_eq!(cc.volume.scale.widget.width(), slider_width);
         assert_eq!(cc.backlight.scale.widget.width(), slider_width);
         quick.fit_width(320, None);
         settle();
-        assert!(quick.window.width() <= 304);
+        assert!(quick.window.width() <= 308);
         assert_eq!(cc.volume.scale.widget.width(), slider_width);
-        quick.fit_width(716, Some(50));
+        quick.fit_width(362, Some(50));
         settle();
-        assert_eq!(quick.window.margin(Edge::Left), 8);
+        assert_eq!(quick.window.margin(Edge::Left), 6);
         assert_eq!(quick.window.width(), width);
         assert_eq!(quick.window.height(), height);
         quick.fit_width(monitor.geometry().width(), Some(50));

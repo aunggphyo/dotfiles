@@ -30,8 +30,8 @@ ShellRoot {
     readonly property bool bluetoothPowered: bluetoothState?.powered ?? false
     property bool opened: false
     property string monitor: ""
-    property int distance: 46
-    property int left: 8
+    property int distance: 43
+    property int left: 6
     property bool bottom: false
     property bool discovering: false
     property string detailKey: ""

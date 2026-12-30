@@ -501,7 +501,6 @@ bind(
   ),
   { description = "window switcher" }
 )
-bind("SUPER ALT", "O", exec_cmd("$HOME/.local/bin/arch changeblur"), { description = "toggle blur" })
 bind("SUPER SHIFT", "G", exec_cmd("$HOME/.local/bin/arch gamemode"), { description = "toggle game mode" })
 bind(
   "SUPER ALT",

@@ -2,7 +2,7 @@ mod apps;
 mod hyprview;
 mod overview;
 mod popup_theme;
-pub(crate) use popup_theme::{rofi_theme, sync_appearance, sync_glass, theme as popup_palette};
+pub(crate) use popup_theme::{rofi_theme, sync_appearance, theme as popup_palette};
 mod window_order;
 mod workspace;
 

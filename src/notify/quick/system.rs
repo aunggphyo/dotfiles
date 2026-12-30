@@ -6,7 +6,6 @@ use crate::{
     notify::{motion::TOKENS, segmented::SegmentedControl},
     workflows::{
         appearance::{self, Appearance},
-        blur::{self, Blur},
         displays::{self, MonitorChange},
         night_light::{self, NightLight},
         runtime::{array, hypr},
@@ -113,10 +112,6 @@ enum Work {
     Scale(String, f64),
     RefreshRate(String, String),
     Keyboard(Keyboard, u32),
-    ReadBlur,
-    BlurEnabled(bool),
-    BlurSize(u8),
-    Opacity(u8),
     Appearance(Appearance),
     SystemAppearance(String),
 }
@@ -125,8 +120,6 @@ enum Work {
 struct Update {
     monitors: Option<Vec<Value>>,
     night_supported: Option<bool>,
-    blur: Option<Blur>,
-    opacity: Option<u8>,
     night: Option<NightLight>,
     keyboard: Option<Option<Keyboard>>,
     inhibitor: Option<OwnedFd>,
@@ -136,7 +129,6 @@ struct Update {
 
 impl Work {
     fn execute(self) -> Update {
-        let changing_blur = matches!(self, Self::BlurEnabled(_) | Self::BlurSize(_));
         let mut update = Update::default();
         let mut get_displays = |probe: bool| {
             let monitors = hypr(&["monitors"])?;
@@ -192,19 +184,6 @@ impl Work {
                     Err(error)
                 }
             },
-            Self::ReadBlur => {
-                update.opacity = Some(blur::opacity());
-                Blur::current().map(|b| update.blur = Some(b))
-            }
-            Self::BlurEnabled(enabled) => {
-                Blur::change(|b| b.enabled = enabled).map(|b| update.blur = Some(b))
-            }
-            Self::BlurSize(size) => Blur::change(|b| b.size = size).map(|b| update.blur = Some(b)),
-            Self::Opacity(percent) => {
-                let result = blur::set_opacity(percent);
-                update.opacity = Some(blur::opacity());
-                result
-            }
             Self::Appearance(mode) => {
                 let result = appearance::set(mode);
                 update.appearance = appearance::current();
@@ -216,9 +195,6 @@ impl Work {
                 result
             }
         };
-        if result.is_err() && changing_blur {
-            update.blur = Blur::current().ok();
-        }
         update.error = result.err().map(|error| error.to_string());
         update
     }
@@ -226,9 +202,7 @@ impl Work {
 
 pub(super) struct SystemControls {
     pub(super) sounds: std::cell::OnceCell<std::rc::Weak<crate::notify::sound::Sounds>>,
-    pub(super) appearance_sliders: gtk4::Box,
     pub(super) display: gtk4::Box,
-    pub(super) appearance_controls: gtk4::Box,
     night_row: gtk4::Box,
     night_switch: gtk4::Switch,
     temperature: SegmentedControl,
@@ -247,13 +221,6 @@ pub(super) struct SystemControls {
     keyboard_watch: RefCell<Option<gio::FileMonitor>>,
     appearance_buttons: Vec<(Appearance, gtk4::Button)>,
     appearance_row: gtk4::Box,
-    blur: gtk4::Switch,
-    strength: SegmentedControl,
-    strength_label: gtk4::Label,
-    opacity: SegmentedControl,
-    opacity_label: gtk4::Label,
-    background_css: gtk4::CssProvider,
-    rendered_blur: Cell<Option<Blur>>,
     port: RefCell<String>,
     monitors: RefCell<Vec<Value>>,
     night: Cell<Option<NightLight>>,
@@ -271,7 +238,6 @@ pub(super) struct SystemControls {
 impl SystemControls {
     pub fn new() -> Rc<Self> {
         let display = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        let appearance_controls = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         let night_switch = switch("Night Light");
         let night_row = row("moon-star", "Night Light", &night_switch);
         display.append(&night_row);
@@ -310,31 +276,7 @@ impl SystemControls {
         })
         .collect();
         let appearance_row = row("palette", "Appearance", &segments);
-        appearance_controls.append(&appearance_row);
-        let blur = switch("System Blur");
-        blur.set_sensitive(false);
-        let blur_row = row("droplets", "System Blur", &blur);
-        blur_row.set_visible(true);
-        appearance_controls.append(&blur_row);
-        let sliders = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        let strength = SegmentedControl::stepped(0., 40., 1.);
-        let opacity = SegmentedControl::stepped(20., 100., 1.);
-        strength.widget.set_sensitive(false);
-        opacity.set_value(blur::opacity().into());
-        let (strength_row, strength_label) =
-            hardware_section("Blur Strength", &quick_symbol("settings-2", 18), &strength);
-        let (opacity_row, opacity_label) =
-            hardware_section("Window Opacity", &quick_symbol("eye", 18), &opacity);
-        strength_row.add_css_class("quick-content");
-        opacity_row.add_css_class("quick-content");
-        sliders.append(&strength_row);
-        sliders.append(&opacity_row);
-        let background_css = gtk4::CssProvider::new();
-        gtk4::style_context_add_provider_for_display(
-            &display.display(),
-            &background_css,
-            gtk4::STYLE_PROVIDER_PRIORITY_USER + 1,
-        );
+        display.append(&appearance_row);
         let keyboard_level = SegmentedControl::stepped(0.0, 1.0, 1.0);
         let keyboard_button = gtk4::Button::new();
         keyboard_button.set_child(Some(&quick_symbol("keyboard", 18)));
@@ -354,9 +296,7 @@ impl SystemControls {
         display.append(&rate_row);
 
         let controls = Rc::new(Self {
-            appearance_sliders: sliders,
             display,
-            appearance_controls,
             night_row,
             night_switch,
             temperature,
@@ -376,13 +316,6 @@ impl SystemControls {
             keyboard_watch: RefCell::default(),
             appearance_buttons,
             appearance_row,
-            blur,
-            strength,
-            strength_label,
-            opacity,
-            opacity_label,
-            background_css,
-            rendered_blur: Cell::default(),
             port: RefCell::default(),
             monitors: RefCell::default(),
             night: Cell::default(),
@@ -396,8 +329,6 @@ impl SystemControls {
             syncing: Cell::default(),
             watchers: RefCell::default(),
         });
-        controls.render_values();
-        controls.refresh_blur();
         controls.connect();
         controls.submit(Work::Displays {
             probe_night_light: true,
@@ -433,49 +364,7 @@ impl SystemControls {
         parent.append(&self.keyboard_section);
     }
 
-    fn render_values(&self) {
-        self.strength.widget.set_sensitive(self.blur.is_active());
-        self.strength_label
-            .set_text(&format!("{} px", self.strength.value() as u8));
-        self.opacity_label
-            .set_text(&format!("{}%", self.opacity.value() as u8));
-    }
-
-    pub fn refresh_blur(self: &Rc<Self>) {
-        self.submit(Work::ReadBlur);
-    }
-
     fn connect(self: &Rc<Self>) {
-        let weak = Rc::downgrade(self);
-        self.blur.connect_active_notify(move |button| {
-            if let Some(s) = weak.upgrade().filter(|s| !s.syncing.get()) {
-                s.render_values();
-                s.submit(Work::BlurEnabled(button.is_active()));
-            }
-        });
-        for (slider, work) in [
-            (&self.strength, Work::BlurSize as fn(u8) -> Work),
-            (&self.opacity, Work::Opacity),
-        ] {
-            let weak = Rc::downgrade(self);
-            slider.connect_value_changed(move |slider| {
-                if let Some(s) = weak.upgrade().filter(|s| !s.syncing.get()) {
-                    s.render_values();
-                    s.submit(work(slider.value() as u8));
-                }
-            });
-        }
-        // Hyprland's external eval commands do not emit configreloaded.
-        let weak = Rc::downgrade(self);
-        glib::timeout_add_seconds_local(1, move || {
-            let Some(s) = weak.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            if s.display.is_mapped() && !s.running.get() {
-                s.refresh_blur();
-            }
-            glib::ControlFlow::Continue
-        });
         let weak = Rc::downgrade(self);
         self.night_switch.connect_active_notify(move |switch| {
             let Some(s) = weak.upgrade().filter(|s| !s.syncing.get()) else {
@@ -613,7 +502,6 @@ impl SystemControls {
     }
 
     pub fn select_monitor(self: &Rc<Self>, port: &str) {
-        self.refresh_blur();
         if self.port.borrow().as_str() != port {
             self.port.replace(port.into());
             self.render_displays();
@@ -712,35 +600,6 @@ impl SystemControls {
                 .iter()
                 .any(|w| std::mem::discriminant(w) == std::mem::discriminant(kind))
         };
-        if let Some(blur) = update.blur {
-            if !queued(&Work::BlurEnabled(false)) {
-                self.blur.set_active(blur.enabled);
-                self.blur.set_sensitive(true);
-            }
-            if !queued(&Work::BlurSize(0)) {
-                self.strength.set_value(blur.size.into());
-            }
-            // GTK 4 requests a native Wayland blur region for these layer
-            // surfaces. Hyprland supplies the kernel and the global switch.
-            if self.rendered_blur.replace(Some(blur)) != Some(blur) {
-                let filter = if blur.size > 0 {
-                    format!("blur({}px)", blur.size)
-                } else {
-                    "none".into()
-                };
-                self.background_css.load_from_string(&format!(
-                    "window.arch-notify-surface {{ backdrop-filter: {filter}; }}"
-                ));
-            }
-        }
-        if let Some(opacity) = update.opacity
-            && !queued(&Work::Opacity(0))
-        {
-            self.opacity.set_value(opacity.into());
-        }
-        if update.blur.is_some() || update.opacity.is_some() {
-            self.render_values();
-        }
         if let Some(supported) = update.night_supported {
             self.night_supported.set(supported);
         }
@@ -819,9 +678,6 @@ impl SystemControls {
             s.play("keyboard-backlight");
         }
         let widget: Option<&gtk4::Widget> = match work {
-            Work::ReadBlur | Work::BlurEnabled(_) => Some(self.blur.upcast_ref()),
-            Work::BlurSize(_) => Some(self.strength.widget.upcast_ref()),
-            Work::Opacity(_) => Some(self.opacity.widget.upcast_ref()),
             Work::Night(_) => Some(self.night_switch.upcast_ref()),
             Work::Awake => Some(self.awake.upcast_ref()),
             Work::Scale(..) => Some(self.scale.button.upcast_ref()),
@@ -981,57 +837,6 @@ impl SystemControls {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    #[ignore = "requires live Hyprland and isolated XDG_STATE_HOME"]
-    fn gtk_system_blur_round_trip() {
-        gtk4::init().unwrap();
-        assert!(std::env::var_os("XDG_STATE_HOME").is_some());
-        let original = Blur::current().unwrap();
-        struct Restore(Blur);
-        impl Drop for Restore {
-            fn drop(&mut self) {
-                let _ = Blur::change(|value| *value = self.0);
-            }
-        }
-        let _restore = Restore(original);
-        let controls = SystemControls::new();
-        let context = glib::MainContext::default();
-        let settle = || {
-            let start = std::time::Instant::now();
-            while controls.running.get() {
-                while context.pending() {
-                    context.iteration(false);
-                }
-                std::thread::sleep(std::time::Duration::from_millis(3));
-                assert!(start.elapsed().as_secs() < 6);
-            }
-        };
-        settle();
-        assert_eq!(controls.blur.is_active(), original.enabled);
-        assert_eq!(controls.strength.value() as u8, original.size.min(40));
-        controls.blur.set_active(true);
-        controls.strength.set_value(0.);
-        controls.strength.set_value(40.);
-        settle();
-        assert_eq!(Blur::current().unwrap().size, 40);
-        controls.blur.set_active(false);
-        settle();
-        assert!(!Blur::current().unwrap().enabled);
-        assert!(!controls.strength.widget.is_sensitive());
-        assert!(controls.opacity.widget.is_sensitive());
-        Blur::change(|b| {
-            b.enabled = true;
-            b.size = 7;
-        })
-        .unwrap();
-        controls.refresh_blur();
-        settle();
-        assert!(controls.blur.is_active());
-        assert_eq!(controls.strength_label.text(), "7 px");
-        drop(controls);
-        assert_eq!(Blur::current().unwrap().size, 7);
-    }
 
     #[test]
     #[ignore = "requires live Hyprland, Hyprsunset, logind, and an isolated XDG_STATE_HOME"]

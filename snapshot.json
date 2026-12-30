@@ -88,7 +88,7 @@
     },
     {
       "path": ".config/hypr/configs/system_keybinds.lua",
-      "sha256": "c4b954b535b18d7b55c819ac63b6eb1ea90a4d0f26db1be24ae86d27205f5de4",
+      "sha256": "08e0b20e04bc74bec25c9ecb0087c4f56adf0456133721c8ce54bda56a7886df",
       "mode": 420
     },
     {
@@ -98,7 +98,7 @@
     },
     {
       "path": ".config/hypr/configs/system_layer_rules.lua",
-      "sha256": "01aebfdc353febae381932f0fc8a824e1a5d0f3ce046a64fbb7b5b824e4dd6de",
+      "sha256": "34272d324e73de71d5b2be612e07406aef40142969f6fe152cb1776f49af58ed",
       "mode": 420
     },
     {
@@ -163,7 +163,7 @@
     },
     {
       "path": ".config/hypr/lua/layer_rules.lua",
-      "sha256": "200d01587d9bac46c654809acdd5b59d3c42e57d2d4bd518c1220b4cf59a09c6",
+      "sha256": "d8cb846cd320b4d7a01123862ea4730f7c63558effca262b883fbc00a64ac627",
       "mode": 420
     },
     {
@@ -208,7 +208,7 @@
     },
     {
       "path": ".config/hypr/lua/user_overrides.lua",
-      "sha256": "6b4bd5a3b92bcd62b7bdc649993a746d399867fcb4421e7b5e03b6fb5ad644ed",
+      "sha256": "2d762ca3bca10ac55e3a4accb9c7d08609017ca3a052eddf49d6a2f7d7f3d5fe",
       "mode": 420
     },
     {
@@ -395,7 +395,7 @@
     },
     {
       "path": ".config/hypr/rofi/popup-tokens.rasi",
-      "sha256": "3956dd2d7b81125baa76b00954bba0127493c7d987d58aae315493e54d042120",
+      "sha256": "7a55fa917adee4e39122d620e92a18d517a9ca5f0d91504699ffa1426aed86f5",
       "mode": 420
     },
     {
@@ -435,7 +435,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_decorations.lua",
-      "sha256": "6f297a4c0c6d763aaefa935b166cbac4d933b3dc1d2fc79aea44652b4f43540f",
+      "sha256": "8dc3a6b9aac6e3c196b2b799fd9ff89a6edf41f10351e3f6f7ba2757ed1eed18",
       "mode": 420
     },
     {
@@ -460,7 +460,7 @@
     },
     {
       "path": ".config/hypr/user_configs/user_layer_rules.lua",
-      "sha256": "ac3fe5105a8642d49d8b2fac7a658093bc8887dc6d9898f3243b659daeeaa5ce",
+      "sha256": "a9a46caac3c5f14d928e5d1746cf1130dd627b51b575920ab374a9d1e91df6ea",
       "mode": 420
     },
     {
@@ -565,7 +565,7 @@
     },
     {
       "path": ".config/waybar/popup.css",
-      "sha256": "eeee7b867de8f55c58843a029a8fc50f6608067ea94c92a2afb0f1622710e7b1",
+      "sha256": "6410a13ed4b4dc472189f5fed5db25aa9c7c75e7859b887a52eff256b73a4f90",
       "mode": 420
     },
     {
@@ -745,7 +745,7 @@
     },
     {
       "path": ".config/arch/notifications/style.css",
-      "sha256": "64c9e2973c513fbf09c940efef79d35fd8411aea01926c61ce9dd24fcb9a4ab9",
+      "sha256": "32b823d9b8c1b84c87bde20f9342b96fc083c02295e0a0ff793d322bee4a0f47",
       "mode": 420
     },
     {
@@ -853,7 +853,7 @@
     },
     {
       "path": ".config/quickshell/battery_menu/shell.qml",
-      "sha256": "94aef2d94cf239477fe77740f2a76ccc143be75e70e317e4d3fd4b392f53d316",
+      "sha256": "7e01f6cb7465ff6ae6a5b7643d95cc6bdcee414500e7618c2deeda1151c50c9e",
       "mode": 420
     },
     {
@@ -1075,7 +1075,7 @@
     },
     {
       "path": ".config/quickshell/shared/popup_defaults.json",
-      "sha256": "5c023f66b125239cd1a716808c8a6efefed2847fa5fb57dc78ea7e8aa9006782",
+      "sha256": "0cd2f5964a13abda8132b7733416de92868404a9c5b4693377ef38019e0b5fb9",
       "mode": 420
     },
     {
@@ -1097,7 +1097,7 @@
     },
     {
       "path": ".config/waybar/calendar/shell.qml",
-      "sha256": "c9d3d531e114f738e1b3edfb1acf99891118a3e0a4b30e66476e7e5b1fd624af",
+      "sha256": "7ea6ddcb082144f22d226222f35cf2f7c32377e7ded52d38a99ab8b6415636b9",
       "mode": 420
     },
     {
@@ -2744,7 +2744,7 @@
     },
     {
       "path": ".config/waybar/calendar/calendar_rule.lua",
-      "sha256": "08b742a28dd9422a9624fc653968fd446cfaf3d82ed91eef58b11feeb44abe97",
+      "sha256": "90b3d891359ed5c50b8a32c1f96cf9153d5e5dada7e3fa3cdac8c57b44e8884e",
       "mode": 420
     },
     {
@@ -2753,7 +2753,7 @@
     },
     {
       "path": ".config/quickshell/shared/Connectivity.qml",
-      "sha256": "ec633d77481b80acb2314c42797d8127cc06f44af65b91347eaf65f036e0394d",
+      "sha256": "2b2fa6889996dd0be23c72034b962e9acadd63cdcc9f1747e5d0324b84b35eba",
       "mode": 420
     },
     {

@@ -3,8 +3,8 @@
 use crate::common::{Result, fail};
 use serde_json::Value;
 
-pub(crate) const GAP: i32 = 8;
-pub(crate) const INSET: i32 = 8;
+pub(crate) const GAP: i32 = 3;
+pub(crate) const INSET: i32 = 6;
 pub(crate) const BATTERY_WIDTH: i32 = 290;
 pub(crate) const CONNECTIVITY_WIDTH: i32 = 330;
 
@@ -100,10 +100,10 @@ mod placement_tests {
             let p = placement(&monitors, &json!({"x":x,"y":y}), &layers).unwrap();
             assert_eq!(
                 (p.screen.as_str(), p.distance, p.bottom),
-                (screen, 46, false)
+                (screen, 41, false)
             );
             for menu in [CONNECTIVITY_WIDTH, BATTERY_WIDTH, 350, 380, 640] {
-                assert_eq!(p.left(menu) + menu, width - 8);
+                assert_eq!(p.left(menu) + menu, width - 6);
             }
         }
         assert!(placement(&monitors, &json!({"x":2000,"y":2000}), &layers).is_err());
@@ -117,7 +117,7 @@ mod placement_tests {
         let p = placement(&monitors, &json!({"x":1210,"y":970}), &layers).unwrap();
         assert_eq!(
             (p.width, p.height, p.distance, p.bottom),
-            (1600, 1000, 48, true)
+            (1600, 1000, 43, true)
         );
     }
 }

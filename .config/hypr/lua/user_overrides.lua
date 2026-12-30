@@ -115,39 +115,3 @@ if not loaded_user_split then
   load_optional(userDir .. "/user_overrides.lua") -- legacy single-file support
 end
 apply_qt_style_fallbacks()
-
--- Restore only explicitly selected settings after the normal decoration files.
--- Read data, never execute files from the state directory as Lua.
-local state = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/arch/"
-local function preference(name)
-  local file = io.open(state .. name, "r")
-  if not file then return "" end
-  local value = file:read("*a")
-  file:close()
-  return value
-end
-local saved = preference("system-blur.json")
-local enabled = saved:match('"enabled"%s*:%s*(%a+)')
-local size = tonumber(saved:match('"size"%s*:%s*(%d+)'))
-local passes = tonumber(saved:match('"passes"%s*:%s*(%d+)'))
-if (enabled == "true" or enabled == "false") and size and size <= 100 and passes and passes <= 10 then
-  hl.config({ decoration = { blur = { enabled = enabled == "true", size = size, passes = passes } } })
-end
-
--- Whole-window alpha also affects text. Only opt-in clients use this rule.
--- Other clients retain their native background alpha and application rules.
-local opacity_rules, active_rule = {}, nil
-function archSetWindowOpacity(percent)
-  if active_rule then active_rule:set_enabled(false) end
-  if not opacity_rules[percent] then
-    opacity_rules[percent] = hl.window_rule({
-      name = "arch-window-opacity-" .. percent,
-      match = { tag = "arch-opacity", fullscreen = false },
-      opacity = percent / 100,
-    })
-  end
-  active_rule = opacity_rules[percent]
-  active_rule:set_enabled(true)
-end
-local opacity = tonumber(preference("window-opacity")) or 75
-archSetWindowOpacity(math.max(20, math.min(100, opacity)))

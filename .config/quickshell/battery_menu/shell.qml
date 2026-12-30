@@ -25,8 +25,8 @@ ShellRoot {
     property var info: ({ percentage: 0, state: "unknown", state_label: "Battery", time_remaining: "", power_profile: "balanced", health: null })
     property bool wanted: !sessionTheme
     property string popupScreen: Quickshell.env("BATTERY_MENU_SCREEN")
-    property int popupTop: Math.max(8, Number(Quickshell.env("BATTERY_MENU_TOP")) || 46)
-    property int popupLeft: Math.max(8, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 8)
+    property int popupTop: Math.max(3, Number(Quickshell.env("BATTERY_MENU_TOP")) || 43)
+    property int popupLeft: Math.max(6, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 6)
     property bool popupBottom: Quickshell.env("BATTERY_MENU_BOTTOM") === "1"
     Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     function toggle(screen: string, distance: int, left: int, bottom: bool) {

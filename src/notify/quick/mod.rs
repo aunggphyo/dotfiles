@@ -532,7 +532,6 @@ pub(super) struct QuickSettings {
     pub input: Rc<DeviceSelector>,
     system: Rc<system::SystemControls>,
     main_scroll: gtk4::ScrolledWindow,
-    rows: [(gtk4::Box, gtk4::Separator); 4],
     languages: gtk4::Box,
     language_busy: Cell<bool>,
     language_revision: Cell<u64>,
@@ -599,44 +598,18 @@ pub(super) fn hardware_section(
     (section, percent)
 }
 
-// Each grid cell keeps the original panel width, including quick-content padding.
-const COLUMN_WIDTH: i32 = 350;
-
-fn column(title: &str, controls: &gtk4::Box) -> gtk4::Box {
-    let column = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-    column.set_valign(gtk4::Align::Start);
-    let heading = gtk4::Label::new(Some(title));
-    heading.set_xalign(0.);
-    heading.add_css_class("quick-system-row");
-    column.append(&heading);
-    column.append(controls);
-    column
-}
+const PANEL_WIDTH: i32 = 350;
 
 impl QuickSettings {
     pub(super) fn fit_width(&self, screen: i32, left: Option<i32>) {
         let inset = crate::waybar::popup::INSET;
         let available = (screen - 2 * inset).max(1);
-        let wide = available >= 2 * COLUMN_WIDTH;
-        let width = if wide {
-            2 * COLUMN_WIDTH
-        } else {
-            available.min(COLUMN_WIDTH)
-        };
+        let width = available.min(PANEL_WIDTH);
         // A menu is positioned relative to its anchor in the previous layout.
         if self.main_scroll.min_content_width() != width {
             for selector in self.selectors() {
                 selector.close();
             }
-        }
-        for (row, divider) in &self.rows {
-            divider.set_visible(wide);
-            row.set_orientation(if wide {
-                gtk4::Orientation::Horizontal
-            } else {
-                gtk4::Orientation::Vertical
-            });
-            row.set_homogeneous(wide);
         }
         self.main_scroll.set_min_content_width(width);
         if let Some(left) = left {
@@ -662,7 +635,7 @@ impl QuickSettings {
         window.set_layer(Layer::Overlay);
         window.set_keyboard_mode(KeyboardMode::Exclusive);
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        root.set_width_request(COLUMN_WIDTH);
+        root.set_width_request(PANEL_WIDTH);
         root.add_css_class("quick-settings");
         let header = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
         header.add_css_class("quick-header");
@@ -676,8 +649,7 @@ impl QuickSettings {
         update.update_property(&[gtk4::accessible::Property::Label("Update Dotfiles")]);
         header.append(&title);
         header.append(&update);
-        let header_row = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        header_row.append(&header);
+        root.append(&header);
         let language_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
         language_row.add_css_class("quick-language-row");
         language_row.append(&quick_symbol("languages", 18));
@@ -691,7 +663,7 @@ impl QuickSettings {
         languages.add_css_class("quick-languages");
         languages.set_valign(gtk4::Align::Center);
         language_row.append(&languages);
-        header_row.append(&language_row);
+        root.append(&language_row);
         let stack = gtk4::Stack::new();
         stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
         stack.set_hhomogeneous(true);
@@ -703,43 +675,15 @@ impl QuickSettings {
             .build();
         stack.add_named(&main_scroll, Some("main"));
         let sounds = sounds::Controls::new(&stack, &window);
-        let system = system::SystemControls::new();
-        let columns = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-
-        let audio = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
-        audio.add_css_class("quick-content");
-        let content = gtk4::Box::new(gtk4::Orientation::Vertical, audio.spacing());
-        audio.append(&content);
-        audio.append(&sounds.section);
-        columns.append(&column("Audio", &audio));
-
+        let content = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
+        content.add_css_class("quick-content");
         let backlights = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
         backlights.add_css_class("quick-content");
-        system.display.prepend(&backlights);
-        columns.append(&column("Display", &system.display));
-
-        // Keep the center line out of the column measurements. Each segment
-        // fills its row, leaving the junction pixel to the horizontal separator.
-        let grid_row = |row: gtk4::Box| {
-            let layer = gtk4::Overlay::new();
-            layer.set_child(Some(&row));
-            let divider = gtk4::Separator::new(gtk4::Orientation::Vertical);
-            divider.set_halign(gtk4::Align::Center);
-            divider.set_can_target(false);
-            layer.add_overlay(&divider);
-            root.append(&layer);
-            (row, divider)
-        };
-        let header = grid_row(header_row);
-        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-        let main = grid_row(columns);
-        root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-        let rows = [
-            header,
-            main,
-            grid_row(system.appearance_controls.clone()),
-            grid_row(system.appearance_sliders.clone()),
-        ];
+        let system = system::SystemControls::new();
+        for section in [&content, &sounds.section, &backlights, &system.display] {
+            root.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
+            root.append(section);
+        }
         let overlay = gtk4::Overlay::new();
         overlay.set_child(Some(&stack));
         let motion = MotionBin::new(&overlay);
@@ -764,7 +708,6 @@ impl QuickSettings {
             input,
             system,
             main_scroll,
-            rows,
             languages,
             language_busy: Cell::new(false),
             language_revision: Cell::new(0),
@@ -1242,7 +1185,6 @@ impl QuickSettings {
                     q.refresh_languages();
                 }
                 if line.starts_with("configreloaded>>") {
-                    q.system.refresh_blur();
                     q.system.refresh_displays(true);
                     super::motion::refresh_preference().await;
                 }

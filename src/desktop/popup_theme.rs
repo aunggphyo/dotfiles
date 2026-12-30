@@ -24,7 +24,7 @@ const HEADER_Y: u32 = 16;
 const FOOTER_Y: u32 = 12;
 const CONTENT_Y: u32 = 12;
 const OUTLINE: u32 = 1;
-const GLASS_ALPHA: f64 = 0.75;
+const GLASS_ALPHA: f64 = 1.0;
 
 fn rofi_depth(r: u8, g: u8, b: u8) -> String {
     format!("linear-gradient(to bottom, rgba({r},{g},{b},2.5%), rgba({r},{g},{b},0%))")
@@ -36,52 +36,6 @@ fn glass_tokens(glass: f64) -> String {
          @define-color popup_glass_tone alpha(@popup_hoverText, {glass});\n\
          @define-color popup_glass_top alpha(mix(@popup_surface, @popup_hoverText, 0.025), {glass});\n"
     )
-}
-
-// A slider drag must not regenerate radius files, reapply the wallpaper or
-// replace local palette customizations. Change only the shared fill tokens.
-pub(crate) fn sync_glass(config: &Path) -> Result<()> {
-    update_glass(config, f64::from(crate::workflows::blur::opacity()) / 100.)
-}
-
-fn update_glass(config: &Path, glass: f64) -> Result<()> {
-    use crate::common::write_atomic;
-    let gtk = config.join("waybar/popup.css");
-    let rofi = config.join("hypr/rofi/popup-tokens.rasi");
-    let qml = config.join("quickshell/shared/popup_defaults.json");
-    let css = fs::read_to_string(&gtk)?;
-    let mut next = String::new();
-    for line in css.split_inclusive('\n') {
-        if line.starts_with("@define-color popup_glass ") {
-            next.push_str(&glass_tokens(glass));
-        } else if !line.starts_with("@define-color popup_glass_top ")
-            && !line.starts_with("@define-color popup_glass_tone ")
-        {
-            next.push_str(line);
-        }
-    }
-    if next != css {
-        write_atomic(&gtk, next.as_bytes())?;
-    }
-    if rofi.is_file() {
-        let style = fs::read_to_string(&rofi)?;
-        let surface = Regex::new(r"(popup-surface:\s*#[0-9a-fA-F]{6})[0-9a-fA-F]{2};")?;
-        let updated = surface.replace(&style, format!("${{1}}{:02x};", byte(glass)).as_str());
-        if updated != style {
-            write_atomic(&rofi, updated.as_bytes())?;
-        }
-    }
-    if qml.is_file() {
-        let mut defaults: Value = crate::common::read_json(&qml)?;
-        if defaults["glassAlpha"] != glass {
-            defaults["glassAlpha"] = json!(glass);
-            write_atomic(
-                &qml,
-                (serde_json::to_string_pretty(&defaults)? + "\n").as_bytes(),
-            )?;
-        }
-    }
-    Ok(())
 }
 
 fn sync_styles(config: &Path, theme: &Value) -> Result<()> {
@@ -434,13 +388,7 @@ fn byte(value: f64) -> u8 {
 pub(crate) fn theme(path: &Path) -> Result<Value> {
     let mut sources = Vec::new();
     let css = read_css(path, &mut sources, &mut HashSet::new())?;
-    let glass = if crate::workflows::runtime::config()
-        .is_ok_and(|dir| path == dir.join("waybar/style.css"))
-    {
-        f64::from(crate::workflows::blur::opacity()) / 100.
-    } else {
-        GLASS_ALPHA
-    };
+    let glass = GLASS_ALPHA;
     let definitions = Regex::new(r"@define-color\s+([\w-]+)\s+([^;]+);")?;
     let colors: Colors = definitions
         .captures_iter(&css)
@@ -741,34 +689,6 @@ mod tests {
     }
 
     #[test]
-    fn opacity_changes_only_shared_fills() {
-        let dir = tempfile::tempdir().unwrap();
-        let t = theme(&crate::common::repo().join(".config/waybar/style.css")).unwrap();
-        sync_styles(dir.path(), &t).unwrap();
-        let css = dir.path().join("waybar/popup.css");
-        let custom = fs::read_to_string(&css).unwrap() + "/* custom */\n";
-        fs::write(&css, &custom).unwrap();
-        update_glass(dir.path(), 0.2).unwrap();
-        assert_eq!(
-            fs::read_to_string(&css).unwrap(),
-            custom.replace(&glass_tokens(0.75), &glass_tokens(0.2))
-        );
-        let qml: Value =
-            crate::common::read_json(&dir.path().join("quickshell/shared/popup_defaults.json"))
-                .unwrap();
-        assert_eq!(qml["glassAlpha"], 0.2);
-        let rofi = fs::read_to_string(dir.path().join("hypr/rofi/popup-tokens.rasi")).unwrap();
-        assert!(rofi.contains("popup-surface: #1c1c1e33;"));
-        assert!(rofi.contains("popup-text: #d1d1d6ff;"));
-        update_glass(dir.path(), 1.).unwrap();
-        assert!(
-            fs::read_to_string(&css)
-                .unwrap()
-                .contains(&glass_tokens(1.))
-        );
-    }
-
-    #[test]
     fn radius_mappings_are_shared_and_sync_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
         let style = crate::common::repo().join(".config/waybar/style.css");
@@ -810,11 +730,11 @@ mod tests {
         let defaults: Value = serde_json::from_str(&read(files[4])).unwrap();
         assert_eq!(defaults["compactRadius"], defaults["radiusCompact"]);
         assert_eq!(defaults["surface"], t["surface"]);
-        assert!(read(files[3]).contains("popup-surface: #1c1c1ebf"));
-        assert!(read(files[2]).contains("popup_glass alpha(@popup_surface, 0.75)"));
+        assert!(read(files[3]).contains("popup-surface: #1c1c1eff"));
+        assert!(read(files[2]).contains("popup_glass alpha(@popup_surface, 1)"));
         assert!(read(files[2]).contains("popup_glass_top alpha(mix("));
         assert!(read(files[3]).contains("popup-depth: linear-gradient("));
-        assert!(t["rofi"].as_str().unwrap().contains("75.000%"));
+        assert!(t["rofi"].as_str().unwrap().contains("100.000%"));
         assert!(
             t["rofi"]
                 .as_str()

@@ -334,63 +334,6 @@ pub fn nightlight(args: &[String]) -> Result<()> {
     super::night_light::cli(args)
 }
 
-pub fn blur(args: &[String]) -> Result<()> {
-    use super::blur::{self, Blur};
-    match args {
-        [flag] if flag == "--status" => {
-            println!(
-                "{}",
-                json!({"blur": Blur::current()?, "opacity": blur::opacity()})
-            );
-            return Ok(());
-        }
-        [flag, value] if flag == "--opacity" => {
-            return blur::set_opacity(value.trim_end_matches('%').parse()?);
-        }
-        [flag, value] if flag == "--strength" => {
-            let size = value.parse::<u8>()?;
-            if size > 40 {
-                return fail("Blur strength must be 0–40 px");
-            }
-            Blur::change(|b| b.size = size)?;
-            return Ok(());
-        }
-        _ => {}
-    }
-    let action = action(
-        args,
-        "toggle",
-        &[
-            "toggle", "inc", "dec", "on", "off", "low", "medium", "med", "normal", "high", "ultra",
-            "max", "0", "1", "2", "3", "4",
-        ],
-    )?;
-    let mut level = 0;
-    Blur::change(|blur| {
-        let current = if blur.enabled {
-            usize::from(blur.passes.min(4))
-        } else {
-            0
-        };
-        level = match action {
-            "inc" => (current + 1).min(4),
-            "dec" => current.saturating_sub(1),
-            "on" | "medium" | "med" | "normal" | "2" => 2,
-            "off" | "0" => 0,
-            "low" | "1" => 1,
-            "high" | "3" => 3,
-            "ultra" | "max" | "4" => 4,
-            _ => (current + 1) % 5,
-        };
-        blur.enabled = level > 0;
-        if blur.enabled {
-            blur.size = [0, 3, 6, 8, 10][level];
-            blur.passes = level as u8;
-        }
-    })?;
-    notify("Blur", ["Off", "Low", "Medium", "High", "Ultra"][level]);
-    Ok(())
-}
 pub fn opacity(args: &[String]) -> Result<()> {
     if args.len() > 1 {
         return fail("Only one opacity action is allowed");
@@ -454,7 +397,7 @@ pub fn gamemode(args: &[String]) -> Result<()> {
     };
     if on {
         eval(
-            "hl.config({ animations = { enabled = false }, decoration = { shadow = { enabled = false }, blur = { enabled = false }, rounding = 0 }, general = { gaps_in = 0, gaps_out = 0, border_size = 1 } })",
+            "hl.config({ animations = { enabled = false }, decoration = { shadow = { enabled = false }, rounding = 0 }, general = { gaps_in = 0, gaps_out = 0, border_size = 1 } })",
         )?;
         eval(
             "hl.window_rule({ name = 'gamemode-opacity', match = { class = '.*' }, opacity = 1.0 })",
