@@ -210,8 +210,88 @@ fn gtk_tooltips_preserve_popup_lifecycle() {
         assert!(tips().is_empty());
         assert!(STATE.with(|state| state.borrow().leases.is_empty()));
         running_apps::tests::workspace_groups();
+        tray_geometry();
     }
     println!(
         "PASS: five tooltip modules and two connectivity surfaces, 250 cycles, updates, overlapping owners, fresh hover, disabled Calendar, owner death, widget cleanup"
     );
+}
+
+// Run on the same GTK thread as the other native checks.
+unsafe fn tray_geometry() {
+    unsafe extern "C" {
+        fn gtk_image_new() -> Ptr;
+        fn gtk_image_set_from_surface(image: Ptr, surface: Ptr);
+        fn gtk_widget_get_preferred_width(widget: Ptr, min: *mut i32, natural: *mut i32);
+        fn gtk_widget_get_preferred_height(widget: Ptr, min: *mut i32, natural: *mut i32);
+        fn cairo_image_surface_create(format: i32, width: i32, height: i32) -> Ptr;
+        fn cairo_image_surface_get_data(surface: Ptr) -> *mut u32;
+        fn cairo_surface_mark_dirty(surface: Ptr);
+        fn cairo_surface_destroy(surface: Ptr);
+        fn g_object_get(object: Ptr, property: *const c_char, ...);
+        fn cairo_image_surface_get_width(surface: Ptr) -> i32;
+        fn cairo_image_surface_get_height(surface: Ptr) -> i32;
+        fn gtk_widget_get_scale_factor(widget: Ptr) -> i32;
+    }
+    unsafe {
+        let window = gtk_offscreen_window_new();
+        let tray = gtk_box_new(0, 2);
+        gtk_widget_set_name(tray, c"tray".as_ptr());
+        gtk_container_add(window, tray);
+        let add = || {
+            let item = gtk_event_box_new();
+            let image = gtk_image_new();
+            gtk_container_add(item, image);
+            gtk_container_add(tray, item);
+            gtk_widget_show_all(window);
+            (item, image)
+        };
+        let size = || {
+            let (mut w, mut h) = (0, 0);
+            gtk_widget_get_preferred_width(tray, std::ptr::null_mut(), &raw mut w);
+            gtk_widget_get_preferred_height(tray, std::ptr::null_mut(), &raw mut h);
+            (w, h)
+        };
+        let (_, image) = add();
+        let scale = gtk_widget_get_scale_factor(image);
+        let edge = 18 * scale;
+        // Replace a wide icon with a tall one, each with asymmetric padding.
+        for (w, h) in [(36, 12), (12, 36)] {
+            let source = cairo_image_surface_create(0, 64, 64);
+            let pixels = cairo_image_surface_get_data(source);
+            for y in 7..7 + h {
+                for x in 3..3 + w {
+                    *pixels.add(y * 64 + x) = u32::MAX;
+                }
+            }
+            cairo_surface_mark_dirty(source);
+            gtk_image_set_from_surface(image, source);
+            cairo_surface_destroy(source);
+            let mut result: Ptr = null_mut();
+            g_object_get(
+                image,
+                c"surface".as_ptr(),
+                &raw mut result,
+                std::ptr::null::<c_char>(),
+            );
+            assert!(!result.is_null());
+            assert_eq!(cairo_image_surface_get_width(result), edge);
+            assert_eq!(cairo_image_surface_get_height(result), edge);
+            let data = cairo_image_surface_get_data(result);
+            for y in 0..edge {
+                for x in 0..edge {
+                    let short_axis = if w > h { y } else { x };
+                    let visible = (6 * scale..12 * scale).contains(&short_axis);
+                    assert_eq!(*data.add((y * edge + x) as usize) != 0, visible);
+                }
+            }
+            cairo_surface_destroy(result);
+            assert_eq!(size(), (28, 28));
+        }
+        let (second, _) = add();
+        assert_eq!(size(), (58, 28));
+        gtk_widget_destroy(second);
+        assert_eq!(size(), (28, 28));
+        gtk_widget_destroy(window);
+    }
 }

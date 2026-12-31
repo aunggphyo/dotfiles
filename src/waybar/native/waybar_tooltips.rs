@@ -314,12 +314,14 @@ unsafe fn configure_title_label(label: Ptr) {
     }
 }
 
-unsafe extern "C" fn title_attached(_: Ptr, _: c_uint, values: Ptr, _: Ptr) -> c_int {
+unsafe extern "C" fn widget_attached(_: Ptr, _: c_uint, values: Ptr, _: Ptr) -> c_int {
     // The title must have its line metrics before the initial size request.
     // GTK emits this when the packed module enters or leaves the toplevel.
     unsafe {
-        let label = g_value_get_object(values);
-        if g_type_check_instance_is_a(label, gtk_label_get_type()) != 0 {
+        let widget = g_value_get_object(values);
+        tray::attach(widget);
+        if g_type_check_instance_is_a(widget, gtk_label_get_type()) != 0 {
+            let label = widget;
             let group = gtk_widget_get_parent(label);
             if !group.is_null() && CStr::from_ptr(gtk_widget_get_name(group)) == c"window" {
                 let input = gtk_widget_get_parent(group);
@@ -677,7 +679,7 @@ pub unsafe extern "C" fn gtk_module_init(_: Ptr, _: Ptr) {
         g_signal_add_emission_hook(
             g_signal_lookup(c"hierarchy-changed".as_ptr(), gtk_widget_get_type()),
             0,
-            title_attached,
+            widget_attached,
             null_mut(),
             None,
         );

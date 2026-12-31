@@ -574,7 +574,7 @@ fn cstring(value: &str) -> CString {
     CString::new(value.replace('\0', "")).unwrap()
 }
 
-struct IconSurface(Ptr);
+pub(super) struct IconSurface(pub(super) Ptr);
 
 impl Drop for IconSurface {
     fn drop(&mut self) {
@@ -620,9 +620,13 @@ unsafe fn visible_icon_bounds(pixbuf: Ptr) -> Option<(i32, i32, i32, i32)> {
     (right > left && bottom > top).then(|| (left, top, right - left, bottom - top))
 }
 
-unsafe fn normalize_icon(pixbuf: Ptr, scale: i32) -> Option<IconSurface> {
+pub(super) unsafe fn normalize_icon(
+    pixbuf: Ptr,
+    scale: i32,
+    logical_size: i32,
+) -> Option<IconSurface> {
     let (x, y, width, height) = visible_icon_bounds(pixbuf)?;
-    let size = ICON * scale;
+    let size = logical_size * scale;
     let ratio = f64::from(size) / f64::from(width.max(height));
     let fit = |edge| (f64::from(edge) * ratio).round().max(1.0) as i32;
     let (fit_width, fit_height) = (fit(width), fit(height));
@@ -681,7 +685,7 @@ unsafe fn load_icon(theme: Ptr, icon: Ptr, scale: i32) -> Option<IconSurface> {
     if pixbuf.is_null() {
         return None;
     }
-    let surface = normalize_icon(pixbuf, scale);
+    let surface = normalize_icon(pixbuf, scale, ICON);
     g_object_unref(pixbuf);
     surface
 }

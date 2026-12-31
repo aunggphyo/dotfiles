@@ -55,8 +55,7 @@
 .module:not(#custom-separator),
 #connectivity,
 #controls,
-#status,
-#tray > * {
+#status {
   min-height: 21px;
 }
 
@@ -206,16 +205,21 @@ box:not(:hover)
   outline: none;
 }
 
+/* The 28px row plus the tray's existing 1px borders needs 30px.
+ * Borrow one padding pixel within the same 37px group allocation. */
+#connectivity {
+  padding-bottom: 0;
+}
+
 #connectivity #tray {
+  min-height: 28px;
   margin: 0;
   padding: 0;
 }
 
 #tray > * {
-  margin-left: 1px;
-  margin-right: 1px;
-  padding-left: 2px;
-  padding-right: 2px;
+  margin: 0;
+  padding: 0;
   color: @waybar_text;
   -gtk-icon-effect: none;
 }
@@ -225,8 +229,8 @@ box:not(:hover)
 }
 
 #tray > * > image {
-  min-width: 20px;
-  min-height: 20px;
+  min-width: 18px;
+  min-height: 18px;
 }
 
 #tray image {
