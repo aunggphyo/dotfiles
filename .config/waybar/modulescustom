@@ -5,6 +5,7 @@
     "restart-interval": 5,
     "exec-on-event": false,
     "format": "{}",
+    "align": 0.5,
     "tooltip": true,
     "tooltip-format": "Network",
     "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s network 2>/dev/null || exec $HOME/.local/bin/arch connectivity network",
@@ -16,6 +17,7 @@
     "restart-interval": 5,
     "exec-on-event": false,
     "format": "{}",
+    "align": 0.5,
     "tooltip": true,
     "tooltip-format": "Bluetooth",
     "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s bluetooth 2>/dev/null || exec $HOME/.local/bin/arch connectivity bluetooth",
@@ -32,6 +34,7 @@
     "return-type": "json",
     "restart-interval": 10,
     "format": "{}",
+    "align": 0.5,
     "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s workspaceLayout 2>/dev/null || exec $HOME/.local/bin/arch hyprlayoutmodule menu",
     "on-click-right": "$HOME/.local/bin/arch hyprlayoutmodule next",
     "tooltip": true,
@@ -40,6 +43,7 @@
   "custom/cava_mviz": {
     "exec": "$HOME/.local/bin/arch waybarcava",
     "format": "{}",
+    "align": 0.5,
     "return-type": "json",
     "restart-interval": 3,
     "escape": true,
@@ -74,10 +78,5 @@
     "on-scroll-up": "$HOME/.local/bin/arch volume --inc",
     "on-scroll-down": "$HOME/.local/bin/arch volume --dec",
     "escape": true
-  },
-  "custom/separator#blank": {
-    "format": "",
-    "interval": "once",
-    "tooltip": false
   }
 }

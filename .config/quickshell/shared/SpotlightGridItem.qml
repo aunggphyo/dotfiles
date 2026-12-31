@@ -22,7 +22,7 @@ Item {
 
         Image {
             anchors.fill: parent
-            anchors.margins: tile.metrics.separatorThickness ?? 0
+            anchors.margins: tile.theme.outline ?? 1
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             source: tile.thumbnail
@@ -33,8 +33,8 @@ Item {
             anchors.fill: parent
             radius: frame.radius
             color: "transparent"
-            border.width: tile.selected ? (tile.metrics.separatorThickness ?? 0) : 0
-            border.color: tile.theme.accent ?? "transparent"
+            border.width: tile.selected ? (tile.theme.outline ?? 1) : 0
+            border.color: tile.theme.activeBorder ?? "transparent"
         }
     }
 

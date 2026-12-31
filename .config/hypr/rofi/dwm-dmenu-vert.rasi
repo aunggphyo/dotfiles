@@ -14,7 +14,7 @@
 #window {
   background-color: @popup-surface;
   background-image: @popup-depth;
-  border-color: transparent;
+  border-color: @popup-border;
   border: @popup-outline;
   border-radius: @popup-panel;
   anchor: north;

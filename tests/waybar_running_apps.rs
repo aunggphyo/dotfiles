@@ -15,7 +15,7 @@ fn client(id: i64, workspace: i64) -> Window {
 
 pub(crate) unsafe fn workspace_groups() {
     let window = gtk_offscreen_window_new();
-    gtk_widget_set_size_request(window, 1280, 37);
+    gtk_widget_set_size_request(window, 1280, 34);
     let wrapper = gtk_event_box_new();
     let controls = gtk_box_new(0, 0);
     surface_class(controls, GROUP, true);

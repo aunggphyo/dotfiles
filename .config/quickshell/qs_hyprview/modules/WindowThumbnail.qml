@@ -254,7 +254,7 @@ Item {
                     anchors.fill: parent
                     color: thumbContainer.hovered ? "transparent": "#33000000"
                     border.width : m3.popup.outline
-                    border.color : thumbContainer.hovered ? m3.m3Primary : m3.m3Secondary
+                    border.color : thumbContainer.hovered ? m3.popup.activeBorder : m3.popup.inactiveBorder
                     radius: m3.popup.panelRadius
                 }
             }
@@ -271,7 +271,7 @@ Item {
 
             radius: m3.popup.controlRadius
             color: thumbContainer.hovered ? m3.popup.hover : m3.popup.surface
-            border.width : 1
+            border.width : m3.popup.outline ?? 1
             border.color : m3.popup.border
 
             Text {

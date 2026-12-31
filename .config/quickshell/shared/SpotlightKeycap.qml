@@ -9,7 +9,7 @@ Rectangle {
     implicitWidth: Math.max(implicitHeight, key.implicitWidth + 2 * (metrics.keycapPaddingX ?? 0))
     radius: metrics.keycapRadius ?? 0
     color: theme.hover ?? "transparent"
-    border.width: metrics.separatorThickness ?? 0
+    border.width: theme.outline ?? 1
     border.color: theme.border ?? "transparent"
 
     Text {

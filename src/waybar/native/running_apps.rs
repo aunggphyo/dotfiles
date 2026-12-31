@@ -16,18 +16,18 @@ use std::{
     time::Duration,
 };
 
-const ICON: i32 = 20; // Fits the existing 21px content height without changing the bar.
+const ICON: i32 = 20; // Fits the 26px content height without changing the bar.
 const ICON_SOURCE: i32 = 48;
 const ICON_CACHE: &CStr = c"arch-running-app-icon-cache";
 const ICON_METADATA: &CStr = c"arch-running-app-icon-metadata";
 const FORCE_REGULAR_ICON: c_uint = 1 << 5;
 const BILINEAR: c_int = 2;
-const ITEM: i32 = 32; // 20px icon + the existing module padding, border and margins.
+const ITEM: i32 = ICON + 2 * (4 + 1 + 1); // Padding, border and half-gap on each side.
 const LABEL: i32 = 112;
 const LABEL_GAP: i32 = 4;
 const SLIDE_US: i64 = 260_000;
 const FADE_US: i64 = 140_000;
-const GROUP_GAP: i32 = 3;
+
 const GROUP: &CStr = c"running-applications";
 
 struct Window {
@@ -1081,18 +1081,13 @@ unsafe fn available_width(bar: &Bar) -> i32 {
 }
 
 // Keep the existing twelve-slot limit, reserving space for the focused
-// window, overflow button and gaps only between visible workspace boxes.
+// window and overflow button. ITEM includes both half-gaps.
 fn visible_windows<'a>(
     order: &'a [String],
-    apps: &HashMap<String, App>,
     active: Option<&'a String>,
     available: i32,
 ) -> (Vec<&'a String>, bool) {
-    let minimum = if order.len() == 1 {
-        ITEM
-    } else {
-        2 * ITEM + GROUP_GAP
-    };
+    let minimum = if order.len() == 1 { ITEM } else { 2 * ITEM };
     let label = active.is_some() && available >= minimum + LABEL + LABEL_GAP;
     let budget = available - if label { LABEL + LABEL_GAP } else { 0 };
     let mut visible = Vec::with_capacity(12);
@@ -1108,14 +1103,7 @@ fn visible_windows<'a>(
         {
             visible[count - 1] = addr;
         }
-        let gaps = visible
-            .windows(2)
-            .filter(|pair| {
-                apps[pair[0]].window.order.workspace != apps[pair[1]].window.order.workspace
-            })
-            .count()
-            + overflow;
-        if (count + overflow) as i32 * ITEM + gaps as i32 * GROUP_GAP <= budget {
+        if (count + overflow) as i32 * ITEM <= budget {
             return (visible, label);
         }
     }
@@ -1140,7 +1128,7 @@ unsafe fn refresh_bars(state: &mut State) {
             false
         });
         bar.available = available_width(bar);
-        let (visible, label) = visible_windows(order, apps, active.as_ref(), bar.available);
+        let (visible, label) = visible_windows(order, active.as_ref(), bar.available);
         bar.show_label = label;
         bar.promoted = visible
             .last()
@@ -1487,7 +1475,7 @@ unsafe extern "C" fn attach(placeholder: Ptr) -> c_int {
         return 0;
     }
     let toplevel = gtk_widget_get_toplevel(group);
-    let row = gtk_box_new(0, GROUP_GAP);
+    let row = gtk_box_new(0, 0);
     gtk_widget_set_name(row, GROUP.as_ptr());
     let icon = gtk_image_new_from_icon_name(c"view-more-symbolic".as_ptr(), 1);
     gtk_image_set_pixel_size(icon, ICON);

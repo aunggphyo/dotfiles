@@ -10,19 +10,18 @@
 "exclusive": true,
 "passthrough": false,
 "position": "top",
-"spacing": 3,
+"spacing": 2,
 "fixed-center": true,
 "ipc": true,
 "reload_style_on_change": true,
-"margin-top": 3,
-"margin-left": 6,
-"margin-right": 6,
-// 29px button box + 8px group border, padding, and margins.
-"height": 37,
+"margin-top": 2,
+"margin-left": 2,
+"margin-right": 2,
+"margin-bottom": 0,
+// 28px controls plus 2px inset and 1px border on each side.
+"height": 34,
 "modules-left": [
 	"group/status#media",
-	"custom/separator#blank",
-	"custom/separator#blank",
 	"group/controls#running-applications",
 	],
 

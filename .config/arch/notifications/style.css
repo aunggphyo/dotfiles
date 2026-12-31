@@ -33,7 +33,6 @@ window.arch-notify-backdrop,
 .control-center {
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   color: @popup_text;
-  border: 1px solid transparent;
 }
 .control-center > separator,
 .media-section > separator {
@@ -42,10 +41,10 @@ window.arch-notify-backdrop,
 }
 .widget-dnd,
 .widget-mpris {
-  padding: 13px 14px;
+  padding: 12px;
 }
 .widget-title {
-  padding: 11px 14px;
+  padding: 8px 12px;
 }
 .widget-dnd > label,
 .widget-title > label,
@@ -91,7 +90,7 @@ switch.arch-soft-switch:disabled {
 }
 .widget-dnd switch:focus-visible,
 switch.arch-soft-switch:focus-visible {
-  outline: 1px solid @popup_accent;
+  outline: 1px solid @popup_activeBorder;
   outline-offset: 1px;
 }
 .widget-dnd switch slider,
@@ -100,7 +99,7 @@ switch.arch-soft-switch slider {
   min-height: 12px;
   margin: 0;
   border: none;
-  border-radius: 3px;
+  border-radius: 4px;
   background: @popup_muted;
   box-shadow: none;
 }
@@ -166,10 +165,10 @@ switch.arch-soft-switch image {
   background: @popup_text;
 }
 .widget-mpris-timeline {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .control-center scale {
-  padding: 5px 0;
+  padding: 4px 0;
   min-height: 4px;
 }
 .control-center scale trough,
@@ -207,10 +206,10 @@ switch.arch-soft-switch image {
   margin: 0;
 }
 .widget-notifications > scrolledwindow {
-  margin: 0 10px;
+  margin: 0 8px;
 }
 .control-center-list-placeholder {
-  padding: 16px 14px 24px;
+  padding: 12px;
   color: @popup_muted;
 }
 .control-center-list-placeholder .empty-primary {
@@ -233,12 +232,11 @@ switch.arch-soft-switch image {
   padding: 0;
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   color: @popup_text;
-  border: 1px solid transparent;
   box-shadow: none;
 }
 .notification .notification-default-action,
 .notification .notification-default-action:hover {
-  padding: 10px 12px;
+  padding: 8px 12px;
   min-height: 39px;
   margin: 0;
   border: none;
@@ -334,7 +332,7 @@ switch.arch-soft-switch image {
 }
 .notification-background .close-button {
   -gtk-icon-size: 12px;
-  margin-right: 10px;
+  margin-right: 8px;
   color: @popup_muted;
   opacity: 0;
 }
@@ -383,7 +381,7 @@ switch.arch-soft-switch image {
   color: @volume-red;
 }
 .segmented-control:focus-visible {
-  outline: 1px solid @popup_muted;
+  outline: 1px solid @popup_activeBorder;
   outline-offset: 2px;
 }
 .notification.hardware-osd .notification-default-action {
@@ -393,12 +391,6 @@ switch.arch-soft-switch image {
 .notification.hardware-osd .text-box {
   margin-right: 0;
 }
-.notification.hardware-osd .card-icon {
-  border-radius: 8px;
-}
-.notification.hardware-osd {
-  border-radius: 12px;
-}
 
 /* Quick Settings uses the shared popup palette and compact flat rows. */
 .quick-settings {
@@ -406,10 +398,9 @@ switch.arch-soft-switch image {
   box-shadow: none;
   color: @popup_text;
   padding: 0;
-  border: none;
 }
 .quick-header {
-  padding: 10px 12px;
+  padding: 8px 12px;
 }
 .quick-content {
   padding: 12px;
@@ -453,14 +444,14 @@ switch.arch-soft-switch image {
 }
 .quick-settings .quick-languages {
   padding: 2px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: @popup_hover;
 }
 .quick-settings .quick-languages button {
   min-width: 58px;
   min-height: 24px;
   background: transparent;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .quick-settings .quick-languages button.active {
   color: @popup_accent;
@@ -468,8 +459,8 @@ switch.arch-soft-switch image {
 }
 .quick-settings .device-selector {
   min-height: 16px;
-  padding: 5px 8px;
-  border-radius: 5px;
+  padding: 4px 8px;
+  border-radius: 4px;
   background: @popup_hover;
   font-size: 11px;
 }
@@ -478,7 +469,7 @@ switch.arch-soft-switch image {
 }
 .quick-settings button.quick-system-monitor {
   min-width: 24px;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 .quick-settings .device-selector:checked {
   background: @popup_hoverBorder;
@@ -486,8 +477,6 @@ switch.arch-soft-switch image {
 .quick-device-menu {
   padding: 4px;
   margin: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   color: @popup_text;
 }
@@ -549,13 +538,13 @@ switch.arch-soft-switch image {
 }
 .quick-settings .quick-appearance {
   padding: 2px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: @popup_hover;
 }
 .quick-settings .quick-appearance button {
   min-width: 32px;
   min-height: 24px;
-  border-radius: 3px;
+  border-radius: 4px;
   transition:
     color 100ms ease-out,
     background-color 100ms ease-out;

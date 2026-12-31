@@ -80,8 +80,8 @@ Item { // Window
                 color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
                     hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
                     ColorUtils.transparentize(Appearance.colors.colLayer2)
-                border.color: hovered || pressed ? Appearance.colors.colPrimary : Appearance.colors.colLayer0Border
-                border.width : 1
+                border.color: hovered || pressed ? Appearance.popup.activeBorder : Appearance.popup.inactiveBorder
+                border.width: Appearance.popup.outline ?? 1
             }
 
         ColumnLayout {

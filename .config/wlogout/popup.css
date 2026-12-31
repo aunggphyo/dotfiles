@@ -1,11 +1,7 @@
 @import url("../waybar/popup.css");
-window {
-  opacity: 1;
-}
-button {
-  border-radius: 8px;
-}
-#lock { border-top-left-radius: 12px; }
-#shutdown { border-top-right-radius: 12px; }
-#logout { border-bottom-left-radius: 12px; }
-#hibernate { border-bottom-right-radius: 12px; }
+window { opacity: 1; }
+button { border-radius: 4px; }
+#lock { border-top-left-radius: 6px; }
+#shutdown { border-top-right-radius: 6px; }
+#logout { border-bottom-left-radius: 6px; }
+#hibernate { border-bottom-right-radius: 6px; }

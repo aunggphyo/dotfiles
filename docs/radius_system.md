@@ -1,29 +1,38 @@
 # Arch radius system
 
-The radius constants in `src/desktop/popup_theme.rs` are the source of truth. The existing `arch desktop popup-theme --sync` command generates each framework's supported format; no dependencies or build scripts were added.
+The dark palette in `.config/waybar/style.css` defines three solid edges. `waybar_active_border` (#52525B) and `waybar_inactive_border` (#27272A) distinguish focused and unfocused windows. `waybar_border` (#3F3F46) outlines desktop surfaces. Each Waybar group has a single visible edge around its controls.
 
-| Token          | Pixels | Main uses                                                         |
-| -------------- | -----: | ----------------------------------------------------------------- |
-| radius-xs      |      4 | Small badges, keycaps, notification app icons                     |
-| radius-compact |      5 | Battery power mode buttons                                        |
-| radius-sm      |      6 | Waybar items, icon buttons, tooltips                              |
-| radius-md      |      8 | Groups, search/form fields, rows, segmented containers            |
-| radius-lg      |     12 | Standard tiled/floating windows, menus, notification center/cards |
-| radius-xl      |     16 | Large desktop overview surface                                    |
-| radius-full    |   9999 | Progress indicators, sliders, switches, radio controls            |
+The generator in `src/desktop/popup_theme.rs` combines the palette with the shared 1px outline, spacing and radii. Run `arch desktop popup-theme --sync` to regenerate the installed theme files, then `hyprctl reload` to apply the window settings.
+
+| Tokens | Pixels | Uses |
+| --- | ---: | --- |
+| radius-xs, radius-compact, radius-sm, radius-md | 4 | Waybar groups and items, buttons, badges, rows and fields |
+| window_radius | 3 | Hyprland windows |
+| radius-lg, radius-xl | 6 | Menus, tooltips, notification cards and overview surfaces |
+| radius-full | 9999 | Progress indicators, sliders, switches and radio controls |
+
+The size names remain available for existing theme consumers. MPV keeps its own geometry while following desktop palette changes.
+
+Waybar reserves 36 logical pixels including its 2px top margin. Each 28px control sits inside a group with a 2px inset and a 1px transparent border on each side. Waybar sets 2px between groups. Within groups, adjacent 1px horizontal margins form a 2px gap. The tray supplies its own 2px spacing between fixed 28px slots. Running application widths include both margins when calculating overflow.
+
+Waybar has 2px top and side margins and no bottom margin. Hyprland adds 2px around the usable area, including below the bar. Adjacent tiles contribute 1px and 2px for a 3px gap. Popup placement still adds 6px to the measured bar edge.
 
 ## Framework mappings
 
 - Hyprland consumes generated `hypr/radius.lua`; existing application rules and rounding power are preserved. Fullscreen uses the compositor's existing square-edge behavior.
 - Waybar consumes generated `waybar/radius.css`. GTK 3 does not support numeric CSS variables, so the generator emits radius-only selectors. No backgrounds, padding or dimensions are added.
 - Rust notification UI and GTK 3 menus consume generated `waybar/popup.css`. Duplicate radii were removed from notification and menu styles. Existing GTK overflow clipping on notification surfaces, icons and artwork is retained.
-- Rofi consumes generated `hypr/rofi/popup-tokens.rasi`. Wallpaper frames use 8px and their inset images 6px.
+- Rofi consumes generated `hypr/rofi/popup-tokens.rasi`. Wallpaper frames and inset images use 4px.
 - Quickshell consumes generated `quickshell/shared/popup_defaults.json`. Existing semantic names (`panelRadius`, `rowRadius`, `controlRadius`, `compactRadius`, `badgeRadius`) map to the same shared constants.
 - Rounded popup cards and overview thumbnails use Quickshell's existing `ClippingRectangle`, with `contentInsideBorder: false` to preserve allocations and full-width separators. Shadows follow their target's radius.
-- SDDM consumes generated `components/Radius.qml`, shipped with the independently installed greeter. Its installed system theme was updated without restarting the display manager.
+- SDDM consumes generated `components/Radius.qml`, shipped with the independently installed greeter.
 - Existing search fields with no background remain transparent; no new control surfaces were introduced.
 
-## Deployment and conflicts resolved
+## Historical deployment report
+
+The following notes describe the original radius rollout and its previous dimensions.
+
+### Deployment and conflicts resolved
 
 Repository and active local configuration were updated. The rebuilt release binary was installed atomically to `~/.local/bin/arch`. Hyprland reloaded without configuration errors, Waybar received its supported SIGUSR2 reload, and the native Rust notification daemon reloaded CSS without losing history. Existing Quickshell instances automatically reloaded their changed files. Rofi and wlogout load the new tokens when opened.
 
@@ -31,7 +40,7 @@ The active popup CSS and Rofi tokens still used 6px main surfaces despite the re
 
 Backups of the previous active files, binary and installed greeter components are under `/tmp/nox-radius-baseline-7pn2ov01` for this session.
 
-## Validation
+### Validation
 
 - `cargo fmt --all --check`: passed.
 - `cargo test --offline`: 66 unit tests and 43 integration tests passed.
@@ -45,7 +54,7 @@ Backups of the previous active files, binary and installed greeter components ar
 - A disposable application verified tiled, floating and fullscreen states; screenshots confirmed square fullscreen edges. It was closed and the previous focus restored.
 - A scope audit against the starting files verified unchanged non-radius CSS/JSON properties and unchanged QML typography/layout. Separators retain their original width and square geometry.
 
-## Limits and existing issues
+### Limits and existing issues
 
 - GTK 3 has no supported numeric CSS custom properties; generated literal selectors are its shared-token mapping.
 - Hyprlock's existing avatar circles, vector power glyphs and baked password-frame artwork remain unchanged. The password frame has an embedded capsule shape; it cannot consume a live numeric radius without changing its assets. Third-party GTK/Qt/Kvantum application themes likewise retain their own asset geometry; compositor clipping remains 12px for ordinary windows.
@@ -54,7 +63,7 @@ Backups of the previous active files, binary and installed greeter components ar
 - The native Rust notification service reloads through `arch notify-client -R -rs`.
 - The login manager was not restarted during the session. Greeter behavior was validated using the project's Qt test harness; installed files will be used at the next greeter launch.
 
-## Modified files for this task
+### Modified files for this task
 
 - `.config/gtk-3.0/gtk.css`
 - `.config/hypr/radius.lua`

@@ -2,7 +2,7 @@
 mod sounds;
 mod system;
 
-use super::motion::{MotionBin, TOKENS, backdrop_input};
+use super::motion::{MotionBin, TOKENS, backdrop_input, input_backdrop};
 use super::popup::Anchor;
 use crate::common::{Result, fail};
 use gtk4::{gdk, gio, glib, prelude::*};
@@ -973,23 +973,8 @@ impl QuickSettings {
                 backdrop_input(backdrop, true);
                 continue;
             }
-            let backdrop = gtk4::Window::new();
-            backdrop.add_css_class("arch-notify-backdrop");
-            let clear = gtk4::DrawingArea::new();
-            clear.set_draw_func(|_, cr, _, _| {
-                cr.set_operator(gtk4::cairo::Operator::Clear);
-                let _ = cr.paint();
-            });
-            backdrop.set_child(Some(&clear));
-            backdrop.init_layer_shell();
-            backdrop.set_namespace(Some("nox-quick-settings-backdrop"));
-            backdrop.set_monitor(Some(&monitor));
-            backdrop.set_layer(Layer::Overlay);
-            backdrop.set_exclusive_zone(0);
-            backdrop.set_keyboard_mode(KeyboardMode::None);
-            for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
-                backdrop.set_anchor(edge, true);
-            }
+            let (backdrop, _) =
+                input_backdrop("nox-quick-settings-backdrop", &monitor, Layer::Overlay);
             let weak = Rc::downgrade(self);
             let click = gtk4::GestureClick::new();
             click.set_button(0);
@@ -1476,6 +1461,12 @@ mod tests {
             assert!(q.window.is_visible());
             assert!(q.tooltip_guard.borrow().is_some());
             let current = q.backdrops.borrow().clone();
+            assert!(!current.is_empty());
+            for backdrop in &current {
+                assert!(!backdrop.is_decorated());
+                assert_eq!(backdrop.keyboard_mode(), KeyboardMode::None);
+                assert!(backdrop.child().unwrap().is::<gtk4::DrawingArea>());
+            }
             if let Some(ref cached) = cached_backdrops {
                 assert_eq!(&current, cached, "reopening must reuse backdrop widgets");
             } else {

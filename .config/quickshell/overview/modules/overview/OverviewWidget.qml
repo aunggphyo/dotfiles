@@ -25,7 +25,7 @@ Item {
         Math.max(1, panelWindow.screen.height - 180 - (workspaceRows - 1) * workspaceSpacing)
             / (workspaceRows * ((monitorData?.transform % 2 === 1
                 ? monitor.width : monitor.height) / monitor.scale)))
-    property color activeBorderColor: Appearance.colors.colSecondary
+    property color activeBorderColor: Appearance.popup.activeBorder
 
     property real workspaceImplicitWidth: (monitorData?.transform % 2 === 1) ? 
         ((monitor.height / monitor.scale - (monitorData?.reserved?.[0] ?? 0) - (monitorData?.reserved?.[2] ?? 0)) * root.scale) :
@@ -61,7 +61,7 @@ Item {
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
         radius: Appearance.popup.radiusXl
         color: Appearance.colors.colLayer0
-        border.width: 1
+        border.width: Appearance.popup.outline ?? 1
         border.color: Appearance.colors.colLayer0Border
 
         ColumnLayout { // Workspaces
@@ -85,14 +85,14 @@ Item {
                             property int workspaceValue: root.visibleWorkspaceIds[rowIndex * Config.options.overview.columns + colIndex] ?? -1
                             property color defaultWorkspaceColor: root.occupiedWorkspaceIds.indexOf(workspaceValue) !== -1 ? Appearance.colors.colLayer1 : Appearance.colors.colEmptyWorkspace
                             property color hoveredWorkspaceColor: Appearance.colors.colLayer1Hover
-                            property color hoveredBorderColor: Appearance.colors.colPrimary
+                            property color hoveredBorderColor: Appearance.popup.activeBorder
                             property bool hoveredWhileDragging: false
 
                             implicitWidth: root.workspaceImplicitWidth
                             implicitHeight: root.workspaceImplicitHeight
                             color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredWorkspaceColor : defaultWorkspaceColor
                             radius: Appearance.popup.rowRadius
-                            border.width: 2
+                            border.width: Appearance.popup.outline ?? 1
                             border.color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredBorderColor : Appearance.colors.colLayer0Border
 
                             MouseArea {
@@ -285,7 +285,7 @@ Item {
                 height: root.workspaceImplicitHeight
                 color: "transparent"
                 radius: Appearance.popup.rowRadius
-                border.width: 2
+                border.width: Appearance.popup.outline ?? 1
                 border.color: root.activeBorderColor
                 Behavior on x {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

@@ -373,6 +373,34 @@ pub(super) fn motion_enabled(widget: &impl IsA<gtk4::Widget>) -> bool {
         && std::env::var_os("ARCH_REDUCED_MOTION").as_deref() != Some("1".as_ref())
 }
 
+/// A full-output click target must never acquire a GTK titlebar or CSD shadow.
+/// Keep the clear buffer so Wayland maps the surface and delivers outside clicks.
+pub(super) fn input_backdrop(
+    namespace: &str,
+    monitor: &gtk4::gdk::Monitor,
+    layer: gtk4_layer_shell::Layer,
+) -> (gtk4::Window, gtk4::DrawingArea) {
+    use gtk4_layer_shell::Edge;
+    let window = gtk4::Window::builder().decorated(false).build();
+    window.add_css_class("arch-notify-backdrop");
+    window.init_layer_shell();
+    window.set_namespace(Some(namespace));
+    window.set_monitor(Some(monitor));
+    window.set_layer(layer);
+    window.set_exclusive_zone(0);
+    window.set_keyboard_mode(KeyboardMode::None);
+    for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+        window.set_anchor(edge, true);
+    }
+    let surface = gtk4::DrawingArea::new();
+    surface.set_draw_func(|_, cr, _, _| {
+        cr.set_operator(cairo::Operator::Clear);
+        let _ = cr.paint();
+    });
+    window.set_child(Some(&surface));
+    (window, surface)
+}
+
 // Move the backdrop's input region in the same dispatch as the panel. Keep the
 // layer mapped through the exit so reversing the fade preserves its stacking.
 pub(super) fn backdrop_input(window: &gtk4::Window, enabled: bool) {

@@ -7,8 +7,8 @@ Rectangle {
     height: 40
     radius: m3.popup.rowRadius ?? 0
     color: m3.popup.surface ?? "transparent"
-    border.width: 1
-    border.color: m3.m3Primary
+    border.width: m3.popup.outline ?? 1
+    border.color: m3.popup.border ?? "transparent"
     anchors.horizontalCenter: parent.horizontalCenter
 
     property var onTextChanged: null

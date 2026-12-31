@@ -4,7 +4,7 @@ use super::model::{
     NotificationParam, NotifyConfig, PositionX, PositionY, RawImageData, SurfaceLayer, css_path,
     recognized_action_icon, safe_pango_markup,
 };
-use super::motion::{MotionBin, TOKENS, backdrop_input, motion_enabled};
+use super::motion::{MotionBin, TOKENS, backdrop_input, input_backdrop, motion_enabled};
 use super::popup::Anchor;
 use super::segmented::{SegmentedControl, clear_volume_style, style_volume};
 use super::toasts::ToastStack;
@@ -2092,21 +2092,8 @@ impl NotifyUi {
                     backdrop_input(backdrop, true);
                     continue;
                 }
-                let backdrop = Window::new();
-                backdrop.add_css_class("arch-notify-backdrop");
-                // An empty transparent GTK window can skip its first Wayland
-                // buffer. Submit a clear frame so it still receives clicks.
-                let clear_surface = gtk4::DrawingArea::new();
-                clear_surface.set_draw_func(|_, cr, _, _| {
-                    cr.set_operator(gtk4::cairo::Operator::Clear);
-                    let _ = cr.paint();
-                });
-                backdrop.set_child(Some(&clear_surface));
-                backdrop.init_layer_shell();
-                backdrop.set_namespace(Some("arch-notify-backdrop"));
-                backdrop.set_monitor(Some(&monitor));
-                backdrop.set_layer(panel.layer());
-                backdrop.set_keyboard_mode(KeyboardMode::None);
+                let (backdrop, clear_surface) =
+                    input_backdrop("arch-notify-backdrop", &monitor, panel.layer());
                 let cc = self.control_center.clone();
                 let output = monitor.clone();
                 clear_surface.connect_resize(move |_, _, height| {
@@ -2122,9 +2109,6 @@ impl NotifyUi {
                         cc.set_work_area(height);
                     }
                 });
-                for edge in [Edge::Left, Edge::Right, Edge::Top, Edge::Bottom] {
-                    backdrop.set_anchor(edge, true);
-                }
                 let click = gtk4::GestureClick::new();
                 click.set_button(0);
                 let close = self.on_action.clone();
@@ -2295,19 +2279,7 @@ impl NotifyUi {
                 .find(|w| w.monitor().as_ref() == Some(&monitor))
                 .cloned()
                 .unwrap_or_else(|| {
-                    let w = Window::new();
-                    w.add_css_class("arch-notify-backdrop");
-                    w.init_layer_shell();
-                    w.set_namespace(Some("nox-stack-backdrop"));
-                    w.set_monitor(Some(&monitor));
-                    w.set_layer(Layer::Top);
-                    // Submit a transparent buffer even when there is nothing to paint.
-                    // Its allocation also gives the compositor's actual usable height.
-                    let surface = gtk4::DrawingArea::new();
-                    surface.set_draw_func(|_, cr, _, _| {
-                        cr.set_operator(gtk4::cairo::Operator::Clear);
-                        let _ = cr.paint();
-                    });
+                    let (w, surface) = input_backdrop("nox-stack-backdrop", &monitor, Layer::Top);
                     let weak = Rc::downgrade(self);
                     let output = monitor.clone();
                     surface.connect_resize(move |_, _, height| {
@@ -2323,10 +2295,6 @@ impl NotifyUi {
                             }
                         }
                     });
-                    w.set_child(Some(&surface));
-                    for e in [Edge::Top, Edge::Right, Edge::Left, Edge::Bottom] {
-                        w.set_anchor(e, true);
-                    }
                     let click = gtk4::GestureClick::new();
                     click.set_button(0);
                     let weak = Rc::downgrade(self);

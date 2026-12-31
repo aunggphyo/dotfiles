@@ -25,7 +25,7 @@ ShellRoot {
     property var info: ({ percentage: 0, state: "unknown", state_label: "Battery", time_remaining: "", power_profile: "balanced", health: null })
     property bool wanted: !sessionTheme
     property string popupScreen: Quickshell.env("BATTERY_MENU_SCREEN")
-    property int popupTop: Math.max(3, Number(Quickshell.env("BATTERY_MENU_TOP")) || 43)
+    property int popupTop: Math.max(6, Number(Quickshell.env("BATTERY_MENU_TOP")) || 46)
     property int popupLeft: Math.max(6, Number(Quickshell.env("BATTERY_MENU_LEFT")) || 6)
     property bool popupBottom: Quickshell.env("BATTERY_MENU_BOTTOM") === "1"
     Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
@@ -152,7 +152,7 @@ ShellRoot {
         bottom: root.popupBottom
         dynamicHeight: true
         naturalContentHeight: batterySummary.implicitHeight + 24 + 1
-            + powerModeRow.implicitHeight + 20
+            + powerModeRow.implicitHeight + 16
             + (root.showHealth ? 1 + healthRow.implicitHeight + 24 : 0)
         WlrLayershell.namespace: "waybar-battery-menu"
         onDismissed: root.close()
@@ -168,8 +168,8 @@ ShellRoot {
             readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
             color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * (root.theme.glassAlpha ?? 0.95))
             radius: (root.theme.panelRadius ?? 0)
-            border.width: 1
-            border.color: "transparent"
+            border.width: root.theme.outline ?? 1
+            border.color: root.theme.border ?? "transparent"
             focus: true
             Keys.onEscapePressed: root.close()
             height: panel.presentationHeight
@@ -190,7 +190,7 @@ ShellRoot {
                 }
                 z: 50
                 color: card.color
-                border.width: 1
+                border.width: root.theme.outline ?? 1
                 border.color: card.border.color
                 radius: (root.theme.controlRadius ?? 0)
                 implicitWidth: tipLabel.implicitWidth + 14
@@ -207,12 +207,12 @@ ShellRoot {
                 ColumnLayout {
                     id: batterySummary
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14; Layout.rightMargin: 14
+                    Layout.leftMargin: 12; Layout.rightMargin: 12
                     Layout.topMargin: 12; Layout.bottomMargin: 12
                     spacing: 8
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
                         Layout.alignment: Qt.AlignVCenter
                         Icons.LucideIcon { Layout.alignment: Qt.AlignVCenter; text: root.iconFor(); font.pixelSize: 18; color: root.primary }
                         Label { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter; text: root.statusReady ? Number(root.info.percentage || 0) + "%" : "—"; font.pixelSize: 16; font.weight: Font.Medium }
@@ -266,13 +266,13 @@ ShellRoot {
                 RowLayout {
                     id: powerModeRow
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14; Layout.rightMargin: 14
-                    Layout.topMargin: 10; Layout.bottomMargin: 10
+                    Layout.leftMargin: 12; Layout.rightMargin: 12
+                    Layout.topMargin: 8; Layout.bottomMargin: 8
                     spacing: 8
                     Label { Layout.fillWidth: true; text: "Power Mode"; font.weight: Font.DemiBold; font.pixelSize: 12 }
                     Rectangle {
                         color: "transparent"
-                        border.width: 1
+                        border.width: root.theme.outline ?? 1
                         border.color: (root.theme.border ?? "transparent")
                         radius: (root.theme.rowRadius ?? 0)
                         implicitWidth: modeRow.implicitWidth + 4
@@ -337,7 +337,7 @@ ShellRoot {
                     id: healthRow
                     visible: root.showHealth
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14; Layout.rightMargin: 14
+                    Layout.leftMargin: 12; Layout.rightMargin: 12
                     Layout.topMargin: 12; Layout.bottomMargin: 12
                     spacing: 8
                     Icons.LucideIcon { text: "heart-pulse"; font.pixelSize: 13; color: root.secondary }

@@ -9,7 +9,7 @@ window {
     width: @spotlight-wallpaper-width;
     padding: 0;
     margin: 0;
-    border: 1px;
+    border: @popup-outline;
 }
 
 mainbox {
@@ -48,7 +48,7 @@ box-thumbnail {
     orientation: vertical;
     children: [ element-icon ];
     margin: 0 7px;
-    border: 1px;
+    border: @popup-outline;
     border-color: transparent;
     border-radius: @spotlight-row-radius;
 }
@@ -87,7 +87,7 @@ element selected.urgent {
 box-thumbnail selected.normal,
 box-thumbnail selected.active,
 box-thumbnail selected.urgent {
-    border-color: @text-color;
+    border-color: @popup-activeBorder;
 }
 
 textbox-open { str: "Apply"; }

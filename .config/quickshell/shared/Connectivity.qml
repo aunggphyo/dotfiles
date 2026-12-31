@@ -30,7 +30,7 @@ ShellRoot {
     readonly property bool bluetoothPowered: bluetoothState?.powered ?? false
     property bool opened: false
     property string monitor: ""
-    property int distance: 43
+    property int distance: 46
     property int left: 6
     property bool bottom: false
     property bool discovering: false
@@ -212,13 +212,13 @@ ShellRoot {
             event.accepted = true;
         }
         background: Rectangle {
-            radius: root.theme.rowRadius ?? 8
+            radius: root.theme.rowRadius ?? 4
             color: action.visualFocus ? (root.theme.hoverBorder ?? "transparent")
                   : action.hovered || action.down ? (root.theme.hover ?? "transparent") : "transparent"
             Behavior on color { ColorAnimation { duration: Motion.PopupMotion.duration("hover") } }
         }
         contentItem: RowLayout {
-            spacing: 7
+            spacing: 8
             Icon { text: action.iconName; visible: text !== ""; Layout.preferredWidth: 20 }
             Label { text: action.text; font.weight: Font.Medium; Layout.fillWidth: true; Layout.minimumWidth: 0 }
             Label { text: action.status; font.weight: Font.Medium; visible: text !== ""; color: action.statusColor; font.pixelSize: 11 }
@@ -453,14 +453,14 @@ ShellRoot {
             height: popup.presentationHeight
             y: popup.cardY
             opacity: popup.fade * (root.theme.opacity ?? 1)
-            radius: root.theme.panelRadius ?? 12
+            radius: root.theme.panelRadius ?? 6
             readonly property color baseSurface: root.theme.surface ?? "transparent"
             // ClippingRectangle accepts a single fill. Use the gradient midpoint.
             readonly property color tone: root.theme.hoverText ?? baseSurface
             readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
             color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * (root.theme.glassAlpha ?? 0.95))
-            border.width: 1
-            border.color: "transparent"
+            border.width: root.theme.outline ?? 1
+            border.color: root.theme.border ?? "transparent"
             contentInsideBorder: false
             clip: true
             focus: true

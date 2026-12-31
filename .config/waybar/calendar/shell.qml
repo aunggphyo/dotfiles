@@ -32,7 +32,7 @@ ShellRoot {
     // Retain this small initialized surface briefly, then release its resources.
     property bool wanted: !sessionTheme
     property string popupScreen: Quickshell.env("CALENDAR_SCREEN")
-    property int popupTop: Math.max(3, Number(Quickshell.env("CALENDAR_TOP")) || 43)
+    property int popupTop: Math.max(6, Number(Quickshell.env("CALENDAR_TOP")) || 46)
     property bool popupBottom: Quickshell.env("CALENDAR_BOTTOM") === "1"
     Timer { id: idleUnload; interval: 60000; onTriggered: if (!root.sessionTheme) Qt.quit() }
     function toggle(screen: string, distance: int, bottom: bool) {
@@ -141,8 +141,8 @@ ShellRoot {
             readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
             color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * (root.theme.glassAlpha ?? 0.95))
             radius: (root.theme.panelRadius ?? 0)
-            border.width: 1
-            border.color: "transparent"
+            border.width: root.theme.outline ?? 1
+            border.color: root.theme.border ?? "transparent"
             focus: true
             Keys.onEscapePressed: root.close()
             y: panel.cardY
@@ -160,8 +160,8 @@ ShellRoot {
                         Layout.fillHeight: true
                         color: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.05)
                         radius: (root.theme.rowRadius ?? 0)
-                        border.width: 1
-                        border.color: "transparent"
+                        border.width: root.theme.outline ?? 1
+                        border.color: root.theme.border ?? "transparent"
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 20
@@ -182,7 +182,7 @@ ShellRoot {
                                 font.pixelSize: 12
                             }
                             Rectangle {
-                                Layout.fillWidth: true; Layout.topMargin: 5; Layout.bottomMargin: 5
+                                Layout.fillWidth: true; Layout.topMargin: 4; Layout.bottomMargin: 4
                                 Layout.leftMargin: -9; Layout.rightMargin: -9
                                 implicitHeight: 1; color: (root.theme.border ?? "transparent")
                             }
@@ -191,7 +191,7 @@ ShellRoot {
                                 text: root.selected.getFullYear(); color: root.secondary; font.pixelSize: 11
                             }
                             Action {
-                                Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 5
+                                Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4
                                 text: "Today"; implicitWidth: 64; implicitHeight: 26
                                 onClicked: root.goToday()
                             }
@@ -265,7 +265,7 @@ ShellRoot {
                                             color: dateButton.isSelected ? root.accent : dateButton.hovered || dateButton.down ? (root.theme.hover ?? "transparent") : "transparent"
                                             Behavior on color { ColorAnimation { duration: Motion.PopupMotion.duration("hover"); easing.type: Easing.OutCubic } }
                                             border.width: (dateButton.isToday && !dateButton.isSelected) || dateButton.activeFocus ? 1 : 0
-                                            border.color: root.accent
+                                            border.color: root.theme.activeBorder ?? root.theme.border
                                         }
                                     }
                                 }

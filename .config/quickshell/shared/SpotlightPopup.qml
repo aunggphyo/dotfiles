@@ -140,8 +140,8 @@ PanelWindow {
             readonly property color tone: popup.theme.hoverText ?? baseSurface
             readonly property color smoke: Qt.tint(baseSurface, Qt.rgba(tone.r, tone.g, tone.b, 0.0125))
             color: Qt.rgba(smoke.r, smoke.g, smoke.b, baseSurface.a * (popup.theme.glassAlpha ?? 0.95))
-            border.width: popup.metrics.separatorThickness ?? 0
-            border.color: "transparent"
+            border.width: popup.theme.outline ?? 1
+            border.color: popup.theme.border ?? "transparent"
             opacity: motion.opacity * (popup.theme.opacity ?? 1)
         }
     ]

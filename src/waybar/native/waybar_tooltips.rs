@@ -5,6 +5,7 @@ mod font_weight;
 mod gtk3;
 mod running_apps;
 mod tray;
+mod tray_icons;
 use gtk3::*;
 use std::{
     cell::{Cell, RefCell},
@@ -319,7 +320,7 @@ unsafe extern "C" fn widget_attached(_: Ptr, _: c_uint, values: Ptr, _: Ptr) -> 
     // GTK emits this when the packed module enters or leaves the toplevel.
     unsafe {
         let widget = g_value_get_object(values);
-        tray::attach(widget);
+        tray_icons::attach(widget);
         if g_type_check_instance_is_a(widget, gtk_label_get_type()) != 0 {
             let label = widget;
             let group = gtk_widget_get_parent(label);

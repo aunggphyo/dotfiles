@@ -83,7 +83,7 @@ menu:backdrop,
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   background-clip: border-box;
   color: @popup_text;
-  border: 1px solid transparent;
+  border: 1px solid @popup_border;
   margin: 0;
   padding: 0;
   opacity: 1;

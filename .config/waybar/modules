@@ -1,5 +1,6 @@
 {
   "custom/battery": {
+    "align": 0.5,
     "format": "{}",
     "exec": "\"$HOME/.local/bin/arch\" waybar-battery --watch",
     "return-type": "json",
@@ -8,6 +9,7 @@
     "on-click": "busctl --user --auto-start=no call org.arch.Notify /org/arch/Notify org.arch.Notify TogglePopup s batteryMenu 2>/dev/null || exec \"$HOME/.local/bin/arch\" battery-menu"
   },
   "clock": {
+    "align": 0.5,
     "interval": 60,
     "format": "<span font_desc='Arch Lucide 16px' letter_spacing='2048'>􀀚</span> {:%I:%M %p}",
     "format-alt": "<span font_desc='Arch Lucide 16px' letter_spacing='2048'>􀀚</span> {:L%H:%M  <span font_desc='Arch Lucide 16px' letter_spacing='2048'>􀀍</span> %Y, %d %B, %A}",

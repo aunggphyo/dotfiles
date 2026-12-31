@@ -71,7 +71,8 @@ AbstractButton {
                 height: parent.height + 4
                 radius: 5
                 color: "transparent"
-                border.color: control.theme.accent ?? "white"
+                border.width: control.theme.outline ?? 1
+                border.color: control.theme.activeBorder ?? control.theme.border
                 visible: control.visualFocus
             }
             Rectangle {

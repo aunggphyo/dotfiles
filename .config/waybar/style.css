@@ -6,11 +6,12 @@
 /* Shared by the bar items and their GTK 3 tray menus. */
 @define-color waybar_surface #1C1C1E;
 @define-color waybar_text #D1D1D6;
-@define-color waybar_border #2C2C2E;
+@define-color waybar_border #3F3F46;
 @define-color waybar_hover #252527;
 @define-color waybar_hover_text #F0F0F2;
 @define-color waybar_hover_border #38383A;
-@define-color waybar_active_border #48484A;
+@define-color waybar_active_border #52525B;
+@define-color waybar_inactive_border #27272A;
 @define-color waybar_muted #98989D;
 @import url("appearance.css");
 
@@ -43,24 +44,17 @@
 /* Module Styles */
 .module {
   font-weight: 500;
-  padding: 2px 4px;
-  margin: 1px 1px;
   /* Waybar scaling: adjust font-size to scale the bar */
   font-size: 14px;
 }
 
-/* Each button uses 21px content + 4px padding + 2px border + 2px margins.
- * The group adds 8px around that 29px box. Layer-shell margins are separate.
- */
+/* The two half-gaps form 2px between neighbors. GTK centers content
+ * inside the 28px button box, including the transparent state border. */
 .module:not(#custom-separator),
-#connectivity,
-#controls,
-#status {
-  min-height: 21px;
-}
-
-.modules-left > widget:first-child > #status {
-  margin-left: 0;
+#controls.running-applications #running-app-item {
+  min-height: 26px;
+  padding: 0 4px;
+  margin: 0 1px;
 }
 
 /* Window Styling */
@@ -81,9 +75,9 @@ window#waybar.hidden {
 /* Tooltip styling */
 tooltip {
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
-  border: 1px solid transparent;
+  border: 1px solid @popup_border;
   border-image: none;
-  padding: 5px;
+  padding: 6px;
   box-shadow: none;
 }
 
@@ -178,7 +172,7 @@ box:not(:hover)
   animation: battery-critical-pulse 800ms ease-in-out infinite alternate;
 }
 
-/* Keep the original 37px allocation. Only the fill changes on standalone focus. */
+/* Waybar owns the 2px gaps between groups. */
 #connectivity,
 #controls,
 #status {
@@ -188,9 +182,9 @@ box:not(:hover)
     alpha(@waybar_hover_text, 0.025),
     alpha(@waybar_hover_text, 0)
   );
-  border: 1px solid transparent;
-  margin: 2px 1px;
-  padding: 1px;
+  border: 1px solid @waybar_border;
+  margin: 0;
+  padding: 2px 0;
   box-shadow: none;
 }
 
@@ -205,15 +199,11 @@ box:not(:hover)
   outline: none;
 }
 
-/* The 28px row plus the tray's existing 1px borders needs 30px.
- * Borrow one padding pixel within the same 37px group allocation. */
-#connectivity {
-  padding-bottom: 0;
-}
-
+/* The native tray already provides 28px slots and its own spacing. */
 #connectivity #tray {
   min-height: 28px;
-  margin: 0;
+  border: none;
+  margin: 0 1px;
   padding: 0;
 }
 
@@ -247,23 +237,10 @@ box:not(:hover)
 #window {
   font-weight: 600;
   color: @waybar_text;
-  min-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
 }
 
-/* The layout glyphs need a little more vertical room than the clock text. */
-.modules-left #status #custom-hypr_layout {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-/* Keep the visualizer baseline aligned to the bottom of the bar. */
 #custom-cava_mviz {
   color: @waybar_muted;
-  min-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
 }
 
 #custom-hypr_layout {
@@ -367,13 +344,6 @@ window#waybar box:not(.standalone) > widget > box > label.module:focus,
 /* The waveform never paints a second surface. */
 window#waybar .modules-left #status.media #custom-cava_mviz {
   background-color: transparent;
-}
-
-/* The title and CAVA already include the old border space in their padding. */
-.modules-left #status.media #custom-cava_mviz,
-.modules-left #controls.title #window {
-  border: 0;
-  padding: 1px 5px;
 }
 
 /* Tray popup menus rendered by Waybar via libdbusmenu-gtk3 (nm-applet,
@@ -489,7 +459,7 @@ menu:backdrop,
   background: linear-gradient(to bottom, @popup_glass_top, @popup_glass);
   background-clip: border-box;
   color: @popup_text;
-  border: 1px solid transparent;
+  border: 1px solid @popup_border;
   margin: 0;
   padding: 0;
   opacity: 1;
@@ -525,7 +495,7 @@ menu menuitem:backdrop,
   min-height: 20px;
   min-width: 40px;
   margin: 1px;
-  padding: 5px 12px;
+  padding: 4px 12px;
   box-shadow: none;
   text-shadow: none;
   transition: background-color 120ms ease-out;
@@ -610,14 +580,14 @@ menu menuitem box image:dir(ltr),
 .menu menuitem box image:dir(ltr),
 .context-menu menuitem box image:dir(ltr),
 #connectivity #tray menu menuitem box image:dir(ltr) {
-  margin-right: 3px;
+  margin-right: 4px;
 }
 
 menu menuitem box image:dir(rtl),
 .menu menuitem box image:dir(rtl),
 .context-menu menuitem box image:dir(rtl),
 #connectivity #tray menu menuitem box image:dir(rtl) {
-  margin-left: 3px;
+  margin-left: 4px;
 }
 
 menu menuitem > image:dir(ltr),
@@ -861,8 +831,8 @@ menu menuitem:active,
 
 #status #custom-battery,
 #controls #clock {
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 /* Paint the existing notification red over the icon slot without
  * adding a second glyph or affecting the button's natural size. */
@@ -956,8 +926,18 @@ tooltip label {
 
 /* Native Running Applications items share the controls and tray dimensions. */
 #controls.running-applications #running-app-workspace {
+  margin: 0 1px;
   background-color: @bar_item;
   transition: background-color 180ms ease;
+}
+
+/* Move only the outer half-gaps onto the painted workspace container.
+ * Sibling buttons keep their 1px margins on both sides of each inner gap. */
+#controls.running-applications #running-app-workspace > #running-app-item:first-child {
+  margin-left: 0;
+}
+#controls.running-applications #running-app-workspace > #running-app-item:last-child {
+  margin-right: 0;
 }
 
 #controls.running-applications #running-app-workspace.current {
@@ -966,9 +946,6 @@ tooltip label {
 
 #controls.running-applications #running-app-item {
   min-width: 20px;
-  min-height: 21px;
-  margin: 1px;
-  padding: 2px 4px;
   border: 1px solid transparent;
   background: transparent;
   color: @waybar_text;

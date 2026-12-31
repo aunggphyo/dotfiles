@@ -66,10 +66,21 @@ for _, namespace in ipairs({ "nox-notification-center", "nox-notification-popup"
   })
 end
 
+-- Layer effects cover the entire buffer, including click targets and the
+-- transparent space reserved for animated popup content. Keep these clear.
+apply_layer_rule({
+  name = "desktop-popup-transparency",
+  match = {
+    namespace = "^(waybar|waybar-calendar|waybar-battery-menu|arch-connectivity|nox-quick-settings|nox-notification-center|nox-notification-popup|arch-system-osd|arch-notify-backdrop|nox-quick-settings-backdrop|nox-stack-backdrop|spotlight|arch-spotlight-menus|workspace-layout|wallpaper-picker|web-search|rofi)$",
+  },
+  dim_around = false,
+  blur = false,
+  blur_popups = false,
+})
+
 -- The calendar animates its own contents for exactly 120ms.
 apply_layer_rule({
   name = "waybar-calendar",
   match = { namespace = "waybar-calendar" },
   no_anim = true,
-  dim_around = false,
 })
